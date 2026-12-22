@@ -124,6 +124,15 @@ const twoBills: ConfigFor<'coin-count'> = {
   answerUnit: 'dollars-cents',
 };
 
+/** A bill and four quarters, $2.00: at main's coin size two rows in the least area. */
+const billAndQuarters: ConfigFor<'coin-count'> = {
+  format: 'coin-count',
+  coins: ['quarter', 'quarter', 'quarter', 'quarter'],
+  bills: [1],
+  arrangement: 'sorted',
+  answerUnit: 'dollars-cents',
+};
+
 /** A bill and four coins (MON.06.t2 seed 5), $1.65. */
 const billAndFour: ConfigFor<'coin-count'> = {
   format: 'coin-count',
@@ -991,6 +1000,24 @@ export const LandscapeSparseK: Story = {
 };
 
 /**
+ * Check stands above the area's padding. `expectFitsArea` lets a control stand in it, and a purse
+ * too tall for its room pushes Check there first.
+ */
+async function expectCheckAbovePadding(canvasElement: HTMLElement, root: HTMLElement) {
+  const area = canvasElement.querySelector('.story-widget-area') as HTMLElement;
+  const foot =
+    area.getBoundingClientRect().top +
+    area.clientTop +
+    area.clientHeight -
+    Number.parseFloat(getComputedStyle(area).paddingBottom);
+  const check = root.querySelector('.ni-check') as HTMLElement;
+  await expect(
+    check.getBoundingClientRect().bottom,
+    'Check stands above the padding',
+  ).toBeLessThanOrEqual(foot + 0.5);
+}
+
+/**
  * Two bills in the least area a widget gets: at main's coin size, with the bills to its scale, they
  * need two rows, and the answer row would stand below the area. Drawn smaller they stand in one.
  */
@@ -1001,19 +1028,7 @@ export const LandscapeBillsLeastArea: Story = {
     const root = await findWidget(canvasElement, ROOT);
     await waitFor(() => expect(root.querySelector('[data-rows]')).not.toBeNull());
     await expectFitsArea(canvasElement, root);
-    // expectFitsArea lets a control stand in the area's padding; a purse too tall for its room
-    // pushes Check there first.
-    const area = canvasElement.querySelector('.story-widget-area') as HTMLElement;
-    const foot =
-      area.getBoundingClientRect().top +
-      area.clientTop +
-      area.clientHeight -
-      Number.parseFloat(getComputedStyle(area).paddingBottom);
-    const check = within(root).getByRole('button', { name: 'Check' });
-    await expect(
-      check.getBoundingClientRect().bottom,
-      'Check stands above the padding',
-    ).toBeLessThanOrEqual(foot + 0.5);
+    await expectCheckAbovePadding(canvasElement, root);
     await expect(drawnRows(root)).toBe('4');
     await expectTruePurse(root, twoBills);
     await expectToScale(root);
@@ -1118,6 +1133,23 @@ export const CountBillMinK: Story = {
   render: inPierArea('pierMinK'),
   play: async ({ canvasElement }) =>
     playCount(canvasElement, countBillMinK, { ageMode: 'k', rows: '2+3', cents: 165 }),
+};
+
+const countBillLeastArea: WidgetDemo = createDemoController({ strict: true });
+/**
+ * A bill and four quarters in the least area a widget gets. A count keeps every coin in its row, and
+ * two rows would push the answer row down once the total shows; so the tray opens in one row.
+ */
+export const CountBillLeastArea: Story = {
+  args: { config: billAndQuarters, disabled: true, demo: countBillLeastArea },
+  render: inArea('landscapeMin'),
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await waitFor(() => expect(drawnRows(root)).toBe('5'));
+    await expectCheckAbovePadding(canvasElement, root);
+    await playCount(canvasElement, countBillLeastArea, { ageMode: 'g1-up', rows: '5', cents: 200 });
+    await expectCheckAbovePadding(canvasElement, root);
+  },
 };
 
 const countTablet: WidgetDemo = createDemoController({ strict: true });

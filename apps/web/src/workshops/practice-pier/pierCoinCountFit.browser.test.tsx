@@ -1018,7 +1018,7 @@ describe.runIf(SEEDS.includes(1))(
     it.for([
       // Five coins, three of them quarters: 3 px too tall for the smallest room at main's 84 px.
       ['MON.02.t2', 124, 'k', '960x600'],
-      // Two rows with a quarter in each, and a bill's row over a row of coins.
+      // At main's size two rows with a quarter in each, and a bill's row over a row of coins.
       ['MON.02.t2', 46, 'k', '960x600'],
       ['MON.06.t2', 5, 'k', '960x600'],
       ['MON.06.t2', 5, 'g1-up', '960x600'],

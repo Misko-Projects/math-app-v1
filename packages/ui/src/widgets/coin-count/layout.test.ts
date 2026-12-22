@@ -632,7 +632,7 @@ describe('nextPursePlan: every purse inside its room, also where main’s size i
   };
 
   it.each(ROOMS)(
-    '%s: at rest it fits, no smaller than main’s size where that fits; a count takes no height its targets do not',
+    '%s: it fits at rest and while a demo counts it wherever any size from 60 px up does both, and is under main’s size only for that',
     (_, at) => {
       const wrong: string[] = [];
       for (const purse of everyPurse()) {
@@ -650,11 +650,25 @@ describe('nextPursePlan: every purse inside its room, also where main’s size i
               if (fits(q)) wrong.push(`${name}: outside its room, ${q} fits`);
             }
           }
-          if (rest.q < minPx && fits(minPx)) wrong.push(`${name}: under main’s ${minPx}`);
-          const least = heightOf(pieces, count.rows, QUARTER_LEAST_PX, targetPx);
           const under = at.h - RUNNING_BAND_PX + (at.landscape ? RUNNING_GIVE_PX : 0);
-          if (heightOf(pieces, count.rows, count.q, targetPx) > Math.max(under, least) + 1e-6) {
-            wrong.push(`${name}: a count taller than its targets need`);
+          /** Whether the rows these pieces stand in at `q` fit under the total, at the least size. */
+          const counts = (q: number) => {
+            const rows = purseRows(pieces, q, targetPx, at.w);
+            return heightOf(pieces, rows, QUARTER_LEAST_PX, targetPx) <= under;
+          };
+          if (rest.q < minPx && fits(minPx) && (counts(minPx) || !counts(rest.q))) {
+            wrong.push(`${name}: under main’s ${minPx}`);
+          }
+          const counted = heightOf(pieces, count.rows, count.q, targetPx);
+          if (counted > under + 1e-6) {
+            // Only where no rows fit both at rest and under the total; then no taller than targets.
+            for (let q = QUARTER_LEAST_PX; q <= QUARTER_MAX_PX; q += 1) {
+              if (fits(q) && counts(q))
+                wrong.push(`${name}: its count outside its room, ${q} fits`);
+            }
+            if (counted > heightOf(pieces, count.rows, QUARTER_LEAST_PX, targetPx) + 1e-6) {
+              wrong.push(`${name}: a count taller than its targets need`);
+            }
           }
         }
       }
@@ -673,17 +687,38 @@ describe('nextPursePlan: every purse inside its room, also where main’s size i
     expect(purseFits(pieces, plan?.q ?? 0, 64, at.w, at.h)).toBe(true);
   });
 
-  it('draws three quarters and two dimes just under main’s size in the smallest kindergarten room', () => {
+  it('stands a bill and four quarters in one row in the least area, where a count could not keep two', () => {
+    // Two rows would take a 66 px quarter, but even at 60 they need 190 px and a count leaves 169.
+    const pieces: PursePiece[] = ['bill', ...many('quarter', 4)];
+    const at = room('960x600 least area g1-up');
+    const under = at.h - RUNNING_BAND_PX + RUNNING_GIVE_PX;
+    const two = [
+      [0, 1],
+      [2, 3, 4],
+    ];
+    expect(purseRows(pieces, 66, 64, at.w)).toEqual(two);
+    expect(purseFits(pieces, 66, 64, at.w, at.h)).toBe(true);
+    expect(heightOf(pieces, two, QUARTER_LEAST_PX, 64)).toBeGreaterThan(under + 20);
+    const now = inRoom(at, pieces);
+    const plan = nextPursePlan(null, now);
+    expect(plan?.q).toBe(65);
+    expect(plan?.rows).toEqual([[0, 1, 2, 3, 4]]);
+    // The count starts and no coin changes size.
+    expect(nextPursePlan(plan, { ...now, counting: true })).toBe(plan);
+    expect(purseFits(pieces, 65, 64, at.w, under)).toBe(true);
+  });
+
+  it('draws three quarters and two dimes just under main’s size in the smallest kindergarten room, in one row', () => {
+    // main's 84 px does not fit, and two rows of 80 px targets would not fit under the total.
     const pieces: PursePiece[] = ['quarter', 'quarter', 'quarter', 'dime', 'dime'];
     const at = room('960x600 k');
     expect(purseFits(pieces, baseQuarter(5), 80, at.w, at.h)).toBe(false);
-    const plan = nextPursePlan(null, inRoom(at, pieces));
-    expect(plan?.q).toBeGreaterThanOrEqual(82);
-    expect(plan?.rows).toEqual([
-      [0, 1],
-      [2, 3, 4],
-    ]);
+    const now = inRoom(at, pieces);
+    const plan = nextPursePlan(null, now);
+    expect(plan?.q).toBeGreaterThanOrEqual(81);
+    expect(plan?.rows).toEqual([[0, 1, 2, 3, 4]]);
     expect(purseFits(pieces, plan?.q ?? 0, 80, at.w, at.h)).toBe(true);
+    expect(nextPursePlan(plan, { ...now, counting: true })).toBe(plan);
   });
 
   it('keeps the coins’ rims while a grade 1+ tray at 960 × 600 is counted', () => {
@@ -700,9 +735,16 @@ describe('nextPursePlan: every purse inside its room, also where main’s size i
     }
   });
 
-  it('counts a kindergarten bill and three coins there no taller than two rows of targets', () => {
-    // At main's 72 px the bill stands 89 px tall: the purse would grow past the pad beside it.
+  it('counts a kindergarten bill and three coins there in the one row they open in', () => {
     const now = inRoom(room('960x600 k'), ['bill', 'quarter', 'dime', 'penny']);
+    const rest = nextPursePlan(null, now);
+    expect(rest?.rows).toEqual([[0, 1, 2, 3]]);
+    expect(nextPursePlan(rest, { ...now, counting: true })).toBe(rest);
+  });
+
+  it('counts a kindergarten bill and four coins there no taller than two rows of targets', () => {
+    // At main's 72 px the bill stands 89 px tall: the purse would grow past the pad beside it.
+    const now = inRoom(room('960x600 k'), ['bill', 'quarter', 'quarter', 'dime', 'nickel']);
     const count = nextPursePlan(nextPursePlan(null, now), { ...now, counting: true });
     expect(count?.rows).toHaveLength(2);
     expect(heightOf(now.pieces, count?.rows ?? [], count?.q ?? 0, 80)).toBeCloseTo(
