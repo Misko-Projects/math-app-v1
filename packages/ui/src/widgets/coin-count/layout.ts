@@ -293,6 +293,11 @@ export const PLAN_RESERVE_STEADY_PX = 12;
  * what the band leaves keeps nothing more in hand.
  */
 export const RUNNING_BAND_PX = 48;
+/**
+ * What a counting purse gets back beside the pad: 12 px of the gap below it (coin-count.css
+ * `[data-running]`), so the coins keep that much more of their size, and no control moves.
+ */
+export const RUNNING_GIVE_PX = 12;
 
 /** A purse's plan: the quarter and the rows chosen for one item at one purse size. */
 export interface PursePlan<K> {
@@ -336,7 +341,7 @@ export function nextPursePlan<K>(
   if (now === null) return null;
   const { key, pieces, w, targetPx, minPx, landscape = false, counting = false } = now;
   const rowsH = now.h - RUNNING_BAND_PX;
-  const h = counting ? rowsH : now.h;
+  const h = counting ? rowsH + (landscape ? RUNNING_GIVE_PX : 0) : now.h;
   const reservePx = counting ? 0 : (now.reservePx ?? PLAN_RESERVE_PX);
   const order = pieces.join();
   if (kept !== null && kept.key === key && kept.landscape === landscape && kept.w === w) {

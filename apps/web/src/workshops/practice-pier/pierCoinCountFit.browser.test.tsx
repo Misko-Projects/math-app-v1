@@ -1033,6 +1033,13 @@ describe.runIf(SEEDS.includes(1))(
         expectTargetsAndGaps(mode, at);
         expectReachable(at);
         await expectCountStays({ template, seed, mode, viewport });
+        // Grade 1+ coins keep their rims while counted; beside an 80 px bill kindergarten's cannot.
+        if (mode === 'g1-up') {
+          const details = all('.ni-coin-art').map((art) => art.dataset.detail);
+          expect(new Set(details), `${at}: counted, each coin with its rim`).toEqual(
+            new Set(['rim']),
+          );
+        }
       },
     );
   },

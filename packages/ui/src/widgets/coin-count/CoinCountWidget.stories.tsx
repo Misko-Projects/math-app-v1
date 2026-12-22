@@ -999,8 +999,9 @@ export const LandscapeBillsLeastArea: Story = {
   render: inArea('landscapeMin'),
   play: async ({ canvasElement, args }) => {
     const root = await findWidget(canvasElement, ROOT);
-    await waitFor(() => expect(drawnRows(root)).toBe('4'));
+    await waitFor(() => expect(root.querySelector('[data-rows]')).not.toBeNull());
     await expectFitsArea(canvasElement, root);
+    await expect(drawnRows(root)).toBe('4');
     await expectTruePurse(root, twoBills);
     await expectToScale(root);
     await expectControls(root, 'g1-up');
