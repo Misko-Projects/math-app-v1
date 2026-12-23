@@ -11,6 +11,7 @@ import {
   content,
   findings,
   fitState,
+  frame,
   itemOf,
   longestLine,
   measureScreen,
@@ -242,7 +243,10 @@ async function problemsNow(item: GeneratedItem, mode: AgeMode, viewport: Viewpor
 }
 
 /** The right answer, entered as a child enters it (Check is not pressed). */
-async function enterAnswer(item: GeneratedItem, eachKey: () => void = () => {}): Promise<void> {
+async function enterAnswer(
+  item: GeneratedItem,
+  eachKey: () => Promise<void> = async () => {},
+): Promise<void> {
   const { answer, widget } = item;
   if (widget.format === 'number-pad') {
     const values =
@@ -252,7 +256,7 @@ async function enterAnswer(item: GeneratedItem, eachKey: () => void = () => {}):
       boxes()[i]?.click();
       for (const digit of String(v)) {
         await pressPadKey(digit);
-        eachKey();
+        await eachKey();
       }
     }
     return;
@@ -270,6 +274,9 @@ async function enterAnswer(item: GeneratedItem, eachKey: () => void = () => {}):
     await userEvent.click(slot);
   }
 }
+
+/** How far Check is drawn below its laid-out place, px (`.ni-btn:disabled` sits 4 px lower). */
+const checkLift = (el: Element) => new DOMMatrix(getComputedStyle(el).transform).m42;
 
 /** The same item on screen after the right answer, as the app shows it: the widget is locked. */
 function showRight(item: GeneratedItem, mode: AgeMode): void {
@@ -382,23 +389,41 @@ it('nothing moves under the child’s finger while a crowded answer is typed (#3
     const item = engine.generateItemFromParams(tpl(id), params);
     show(item, 'k');
     await settle(id);
-    // Not Check itself: it rises 4 px when the answer is complete and it can be pressed.
-    const what = '.ni-npw button:not(.ni-check), .ni-npw__stimulus, .ni-npw__text';
-    const places = () =>
-      [...(stageEl()?.querySelectorAll(what) ?? [])].map((el) => {
+    // Where each part is laid out. Check rises when it can be pressed: that lift is its own, and is
+    // checked by itself below.
+    const layout = () =>
+      [
+        ...(stageEl()?.querySelectorAll('.ni-npw button, .ni-npw__stimulus, .ni-npw__text') ?? []),
+      ].map((el) => {
         const r = el.getBoundingClientRect();
-        return [r.left, r.top, r.right, r.bottom];
+        const up = el.matches('.ni-check') ? checkLift(el) : 0;
+        return [r.left, r.top - up, r.right, r.bottom - up];
       });
-    const start = places();
+    const start = layout();
     let most = 0;
-    await enterAnswer(item, () => {
-      for (const [i, now] of places().entries()) {
+    const lifts: string[] = [];
+    const note = async () => {
+      for (const [i, now] of layout().entries()) {
         for (const [j, at] of now.entries()) {
           most = Math.max(most, Math.abs(at - (start[i]?.[j] ?? Number.NaN)));
         }
       }
-    });
+      const check = stageEl()?.querySelector<HTMLButtonElement>('.ni-check');
+      // The lift is animated: read it at rest.
+      await frame();
+      await Promise.allSettled((check?.getAnimations() ?? []).map((a) => a.finished));
+      lifts.push(check ? `${check.disabled ? 'off' : 'on'} ${checkLift(check)}` : 'no Check');
+    };
+    await note();
+    await enterAnswer(item, note);
     if (!(most <= 1)) moved.push(`${name}: ${most.toFixed(1)} px`);
+    // Off and 4 px low until the last digit of the last box, then on and level.
+    const first = lifts.indexOf('on 0');
+    const steady =
+      first > 0 &&
+      lifts.slice(0, first).every((l) => l === 'off 4') &&
+      lifts.slice(first).every((l) => l === 'on 0');
+    if (!steady) moved.push(`${name}: Check ${lifts.join(', ')}`);
   }
   expect(moved).toEqual([]);
 });
