@@ -35,8 +35,9 @@ export interface DragToTargetOptions<I extends string, T extends string>
    * The target an item is in now, for a widget whose targets lie within a drop's reach of each other
    * (a tray right above its bins). With it a drop does what a tap does there, however the item is
    * held: the target under the finger takes the item, and in its own the item stays. Off every target
-   * the item's centre decides: inside its own it stays, else the nearest in reach takes it. Without
-   * it only the centre counts, and the nearest other target in reach takes the item.
+   * the item's centre decides: inside its own it stays, else the nearest in reach takes it. Finger and
+   * centre both count from where the finger lifts. Without it only the centre counts, as last drawn,
+   * and the nearest other target in reach takes the item.
    */
   homeOf?: (item: I) => T | null;
 }
@@ -61,7 +62,7 @@ interface ActiveDrag<I extends string> {
   startY: number;
   dx: number;
   dy: number;
-  /** Where the finger is in the viewport: at its last move, then where it lifts. */
+  /** Where the finger is in the viewport, as of its last move. */
   finger: { x: number; y: number };
   /** The drag offset the item already had at pointerdown (non-zero only mid-glide home). */
   base: { x: number; y: number };
@@ -270,8 +271,8 @@ export function useDragToTarget<I extends string, T extends string>(
       const onUp = (ev: PointerEvent) => {
         const drag = active.current;
         if (!drag || ev.pointerId !== drag.pointerId) return;
-        // A quick finger can lift past its last move.
-        drag.finger = { x: ev.clientX, y: ev.clientY };
+        // A quick finger can lift past its last move: with `homeOf` the lift counts as one more.
+        if (settings.current.homeOf) onMove(ev);
         finish(true);
       };
       const onCancel = (ev: PointerEvent) => {

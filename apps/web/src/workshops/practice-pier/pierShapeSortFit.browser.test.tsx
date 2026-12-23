@@ -13,7 +13,7 @@
 // CI: the portrait describes run in the portrait jobs (their names match FIT_PORTRAIT; the seedless
 // one only in the job with seed 1), the landscape ones in `stories (fit K)` ("layout fit at").
 import type { GeneratedItem, ItemTemplate, WidgetConfigOf } from '@number-island/shared';
-import { type AgeMode, distanceToRect } from '@number-island/ui';
+import { type AgeMode, DRAG_START_PX, distanceToRect } from '@number-island/ui';
 import { describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import {
@@ -385,12 +385,19 @@ const SWEEP = 16;
 /** Where the finger holds the card, in card sizes from its middle: there, and near two far corners. */
 const GRIPS = [0, 0.4, -0.4] as const;
 
+/** The middle of what lies between two places: of their gap, and of the stretch they share. */
+const between = (a: DOMRect, b: DOMRect) => ({
+  x: (Math.max(a.left, b.left) + Math.min(a.right, b.right)) / 2,
+  y: (Math.max(a.top, b.top) + Math.min(a.bottom, b.bottom)) / 2,
+});
+
 /**
  * Where a card would go from every point of the sort: a drag swept over all of it, from the tray and
  * then from each bin, the card held by its middle and off it. With the finger over another place that
  * place alone is lit; inside its own, none is. Let go in its own place, as near to the next as the
  * finger gets, the card stays, and let go in another, as near to its own, it goes in: as after a tap.
- * Where the finger lifts counts, not its last move. Two of the bins hold another card meanwhile.
+ * Let go in the gap between the two, the card's middle decides. Where the finger lifts counts, not its
+ * last move. Two of the bins hold another card meanwhile.
  */
 async function sweepIssues(c: FitCase): Promise<string[]> {
   const out: string[] = [];
@@ -429,6 +436,11 @@ async function sweepIssues(c: FitCase): Promise<string[]> {
     const toNext = (p: { x: number; y: number }) =>
       Math.min(...others.map((r) => distanceToRect(p, r)));
     const toOwn = (p: { x: number; y: number }) => distanceToRect(p, own);
+    /** The other place nearest to `p`. */
+    const nextTo = (p: { x: number; y: number }) =>
+      places
+        .filter((x) => x !== home)
+        .reduce((a, b) => (distanceToRect(p, rectOf(b)) < distanceToRect(p, rectOf(a)) ? b : a));
     const nearest = (among: typeof points, far: typeof toOwn) =>
       among.reduce((a, b) => (far(b) < far(a) ? b : a));
     const inside = nearest(
@@ -439,6 +451,8 @@ async function sweepIssues(c: FitCase): Promise<string[]> {
       points.filter((p) => p.over !== home),
       toOwn,
     );
+    const gap = between(own, rectOf(across.over));
+    if (toOwn(gap) === 0 || toNext(gap) === 0) out.push(`${from}: no gap to ${across.over}`);
     for (const grip of GRIPS) {
       const at = `${from}, held ${grip} of its size off its middle`;
       /** The finger on the card, `grip` off its middle both ways. */
@@ -447,6 +461,7 @@ async function sweepIssues(c: FitCase): Promise<string[]> {
         finger += 1;
         const p = { x: midX(r) + grip * r.width, y: midY(r) + grip * r.height };
         touch(cardEl(id), 'pointerdown', p, 1);
+        return { ...p, over: home };
       };
       /** Lets go at `p`, the finger last seen moving at `last`, and says what went wrong. */
       const letGo = async (p: (typeof points)[number], last = p) => {
@@ -459,7 +474,7 @@ async function sweepIssues(c: FitCase): Promise<string[]> {
           if (piles() !== before) out.push(`${at}: let go ${near}${quick}, it left ${home}`);
         } else if (!placements(item)[p.over]?.includes(id)) {
           const near = `${round(toOwn(p))} px off`;
-          out.push(`${at}: let go in ${p.over}, ${near}${quick}, it did not go in`);
+          out.push(`${at}: let go ${near}${quick}, it did not go in ${p.over}`);
         }
         if (piles() === before) return;
         await place(id, home);
@@ -480,11 +495,35 @@ async function sweepIssues(c: FitCase): Promise<string[]> {
       await letGo(inside);
       hold();
       await letGo(across);
+      // In the gap: the finger was last seen on the side where the card's middle says the opposite.
+      const card = cardEl(id).getBoundingClientRect();
+      const middle = { x: gap.x - grip * card.width, y: gap.y - grip * card.height };
+      const goal = toOwn(middle) === 0 ? home : nextTo(middle);
+      const seen = goal === home ? across.over : home;
+      hold();
+      await letGo({ ...gap, over: goal }, { ...middleOf(seen), over: seen });
       if (grip !== 0) continue;
       hold();
       await letGo(inside, across);
       hold();
       await letGo(across, inside);
+      // Not one move seen before the lift.
+      await letGo(across, hold());
+      if (home !== TRAY) continue;
+      // Taken back by the browser over there instead: nothing moves.
+      hold();
+      touch(document.body, 'pointercancel', across, 0);
+      await still(c.template);
+      if (piles() !== before) out.push(`${at}: a cancelled press moved something`);
+      // A slip short of a drag is still a tap: the click after it picks the card up, the next puts it down.
+      const press = hold();
+      touch(document.body, 'pointerup', { x: press.x + DRAG_START_PX - 1, y: press.y }, 0);
+      for (const want of ['true', undefined]) {
+        cardEl(id).click();
+        await still(c.template);
+        if (cardEl(id).dataset.selected !== want) out.push(`${at}: a tap with a slip was no tap`);
+      }
+      if (piles() !== before) out.push(`${at}: a tap with a slip moved something`);
     }
   }
   return out;
