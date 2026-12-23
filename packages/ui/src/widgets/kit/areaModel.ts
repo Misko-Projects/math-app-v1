@@ -185,6 +185,13 @@ export function layoutSplitAreaModel(
   return { rect, parts, k, w: SPLIT_LEFT + x, h: AREA_MODEL_TOP + h };
 }
 
+/** The px a split model's numerals are drawn at when its card is scaled into `box` (#333). */
+export function splitNumeralPx(spec: AreaModelSpec, box: { w: number; h: number }): number {
+  const l = layoutSplitAreaModel(spec, box.w, box.h);
+  const scale = Math.min(1, box.w / (l.w + BARE_CARD_X), box.h / (l.h + BARE_CARD_Y));
+  return AREA_MODEL_NUMERAL_PX * scale;
+}
+
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /**

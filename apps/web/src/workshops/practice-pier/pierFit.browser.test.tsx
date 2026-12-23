@@ -6823,23 +6823,6 @@ function pictureNumerals(
   });
 }
 
-/**
- * At 960 × 600 two pictures are scaled below the 32 px floor, as they were before #238 (then
- * 24.5 and 24.7 px): MUL.20's split rectangle (9,999 × 9 needs about 550 px with room for its
- * hint's products, in a 440 px box) and PV.06.t3's three order cards, each a number line. Their
- * least drawn size today, per mode; a follow-up gives them their own layout. The list only shrinks.
- */
-const NUMERAL_FLOOR_960: Record<string, Partial<Record<AgeMode, number>>> = {
-  'MUL.20.t1': { k: 28.5 },
-  'PV.06.t3': { k: 29, 'g1-up': 27.5 },
-  // The two below also overlap their mark labels in kindergarten mode, exactly as before #238
-  // (the line beside the pad is drawn too short for marks one step apart; their numerals are
-  // 40 px there, drawn 29.5, as before). Drawn wider, they would read at 14 px. A follow-up.
-  'CNT.11.t4': { k: 29 },
-  'CNT.18.t2': { k: 29 },
-};
-/** Pictures whose labels overlap at 960 × 600 in kindergarten mode, as before #238. */
-const NUMERAL_OVERLAP_960_K = new Set(['CNT.11.t4', 'CNT.18.t2']);
 const NUMERAL_VIEWPORTS = ['960x600', '1180x820', '1280x800'] as const;
 describe.each(NUMERAL_VIEWPORTS)('picture numerals at %s (#238)', (viewport) => {
   const [width, height] = viewport.split('x').map(Number) as [number, number];
@@ -6883,9 +6866,7 @@ describe.each(NUMERAL_VIEWPORTS)('picture numerals at %s (#238)', (viewport) => 
         const nums = pictureNumerals(stage);
         if (nums.length === 0) continue;
         const smallest = nums.reduce((a, b) => (b.px < a.px ? b : a));
-        const floor =
-          viewport === '960x600' ? (NUMERAL_FLOOR_960[template.id]?.[ageMode] ?? least) : least;
-        if (smallest.px < floor - 0.05)
+        if (smallest.px < least - 0.05)
           problems.push(`${template.id}: "${smallest.text}" drawn at ${smallest.px.toFixed(1)} px`);
         for (let i = 0; i < nums.length; i += 1) {
           for (let j = i + 1; j < nums.length; j += 1) {
@@ -6894,9 +6875,7 @@ describe.each(NUMERAL_VIEWPORTS)('picture numerals at %s (#238)', (viewport) => 
             if (a.pic !== b.pic) continue;
             const overlapX = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
             const overlapY = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
-            const known =
-              viewport === '960x600' && ageMode === 'k' && NUMERAL_OVERLAP_960_K.has(template.id);
-            if (overlapX > 1 && overlapY > 1 && !known)
+            if (overlapX > 1 && overlapY > 1)
               problems.push(`${template.id}: "${a.text}" overlaps "${b.text}"`);
           }
         }

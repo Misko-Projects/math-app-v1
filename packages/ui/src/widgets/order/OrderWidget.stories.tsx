@@ -1,6 +1,7 @@
 import { FRACTION_PARTS_MAX, type StimulusSpec, type WidgetConfig } from '@number-island/shared';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { expectPictureNumerals, setAreaRoom } from '../../test-support/pictureNumerals';
 import { expectFractionPictures, expectOneScale } from '../../test-support/pictureStory';
 import {
   center,
@@ -2338,3 +2339,59 @@ function frameInviteStory(ageMode: 'k' | 'g1-up'): Story {
 
 export const FrameCardsKMinInvite = frameInviteStory('k');
 export const FrameCardsGradeOneMinInvite = frameInviteStory('g1-up');
+
+/** PV.06.t3: three numbers, each only at its place on a line from 0 to 1,000. */
+const placedNumbers: Config = {
+  format: 'order',
+  items: [480, 909, 120].map((v, i) => ({
+    id: `item-${i}`,
+    value: v,
+    label: String(v),
+    stimulus: {
+      kind: 'number-line',
+      min: 0,
+      max: 1000,
+      ticksEvery: 100,
+      labelsEvery: null,
+      marks: [{ at: v, label: String(v), arrow: true }],
+    },
+  })),
+  direction: 'asc',
+};
+
+/**
+ * The numbers printed on the cards' lines read at 32 px in kindergarten's smallest room (#333), in
+ * the tray and in the boxes, each over its own mark, every line drawn to one scale.
+ */
+export const LineNumbersReadK: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: placedNumbers, tier: 'pictorial' },
+  render: inArea('landscapeMin'),
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, '.ni-ord');
+    setAreaRoom(canvasElement, { w: 858, h: 366 });
+    await waitForSettled(root);
+    const pics = () => [...root.querySelectorAll('.ni-ord__pic')];
+    const readAll = async () => {
+      await expect(pics()).toHaveLength(3);
+      for (const pic of pics()) {
+        await expectPictureNumerals(pic, [pic.textContent?.trim() ?? '']);
+      }
+      const widths = pics().map((p) => p.querySelector('svg')?.getBoundingClientRect().width ?? 0);
+      await expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(0.5);
+    };
+    await readAll();
+    await expect(pics().map((p) => p.textContent?.trim())).toEqual(['480', '909', '120']);
+    for (const [k, id] of ['item-2', 'item-0', 'item-1'].entries()) {
+      await userEvent.click(root.querySelector(`[data-card="${id}"]`) as HTMLElement);
+      await userEvent.click(root.querySelector(`[data-slot-pad="${k}"]`) as HTMLElement);
+    }
+    await waitForSettled(root);
+    await readAll();
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith({
+      kind: 'numbers',
+      values: [120, 480, 909],
+    });
+  },
+};

@@ -3,6 +3,12 @@
 
 export { useActionSize } from './actionSize';
 export {
+  AREA_MODEL_NUMERAL_PX,
+  BARE_CARD_X,
+  layoutSplitAreaModel,
+  splitNumeralPx,
+} from './areaModel';
+export {
   ARRANGEMENTS,
   type Arrangement,
   ASK_ARRANGEMENTS,
@@ -185,6 +191,14 @@ export {
 } from './inviteHand';
 export { useOncePerKeyPress } from './keyPress';
 export {
+  fitLabelledLine,
+  isLabelledLine,
+  type LabelledLine,
+  labelledLineWidth,
+  labelWidthPx,
+  NUMERAL_FLOOR_PX,
+} from './labelledLine';
+export {
   dicePattern,
   dotsLayout,
   type FrameOutline,
@@ -242,6 +256,7 @@ export {
   numberLineViewScale,
   numeralDrawnWidth,
   numeralText,
+  plainLineNumeralPx,
   stepsBetween,
 } from './NumberLineView';
 export { fitCell, ObjectSetView, type ObjectSetViewProps } from './ObjectSetView';

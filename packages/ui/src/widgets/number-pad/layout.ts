@@ -1,13 +1,23 @@
 import { type AgeMode, MIN_TARGET_PX, TARGET_GAP_PX } from '../../tokens/tokens';
 import {
+  AREA_MODEL_NUMERAL_PX,
+  BARE_CARD_X,
   cellToFit,
+  fitLabelledLine,
+  isLabelledLine,
+  labelledLineWidth,
+  layoutSplitAreaModel,
+  NUMERAL_FLOOR_PX,
   type ObjectLayout,
   PAD_KEYS_CHOICES,
   type PadKeysChoice,
   padKeysSize,
+  plainLineNumeralPx,
   type Size,
+  splitNumeralPx,
   wrapPlates,
 } from '../kit';
+import type { ConfigFor } from '../types';
 
 /**
  * number-pad's layout in the measured room (06 §1): the question (`ask`) and the controls (the
@@ -154,6 +164,41 @@ export function planPad(room: Size, button: Size, ageMode: AgeMode): PadPlan {
     ...plan,
     ask: { w: Math.max(plan.ask.w, MIN_ASK.w), h: Math.max(plan.ask.h, MIN_ASK.h) },
   };
+}
+
+/** A picture drawn to its box in a close card: 6 px padding and 3 px border on each side. */
+export const SNUG_CARD = 18;
+/** The numerals a split rectangle is given room for beside the sentence: a little over the floor. */
+const SPLIT_BESIDE_PX = NUMERAL_FLOOR_PX + 2;
+
+type Stimulus = ConfigFor<'number-pad'>['stimulus'];
+
+/**
+ * The width a picture keeps beside the sentence so its own numerals read (#333, 05 §11): a line of
+ * labelled marks at 32 px, a split rectangle a little over. The sentence steps down to leave it
+ * where it can. 0 for every other picture.
+ */
+export function besidePictureW(spec: Stimulus): number {
+  if (spec.kind === 'number-line' && isLabelledLine(spec)) {
+    return labelledLineWidth(spec, NUMERAL_FLOOR_PX, 1) + SNUG_CARD;
+  }
+  if (spec.kind === 'area-model' && spec.split) {
+    const natural = layoutSplitAreaModel(spec, 1, 1).w + BARE_CARD_X;
+    return Math.ceil((natural * SPLIT_BESIDE_PX) / AREA_MODEL_NUMERAL_PX);
+  }
+  return 0;
+}
+
+/** Whether such a picture cannot hold its numerals at 32 px in `box`, however it is drawn. */
+export function pictureTooSmallIn(spec: Stimulus, box: Size): boolean {
+  if (spec.kind === 'number-line' && isLabelledLine(spec)) {
+    const inside = { w: box.w - SNUG_CARD, h: box.h - SNUG_CARD };
+    return (
+      plainLineNumeralPx(spec, box) < NUMERAL_FLOOR_PX && fitLabelledLine(spec, inside) === null
+    );
+  }
+  if (spec.kind === 'area-model' && spec.split) return splitNumeralPx(spec, box) < NUMERAL_FLOOR_PX;
+  return false;
 }
 
 /** Reflow whole plates in reading order. Keep a single row on ties. */

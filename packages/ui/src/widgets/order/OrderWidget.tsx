@@ -40,6 +40,7 @@ import {
 } from '../kit';
 import { PlacePieceIcon } from '../kit/PlacePieceIcon';
 import type { ConfigFor, WidgetProps } from '../types';
+import { cardLine } from './cardLine';
 import './order.css';
 
 /**
@@ -1234,7 +1235,12 @@ export function OrderWidget({
   const rows = Math.ceil(n / columns);
   const legiblePlan = plan !== plan0;
   const picW = plan.w - (reflow ? packedInset : cardInset) - fracSideW;
-  const picH = legiblePlan ? picHeightTight(plan.h) : picHeight(plan.h);
+  // A line that prints its number reads it at 32 px, or takes the tighter margins (#333).
+  const cardLines = cardLine(lines, {
+    normal: picHeight(plan.h),
+    tight: picHeightTight(plan.h),
+  });
+  const picH = legiblePlan ? picHeightTight(plan.h) : cardLines.h;
   /**
    * A card's path: drawn to the card's scale with every unit tick when they are ≥ 8 px apart;
    * otherwise a compact path (`CardPath`) in fixed screen-px ink, its numeral beside it.
@@ -1243,8 +1249,9 @@ export function OrderWidget({
     const every = spec.ticksEvery;
     if (every === null || every <= 0) return false;
     const span = spec.max - spec.min;
-    const scale = Math.min(1, picH / numberLineHeight(spec, true));
-    const pitch = ((picW - 2 * LINE_BARE_PAD * scale) * every) / Math.max(every, span);
+    const scale = Math.min(1, picH / numberLineHeight(spec, true, cardLines.numeralPx));
+    const pad = cardLines.pad ?? LINE_BARE_PAD;
+    const pitch = ((picW - 2 * pad * scale) * every) / Math.max(every, span);
     return pitch < MIN_TICK_PITCH;
   };
   /** The numeral beside a compact path: as wide as the longest label at 32 px (none: no room). */
@@ -1341,6 +1348,8 @@ export function OrderWidget({
               // standing clear above the ticks (never on one, never at the end arrow).
               tickRhythm
               pointerMarks
+              numeralPx={cardLines.numeralPx}
+              linePad={cardLines.pad}
               maxWidth={picW}
               maxHeight={picH}
               cell={Number.isFinite(sharedCell) ? sharedCell : undefined}

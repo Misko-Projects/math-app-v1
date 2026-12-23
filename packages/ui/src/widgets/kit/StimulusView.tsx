@@ -13,6 +13,7 @@ import { FractionView, fractionWords } from './FractionView';
 import { shapeFrame } from './fractionShapes';
 import { describeGauge, GaugeView } from './GaugeView';
 import { describeGridParts, GridPartsView } from './GridPartsView';
+import type { LabelledLine } from './labelledLine';
 import { dotsLayout, groupIndexes, objectSetLayout } from './layout';
 import { markDigit } from './markDigit';
 import { NumberLineView, pictureLineNumeralPx } from './NumberLineView';
@@ -74,6 +75,8 @@ export interface StimulusViewProps {
   pvAnswer?: string;
   /** A two-step bar model's step numbers "1" and "2" (default on; the number pad drops them). */
   barSteps?: boolean;
+  /** A number line laid out for its box (`fitLabelledLine`, #333): drawn so, in a close card. */
+  line?: LabelledLine;
 }
 
 export function StimulusView({
@@ -89,6 +92,7 @@ export function StimulusView({
   baseTenRows = false,
   pvAnswer,
   barSteps = true,
+  line,
 }: StimulusViewProps) {
   const t = useNarrationText();
   const num = useNumeral();
@@ -149,8 +153,21 @@ export function StimulusView({
       // (a hint card's title) comes first.
       // Only the numerals the line prints at this width are said.
       const said = (drawn: readonly number[]) => describeNumberLine(spec, t, drawn);
+      const width = Math.min(maxWidth, 880);
+      const size = line
+        ? {
+            width: line.width,
+            pad: line.pad,
+            headroom: line.headroom,
+            numeralPx: line.numeralPx,
+            labelLevels: line.levels,
+          }
+        : {
+            width,
+            numeralPx: pictureLineNumeralPx(spec.min, spec.max, spec.marks ?? [], width),
+          };
       return (
-        <div className={cls} data-kind="number-line">
+        <div className={cls} data-kind="number-line" data-close={line ? 'true' : undefined}>
           <NumberLineView
             min={spec.min}
             max={spec.max}
@@ -158,13 +175,7 @@ export function StimulusView({
             labelsEvery={spec.labelsEvery}
             marks={spec.marks}
             jumps={spec.jumps}
-            width={Math.min(maxWidth, 880)}
-            numeralPx={pictureLineNumeralPx(
-              spec.min,
-              spec.max,
-              spec.marks ?? [],
-              Math.min(maxWidth, 880),
-            )}
+            {...size}
             describe={(drawn) => (label ? `${label}: ${said(drawn)}` : said(drawn))}
           />
         </div>
