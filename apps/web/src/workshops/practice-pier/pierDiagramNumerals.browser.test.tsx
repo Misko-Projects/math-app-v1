@@ -382,12 +382,14 @@ describe.each(MODES)('a crowded diagram through its whole question, %s mode (#33
   });
 });
 
-/** Split rectangles that read with the keys beside them, over a sentence that has little to spare. */
+/** The same pictures with the keys beside them: the sentence stepped down, then as it always was. */
 const KEYS_BESIDE: [string, number, AgeMode][] = [
   ['MUL.20.t1', 2, 'k'],
   ['MUL.19.t1', 2, 'k'],
   ['MUL.20.t1', 1, 'g1-up'],
   ['MUL.20.t1', 3, 'g1-up'],
+  ['MUL.19.t1', 1, 'k'],
+  ['CNT.18.t2', 2, 'g1-up'],
 ];
 
 it('nothing moves under the child’s finger while a crowded answer is typed (#333)', async () => {

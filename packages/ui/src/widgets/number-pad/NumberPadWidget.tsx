@@ -737,10 +737,10 @@ export function NumberPadWidget({
         : [],
     ),
   );
-  // The sentence is stepped down to share the question's width with a picture that prints numbers:
-  // a box that grew as it filled would shrink the picture, or take the sentence onto two rows and
-  // move the box, while the child types (#333; number-pad.css `data-blanks`).
-  const closeBlanks = legible && besidePictureW(stimulus) > 0;
+  // The sentence shares the question's room with a picture that prints numbers: a box that grew as
+  // it filled would shrink the picture, or take the sentence onto two rows and move the box, while
+  // the child types (#333; number-pad.css `data-blanks`).
+  const closeBlanks = besidePictureW(stimulus) > 0;
   const renderBlank = (id: string) => {
     const i = blanks.findIndex((b) => b.id === id);
     if (i < 0) return <span className="ni-expr__blank" />;
