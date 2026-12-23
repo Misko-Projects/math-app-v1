@@ -1,7 +1,7 @@
 import { FRACTION_PARTS_MAX, type StimulusSpec, type WidgetConfig } from '@number-island/shared';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
-import { expectPictureNumerals, setAreaRoom } from '../../test-support/pictureNumerals';
+import { expectPictureNumerals } from '../../test-support/pictureNumerals';
 import { expectFractionPictures, expectOneScale } from '../../test-support/pictureStory';
 import {
   center,
@@ -2366,28 +2366,25 @@ const placedNumbers: Config = {
 export const LineNumbersReadK: Story = {
   globals: { ageMode: 'k' },
   args: { config: placedNumbers, tier: 'pictorial' },
-  render: inArea('landscapeMin'),
+  render: inArea('pierMinK'),
   play: async ({ canvasElement, args }) => {
     const root = await findWidget(canvasElement, '.ni-ord');
-    setAreaRoom(canvasElement, { w: 858, h: 366 });
-    await waitForSettled(root);
     const pics = () => [...root.querySelectorAll('.ni-ord__pic')];
-    const readAll = async () => {
-      await expect(pics()).toHaveLength(3);
-      for (const pic of pics()) {
-        await expectPictureNumerals(pic, [pic.textContent?.trim() ?? '']);
+    const readAll = async (numbers: string[]) => {
+      await waitFor(() => expect(pics().map((p) => p.textContent?.trim())).toEqual(numbers));
+      await waitForSettled(root);
+      for (const [i, pic] of pics().entries()) {
+        await expectPictureNumerals(pic, [numbers[i] as string]);
       }
       const widths = pics().map((p) => p.querySelector('svg')?.getBoundingClientRect().width ?? 0);
       await expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(0.5);
     };
-    await readAll();
-    await expect(pics().map((p) => p.textContent?.trim())).toEqual(['480', '909', '120']);
+    await readAll(['480', '909', '120']);
     for (const [k, id] of ['item-2', 'item-0', 'item-1'].entries()) {
       await userEvent.click(root.querySelector(`[data-card="${id}"]`) as HTMLElement);
       await userEvent.click(root.querySelector(`[data-slot-pad="${k}"]`) as HTMLElement);
     }
-    await waitForSettled(root);
-    await readAll();
+    await readAll(['120', '480', '909']);
     await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
     await expect(args.onResponse).toHaveBeenCalledWith({
       kind: 'numbers',
