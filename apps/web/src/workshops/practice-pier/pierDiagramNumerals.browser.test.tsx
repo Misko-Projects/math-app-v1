@@ -382,13 +382,32 @@ describe.each(MODES)('a crowded diagram through its whole question, %s mode (#33
   });
 });
 
+/** Split rectangles that read with the keys beside them, over a sentence that has little to spare. */
+const KEYS_BESIDE: [string, number, AgeMode][] = [
+  ['MUL.20.t1', 2, 'k'],
+  ['MUL.19.t1', 2, 'k'],
+  ['MUL.20.t1', 1, 'g1-up'],
+  ['MUL.20.t1', 3, 'g1-up'],
+];
+
 it('nothing moves under the child’s finger while a crowded answer is typed (#333)', async () => {
   await setViewport('960x600');
   const moved: string[] = [];
-  for (const [name, id, params] of CROWDED) {
-    const item = engine.generateItemFromParams(tpl(id), params);
-    show(item, 'k');
-    await settle(id);
+  const typed: [string, GeneratedItem, AgeMode][] = [
+    ...CROWDED.map(([name, id, params]): [string, GeneratedItem, AgeMode] => [
+      name,
+      engine.generateItemFromParams(tpl(id), params),
+      'k',
+    ]),
+    ...KEYS_BESIDE.map(([template, seed, mode]): [string, GeneratedItem, AgeMode] => [
+      `${template} seed ${seed} ${mode}`,
+      itemOf({ template, seed }),
+      mode,
+    ]),
+  ];
+  for (const [name, item, mode] of typed) {
+    show(item, mode);
+    await settle(item.templateId);
     // Where each part is laid out. Check rises when it can be pressed: that lift is its own, and is
     // checked by itself below.
     const layout = () =>
