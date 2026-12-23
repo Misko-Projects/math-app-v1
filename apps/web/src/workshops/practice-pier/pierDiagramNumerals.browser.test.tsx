@@ -120,7 +120,8 @@ function splitProblems(pic: Element, spec: AreaSpec): string[] {
     const r = part.getBoundingClientRect();
     const n = over[i];
     if (!n) continue;
-    if (Math.abs(centre(part) - n.x) > 1.5) out.push(`"${n.text}" is off its part`);
+    // The parts lie inside the rectangle's 3 px felt edge, their values over its outer edge.
+    if (Math.abs(centre(part) - n.x) > 3.5) out.push(`"${n.text}" is off its part`);
     if (n.ink.left < r.left || n.ink.right > r.right)
       out.push(`"${n.text}" is wider than its part`);
   }
@@ -381,8 +382,10 @@ it('nothing moves under the child’s finger while a crowded answer is typed (#3
     const item = engine.generateItemFromParams(tpl(id), params);
     show(item, 'k');
     await settle(id);
+    // Not Check itself: it rises 4 px when the answer is complete and it can be pressed.
+    const what = '.ni-npw button:not(.ni-check), .ni-npw__stimulus, .ni-npw__text';
     const places = () =>
-      [...(stageEl()?.querySelectorAll('.ni-npw button, .ni-npw__stimulus') ?? [])].map((el) => {
+      [...(stageEl()?.querySelectorAll(what) ?? [])].map((el) => {
         const r = el.getBoundingClientRect();
         return [r.left, r.top, r.right, r.bottom];
       });
