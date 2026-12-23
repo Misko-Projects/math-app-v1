@@ -1370,6 +1370,18 @@ export const SevenThingsPierPortraitK: Story = {
     await expectFullCards(root, box, `${story} (tray)`);
     const size = () => Math.round(cardEl(root, 'c6').getBoundingClientRect().width);
     const first = size();
+    // Just inside the tray, right over a bin, a tap and a drop both leave the card in the tray.
+    const tray = pad(root, 'tray');
+    const overB0 = { x: center(pad(root, 'b0')).x, y: tray.getBoundingClientRect().bottom - 8 };
+    await expect(document.elementFromPoint(overB0.x, overB0.y)).toBe(tray);
+    await userEvent.click(cardEl(root, 'c1'));
+    await userEvent.click(tray);
+    await expect(inBin(root, 'tray')).toHaveLength(7);
+    await userEvent.click(cardEl(root, 'c1'));
+    await pointerDrag(cardEl(root, 'c1'), overB0, 'touch');
+    await settle(root);
+    await expect(inBin(root, 'b0')).toEqual([]);
+    await expect(inBin(root, 'tray')).toHaveLength(7);
     // A tap and a drag place a card the same way.
     await userEvent.click(cardEl(root, 'c0'));
     await userEvent.click(pad(root, 'b0'));

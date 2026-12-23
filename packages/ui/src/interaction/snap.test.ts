@@ -38,6 +38,18 @@ describe('snap geometry', () => {
     expect(findSnapTarget({ x: 150, y: 150 }, targets, 400)).toBe('jar');
   });
 
+  it('leaves an item let go inside the place it is in already, however near the next one is', () => {
+    const bin = { left: 100, top: 216, width: 200, height: 100 }; // 16 px under the basket
+    const targets = [
+      { id: 'basket', rect: basket, enabled: false, home: true },
+      { id: 'bin', rect: bin },
+    ];
+    expect(findSnapTarget({ x: 200, y: 192 }, targets, 48)).toBeNull(); // 24 px from the bin
+    expect(findSnapTarget({ x: 200, y: 200 }, targets, 120)).toBeNull(); // on its own edge
+    expect(findSnapTarget({ x: 200, y: 201 }, targets, 48)).toBe('bin'); // between the two
+    expect(findSnapTarget({ x: 200, y: 250 }, targets, 48)).toBe('bin');
+  });
+
   it('treats a negative radius as 0', () => {
     expect(findSnapTarget({ x: 99, y: 150 }, [{ id: 'b', rect: basket }], -10)).toBeNull();
   });

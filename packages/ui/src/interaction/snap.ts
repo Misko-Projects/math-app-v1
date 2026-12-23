@@ -19,6 +19,8 @@ export interface SnapCandidate<T extends string = string> {
   rect: Rect;
   /** Targets that can't take the item right now are skipped. */
   enabled?: boolean;
+  /** The item is in this one already: let go inside it, the item stays, whatever else is near. */
+  home?: boolean;
 }
 
 /** The centre of a rect. */
@@ -36,13 +38,15 @@ export function distanceToRect(p: Point, r: Rect): number {
 /**
  * The target a dropped item snaps to: the nearest enabled target whose rect lies within
  * `radiusPx` of the point (the dragged item's centre). Ties keep the earlier target. A target the
- * point is inside always wins over one it is merely near. Returns null when nothing is in reach.
+ * point is inside always wins over one it is merely near. Returns null when nothing is in reach, or
+ * when the point is inside the place the item is in already (`home`).
  */
 export function findSnapTarget<T extends string>(
   point: Point,
   candidates: readonly SnapCandidate<T>[],
   radiusPx: number,
 ): T | null {
+  if (candidates.some((c) => c.home && distanceToRect(point, c.rect) === 0)) return null;
   let best: T | null = null;
   let bestDistance = Number.POSITIVE_INFINITY;
   for (const c of candidates) {

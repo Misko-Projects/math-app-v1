@@ -424,6 +424,8 @@ export function ShapeSortWidget({
     canPlace: (item, target) => binOf(item) !== target,
     // A bin is its head and its frame, to a drop as to a tap (its head forwards taps to the pad).
     dropArea: (pad) => pad.parentElement ?? pad,
+    // The bins start 16 px under the tray and 20 px apart: a card let go where it was stays there.
+    homeOf: binOf,
     onSelect: (id) => {
       const c = id ? cardById.get(id) : undefined;
       if (c && speakOnTap) speak(c);

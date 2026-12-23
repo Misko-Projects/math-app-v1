@@ -4,15 +4,16 @@
 // played into the piles a child can make, not only its first screen: all in one bin, all but one in
 // another, dealt round. In each, every card, the first and the last among them, is a full target
 // (80 px in kindergarten, 64 px in grade 1+) with 12 px to the next thing a child can touch; a full
-// bin keeps a whole target to tap; no name is cut; nothing scrolls. A tap and a drag end the same,
-// and a drag the browser cancels or a turn of the tablet moves nothing already placed.
+// bin keeps a whole target to tap; no name is cut; nothing scrolls. A tap and a drag end the same
+// wherever a card is let go, in its own place too, and a drag the browser cancels or a turn of the
+// tablet moves nothing already placed.
 //
 // The big-card sort (GEO.14.t3) keeps its own layout and its own checks (pierFit.browser.test.tsx).
 //
 // CI: the portrait describes run in the portrait jobs (their names match FIT_PORTRAIT; the seedless
 // one only in the job with seed 1), the landscape ones in `stories (fit K)` ("layout fit at").
 import type { GeneratedItem, ItemTemplate, WidgetConfigOf } from '@number-island/shared';
-import type { AgeMode } from '@number-island/ui';
+import { type AgeMode, distanceToRect } from '@number-island/ui';
 import { describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import {
@@ -295,6 +296,22 @@ const headTopOf = (bin: string) => {
 };
 
 let finger = 40;
+/** One event of the finger on the screen, at `p`. */
+const touch = (el: Element, type: string, p: { x: number; y: number }, buttons: number) =>
+  el.dispatchEvent(
+    new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      pointerId: finger,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: p.x,
+      clientY: p.y,
+      button: 0,
+      buttons,
+    }),
+  );
+
 /**
  * A finger on `id`, moved in steps to `goal` (the middle of `to`) and lifted there; `cancel`: taken
  * by the browser there instead (a palm, a system gesture, the tablet turning). Whether `to` was lit
@@ -308,27 +325,17 @@ async function drag(
 ) {
   finger += 1;
   const from = cardEl(id).getBoundingClientRect();
-  const send = (el: Element, type: string, t: number, buttons: number) =>
-    el.dispatchEvent(
-      new PointerEvent(type, {
-        bubbles: true,
-        cancelable: true,
-        pointerId: finger,
-        pointerType: 'touch',
-        isPrimary: true,
-        clientX: midX(from) + (goal.x - midX(from)) * t,
-        clientY: midY(from) + (goal.y - midY(from)) * t,
-        button: 0,
-        buttons,
-      }),
-    );
-  send(cardEl(id), 'pointerdown', 0, 1);
+  const along = (t: number) => ({
+    x: midX(from) + (goal.x - midX(from)) * t,
+    y: midY(from) + (goal.y - midY(from)) * t,
+  });
+  touch(cardEl(id), 'pointerdown', along(0), 1);
   for (const t of [0.25, 0.5, 0.75, 1]) {
-    send(document.body, 'pointermove', t, 1);
+    touch(document.body, 'pointermove', along(t), 1);
     await frame();
   }
   const over = padEl(to).dataset.over === 'true';
-  send(document.body, end, 1, 0);
+  touch(document.body, end, goal, 0);
   await frame();
   return over;
 }
@@ -373,9 +380,74 @@ async function headIssues(c: FitCase): Promise<string[]> {
   return out;
 }
 
+/** The sweep's points are this far apart, px: well under the 48 px a drop reaches. */
+const SWEEP = 16;
+
 /**
- * The issue's sorts at `viewport`: a tap and a drag end the same, by a bin's frame and by the top of
- * its head; a cancelled drag moves nothing.
+ * Where a card would go from every point of the sort: one drag swept over all of it, from the tray
+ * and then from each bin. Over another place that place alone is lit; inside its own, none is, and
+ * let go there, as near to the next place as it gets, the card stays, as after a tap.
+ */
+async function sweepIssues(c: FitCase): Promise<string[]> {
+  const out: string[] = [];
+  const { item } = await renderCase(c);
+  const id = configOf(item).cards[0]?.id as string;
+  const places = placesOf(item);
+  for (const home of places) {
+    if (home !== TRAY) {
+      await place(id, home);
+      await still(c.template);
+    }
+    const at = `${c.template} seed ${c.seed} at ${c.viewport}, swept from ${home}`;
+    const before = JSON.stringify(placements(item));
+    const area = root().getBoundingClientRect();
+    const points: { x: number; y: number; over: string }[] = [];
+    for (let y = area.top + 1; y < area.bottom; y += SWEEP) {
+      for (let x = area.left + 1; x < area.right; x += SWEEP) {
+        const over = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-bin]');
+        if (over?.dataset.bin && root().contains(over))
+          points.push({ x, y, over: over.dataset.bin });
+      }
+    }
+    for (const p of places) {
+      const n = points.filter((x) => x.over === p).length;
+      if (n < 30) out.push(`${at}: only ${n} points in ${p}`);
+    }
+    finger += 1;
+    const from = cardEl(id).getBoundingClientRect();
+    touch(cardEl(id), 'pointerdown', { x: midX(from), y: midY(from) }, 1);
+    const wrong: string[] = [];
+    for (const p of points) {
+      touch(document.body, 'pointermove', p, 1);
+      const lit = places.filter((x) => padEl(x).dataset.over === 'true').join();
+      if (lit !== (p.over === home ? '' : p.over)) {
+        wrong.push(`(${round(p.x)}, ${round(p.y)}) in ${p.over} lit ${lit || 'nothing'}`);
+      }
+    }
+    if (wrong.length > 0) {
+      out.push(`${at}: ${wrong.length} of ${points.length} points, first ${wrong[0]}`);
+    }
+    const others = places
+      .filter((p) => p !== home)
+      .map((p) => q(`[data-bin="${p}"]`).getBoundingClientRect());
+    const reach = (p: { x: number; y: number }) =>
+      Math.min(...others.map((r) => distanceToRect(p, r)));
+    const edge = points
+      .filter((p) => p.over === home)
+      .reduce((a, b) => (reach(b) < reach(a) ? b : a));
+    touch(document.body, 'pointermove', edge, 1);
+    touch(document.body, 'pointerup', edge, 0);
+    await still(c.template);
+    if (JSON.stringify(placements(item)) !== before) {
+      out.push(`${at}: let go ${round(reach(edge))} px from the next place, it left ${home}`);
+    }
+  }
+  return out;
+}
+
+/**
+ * The issue's sorts at `viewport`: a tap and a drag end the same, by a bin's frame, by the top of its
+ * head and wherever else the card is let go; a cancelled drag moves nothing.
  */
 async function tapAndDragIssues(viewport: string): Promise<string[]> {
   const out: string[] = [];
@@ -423,6 +495,7 @@ async function tapAndDragIssues(viewport: string): Promise<string[]> {
       out.push(`${at}: sent ${JSON.stringify(dragAnswer)}, by taps ${JSON.stringify(tapAnswer)}`);
     }
     out.push(...(await headIssues(c)));
+    out.push(...(await sweepIssues(c)));
   }
   return out;
 }
@@ -528,25 +601,13 @@ describe.runIf(SEEDS.includes(1))(
         const before = placements(item);
         const card = cardEl(second[0]);
         const from = card.getBoundingClientRect();
-        const send = (el: Element, type: string, dy: number, buttons: number) =>
-          el.dispatchEvent(
-            new PointerEvent(type, {
-              bubbles: true,
-              cancelable: true,
-              pointerId: 99,
-              pointerType: 'touch',
-              isPrimary: true,
-              clientX: midX(from),
-              clientY: midY(from) + dy,
-              button: 0,
-              buttons,
-            }),
-          );
-        send(card, 'pointerdown', 0, 1);
-        send(document.body, 'pointermove', 120, 1);
+        const moved = { x: midX(from), y: midY(from) + 120 };
+        finger += 1;
+        touch(card, 'pointerdown', { x: midX(from), y: midY(from) }, 1);
+        touch(document.body, 'pointermove', moved, 1);
         await frame();
         await setViewport('1280x800');
-        send(document.body, 'pointercancel', 120, 0);
+        touch(document.body, 'pointercancel', moved, 0);
         await still(template);
         expect(placements(item)).toEqual(before);
         expect(sortIssues(item, 'k')).toEqual([]);

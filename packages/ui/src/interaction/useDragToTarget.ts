@@ -31,6 +31,12 @@ export interface DragToTargetOptions<I extends string, T extends string>
    * element itself.
    */
   dropArea?: (target: HTMLElement | SVGElement) => Element;
+  /**
+   * The target an item is in now, for a widget whose targets lie within a drop's reach of each other
+   * (a tray right above its bins): let go inside it, the item stays there, as after a tap there.
+   * Without it the nearest other target in reach takes the item.
+   */
+  homeOf?: (item: I) => T | null;
 }
 
 /** Item props plus the pointer handlers that make it draggable. */
@@ -112,7 +118,8 @@ function renderedOffset(el: HTMLElement | SVGElement): { x: number; y: number } 
  *
  * - **Drag** (mouse, touch or pen; one pointer, no multi-finger gestures): the item follows the
  *   pointer; the target it would snap to lights up (`data-over`). On release it snaps to the nearest
- *   target within the snap radius of the item's centre, or glides back to where it started.
+ *   target within the snap radius of the item's centre, or glides back to where it started (also
+ *   when it is let go inside the target it is in already: `homeOf`).
  * - **Tap-to-place** and **keyboard**: as useTapToPlace. A press that moves less than 8 px is a tap.
  * - **Tap-only mode** (06 §7): no dragging at all.
  *
@@ -129,9 +136,9 @@ export function useDragToTarget<I extends string, T extends string>(
   const active = useRef<ActiveDrag<I> | null>(null);
   const reducedMotion = useReducedMotion();
   const glideMs = reducedMotion ? 0 : DURATION_MS.gentle;
-  const { onMiss, dropArea } = options;
-  const settings = useRef({ snapRadius, tapOnly, glideMs, onMiss, dropArea });
-  settings.current = { snapRadius, tapOnly, glideMs, onMiss, dropArea };
+  const { onMiss, dropArea, homeOf } = options;
+  const settings = useRef({ snapRadius, tapOnly, glideMs, onMiss, dropArea, homeOf });
+  settings.current = { snapRadius, tapOnly, glideMs, onMiss, dropArea, homeOf };
 
   const candidates = useCallback(
     (item: I): SnapCandidate<T>[] =>
@@ -139,6 +146,7 @@ export function useDragToTarget<I extends string, T extends string>(
         id,
         rect: (settings.current.dropArea?.(el) ?? el).getBoundingClientRect(),
         enabled: el.isConnected && core.isTargetOpen(item, id),
+        home: settings.current.homeOf?.(item) === id,
       })),
     [core],
   );
