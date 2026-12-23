@@ -33,10 +33,11 @@ import { groupDigitText } from '../numerals';
 import type { ConfigFor, WidgetProps } from '../types';
 import {
   ASK_GAP,
+  type AskMode,
+  askModes,
   besidePictureW,
   fitPlates,
   MIN_ASK,
-  pictureTooSmallIn,
   planBreak,
   planPad,
   planPadRow,
@@ -94,15 +95,6 @@ const BAR_ROD_GAP = BAR_ROD_GAP_PX;
 const TEXT_STEPS_LEGIBLE = 4;
 /** The least a picture beside the sentence is given (one-row pad, `beside`). */
 const BESIDE_PICTURE_MIN = 160;
-
-/**
- * How the question is laid out. `fit`: the question scaled as one block to the room, as it always
- * was. Where that draws the sentence, the answer box, a counted thing or a picture's numerals under
- * the bars, the widget steps on: `keep` (only the picture scales; the sentence steps to 32 px, then
- * breaks before an "="), `row` (the same with the keys in one row under the question, Check beside
- * it), `beside` (the one-row pad with the picture beside the sentence).
- */
-type AskMode = 'fit' | 'keep' | 'row' | 'beside';
 
 /** The element's own size (layout px, before any transform), kept up to date. */
 function useOwnSize(
@@ -309,9 +301,20 @@ export function NumberPadWidget({
     stimulus.kind === 'groups' ||
     stimulus.kind === 'array' ||
     (stimulus.kind === 'objects' && stimulus.set.layout === 'circle');
+  const expressionInStimulus = stimulus.kind === 'expression';
+  // Kindergarten's two-row pad: the picture stands at the left of the keys, in the room they leave
+  // (the sentence keeps the whole width above them).
+  const keyStrip =
+    rowPlan?.shape === 'rows' && stimulus.kind !== 'none' && !expressionInStimulus
+      ? {
+          w: Math.max(0, rowPlan.ask.w - (rowPlan.keys.w + ASK_GAP + button.w) - ASK_GAP),
+          h: rowPlan.keys.h,
+        }
+      : null;
+  const order = askModes(stimulus, plan.ask, rowPlan && { strip: keyStrip });
   // When the pad has already turned sideways, start with the unscaled sentence. Otherwise
   // even a small height change during feedback flashes the undersized, single-row picture.
-  const initialMode = countable && plan.shape === '4x3' ? 'keep' : 'fit';
+  const initialMode = countable && plan.shape === '4x3' ? 'keep' : (order[0] ?? 'fit');
   // Choose again for every room. Of the modes that missed only on a counted thing,
   // keep the one that draws it largest if every mode misses.
   const [askTier, setAskTier] = useState<{
@@ -482,7 +485,6 @@ export function NumberPadWidget({
         setAskTier({ ...askTier, mode, final: true, w: room.w, h: room.h, btn: judgedBtn });
       return;
     }
-    const order: AskMode[] = rowPlan ? ['fit', 'keep', 'row', 'beside'] : ['fit', 'keep'];
     const best = sameRoom ? askTier.best : null;
     // A miss only on the picture: the mode that draws it largest is kept for the end.
     const px = miss === 'soft' ? drawn : 0;
@@ -490,10 +492,7 @@ export function NumberPadWidget({
     const seen = `${(sameRoom && askTier.seen) || ''}${miss === 'soft' ? `${mode}:${px.toFixed(2)};` : ''}`;
     const prevBox = sameRoom ? askTier.boxOnly : undefined;
     const boxOnly = prevBox ?? (miss === 'box' ? mode : undefined);
-    // The strip beside kindergarten's keys is passed over for a picture it cannot hold.
-    const next = order
-      .slice(order.indexOf(mode) + 1)
-      .find((m) => !(m === 'row' && keyStrip && pictureTooSmallIn(stimulus, keyStrip)));
+    const next = order[order.indexOf(mode) + 1];
     setAskTier(
       next
         ? {
@@ -756,7 +755,6 @@ export function NumberPadWidget({
     );
   };
 
-  const expressionInStimulus = stimulus.kind === 'expression';
   const expression = config.expression;
   const blankIdsInText = new Set([
     ...tokenBlankIds(expression?.tokens ?? []),
@@ -777,15 +775,6 @@ export function NumberPadWidget({
     ),
   );
   // A legible layout: the picture alone is scaled, into what the sentence leaves of the box.
-  // Kindergarten's two-row pad: the picture stands at the left of the keys, in the room they leave
-  // (the sentence keeps the whole width above them).
-  const keyStrip =
-    rowPlan?.shape === 'rows' && stimulus.kind !== 'none' && !expressionInStimulus
-      ? {
-          w: Math.max(0, rowPlan.ask.w - (rowPlan.keys.w + ASK_GAP + button.w) - ASK_GAP),
-          h: rowPlan.keys.h,
-        }
-      : null;
   const picByKeys = rowed && !beside ? keyStrip : null;
   const pictureBox = picByKeys
     ? picByKeys

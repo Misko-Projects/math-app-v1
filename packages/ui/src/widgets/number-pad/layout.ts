@@ -201,6 +201,36 @@ export function pictureTooSmallIn(spec: Stimulus, box: Size): boolean {
   return false;
 }
 
+/**
+ * How the question is laid out. `fit`: the question scaled as one block to the room, as it always
+ * was. Where that draws the sentence, the answer box, a counted thing or a picture's numerals under
+ * the bars, the widget steps on: `keep` (only the picture scales; the sentence steps to 32 px, then
+ * breaks before an "="), `row` (the same with the keys in one row under the question, Check beside
+ * it), `beside` (the one-row pad with the picture beside the sentence).
+ */
+export type AskMode = 'fit' | 'keep' | 'row' | 'beside';
+
+/**
+ * The layouts in the order the widget tries them. Each one tried is drawn, and the widget chooses
+ * again whenever its room changes (feedback takes a few pixels of it), so a picture whose numerals
+ * cannot read beside the keys starts under them instead: the keys never jump (#333). The layouts
+ * passed over stay at the end, for a room where the others miss too.
+ *
+ * `padAsk`: the question's box beside the keys. `row`: null without a one-row pad; `strip`: the
+ * picture's box beside kindergarten's two rows of keys, never tried for a picture it cannot hold.
+ */
+export function askModes(
+  spec: Stimulus,
+  padAsk: Size,
+  row: { strip: Size | null } | null,
+): readonly AskMode[] {
+  const pad: AskMode[] = ['fit', 'keep'];
+  if (!row) return pad;
+  const under: AskMode[] =
+    row.strip && pictureTooSmallIn(spec, row.strip) ? ['beside'] : ['row', 'beside'];
+  return pictureTooSmallIn(spec, padAsk) ? [...under, ...pad] : [...pad, ...under];
+}
+
 /** Reflow whole plates in reading order. Keep a single row on ties. */
 export function fitPlates(layout: ObjectLayout, room: Size): ObjectLayout {
   const cell = (candidate: ObjectLayout) => cellToFit(candidate, room.w, room.h);

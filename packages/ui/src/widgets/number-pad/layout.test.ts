@@ -6,6 +6,7 @@ import { PAD_KEYS_CHOICES, padKeysSize } from '../kit/padKeys';
 import type { ConfigFor } from '../types';
 import {
   ASK_GAP,
+  askModes,
   besidePictureW,
   MIN_ASK,
   PAD_CONTROLS,
@@ -206,6 +207,38 @@ describe('a picture with numerals to read beside the sentence (#333)', () => {
     expect(pictureTooSmallIn(WIDEST, { w: 640, h: 220 })).toBe(false);
   });
 
+  it('starts under the keys where they leave it too little beside them', () => {
+    // The question's box beside kindergarten's keys on the pier at 960 × 600, and once the
+    // feedback has taken a few pixels of the room's height.
+    for (const h of [366, 360]) {
+      const beside = { w: 366, h };
+      expect(askModes(WIDEST, beside, { strip })).toEqual(['beside', 'fit', 'keep']);
+      // A one-row pad keeps the room's width for the picture: no strip to pass over.
+      expect(askModes(WIDEST, beside, { strip: null })).toEqual(['row', 'beside', 'fit', 'keep']);
+      // "3 × 1,233" reads there at 32.8 px, and so do the dense line's labels on two rows.
+      const small: AreaModelSpec = {
+        ...WIDEST,
+        w: 1233,
+        h: 3,
+        split: { parts: [1000, 200, 30, 3], scale: 'schematic' },
+      };
+      for (const spec of [small, DENSE]) {
+        expect(askModes(spec, beside, { strip })).toEqual(['fit', 'keep', 'beside']);
+      }
+    }
+  });
+
+  it('tries the layouts in their own order where the first can hold them', () => {
+    const tablet = planPad(ROOMS.tablet, BUTTON.k, 'k').ask;
+    for (const spec of [SPARSE, WIDEST]) {
+      expect(askModes(spec, tablet, { strip: null })).toEqual(['fit', 'keep', 'row', 'beside']);
+    }
+    // The strip alone is too small: it is passed over, the rest stand.
+    expect(askModes(WIDEST, tablet, { strip })).toEqual(['fit', 'keep', 'beside']);
+    // No one-row pad in a portrait room: nothing else to start with.
+    expect(askModes(WIDEST, { w: 300, h: 150 }, null)).toEqual(['fit', 'keep']);
+  });
+
   it('asks nothing for any other picture: its layout is the one it had', () => {
     const others: Stimulus[] = [
       { kind: 'none' },
@@ -216,6 +249,7 @@ describe('a picture with numerals to read beside the sentence (#333)', () => {
     for (const spec of others) {
       expect(besidePictureW(spec)).toBe(0);
       expect(pictureTooSmallIn(spec, strip)).toBe(false);
+      expect(askModes(spec, strip, { strip })).toEqual(['fit', 'keep', 'row', 'beside']);
     }
   });
 });

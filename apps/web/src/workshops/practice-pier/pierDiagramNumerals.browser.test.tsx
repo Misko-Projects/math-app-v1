@@ -428,6 +428,53 @@ it('nothing moves under the child’s finger while a crowded answer is typed (#3
   expect(moved).toEqual([]);
 });
 
+/** Kindergarten rectangles whose numbers read only with the keys in rows under the question. */
+const UNDER_KEYS: [string, number][] = [
+  ['MUL.20.t1', 1],
+  ['MUL.20.t1', 3],
+  ['MUL.19.t1', 3],
+];
+
+it('the keys stay in one place from the first drawing to the right answer (#333)', async () => {
+  await setViewport('960x600');
+  const jumps: string[] = [];
+  for (const [template, seed] of UNDER_KEYS) {
+    const item = itemOf({ template, seed });
+    const before = stageEl()?.querySelector('.ni-npw') ?? null;
+    // Every frame of this question's pad: its layout, its height and where its first key is.
+    const drawn: { ask: string; height: number; left: number; top: number }[] = [];
+    let on = true;
+    const watch = () => {
+      if (!on) return;
+      const pad = stageEl()?.querySelector<HTMLElement>('.ni-npw');
+      const key = pad?.querySelector('.ni-pad__key')?.getBoundingClientRect();
+      if (pad && pad !== before && key) {
+        const ask = pad.dataset.ask ?? '';
+        drawn.push({ ask, height: pad.offsetHeight, left: key.left, top: key.top });
+      }
+      requestAnimationFrame(watch);
+    };
+    requestAnimationFrame(watch);
+    show(item, 'k');
+    await settle(template);
+    await enterAnswer(item);
+    showRight(item, 'k');
+    await settle(template);
+    on = false;
+    const span = (of: 'height' | 'left' | 'top') => {
+      const all = drawn.map((d) => d[of]);
+      return Math.max(...all) - Math.min(...all);
+    };
+    const layouts = drawn.map((d) => d.ask).filter((a, i, all) => a !== all[i - 1]);
+    const far = Math.max(span('left'), span('top'));
+    const seen = `${template} seed ${seed}: ${layouts.join(' > ')}, keys ${far.toFixed(1)} px`;
+    console.info(`i333 keys ${seen}, height ${span('height')} px, ${drawn.length} frames`);
+    // At most the few pixels the feedback takes from the room, never to another place.
+    if (layouts.join() !== 'beside' || !(far <= 8)) jumps.push(seen);
+  }
+  expect(jumps).toEqual([]);
+});
+
 it('a hint’s own line and rectangle read at the smallest screen (#333)', async () => {
   await setViewport('960x600');
   const problems: string[] = [];
