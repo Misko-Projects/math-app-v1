@@ -1,6 +1,6 @@
 import { formatModel } from '@number-island/engine';
 import type { ExpressionToken, WidgetAction } from '@number-island/shared';
-import { type CSSProperties, useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useInteractionTrace } from '../../interaction/trace';
 import { useNarrationText, useUiPreferences } from '../../preferences/UiProvider';
 import { type AgeMode, BAR_ROD_GAP_PX, BAR_ROD_PX, MIN_TARGET_PX } from '../../tokens/tokens';
@@ -103,22 +103,26 @@ function useOwnSize(
   key: string,
 ): { w: number; h: number } {
   const [size, setSize] = useState({ w: 0, h: 0 });
+  const measure = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    setSize((was) =>
+      was.w === el.offsetWidth && was.h === el.offsetHeight
+        ? was
+        : { w: el.offsetWidth, h: el.offsetHeight },
+    );
+  }, [ref]);
+  // After every layout of ours, before it is painted: an observer's word comes a frame later, and
+  // the picture beside a sentence that stepped down would be drawn small for that frame (#333).
+  useLayoutEffect(measure);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` names a new element to observe
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!el) return;
-    const measure = () =>
-      setSize((was) =>
-        was.w === el.offsetWidth && was.h === el.offsetHeight
-          ? was
-          : { w: el.offsetWidth, h: el.offsetHeight },
-      );
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
+    if (!el || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [ref, key]);
+  }, [ref, key, measure]);
   return size;
 }
 

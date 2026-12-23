@@ -460,22 +460,26 @@ export function Scaled({
 }) {
   const inner = useRef<HTMLDivElement | null>(null);
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
-  useLayoutEffect(() => {
+  const measure = useCallback(() => {
     const el = inner.current;
     if (!el) return;
     // offsetWidth/Height ignore the transform: the natural size.
-    const measure = () =>
-      setNatural((n) =>
-        n && n.w === el.offsetWidth && n.h === el.offsetHeight
-          ? n
-          : { w: el.offsetWidth, h: el.offsetHeight },
-      );
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
+    setNatural((n) =>
+      n && n.w === el.offsetWidth && n.h === el.offsetHeight
+        ? n
+        : { w: el.offsetWidth, h: el.offsetHeight },
+    );
+  }, []);
+  // After every layout of ours, before it is painted: a picture drawn anew for another box would
+  // keep the old one's size until the observer's next frame (#333).
+  useLayoutEffect(measure);
+  useLayoutEffect(() => {
+    const el = inner.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [measure]);
   const fit = natural
     ? Math.min(maxScale, maxWidth / Math.max(1, natural.w), maxHeight / Math.max(1, natural.h))
     : 1;

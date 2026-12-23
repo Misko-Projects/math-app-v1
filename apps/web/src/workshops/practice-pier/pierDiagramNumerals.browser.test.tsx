@@ -468,7 +468,10 @@ it('the keys stay in one place from the first drawing to the right answer (#333)
     const layouts = drawn.map((d) => d.ask).filter((a, i, all) => a !== all[i - 1]);
     const far = Math.max(span('left'), span('top'));
     const seen = `${template} seed ${seed}: ${layouts.join(' > ')}, keys ${far.toFixed(1)} px`;
-    console.info(`i333 keys ${seen}, height ${span('height')} px, ${drawn.length} frames`);
+    const places = drawn
+      .map((d) => `${d.top.toFixed(1)} in ${d.height}`)
+      .filter((p, i, all) => p !== all[i - 1]);
+    console.info(`i333 keys ${seen}, ${drawn.length} frames: ${places.join(' > ')}`);
     // At most the few pixels the feedback takes from the room, never to another place.
     if (layouts.join() !== 'beside' || !(far <= 8)) jumps.push(seen);
   }
