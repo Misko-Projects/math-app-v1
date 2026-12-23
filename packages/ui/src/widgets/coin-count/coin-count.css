@@ -52,6 +52,19 @@
   background: var(--color-paper);
   box-shadow: var(--shadow-soft);
 }
+/*
+ * A planned purse (layout.ts) fills the room its board is given, its coins in the middle, and says
+ * where each row ends: a break is an empty line of its own, so half the gap stands on each side.
+ */
+.ni-ccount__purse[data-rows] {
+  width: 100%;
+  row-gap: 10px;
+  align-content: center;
+}
+.ni-ccount__break {
+  flex: 0 0 100%;
+  height: 0;
+}
 .ni-ccount__slot {
   position: relative;
   display: flex;
@@ -107,6 +120,15 @@
 .ni-ccount__purse[data-running="true"] {
   padding-top: 60px;
 }
+/*
+ * Beside the pad the purse takes 12 px of the 24 px gap below it for that band. In the smallest
+ * kindergarten room (960 × 600) two rows of 80 px targets and the band are 26 px taller than the
+ * purse; with these 12 px the purse and the answer row stand exactly as tall as the pad, so the
+ * widget does not grow and no control moves when the count starts.
+ */
+.ni-ccount:not([data-portrait="true"]) .ni-ccount__purse[data-rows][data-running="true"] {
+  margin-bottom: -12px;
+}
 .ni-ccount__running {
   position: absolute;
   z-index: 2;
@@ -135,6 +157,14 @@
   align-items: center;
   gap: 10px;
 }
+/*
+ * Beside a pad taller than the purse and this row (960 × 600, kindergarten) what is over is shared
+ * by the two rows. The answer keeps to the bottom of its share, where it also stands when a
+ * running total takes what is over, so Check and the boxes do not move as a count starts.
+ */
+.ni-ccount:not([data-portrait="true"]) > .ni-ccount__answer {
+  align-self: end;
+}
 
 /*
  * compareWith: the two purses with "same" between them; "this one" under each purse and "check"
@@ -153,16 +183,6 @@
   align-self: stretch;
   min-width: 0;
   max-width: 100%;
-}
-/* A roomy area: a small purse still stands tall enough to fill the space (06 §2). */
-.ni-ccount[data-roomy="true"] .ni-ccount__board .ni-ccount__purse {
-  min-width: 780px;
-  min-height: 244px;
-  /* The coins stand in the middle of the taller board, not along its top edge. */
-  align-content: center;
-}
-.ni-ccount[data-roomy="true"] {
-  justify-content: space-around;
 }
 .ni-ccount__side .ni-ccount__purse {
   flex: 1;
@@ -227,7 +247,6 @@
 .ni-ccount[data-portrait="true"] .ni-ccount__board .ni-ccount__purse {
   width: 100%;
   height: 100%;
-  align-content: center;
 }
 .ni-ccount[data-portrait="true"] > .ni-ccount__check {
   grid-area: check;

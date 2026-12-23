@@ -8,7 +8,7 @@ import {
   expectTargetSize,
   spyAudio,
 } from '../../test-support/storyHelpers';
-import { expectFitsArea, inArea } from '../../test-support/widgetArea';
+import { AREA, areaBox, expectFitsArea, inArea } from '../../test-support/widgetArea';
 import {
   expectPointerOn,
   expectTraceOrdered,
@@ -81,6 +81,80 @@ const twelve: ConfigFor<'coin-count'> = {
     'penny',
     'penny',
   ],
+  bills: [],
+  arrangement: 'mixed',
+  answerUnit: 'cents',
+};
+
+/** The fullest cents tray the pier plays (MON.02.t3 seed 1): ten mixed coins, $1.08. */
+const ten: ConfigFor<'coin-count'> = {
+  format: 'coin-count',
+  coins: [
+    'penny',
+    'nickel',
+    'dime',
+    'quarter',
+    'nickel',
+    'quarter',
+    'dime',
+    'penny',
+    'penny',
+    'quarter',
+  ],
+  bills: [],
+  arrangement: 'mixed',
+  answerUnit: 'cents',
+};
+
+/** The fullest dollars tray the pier plays (MON.06.t2 seed 17): a bill and eight coins, $2.00. */
+const billAndEight: ConfigFor<'coin-count'> = {
+  format: 'coin-count',
+  coins: ['quarter', 'quarter', 'dime', 'dime', 'dime', 'dime', 'nickel', 'nickel'],
+  bills: [1],
+  arrangement: 'sorted',
+  answerUnit: 'dollars-cents',
+};
+
+/** Two bills and two pennies, $2.02: one row, as wide as the least area takes. */
+const twoBills: ConfigFor<'coin-count'> = {
+  format: 'coin-count',
+  coins: ['penny', 'penny'],
+  bills: [1, 1],
+  arrangement: 'sorted',
+  answerUnit: 'dollars-cents',
+};
+
+/** A bill and four quarters, $2.00: at main's coin size two rows in the least area. */
+const billAndQuarters: ConfigFor<'coin-count'> = {
+  format: 'coin-count',
+  coins: ['quarter', 'quarter', 'quarter', 'quarter'],
+  bills: [1],
+  arrangement: 'sorted',
+  answerUnit: 'dollars-cents',
+};
+
+/** A bill and four dimes, $1.40. */
+const billAndDimes: ConfigFor<'coin-count'> = {
+  format: 'coin-count',
+  coins: ['dime', 'dime', 'dime', 'dime'],
+  bills: [1],
+  arrangement: 'sorted',
+  answerUnit: 'dollars-cents',
+};
+
+/** A bill and four coins (MON.06.t2 seed 5), $1.65. */
+const billAndFour: ConfigFor<'coin-count'> = {
+  format: 'coin-count',
+  coins: ['quarter', 'quarter', 'dime', 'nickel'],
+  bills: [1],
+  arrangement: 'sorted',
+  answerUnit: 'dollars-cents',
+};
+
+/** A sparse tray (MON.02.t3 seed 6): two nickels and a penny, 11¢. */
+const three: ConfigFor<'coin-count'> = {
+  format: 'coin-count',
+  coins: ['nickel', 'nickel', 'penny'],
   bills: [],
   arrangement: 'mixed',
   answerUnit: 'cents',
@@ -663,6 +737,25 @@ const centreOf = (el: Element) => {
 const quarterOf = (root: HTMLElement) =>
   Number(root.querySelector<HTMLElement>('.ni-ccount__purse')?.dataset.quarter);
 
+/** A coin's diameter as the page draws it, CSS px: its disc's, through every scale put on it. */
+function drawnDiameter(art: Element): number {
+  const disc = art.querySelector<SVGCircleElement>('.ni-coin-art__disc circle');
+  const m = disc?.getScreenCTM();
+  if (!disc || !m) throw new Error('no coin drawn');
+  return 2 * disc.r.baseVal.value * Math.hypot(m.a, m.b);
+}
+
+/** Every coin at the quarter's scale: what it says of its size, and what is drawn. */
+async function expectToScale(root: HTMLElement) {
+  const quarter = quarterOf(root);
+  for (const art of root.querySelectorAll<SVGElement>('.ni-coin-art')) {
+    const kind = art.dataset.coin as keyof typeof RADIUS;
+    const want = (quarter * RADIUS[kind]) / 44;
+    await expect(Number(art.dataset.diameter)).toBeCloseTo(want, 1);
+    await expect(drawnDiameter(art), `${kind} drawn to scale`).toBeCloseTo(want, 0);
+  }
+}
+
 /**
  * Portrait, the fullest purse (twelve coins, COIN_SLOTS_MAX) in the pier's 800 × 1280 room: the
  * purse across the whole width over the boxes and the pad, Check on its own row centred under
@@ -683,10 +776,8 @@ async function playPortraitFullest(
   const ps = pieces(root);
   for (const p of ps) await expectTargetSize(p, ageMode);
   await expectTargetGaps(ps);
-  const quarter = quarterOf(root);
-  for (const art of root.querySelectorAll<SVGElement>('.ni-coin-art')) {
-    const kind = art.dataset.coin as keyof typeof RADIUS;
-    await expect(Number(art.dataset.diameter)).toBeCloseTo((quarter * RADIUS[kind]) / 44, 1);
+  await expectToScale(root);
+  for (const art of root.querySelectorAll('.ni-coin-art')) {
     await expect(art).toHaveAttribute('data-detail', 'rim');
   }
   const purse = (root.querySelector('.ni-ccount__purse') as HTMLElement).getBoundingClientRect();
@@ -745,4 +836,396 @@ export const PortraitDollarsFullest: Story = {
     await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
     await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'numbers', values: [2, 67] });
   },
+};
+
+// ---------- landscape: full and sparse trays in the pier's rooms (#342) ----------
+
+/** The purse's rows as drawn, top to bottom: how many pieces stand at each height, as "5+5". */
+function drawnRows(root: HTMLElement): string {
+  const rows: number[] = [];
+  let middle = Number.NEGATIVE_INFINITY;
+  for (const piece of pieces(root)) {
+    const r = piece.getBoundingClientRect();
+    const y = (r.top + r.bottom) / 2;
+    if (Math.abs(y - middle) > 2) rows.push(0);
+    rows.push((rows.pop() ?? 0) + 1);
+    middle = y;
+  }
+  return rows.join('+');
+}
+
+/**
+ * A tray in the pier's room: its rows as given (never one coin alone on the last), its coins at
+ * least `quarter` px a quarter. Every piece marked at once keeps its ring clear of the others and
+ * inside the purse; marking and typing move no coin; Check sends the total.
+ */
+async function playLandscapeTray(
+  canvasElement: HTMLElement,
+  args: { onResponse: unknown },
+  tray: {
+    config: ConfigFor<'coin-count'>;
+    ageMode: 'g1-up' | 'k';
+    rows: string;
+    quarter: number;
+    typed: Partial<Record<'dollars' | 'cents', string>>;
+    response: unknown;
+  },
+) {
+  const root = await findWidget(canvasElement, ROOT);
+  await waitFor(() => expect(drawnRows(root)).toBe(tray.rows));
+  await expect(root).not.toHaveAttribute('data-portrait');
+  await expect(quarterOf(root)).toBeGreaterThanOrEqual(tray.quarter);
+  await expectFitsArea(canvasElement, root);
+  await expectControls(root, tray.ageMode);
+  await expectTruePurse(root, tray.config);
+  await expectToScale(root);
+  for (const art of root.querySelectorAll('.ni-coin-art')) {
+    await expect(art).toHaveAttribute('data-detail', 'rim');
+  }
+
+  const ps = pieces(root);
+  const stand = () =>
+    ps.map((p) => {
+      const r = p.getBoundingClientRect();
+      return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
+    });
+  const before = stand();
+  for (const p of ps) await userEvent.click(p);
+  const reach = 6; // the ring: 3 px dashed, 3 px out (coin-count.css)
+  const purse = (root.querySelector('.ni-ccount__purse') as HTMLElement).getBoundingClientRect();
+  for (const [i, p] of ps.entries()) {
+    await expect(p).toHaveAttribute('aria-pressed', 'true');
+    const cs = getComputedStyle(p);
+    await expect(
+      Number.parseFloat(cs.outlineOffset) + Number.parseFloat(cs.outlineWidth),
+      `ring of ${i}`,
+    ).toBe(reach);
+    const r = p.getBoundingClientRect();
+    await expect(
+      Math.min(
+        r.left - purse.left,
+        purse.right - r.right,
+        r.top - purse.top,
+        purse.bottom - r.bottom,
+      ),
+      `ring of ${i} inside the purse`,
+    ).toBeGreaterThan(reach);
+    for (const other of ps.slice(i + 1)) {
+      const o = other.getBoundingClientRect();
+      const apart = Math.max(
+        o.left - r.right,
+        r.left - o.right,
+        o.top - r.bottom,
+        r.top - o.bottom,
+      );
+      await expect(apart, `ring of ${i} clear of the next`).toBeGreaterThan(2 * reach);
+    }
+  }
+  for (const [box, digits] of Object.entries(tray.typed)) {
+    await userEvent.click(root.querySelector(`.ni-padbox[data-box="${box}"]`) as HTMLElement);
+    for (const k of digits) await userEvent.click(key(root, k));
+  }
+  await expect(stand(), 'marked and typed, no coin moves').toEqual(before);
+  await expectFitsArea(canvasElement, root);
+  await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+  await expect(args.onResponse).toHaveBeenCalledWith(tray.response);
+}
+
+/** Ten coins at 1280 × 800: five over five, where nine and a lone coin stood before. */
+export const LandscapeFullest: Story = {
+  args: { config: ten },
+  render: inPierArea('pierTablet'),
+  play: async ({ canvasElement, args }) =>
+    playLandscapeTray(canvasElement, args, {
+      config: ten,
+      ageMode: 'g1-up',
+      rows: '5+5',
+      quarter: 140,
+      typed: { cents: '108' },
+      response: { kind: 'number', value: 108 },
+    }),
+};
+
+export const LandscapeFullestK: Story = {
+  args: { config: ten },
+  globals: { ageMode: 'k' },
+  render: inPierArea('pierTablet'),
+  play: async ({ canvasElement, args }) =>
+    playLandscapeTray(canvasElement, args, {
+      config: ten,
+      ageMode: 'k',
+      rows: '5+5',
+      quarter: 140,
+      typed: { cents: '108' },
+      response: { kind: 'number', value: 108 },
+    }),
+};
+
+/** The same ten coins in the smallest pier room (960 × 600, kindergarten). */
+export const LandscapeFullestMinK: Story = {
+  args: { config: ten },
+  globals: { ageMode: 'k' },
+  render: inPierArea('pierMinK'),
+  play: async ({ canvasElement, args }) =>
+    playLandscapeTray(canvasElement, args, {
+      config: ten,
+      ageMode: 'k',
+      rows: '5+5',
+      quarter: 70,
+      typed: { cents: '108' },
+      response: { kind: 'number', value: 108 },
+    }),
+};
+
+/** A bill and eight coins at 1280 × 800: the bill and two quarters over the six smaller coins. */
+export const LandscapeDollarsFullest: Story = {
+  args: { config: billAndEight },
+  render: inPierArea('pierTablet'),
+  play: async ({ canvasElement, args }) =>
+    playLandscapeTray(canvasElement, args, {
+      config: billAndEight,
+      ageMode: 'g1-up',
+      rows: '3+6',
+      quarter: 140,
+      typed: { dollars: '2', cents: '00' },
+      response: { kind: 'numbers', values: [2, 0] },
+    }),
+};
+
+/** A sparse tray: three coins in one line, at the largest size a coin is drawn. */
+export const LandscapeSparseK: Story = {
+  args: { config: three },
+  globals: { ageMode: 'k' },
+  render: inPierArea('pierTablet'),
+  play: async ({ canvasElement, args }) =>
+    playLandscapeTray(canvasElement, args, {
+      config: three,
+      ageMode: 'k',
+      rows: '3',
+      quarter: 150,
+      typed: { cents: '11' },
+      response: { kind: 'number', value: 11 },
+    }),
+};
+
+/**
+ * Check stands above the area's padding. `expectFitsArea` lets a control stand in it, and a purse
+ * too tall for its room pushes Check there first.
+ */
+async function expectCheckAbovePadding(canvasElement: HTMLElement, root: HTMLElement) {
+  const area = canvasElement.querySelector('.story-widget-area') as HTMLElement;
+  const foot =
+    area.getBoundingClientRect().top +
+    area.clientTop +
+    area.clientHeight -
+    Number.parseFloat(getComputedStyle(area).paddingBottom);
+  const check = root.querySelector('.ni-check') as HTMLElement;
+  await expect(
+    check.getBoundingClientRect().bottom,
+    'Check stands above the padding',
+  ).toBeLessThanOrEqual(foot + 0.5);
+}
+
+/**
+ * Two bills in the least area a widget gets: at main's coin size, with the bills to its scale, they
+ * need two rows, and the answer row would stand below the area. Drawn smaller they stand in one.
+ */
+export const LandscapeBillsLeastArea: Story = {
+  args: { config: twoBills },
+  render: inArea('landscapeMin'),
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await waitFor(() => expect(root.querySelector('[data-rows]')).not.toBeNull());
+    await expectFitsArea(canvasElement, root);
+    await expectCheckAbovePadding(canvasElement, root);
+    await expect(drawnRows(root)).toBe('4');
+    await expectTruePurse(root, twoBills);
+    await expectToScale(root);
+    await expectControls(root, 'g1-up');
+    await userEvent.click(root.querySelector('.ni-padbox[data-box="dollars"]') as HTMLElement);
+    await userEvent.click(key(root, '2'));
+    await userEvent.click(root.querySelector('.ni-padbox[data-box="cents"]') as HTMLElement);
+    for (const k of ['0', '2']) await userEvent.click(key(root, k));
+    await expectFitsArea(canvasElement, root);
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'numbers', values: [2, 2] });
+  },
+};
+
+// ---------- a demo counts a full tray (#342) ----------
+
+/**
+ * The worked solution's own steps on a full tray in a pier room: the coins sorted, then counted, the
+ * first and the last. From sorted to the last coin every piece stays in its row, the widget and its controls
+ * stay as tall and where they were, the total covers no coin and nothing scrolls.
+ */
+async function playCount(
+  canvasElement: HTMLElement,
+  demo: WidgetDemo,
+  tray: { ageMode: 'g1-up' | 'k'; rows: string; cents: number },
+) {
+  const root = await findWidget(canvasElement, ROOT);
+  await demo.play({ op: 'sort-coins' });
+  await waitFor(() => expect(drawnRows(root)).toBe(tray.rows));
+  await expectFitsArea(canvasElement, root);
+  const target = tray.ageMode === 'k' ? 80 : 64;
+  const height = root.getBoundingClientRect().height;
+  const controls = () =>
+    [...root.querySelectorAll<HTMLElement>('.ni-pad__key, .ni-padbox, .ni-check')].map((el) => {
+      const r = el.getBoundingClientRect();
+      return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
+    });
+  const before = controls();
+  await expect(before.length).toBeGreaterThan(11);
+  const order = pieces(root).map((p) => p.dataset.id);
+
+  for (const index of [0, order.length - 1]) {
+    await demo.play({ op: 'count-up', args: { index } });
+    const at = `counted ${index + 1}`;
+    await expect(drawnRows(root), `${at}: every coin in its row`).toBe(tray.rows);
+    await expect(
+      pieces(root).map((p) => p.dataset.id),
+      `${at}: in order`,
+    ).toEqual(order);
+    await expect(root.getBoundingClientRect().height, `${at}: no taller`).toBe(height);
+    await expect(controls(), `${at}: no control moves`).toEqual(before);
+    const tag = (root.querySelector('.ni-ccount__running') as HTMLElement).getBoundingClientRect();
+    const purse = (root.querySelector('.ni-ccount__purse') as HTMLElement).getBoundingClientRect();
+    const box = (root.querySelector('.ni-padbox') as HTMLElement).getBoundingClientRect();
+    await expect(box.top - purse.bottom, `${at}: purse clear of the answer`).toBeGreaterThanOrEqual(
+      12,
+    );
+    const ps = pieces(root).map((p) => p.getBoundingClientRect());
+    for (const [i, r] of ps.entries()) {
+      await expect(Math.min(r.width, r.height), `${at}: target ${i}`).toBeGreaterThanOrEqual(
+        target - 0.1,
+      );
+      await expect(
+        Math.max(r.top - tag.bottom, tag.left - r.right),
+        `${at}: total clear of ${i}`,
+      ).toBeGreaterThanOrEqual(0);
+      await expect(purse.bottom - r.bottom, `${at}: ${i} inside the purse`).toBeGreaterThan(5);
+    }
+  }
+  await expect(root.querySelector('.ni-ccount__running')).toHaveAttribute(
+    'data-cents',
+    String(tray.cents),
+  );
+  await expectFitsArea(canvasElement, root);
+}
+
+const countMinK: WidgetDemo = createDemoController({ strict: true });
+/** Ten coins in the smallest kindergarten room, where the total has the least to spare. */
+export const CountFullestMinK: Story = {
+  args: { config: ten, disabled: true, demo: countMinK },
+  globals: { ageMode: 'k' },
+  render: inPierArea('pierMinK'),
+  play: async ({ canvasElement }) =>
+    playCount(canvasElement, countMinK, { ageMode: 'k', rows: '5+5', cents: 108 }),
+};
+
+const countDollarsMinK: WidgetDemo = createDemoController({ strict: true });
+/** The bill and eight coins there: the bill's row is the taller one. */
+export const CountDollarsMinK: Story = {
+  args: { config: billAndEight, disabled: true, demo: countDollarsMinK },
+  globals: { ageMode: 'k' },
+  render: inPierArea('pierMinK'),
+  play: async ({ canvasElement }) =>
+    playCount(canvasElement, countDollarsMinK, { ageMode: 'k', rows: '4+5', cents: 200 }),
+};
+
+const countBillMinK: WidgetDemo = createDemoController({ strict: true });
+/** A bill and four coins there: main's size would stand the bill's row over its 80 px target. */
+export const CountBillMinK: Story = {
+  args: { config: billAndFour, disabled: true, demo: countBillMinK },
+  globals: { ageMode: 'k' },
+  render: inPierArea('pierMinK'),
+  play: async ({ canvasElement }) =>
+    playCount(canvasElement, countBillMinK, { ageMode: 'k', rows: '2+3', cents: 165 }),
+};
+
+const countBillLeastArea: WidgetDemo = createDemoController({ strict: true });
+/**
+ * A bill and four quarters in the least area a widget gets. A count keeps every coin in its row, and
+ * two rows would push the answer row down once the total shows; so the tray opens in one row.
+ */
+export const CountBillLeastArea: Story = {
+  args: { config: billAndQuarters, disabled: true, demo: countBillLeastArea },
+  render: inArea('landscapeMin'),
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await waitFor(() => expect(drawnRows(root)).toBe('5'));
+    await expectCheckAbovePadding(canvasElement, root);
+    await playCount(canvasElement, countBillLeastArea, { ageMode: 'g1-up', rows: '5', cents: 200 });
+    await expectCheckAbovePadding(canvasElement, root);
+  },
+};
+
+/** Gives the mounted widget's area another size, px, and lets the widget measure it. */
+async function resizeArea(canvasElement: HTMLElement, size: { width?: number; height: number }) {
+  const area = areaBox(canvasElement);
+  if (size.width !== undefined) area.style.width = `${size.width}px`;
+  area.style.height = `${size.height}px`;
+  for (let i = 0; i < 4; i += 1) await new Promise((r) => requestAnimationFrame(r));
+}
+
+const countShrunkArea: WidgetDemo = createDemoController({ strict: true });
+/**
+ * The same tray, mounted in a room that then gets lower at the same width. 22 px over the least area
+ * it stands in two rows, and a count can keep them; 8 px lower the coins would still fit so at rest,
+ * but not once the total shows. The tray is laid out again before the count, and Check stays put.
+ */
+export const CountBillShrunkArea: Story = {
+  args: { config: billAndQuarters, disabled: true, demo: countShrunkArea },
+  render: inArea('landscapeMin'),
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const { height } = AREA.landscapeMin;
+    await resizeArea(canvasElement, { height: height + 22 });
+    await waitFor(() => expect(drawnRows(root)).toBe('2+3'));
+    await expectCheckAbovePadding(canvasElement, root);
+    await resizeArea(canvasElement, { height: height + 14 });
+    await expectCheckAbovePadding(canvasElement, root);
+    const rows = drawnRows(root);
+    await playCount(canvasElement, countShrunkArea, { ageMode: 'g1-up', rows, cents: 200 });
+    await expectCheckAbovePadding(canvasElement, root);
+    await expect(rows).toBe('5');
+  },
+};
+
+const countPortraitMinK: WidgetDemo = createDemoController({ strict: true });
+/**
+ * A bill and four dimes in the pier's 768 × 1024 kindergarten room, then 6 px lower, as under the
+ * header with its Next button: the coins keep their size, and their count, 4 px taller than the
+ * total leaves, stands in the purse's padding, clear of the total, with every control in place.
+ */
+export const CountBillPortraitMinK: Story = {
+  args: { config: billAndDimes, disabled: true, demo: countPortraitMinK },
+  globals: { ageMode: 'k' },
+  render: inPierArea('pierPortrait'),
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const purse = root.querySelector('.ni-ccount__purse') as HTMLElement;
+    const size = () => {
+      const r = purse.getBoundingClientRect();
+      return [Math.round(r.width), Math.round(r.height)];
+    };
+    await resizeArea(canvasElement, { width: 720, height: 844 });
+    await waitFor(() => expect(size()).toEqual([642, 260]));
+    await waitFor(() => expect(drawnRows(root)).toBe('2+3'));
+    const quarter = purse.dataset.quarter;
+    await resizeArea(canvasElement, { width: 720, height: 838 });
+    await waitFor(() => expect(size()).toEqual([642, 254]));
+    await expect(purse.dataset.quarter, 'the coins keep their size').toBe(quarter);
+    await playCount(canvasElement, countPortraitMinK, { ageMode: 'k', rows: '2+3', cents: 140 });
+  },
+};
+
+const countTablet: WidgetDemo = createDemoController({ strict: true });
+/** The bill and eight coins at 1280 × 800: there is room for the total, and no coin moves. */
+export const CountDollarsTablet: Story = {
+  args: { config: billAndEight, disabled: true, demo: countTablet },
+  render: inPierArea('pierTablet'),
+  play: async ({ canvasElement }) =>
+    playCount(canvasElement, countTablet, { ageMode: 'g1-up', rows: '3+6', cents: 200 }),
 };
