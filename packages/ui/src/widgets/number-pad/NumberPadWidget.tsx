@@ -98,9 +98,9 @@ const BESIDE_PICTURE_MIN = 160;
 /**
  * How the question is laid out. `fit`: the question scaled as one block to the room, as it always
  * was. Where that draws the sentence, the answer box, a counted thing or a picture's numerals under
- * the bars, the widget steps on: `keep` (only the picture scales; the sentence steps to 32 px, then breaks before an
- * "="), `row` (the same with the keys in one row under the question, Check beside it), `beside`
- * (the one-row pad with the picture beside the sentence).
+ * the bars, the widget steps on: `keep` (only the picture scales; the sentence steps to 32 px, then
+ * breaks before an "="), `row` (the same with the keys in one row under the question, Check beside
+ * it), `beside` (the one-row pad with the picture beside the sentence).
  */
 type AskMode = 'fit' | 'keep' | 'row' | 'beside';
 
@@ -132,7 +132,8 @@ function useOwnSize(
 
 /**
  * Under the bars in the question as drawn: a hard miss (the sentence or a box), else a soft one
- * (what the child counts or reads in the picture); `box`: only an answer box under kindergarten's 80 px, yet at least grade 1's 64.
+ * (what the child counts or reads in the picture); `box`: only an answer box under kindergarten's
+ * 80 px, yet at least grade 1's 64.
  */
 function legibilityMiss(
   ask: HTMLElement,
