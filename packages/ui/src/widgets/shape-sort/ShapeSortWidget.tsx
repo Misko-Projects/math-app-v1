@@ -422,6 +422,8 @@ export function ShapeSortWidget({
     disabled: !interactive || config.mode !== 'sort',
     trace,
     canPlace: (item, target) => binOf(item) !== target,
+    // A bin is its head and its frame, to a drop as to a tap (its head forwards taps to the pad).
+    dropArea: (pad) => pad.parentElement ?? pad,
     onSelect: (id) => {
       const c = id ? cardById.get(id) : undefined;
       if (c && speakOnTap) speak(c);
@@ -899,9 +901,10 @@ export function ShapeSortWidget({
             {/* The bin's picture and its name, ABOVE its frame: rings inside the frame never
                 touch the name (evidence review). */}
             {/* The head is part of the bin's drop target too (a full bin's cards cover its frame):
-                a tap there is a tap on the bin's own pad (PR #161 review R3, #332), and so is one
-                beside the frame's rounded corners: the head reaches under them, so it comes before
-                the pad. Keyboard and screen readers keep the pad alone, named once. */}
+                a tap there is a tap on the bin's own pad (PR #161 review R3, #332), and a card
+                dropped there goes in the bin (`dropArea`). So is a tap beside the frame's rounded
+                corners: the head reaches under them, so it comes before the pad. Keyboard and
+                screen readers keep the pad alone, named once. */}
             <span
               className="ni-ssort__bin-head"
               aria-hidden="true"

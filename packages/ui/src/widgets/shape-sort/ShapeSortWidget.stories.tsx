@@ -1355,7 +1355,8 @@ async function cancelledDrag(root: HTMLElement, id: string, to: string) {
  * The portrait pier (800 × 1280), K, seven things for three bins (#332: one row drew them 72 px
  * across). The tray and the bins wrap their cards into rows: every card is a full target 12 px from
  * the next at the start, after a tap, after a drag, after a drag the browser cancels (which moves
- * nothing) and with all seven in one bin, and none changes size on the way. Sorted right in the end.
+ * nothing) and with all seven in one bin, and none changes size on the way. The top of a bin's picture
+ * takes a drop as it takes a tap. Sorted right in the end.
  */
 export const SevenThingsPierPortraitK: Story = {
   globals: { ageMode: 'k' },
@@ -1383,6 +1384,15 @@ export const SevenThingsPierPortraitK: Story = {
     await expect(inBin(root, 'b0')).toEqual(['c0', 'c1']);
     await expect(inBin(root, 'b2')).toEqual([]);
     await expect(inBin(root, 'tray')).toEqual(['c2', 'c3', 'c4', 'c5', 'c6']);
+    // A bin's picture, over its frame, takes a tap and a drop alike, up to its top.
+    const head = root.querySelector('[data-drop-head="b2"]') as HTMLElement;
+    const top = { x: center(head).x, y: head.getBoundingClientRect().top + 8 };
+    await userEvent.click(cardEl(root, 'c2'));
+    await userEvent.click(document.elementFromPoint(top.x, top.y) as Element);
+    await waitFor(() => expect(inBin(root, 'b2')).toEqual(['c2']));
+    await settle(root);
+    await pointerDrag(cardEl(root, 'c3'), top, 'touch');
+    await waitFor(() => expect(inBin(root, 'b2')).toEqual(['c2', 'c3']));
     // All seven in one bin, the first and the last among them.
     for (let i = 2; i < 7; i += 1) {
       await userEvent.click(cardEl(root, `c${i}`));

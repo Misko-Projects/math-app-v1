@@ -124,11 +124,15 @@ const rowsTall = (rows: number, c: number) => rows * c + (rows - 1) * CARD_GAP;
 /** A box holding `cols` cards of `c` px side by side, `pad` px inside its edges. */
 export const boxWide = (cols: number, c: number, pad: number) =>
   2 * pad + cols * c + (cols - 1) * CARD_GAP;
-/** The cards of `c` px a box `w` px wide holds side by side: at least one. */
+/** The cards of `c` px a box `w` px wide holds side by side: none where it is under one card wide. */
 const perRow = (w: number, c: number, pad: number) =>
-  Math.max(1, Math.floor((w - 2 * pad + CARD_GAP) / (c + CARD_GAP)));
-/** The rows `n` cards take, `per` to a row: an empty box keeps room for one. */
-const rowsOf = (n: number, per: number) => Math.max(1, Math.ceil(n / per));
+  Math.max(0, Math.floor((w - 2 * pad + CARD_GAP) / (c + CARD_GAP)));
+/**
+ * The rows `n` cards take, `per` to a row: an empty box keeps room for one, and no number of rows
+ * holds a card in a box narrower than it.
+ */
+const rowsOf = (n: number, per: number) =>
+  per < 1 ? Number.POSITIVE_INFINITY : Math.max(1, Math.ceil(n / per));
 const sum = (xs: readonly number[]) => xs.reduce((s, x) => s + x, 0);
 
 /**

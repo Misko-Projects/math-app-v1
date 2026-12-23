@@ -174,6 +174,54 @@ describe('sortPlan', () => {
     }
   });
 
+  it('three cards in three bins stay inside a 500 x 1240 room, gaps and padding included', () => {
+    const p = sortPlan(area('k', { width: 500, height: 1240 }, [0, 1, 1, 1], 96));
+    const widths = p?.binWidths ?? [];
+    expect(widths).toHaveLength(3);
+    // The three bins, the two 20 px gaps between them and the root's 24 px of padding.
+    expect(widths.reduce((s, w) => s + w, 0) + 40 + 24).toBeLessThanOrEqual(500);
+    // Each bin still holds its card, a full target, with 16 px on both sides.
+    expect(p?.card).toBeGreaterThanOrEqual(MIN_TARGET_PX.k);
+    for (const w of widths) expect(w).toBeGreaterThanOrEqual((p?.card ?? 0) + 32);
+  });
+
+  it('in any room, however narrow, a plan stays inside it with no tray or bin under one card wide', () => {
+    const wrong = new Set<string>();
+    let planned = 0;
+    for (const mode of ['k', 'g1-up'] as const) {
+      for (const [cards, bins] of [
+        [3, 2],
+        [3, 3],
+        [7, 3],
+      ] as const) {
+        for (let width = 200; width <= 1240; width += 20) {
+          for (const height of [320, 700, 1300]) {
+            for (const state of splits(cards, bins + 1)) {
+              const a = area(mode, { width, height }, state, 96);
+              const p = sortPlan(a);
+              if (!p) continue;
+              planned += 1;
+              const L = sortLayout(a.compact);
+              const room = Math.min(width, SORT_MAX_WIDTH) - L.padX;
+              const trayW = p.trayWidth ?? room - L.topGap - (mode === 'k' ? 120 : 210);
+              const binsW = p.binWidths.reduce((s, w) => s + w, 0) + (bins - 1) * L.binsGap;
+              const across = p.arrange === 'columns' ? trayW + L.binsGap + binsW : binsW;
+              const at = `${mode}, ${cards} cards, ${bins} bins at ${width} x ${height}, ${p.arrange}`;
+              if (across > room) wrong.add(`${at}: wider than the room`);
+              if (p.height > height) wrong.add(`${at}: taller than the room`);
+              if (trayW < p.card + 32) wrong.add(`${at}: the tray is under one card wide`);
+              if (a.bins.some((n, i) => n > 0 && (p.binWidths[i] as number) < p.card + 32)) {
+                wrong.add(`${at}: a bin is under one card wide`);
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(planned).toBeGreaterThan(10_000);
+    expect([...wrong]).toEqual([]);
+  });
+
   it('gives no plan where no arrangement holds every pile at full size', () => {
     expect(sortPlan(area('k', { width: 400, height: 240 }, [9, 0, 0, 0], 96))).toBeNull();
   });

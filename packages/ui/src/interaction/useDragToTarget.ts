@@ -25,6 +25,12 @@ export interface DragToTargetOptions<I extends string, T extends string>
   tapOnly?: boolean;
   /** A drag ended away from every target; the item glides back (no sound penalty, 06 §4). */
   onMiss?: (item: I) => void;
+  /**
+   * What a drop on a target is measured against, for a target that takes taps beyond its own element
+   * (a bin's name above its frame): a drop and a tap at one point then do the same. Defaults to the
+   * element itself.
+   */
+  dropArea?: (target: HTMLElement | SVGElement) => Element;
 }
 
 /** Item props plus the pointer handlers that make it draggable. */
@@ -123,14 +129,15 @@ export function useDragToTarget<I extends string, T extends string>(
   const active = useRef<ActiveDrag<I> | null>(null);
   const reducedMotion = useReducedMotion();
   const glideMs = reducedMotion ? 0 : DURATION_MS.gentle;
-  const settings = useRef({ snapRadius, tapOnly, glideMs, onMiss: options.onMiss });
-  settings.current = { snapRadius, tapOnly, glideMs, onMiss: options.onMiss };
+  const { onMiss, dropArea } = options;
+  const settings = useRef({ snapRadius, tapOnly, glideMs, onMiss, dropArea });
+  settings.current = { snapRadius, tapOnly, glideMs, onMiss, dropArea };
 
   const candidates = useCallback(
     (item: I): SnapCandidate<T>[] =>
       [...core.targets].map(([id, el]) => ({
         id,
-        rect: el.getBoundingClientRect(),
+        rect: (settings.current.dropArea?.(el) ?? el).getBoundingClientRect(),
         enabled: el.isConnected && core.isTargetOpen(item, id),
       })),
     [core],

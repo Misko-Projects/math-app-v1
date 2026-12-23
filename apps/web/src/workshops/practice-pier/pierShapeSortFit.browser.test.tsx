@@ -78,6 +78,8 @@ const q = (sel: string) => {
 };
 const cardEl = (id: string) => q(`.ni-ssort__card[data-id="${id}"]`);
 const padEl = (place: string) => q(`[data-bin="${place}"] > .ni-ssort__pad`);
+/** A bin's picture or name, over its frame. */
+const headEl = (bin: string) => q(`[data-drop-head="${bin}"]`);
 const checkEl = () => q('.ni-check');
 const cardsOf = (place: string) => [
   ...root().querySelectorAll<HTMLElement>(`[data-bin="${place}"] .ni-ssort__card`),
@@ -280,15 +282,32 @@ async function everySort(viewport: string): Promise<string[]> {
   return out;
 }
 
+/** The middle of a place's frame. */
+const middleOf = (place: string) => {
+  const r = padEl(place).getBoundingClientRect();
+  return { x: midX(r), y: midY(r) };
+};
+/** How far under the top of a bin's head a card is tapped in and dropped, px: well over its frame. */
+const HEAD_Y = 8;
+const headTopOf = (bin: string) => {
+  const r = headEl(bin).getBoundingClientRect();
+  return { x: midX(r), y: r.top + HEAD_Y };
+};
+
 let finger = 40;
 /**
- * A finger on `id`, moved in steps to the middle of `to` and lifted there; `cancel`: taken by the
- * browser there instead (a palm, a system gesture, the tablet turning).
+ * A finger on `id`, moved in steps to `goal` (the middle of `to`) and lifted there; `cancel`: taken
+ * by the browser there instead (a palm, a system gesture, the tablet turning). Whether `to` was lit
+ * under it.
  */
-async function drag(id: string, to: string, end: 'pointerup' | 'pointercancel' = 'pointerup') {
+async function drag(
+  id: string,
+  to: string,
+  end: 'pointerup' | 'pointercancel' = 'pointerup',
+  goal = middleOf(to),
+) {
   finger += 1;
   const from = cardEl(id).getBoundingClientRect();
-  const goal = padEl(to).getBoundingClientRect();
   const send = (el: Element, type: string, t: number, buttons: number) =>
     el.dispatchEvent(
       new PointerEvent(type, {
@@ -297,8 +316,8 @@ async function drag(id: string, to: string, end: 'pointerup' | 'pointercancel' =
         pointerId: finger,
         pointerType: 'touch',
         isPrimary: true,
-        clientX: midX(from) + (midX(goal) - midX(from)) * t,
-        clientY: midY(from) + (midY(goal) - midY(from)) * t,
+        clientX: midX(from) + (goal.x - midX(from)) * t,
+        clientY: midY(from) + (goal.y - midY(from)) * t,
         button: 0,
         buttons,
       }),
@@ -328,7 +347,36 @@ const roundTheBins = (item: GeneratedItem) => {
   return configOf(item).cards.map((c, i) => [c.id, bins[i % bins.length] as string] as const);
 };
 
-/** The issue's sorts at `viewport`: a tap and a drag end the same; a cancelled drag moves nothing. */
+/**
+ * One card put in each bin in turn by the top of the bin's head, over its frame: by a tap there, then
+ * by a drag to the same point, which lights the bin on the way. Neither may miss.
+ */
+async function headIssues(c: FitCase): Promise<string[]> {
+  const out: string[] = [];
+  for (const how of ['tap', 'drop'] as const) {
+    const { item } = await renderCase(c);
+    const id = configOf(item).cards[0]?.id as string;
+    for (const bin of placesOf(item).slice(1)) {
+      const at = `${c.template} seed ${c.seed} at ${c.viewport}, a ${how} ${HEAD_Y} px into ${bin}'s head`;
+      if (how === 'tap') {
+        await userEvent.click(cardEl(id), CLICK);
+        const x = headEl(bin).getBoundingClientRect().width / 2;
+        await userEvent.click(headEl(bin), { ...CLICK, position: { x, y: HEAD_Y } });
+      } else if (!(await drag(id, bin, 'pointerup', headTopOf(bin)))) {
+        out.push(`${at}: the bin was not lit`);
+      }
+      await still(c.template);
+      const now = placements(item);
+      if (now[bin]?.join() !== id) out.push(`${at}: ${JSON.stringify(now)}`);
+    }
+  }
+  return out;
+}
+
+/**
+ * The issue's sorts at `viewport`: a tap and a drag end the same, by a bin's frame and by the top of
+ * its head; a cancelled drag moves nothing.
+ */
 async function tapAndDragIssues(viewport: string): Promise<string[]> {
   const out: string[] = [];
   for (const [template, seed] of ISSUE) {
@@ -374,6 +422,7 @@ async function tapAndDragIssues(viewport: string): Promise<string[]> {
     if (!tapAnswer || JSON.stringify(dragAnswer) !== JSON.stringify(tapAnswer)) {
       out.push(`${at}: sent ${JSON.stringify(dragAnswer)}, by taps ${JSON.stringify(tapAnswer)}`);
     }
+    out.push(...(await headIssues(c)));
   }
   return out;
 }
