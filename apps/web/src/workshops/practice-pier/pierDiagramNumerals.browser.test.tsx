@@ -457,7 +457,10 @@ it('labels take two rows only in a room too narrow for one (#333)', async () => 
   const id = 'CNT.18.t2';
   const item = engine.generateItemFromParams(tpl(id), { start: 100, step: 1, dir: 1, length: 4 });
   const seen: { width: number; rows: number; problems: string[] }[] = [];
-  for (let width = 960; width >= 820; width -= 10) {
+  // Below the 960 px minimum on purpose, where one row runs out of room. Under 862 px the pad stacks
+  // its keys under the question (`STACK_BELOW_W`), which no room this low can hold.
+  const widths = [960, 958, 956, 954, 952, 950, 940, 930, 920, 910, 900, 890, 880, 870];
+  for (const width of widths) {
     await setViewport(`${width}x600`);
     show(item, 'k');
     const stage = await settle(id);
@@ -475,7 +478,7 @@ it('labels take two rows only in a room too narrow for one (#333)', async () => 
   expect(seen[0]?.rows).toBe(1);
   const firstTwo = seen.findIndex((s) => s.rows === 2);
   expect(firstTwo).toBeGreaterThan(0);
-  // Both sides of the change read, and it changes once.
-  expect(seen.slice(0, firstTwo + 1).flatMap((s) => s.problems)).toEqual([]);
+  // Every width reads, on both sides of the change, and it changes once.
+  expect(seen.filter((s) => s.problems.length > 0)).toEqual([]);
   expect(seen.slice(firstTwo).every((s) => s.rows === 2)).toBe(true);
 });
