@@ -428,17 +428,21 @@ it('nothing moves under the child’s finger while a crowded answer is typed (#3
   expect(moved).toEqual([]);
 });
 
-/** Kindergarten rectangles whose numbers read only with the keys in rows under the question. */
-const UNDER_KEYS: [string, number][] = [
-  ['MUL.20.t1', 1],
-  ['MUL.20.t1', 3],
-  ['MUL.19.t1', 3],
+/** Pictures that read only with the keys under the question, and the layout each settles in. */
+const UNDER_KEYS: [string, number, AgeMode, string][] = [
+  ['MUL.20.t1', 1, 'k', 'beside'],
+  ['MUL.20.t1', 3, 'k', 'beside'],
+  ['MUL.19.t1', 3, 'k', 'beside'],
+  // Here it is the sentence, with its three boxes, that is too wide beside the keys.
+  ['CNT.18.t2', 2, 'k', 'beside'],
+  ['CNT.18.t2', 3, 'k', 'beside'],
+  ['CNT.18.t2', 3, 'g1-up', 'row'],
 ];
 
 it('the keys stay in one place from the first drawing to the right answer (#333)', async () => {
   await setViewport('960x600');
   const jumps: string[] = [];
-  for (const [template, seed] of UNDER_KEYS) {
+  for (const [template, seed, mode, settled] of UNDER_KEYS) {
     const item = itemOf({ template, seed });
     const before = stageEl()?.querySelector('.ni-npw') ?? null;
     // Every frame of this question's pad: its layout, its height and where its first key is.
@@ -455,10 +459,10 @@ it('the keys stay in one place from the first drawing to the right answer (#333)
       requestAnimationFrame(watch);
     };
     requestAnimationFrame(watch);
-    show(item, 'k');
+    show(item, mode);
     await settle(template);
     await enterAnswer(item);
-    showRight(item, 'k');
+    showRight(item, mode);
     await settle(template);
     on = false;
     const span = (of: 'height' | 'left' | 'top') => {
@@ -467,13 +471,13 @@ it('the keys stay in one place from the first drawing to the right answer (#333)
     };
     const layouts = drawn.map((d) => d.ask).filter((a, i, all) => a !== all[i - 1]);
     const far = Math.max(span('left'), span('top'));
-    const seen = `${template} seed ${seed}: ${layouts.join(' > ')}, keys ${far.toFixed(1)} px`;
+    const seen = `${template} seed ${seed} ${mode}: ${layouts.join(' > ')}, keys ${far.toFixed(1)} px`;
     const places = drawn
       .map((d) => `${d.top.toFixed(1)} in ${d.height}`)
       .filter((p, i, all) => p !== all[i - 1]);
     console.info(`i333 keys ${seen}, ${drawn.length} frames: ${places.join(' > ')}`);
     // At most the few pixels the feedback takes from the room, never to another place.
-    if (layouts.join() !== 'beside' || !(far <= 8)) jumps.push(seen);
+    if (layouts.join() !== settled || !(far <= 8)) jumps.push(seen);
   }
   expect(jumps).toEqual([]);
 });

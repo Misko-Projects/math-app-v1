@@ -126,6 +126,24 @@ function useOwnSize(
   return size;
 }
 
+/** What the bars hold in the sentence: its numerals, its answer boxes and its unit. */
+const SENTENCE_PARTS = '.ni-expr__num, .ni-expr__frac > span, .ni-npw__blank, .ni-npw__unit';
+
+/**
+ * Whether the sentence falls under the bars once it is scaled down to `maxW`, however little room the
+ * picture over it takes.
+ */
+function sentenceTooWide(text: HTMLElement, maxW: number, ageMode: AgeMode): boolean {
+  const scale = Math.min(1, maxW / text.offsetWidth);
+  return [...text.querySelectorAll<HTMLElement>(SENTENCE_PARTS)].some((el) => {
+    const px = Number.parseFloat(getComputedStyle(el).fontSize) * scale;
+    const side = Math.min(el.offsetWidth, el.offsetHeight) * scale;
+    return (
+      px < BAR_NUMERAL - 0.5 || (el.matches('.ni-npw__blank') && side < BAR_BOX[ageMode] - 0.5)
+    );
+  });
+}
+
 /**
  * Under the bars in the question as drawn: a hard miss (the sentence or a box), else a soft one
  * (what the child counts or reads in the picture); `box`: only an answer box under kindergarten's
@@ -143,9 +161,7 @@ function legibilityMiss(
 ): 'hard' | 'soft' | 'box' | null {
   if (text && text.offsetWidth > 0) {
     const scale = text.getBoundingClientRect().width / text.offsetWidth;
-    for (const el of text.querySelectorAll<HTMLElement>(
-      '.ni-expr__num, .ni-expr__frac > span, .ni-npw__blank, .ni-npw__unit',
-    )) {
+    for (const el of text.querySelectorAll<HTMLElement>(SENTENCE_PARTS)) {
       const px = Number.parseFloat(getComputedStyle(el).fontSize) * scale;
       if (px < BAR_NUMERAL - 0.5) return 'hard';
     }
@@ -315,10 +331,10 @@ export function NumberPadWidget({
           h: rowPlan.keys.h,
         }
       : null;
-  const order = askModes(stimulus, plan.ask, rowPlan && { strip: keyStrip });
+  const planned = askModes(stimulus, plan.ask, rowPlan && { strip: keyStrip });
   // When the pad has already turned sideways, start with the unscaled sentence. Otherwise
   // even a small height change during feedback flashes the undersized, single-row picture.
-  const initialMode = countable && plan.shape === '4x3' ? 'keep' : (order[0] ?? 'fit');
+  const initialMode = countable && plan.shape === '4x3' ? 'keep' : (planned[0] ?? 'fit');
   // Choose again for every room. Of the modes that missed only on a counted thing,
   // keep the one that draws it largest if every mode misses.
   const [askTier, setAskTier] = useState<{
@@ -336,6 +352,8 @@ export function NumberPadWidget({
     seen?: string;
     /** Counted pieces: the largest action size the modes were judged with (`judgedBtn`). */
     btn?: { w: number; h: number };
+    /** Passed over before they were painted (`passOver`): tried again last. */
+    passed?: readonly AskMode[];
   }>({ mode: initialMode, best: null, final: false, w: room.w, h: room.h });
   const pieces = piecesCounted(config);
   // A picture read by its numerals (#333).
@@ -354,6 +372,24 @@ export function NumberPadWidget({
       }
     : undefined;
   const mode: AskMode = sameRoom ? askTier.mode : initialMode;
+  const passed = (sameRoom && askTier.passed) || [];
+  const order = [...planned.filter((m) => !passed.includes(m)), ...passed];
+  // Beside a line or a split rectangle, a layout the sentence cannot fit is left before it is
+  // painted: drawn first, it would show the keys in one place and then in another (#333).
+  const passOver = () => {
+    const next = order[order.indexOf(mode) + 1];
+    if (besidePictureW(stimulus) === 0 || (sameRoom && askTier.final)) return;
+    if (!next || passed.includes(mode) || passed.includes(next)) return;
+    setAskTier({
+      ...(sameRoom ? askTier : { best: null }),
+      mode: next,
+      final: false,
+      w: room.w,
+      h: room.h,
+      btn: judgedBtn,
+      passed: [...passed, mode],
+    });
+  };
   const legible = mode !== 'fit';
   const rowed = (mode === 'row' || mode === 'beside') && rowPlan !== null;
   const beside = mode === 'beside' && rowed;
@@ -394,8 +430,12 @@ export function NumberPadWidget({
       return;
     }
     if (el.offsetWidth <= textMaxW + 0.5) return;
+    if (brk || (!legible && sentenceTooWide(el, textMaxW, ageMode))) {
+      passOver();
+      return;
+    }
     const exprEl = el.querySelector<HTMLElement>('.ni-npw__expr .ni-expr');
-    if (!legible || brk || !exprEl) return;
+    if (!legible || !exprEl) return;
     const tokens = [...exprEl.querySelectorAll<HTMLElement>(':scope > .ni-expr__token')];
     const chrome = el.offsetWidth - exprEl.offsetWidth;
     const b = planBreak(
@@ -508,6 +548,7 @@ export function NumberPadWidget({
             h: room.h,
             seen,
             btn: judgedBtn,
+            passed,
           }
         : {
             mode: boxOnly ?? nextBest?.mode ?? 'fit',
@@ -518,6 +559,7 @@ export function NumberPadWidget({
             h: room.h,
             seen,
             btn: judgedBtn,
+            passed,
           },
     );
   };
