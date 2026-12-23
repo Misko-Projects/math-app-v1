@@ -40,12 +40,19 @@ export function distanceToRect(p: Point, r: Rect): number {
  * `radiusPx` of the point (the dragged item's centre). Ties keep the earlier target. A target the
  * point is inside always wins over one it is merely near. Returns null when nothing is in reach, or
  * when the point is inside the place the item is in already (`home`).
+ *
+ * `finger`, for a widget whose places a child taps too: where the finger is. A place under it decides
+ * before the item's centre does, so a drop there does what a tap there does, however the item is held:
+ * the item goes in, or stays when that place is its own or can't take it.
  */
 export function findSnapTarget<T extends string>(
   point: Point,
   candidates: readonly SnapCandidate<T>[],
   radiusPx: number,
+  finger?: Point,
 ): T | null {
+  const under = finger && candidates.find((c) => distanceToRect(finger, c.rect) === 0);
+  if (under) return under.home || under.enabled === false ? null : under.id;
   if (candidates.some((c) => c.home && distanceToRect(point, c.rect) === 0)) return null;
   let best: T | null = null;
   let bestDistance = Number.POSITIVE_INFINITY;

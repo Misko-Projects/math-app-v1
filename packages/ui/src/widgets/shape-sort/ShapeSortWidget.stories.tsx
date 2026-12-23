@@ -1382,6 +1382,20 @@ export const SevenThingsPierPortraitK: Story = {
     await settle(root);
     await expect(inBin(root, 'b0')).toEqual([]);
     await expect(inBin(root, 'tray')).toHaveLength(7);
+    // So does a drop there of a card held by its upper half, its middle over the bin already. Held by
+    // its lower half and let go with the finger on the bin's picture, it goes in, as after a tap.
+    await pointerDrag(cardEl(root, 'c1'), overB0, 'touch', 8, 0, { x: 0, y: -32 });
+    await settle(root);
+    await expect(inBin(root, 'b0')).toEqual([]);
+    const headB0 = root.querySelector('[data-drop-head="b0"]') as HTMLElement;
+    const onB0 = { x: overB0.x, y: headB0.getBoundingClientRect().top + 8 };
+    await pointerDrag(cardEl(root, 'c1'), onB0, 'touch', 8, 0, { x: 0, y: 32 });
+    await waitFor(() => expect(inBin(root, 'b0')).toEqual(['c1']));
+    await settle(root);
+    await userEvent.click(cardEl(root, 'c1'));
+    await userEvent.click(tray);
+    await waitFor(() => expect(inBin(root, 'tray')).toHaveLength(7));
+    await settle(root);
     // A tap and a drag place a card the same way.
     await userEvent.click(cardEl(root, 'c0'));
     await userEvent.click(pad(root, 'b0'));

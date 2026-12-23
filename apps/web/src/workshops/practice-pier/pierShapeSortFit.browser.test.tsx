@@ -5,8 +5,8 @@
 // another, dealt round. In each, every card, the first and the last among them, is a full target
 // (80 px in kindergarten, 64 px in grade 1+) with 12 px to the next thing a child can touch; a full
 // bin keeps a whole target to tap; no name is cut; nothing scrolls. A tap and a drag end the same
-// wherever a card is let go, in its own place too, and a drag the browser cancels or a turn of the
-// tablet moves nothing already placed.
+// wherever a card is let go, in its own place too, and wherever it is held; a drag the browser cancels
+// or a turn of the tablet moves nothing already placed.
 //
 // The big-card sort (GEO.14.t3) keeps its own layout and its own checks (pierFit.browser.test.tsx).
 //
@@ -382,24 +382,34 @@ async function headIssues(c: FitCase): Promise<string[]> {
 
 /** The sweep's points are this far apart, px: well under the 48 px a drop reaches. */
 const SWEEP = 16;
+/** Where the finger holds the card, in card sizes from its middle: there, and near two far corners. */
+const GRIPS = [0, 0.4, -0.4] as const;
 
 /**
- * Where a card would go from every point of the sort: one drag swept over all of it, from the tray
- * and then from each bin. Over another place that place alone is lit; inside its own, none is, and
- * let go there, as near to the next place as it gets, the card stays, as after a tap.
+ * Where a card would go from every point of the sort: a drag swept over all of it, from the tray and
+ * then from each bin, the card held by its middle and off it. With the finger over another place that
+ * place alone is lit; inside its own, none is. Let go in its own place, as near to the next as the
+ * finger gets, the card stays, and let go in another, as near to its own, it goes in: as after a tap.
+ * Where the finger lifts counts, not its last move. Two of the bins hold another card meanwhile.
  */
 async function sweepIssues(c: FitCase): Promise<string[]> {
   const out: string[] = [];
   const { item } = await renderCase(c);
-  const id = configOf(item).cards[0]?.id as string;
+  const [id, ...rest] = configOf(item).cards.map((x) => x.id) as [string, ...string[]];
   const places = placesOf(item);
+  await place(rest[0] as string, places[1] as string);
+  await place(rest[1] as string, places.at(-1) as string);
+  await still(c.template);
+  /** Which cards are where; their order in a place aside, as a card put back comes last. */
+  const piles = () =>
+    JSON.stringify(Object.values(placements(item)).map((cards) => [...cards].sort()));
   for (const home of places) {
     if (home !== TRAY) {
       await place(id, home);
       await still(c.template);
     }
-    const at = `${c.template} seed ${c.seed} at ${c.viewport}, swept from ${home}`;
-    const before = JSON.stringify(placements(item));
+    const from = `${c.template} seed ${c.seed} at ${c.viewport}, swept from ${home}`;
+    const before = piles();
     const area = root().getBoundingClientRect();
     const points: { x: number; y: number; over: string }[] = [];
     for (let y = area.top + 1; y < area.bottom; y += SWEEP) {
@@ -411,35 +421,70 @@ async function sweepIssues(c: FitCase): Promise<string[]> {
     }
     for (const p of places) {
       const n = points.filter((x) => x.over === p).length;
-      if (n < 30) out.push(`${at}: only ${n} points in ${p}`);
+      if (n < 30) out.push(`${from}: only ${n} points in ${p}`);
     }
-    finger += 1;
-    const from = cardEl(id).getBoundingClientRect();
-    touch(cardEl(id), 'pointerdown', { x: midX(from), y: midY(from) }, 1);
-    const wrong: string[] = [];
-    for (const p of points) {
-      touch(document.body, 'pointermove', p, 1);
-      const lit = places.filter((x) => padEl(x).dataset.over === 'true').join();
-      if (lit !== (p.over === home ? '' : p.over)) {
-        wrong.push(`(${round(p.x)}, ${round(p.y)}) in ${p.over} lit ${lit || 'nothing'}`);
-      }
-    }
-    if (wrong.length > 0) {
-      out.push(`${at}: ${wrong.length} of ${points.length} points, first ${wrong[0]}`);
-    }
-    const others = places
-      .filter((p) => p !== home)
-      .map((p) => q(`[data-bin="${p}"]`).getBoundingClientRect());
-    const reach = (p: { x: number; y: number }) =>
+    const rectOf = (p: string) => q(`[data-bin="${p}"]`).getBoundingClientRect();
+    const others = places.filter((p) => p !== home).map(rectOf);
+    const own = rectOf(home);
+    const toNext = (p: { x: number; y: number }) =>
       Math.min(...others.map((r) => distanceToRect(p, r)));
-    const edge = points
-      .filter((p) => p.over === home)
-      .reduce((a, b) => (reach(b) < reach(a) ? b : a));
-    touch(document.body, 'pointermove', edge, 1);
-    touch(document.body, 'pointerup', edge, 0);
-    await still(c.template);
-    if (JSON.stringify(placements(item)) !== before) {
-      out.push(`${at}: let go ${round(reach(edge))} px from the next place, it left ${home}`);
+    const toOwn = (p: { x: number; y: number }) => distanceToRect(p, own);
+    const nearest = (among: typeof points, far: typeof toOwn) =>
+      among.reduce((a, b) => (far(b) < far(a) ? b : a));
+    const inside = nearest(
+      points.filter((p) => p.over === home),
+      toNext,
+    );
+    const across = nearest(
+      points.filter((p) => p.over !== home),
+      toOwn,
+    );
+    for (const grip of GRIPS) {
+      const at = `${from}, held ${grip} of its size off its middle`;
+      /** The finger on the card, `grip` off its middle both ways. */
+      const hold = () => {
+        const r = cardEl(id).getBoundingClientRect();
+        finger += 1;
+        const p = { x: midX(r) + grip * r.width, y: midY(r) + grip * r.height };
+        touch(cardEl(id), 'pointerdown', p, 1);
+      };
+      /** Lets go at `p`, the finger last seen moving at `last`, and says what went wrong. */
+      const letGo = async (p: (typeof points)[number], last = p) => {
+        touch(document.body, 'pointermove', last, 1);
+        touch(document.body, 'pointerup', p, 0);
+        await still(c.template);
+        const quick = last === p ? '' : `, last seen in ${last.over}`;
+        if (p.over === home) {
+          const near = `${round(toNext(p))} px from the next place`;
+          if (piles() !== before) out.push(`${at}: let go ${near}${quick}, it left ${home}`);
+        } else if (!placements(item)[p.over]?.includes(id)) {
+          const near = `${round(toOwn(p))} px off`;
+          out.push(`${at}: let go in ${p.over}, ${near}${quick}, it did not go in`);
+        }
+        if (piles() === before) return;
+        await place(id, home);
+        await still(c.template);
+      };
+      hold();
+      const wrong: string[] = [];
+      for (const p of points) {
+        touch(document.body, 'pointermove', p, 1);
+        const lit = places.filter((x) => padEl(x).dataset.over === 'true').join();
+        if (lit !== (p.over === home ? '' : p.over)) {
+          wrong.push(`(${round(p.x)}, ${round(p.y)}) in ${p.over} lit ${lit || 'nothing'}`);
+        }
+      }
+      if (wrong.length > 0) {
+        out.push(`${at}: ${wrong.length} of ${points.length} points, first ${wrong[0]}`);
+      }
+      await letGo(inside);
+      hold();
+      await letGo(across);
+      if (grip !== 0) continue;
+      hold();
+      await letGo(inside, across);
+      hold();
+      await letGo(across, inside);
     }
   }
   return out;

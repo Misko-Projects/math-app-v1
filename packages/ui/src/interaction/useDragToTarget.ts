@@ -33,8 +33,10 @@ export interface DragToTargetOptions<I extends string, T extends string>
   dropArea?: (target: HTMLElement | SVGElement) => Element;
   /**
    * The target an item is in now, for a widget whose targets lie within a drop's reach of each other
-   * (a tray right above its bins): let go inside it, the item stays there, as after a tap there.
-   * Without it the nearest other target in reach takes the item.
+   * (a tray right above its bins). With it a drop does what a tap does there, however the item is
+   * held: the target under the finger takes the item, and in its own the item stays. Off every target
+   * the item's centre decides: inside its own it stays, else the nearest in reach takes it. Without
+   * it only the centre counts, and the nearest other target in reach takes the item.
    */
   homeOf?: (item: I) => T | null;
 }
@@ -59,6 +61,8 @@ interface ActiveDrag<I extends string> {
   startY: number;
   dx: number;
   dy: number;
+  /** Where the finger is in the viewport: at its last move, then where it lifts. */
+  finger: { x: number; y: number };
   /** The drag offset the item already had at pointerdown (non-zero only mid-glide home). */
   base: { x: number; y: number };
   dragging: boolean;
@@ -118,8 +122,8 @@ function renderedOffset(el: HTMLElement | SVGElement): { x: number; y: number } 
  *
  * - **Drag** (mouse, touch or pen; one pointer, no multi-finger gestures): the item follows the
  *   pointer; the target it would snap to lights up (`data-over`). On release it snaps to the nearest
- *   target within the snap radius of the item's centre, or glides back to where it started (also
- *   when it is let go inside the target it is in already: `homeOf`).
+ *   target within the snap radius of the item's centre, or glides back to where it started. Where
+ *   targets lie close together the one under the finger comes first (`homeOf`).
  * - **Tap-to-place** and **keyboard**: as useTapToPlace. A press that moves less than 8 px is a tap.
  * - **Tap-only mode** (06 §7): no dragging at all.
  *
@@ -165,7 +169,12 @@ export function useDragToTarget<I extends string, T extends string>(
     (drag: ActiveDrag<I>): T | null => {
       // Where the item is drawn right now (layout, widget transform and drag offset included).
       const center = rectCenter(drag.el.getBoundingClientRect());
-      return findSnapTarget(center, candidates(drag.id), settings.current.snapRadius);
+      return findSnapTarget(
+        center,
+        candidates(drag.id),
+        settings.current.snapRadius,
+        settings.current.homeOf && drag.finger,
+      );
     },
     [candidates],
   );
@@ -246,6 +255,7 @@ export function useDragToTarget<I extends string, T extends string>(
         if (!drag || ev.pointerId !== drag.pointerId) return;
         drag.dx = ev.clientX - drag.startX;
         drag.dy = ev.clientY - drag.startY;
+        drag.finger = { x: ev.clientX, y: ev.clientY };
         if (!drag.dragging) {
           if (Math.hypot(drag.dx, drag.dy) < DRAG_START_PX) return;
           drag.dragging = true;
@@ -258,7 +268,11 @@ export function useDragToTarget<I extends string, T extends string>(
         markOver(drag, snapTargetFor(drag));
       };
       const onUp = (ev: PointerEvent) => {
-        if (ev.pointerId === active.current?.pointerId) finish(true);
+        const drag = active.current;
+        if (!drag || ev.pointerId !== drag.pointerId) return;
+        // A quick finger can lift past its last move.
+        drag.finger = { x: ev.clientX, y: ev.clientY };
+        finish(true);
       };
       const onCancel = (ev: PointerEvent) => {
         if (ev.pointerId === active.current?.pointerId) finish(false);
@@ -280,6 +294,7 @@ export function useDragToTarget<I extends string, T extends string>(
         startY: e.clientY,
         dx: 0,
         dy: 0,
+        finger: { x: e.clientX, y: e.clientY },
         base,
         dragging: false,
         over: null,
