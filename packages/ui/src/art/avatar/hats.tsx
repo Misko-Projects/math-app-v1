@@ -23,6 +23,11 @@ export const BRIM_HALF: Readonly<Record<HairClass, number>> = {
 /** The top of a covering hat's crown (the head's own top is at y 34). */
 const CROWN = 4;
 
+/** Where a covering hat's rim ends at the sides (its middle is RISE higher); the cap's by default. */
+const RIM: Readonly<Record<string, number>> = { beanie: BRIM_Y + 10, 'sun-hat': BRIM_Y + 6 };
+export const rimOf = (id: string | null): number => RIM[id ?? ''] ?? BRIM_Y + 5;
+const RISE = 5;
+
 /** An arch from the current point at (100 - w, y) to (100 + w, y), its middle `rise` higher. */
 const archTo = (w: number, y: number, rise: number) => `Q100,${y - 2 * rise} ${100 + w},${y}`;
 /** The same arch back, right to left. */
@@ -45,7 +50,7 @@ function peak(w: number, y: number, rise: number, drop: number): string {
 }
 
 function Cap({ w, c }: { w: number; c: string }) {
-  const y = BRIM_Y + 5;
+  const y = rimOf('cap');
   const light = lightOf(c);
   const bill = shadeOf(shadeOf(c));
   return (
@@ -74,10 +79,10 @@ function Cap({ w, c }: { w: number; c: string }) {
 }
 
 function Beanie({ w, c }: { w: number; c: string }) {
-  const y = BRIM_Y + 10;
+  const y = rimOf('beanie');
   const top = CROWN + 8;
   const h = 17;
-  const rise = 5;
+  const rise = RISE;
   // The knit's columns: from the cuff up to the pompom, closer together at the top.
   const ribs = [-0.72, -0.44, -0.15, 0.15, 0.44, 0.72]
     .map(
@@ -136,7 +141,7 @@ function SunHat({ w, c }: { w: number; c: string }) {
 }
 
 function Captain({ w }: { w: number }) {
-  const y = BRIM_Y + 5;
+  const y = rimOf('hat-captain');
   const navy = CLOTH.navy as string;
   // A sailor-captain cap: a full, pale crown that swells out over a navy band, a black peak and a
   // gold anchor badge.
@@ -281,7 +286,7 @@ export function hatOutline(
         ...both(sunBrim(w) - 4, BRIM_Y + 18),
       ];
     case 'hat-captain':
-      return [[100, CROWN - 4], ...both(w * 0.6, CROWN), ...both(w + 7, CROWN + 13)];
+      return [[100, CROWN - 4], ...both(w * 0.6, CROWN), ...both(w + 8, CROWN + 11)];
     case 'hat-flower-crown':
       return [[100, BRIM_Y - 30], ...both(60, BRIM_Y), ...both(56, BRIM_Y + 12)];
     case 'hat-festival': {
@@ -305,15 +310,15 @@ export function hatCovers(id: string | null): boolean {
 }
 
 /**
- * The region where hair shows under a covering hat: below the rim, sloping out from the hat's edge,
- * so big hair puffs out under the hat instead of being cut along a straight line. `grow` widens it
- * for the edge pass, so the cut keeps its same-hue edge.
+ * The region where hair shows under a covering hat: it follows the hat's rim, then slopes out from
+ * the rim's ends, so big hair puffs out under the hat and none shows beside it. `grow` widens it for
+ * the edge pass, so the cut keeps its same-hue edge.
  */
-export function hairUnderHat(hairClass: HairClass, grow = 0): string {
+export function hairUnderHat(id: string | null, hairClass: HairClass, grow = 0): string {
   const w = BRIM_HALF[hairClass] - 3;
-  const y = BRIM_Y - grow;
+  const y = rimOf(id) - 1 - grow;
   const out = w + 27 + grow;
-  return `M${100 - w},${y}C${100 - w - 12},${y} ${100 - out},${y + 12} ${100 - out},${y + 34}L${100 - out},320L${100 + out},320L${100 + out},${y + 34}C${100 + out},${y + 12} ${100 + w + 12},${y} ${100 + w},${y}Z`;
+  return `M${100 - w},${y}${archTo(w, y, RISE + 3)}C${100 + w + 12},${y} ${100 + out},${y + 12} ${100 + out},${y + 34}L${100 + out},320L${100 - out},320L${100 - out},${y + 34}C${100 - out},${y + 12} ${100 - w - 12},${y} ${100 - w},${y}Z`;
 }
 
 export function Hat({

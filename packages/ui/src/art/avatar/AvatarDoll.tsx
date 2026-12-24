@@ -86,7 +86,7 @@ function DollPass({
       {hatted ? (
         <defs>
           <clipPath id={`brim${clipId}`}>
-            <path d={hairUnderHat(style.cls, edge ? edgeW : 0)} />
+            <path d={hairUnderHat(look.hat, style.cls, edge ? edgeW : 0)} />
           </clipPath>
         </defs>
       ) : null}
@@ -185,10 +185,11 @@ export type AvatarFraming = 'full' | 'bust';
 /**
  * How a framing makes room for a hat: the ring it keeps the hat inside, where its drawing puts the
  * doll (offset, scale), how far down it may first move the doll, and the point it then zooms out
- * about. The whole doll stands on its feet; the bust may sink until the chin is near the ring.
+ * about. The whole doll stands on its feet, and its ring leaves room for the idle bob and the felt
+ * edge; the bust may sink until the chin is near the ring.
  */
 const FIT = {
-  full: { r: 82, x: 34, y: 23, scale: 0.66, drop: 0, pivot: { x: 100, y: 186 } },
+  full: { r: 80, x: 34, y: 23, scale: 0.66, drop: 0, pivot: { x: 100, y: 186 } },
   bust: { r: 77, x: 0, y: 18, scale: 1, drop: 14, pivot: { x: 100, y: 140 } },
 } as const;
 

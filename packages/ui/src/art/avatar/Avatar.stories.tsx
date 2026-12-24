@@ -4,7 +4,7 @@ import { expect } from 'storybook/test';
 import { viewBoxOf } from '../../patterns/creator/crops';
 import { AvatarArt, DollArt, type DollPart } from './AvatarDoll';
 import type { Expression } from './face';
-import { hatCovers } from './hats';
+import { BRIM_HALF, hatCovers, rimOf } from './hats';
 import { sampleAvatars } from './sample';
 
 /*
@@ -368,7 +368,8 @@ const HAT_ONLY: ReadonlySet<DollPart> = new Set(['hat']);
 
 /**
  * No hat is a flat bar: on every hair class a hat stands at least 0.36 as high as it is wide (its
- * brim included), shows whole on the full doll, and shows whole in its creator tile.
+ * brim included), shows whole on the full doll even as it bobs, lets no hair show beside it above
+ * its rim, and shows whole in its creator tile.
  */
 export const HatShapes: StoryObj = {
   render: () => (
@@ -411,7 +412,8 @@ export const HatShapes: StoryObj = {
       const worn = doll.querySelector('[data-pass="fill"] [data-layer="hat"]') as SVGGElement;
       const size = worn.getBBox();
       await expect(size.height / size.width, `${tag}: height to width`).toBeGreaterThan(0.36);
-      // The whole hat is on the cream inside the ring (r 84 of 200).
+      // The whole hat is on the cream inside the ring (r 84 of 200), with 3 to spare for the idle bob
+      // (3 doll units up) and the felt edge.
       const box = doll.getBoundingClientRect();
       const [cx, cy] = center(box);
       for (const path of worn.querySelectorAll<SVGPathElement>('path')) {
@@ -421,7 +423,22 @@ export const HatShapes: StoryObj = {
         for (let k = 0; k < 24; k += 1) {
           const p = path.getPointAtLength((len * k) / 24).matrixTransform(ctm);
           const d = Math.hypot(p.x - cx, p.y - cy) / box.width;
-          await expect(d, `${tag}: inside the ring`).toBeLessThanOrEqual(0.42);
+          await expect(d, `${tag}: inside the ring`).toBeLessThanOrEqual(0.405);
+        }
+      }
+      if (hatCovers(tag ?? null)) {
+        const shown = doll.querySelector('[data-pass="fill"] clipPath path') as SVGPathElement;
+        const y = rimOf(tag ?? null);
+        for (const side of [-1, 1]) {
+          const x = 100 + side * (BRIM_HALF.tall + 6);
+          await expect(
+            shown.isPointInFill(new DOMPoint(x, y - 3)),
+            `${tag}: hair beside the hat`,
+          ).toBe(false);
+          await expect(
+            shown.isPointInFill(new DOMPoint(x, y + 12)),
+            `${tag}: hair under the hat`,
+          ).toBe(true);
         }
       }
       const tile = (cell.querySelector('[data-tile]') as SVGSVGElement).getBoundingClientRect();
