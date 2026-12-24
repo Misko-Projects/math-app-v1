@@ -2566,9 +2566,9 @@ async function expectFaces(
     const inner = contentBox(c);
     const own = [...c.querySelectorAll('.ni-ord__tag, .ni-ord__fracside')].find(writtenIn);
     await expect(own && writtenIn(own)).toBe(face.own);
-    if (face.mark === undefined) continue;
-    const number = c.querySelector('.ni-numberline__marklabel') as SVGTextElement;
-    await expect(number.textContent).toBe(face.mark);
+    const number = c.querySelector('.ni-numberline__marklabel');
+    await expect(number?.textContent).toBe(face.mark);
+    if (!number) continue;
     const ink = numeralInk(number);
     const stacked = own?.matches('.ni-ord__fracside');
     for (const n of [ink, ...(own && !stacked ? [numeralInk(own)] : [])]) {
@@ -2599,6 +2599,11 @@ async function expectFaces(
     await expect(Math.abs(tip - place)).toBeLessThan(1);
     await expect(Math.abs((ink.left + ink.right) / 2 - tip)).toBeLessThanOrEqual(1);
   }
+  // Strips beside the lines are still wholes of one size.
+  const wholes = [...root.querySelectorAll('.ni-ord__card .ni-fraction svg')].map(
+    (strip) => strip.getBoundingClientRect().width,
+  );
+  for (const w of wholes) await expect(Math.abs(w - (wholes[0] ?? 0))).toBeLessThan(1);
 }
 
 /** The pier's short card rooms: beside feedback, at the answer, and a little taller. */
@@ -2667,6 +2672,67 @@ export const FractionBesideMarkedLine: Story = shortRoomsStory(
     { name: 'nine tenths 0.9', own: '9/10', mark: '0.9', at: 0.9 },
   ],
 );
+
+/**
+ * A marked line among pictures of another kind (#333): the pictures share their scale, and the line
+ * keeps its own, or its number would shrink with them to half its size.
+ */
+export const MarkedLineAmongStrips: Story = shortRoomsStory(
+  'g1-up',
+  [
+    { id: 'item-1', value: 0.75, label: '3/4', stimulus: strip(4, 3) },
+    markedCard(0.5, 1, 0.1, '0.5', '1/2'),
+    { id: 'item-2', value: 0.25, label: '1/4', stimulus: strip(4) },
+  ],
+  [
+    { name: 'three fourths', own: '3/4' },
+    { name: 'one half 0.5', own: '1/2', mark: '0.5', at: 0.5 },
+    { name: 'one fourth', own: '1/4' },
+  ],
+);
+export const MarkedLineAmongBlocksK: Story = shortRoomsStory(
+  'k',
+  [
+    { id: 'item-1', value: 245, stimulus: { kind: 'base-ten', hundreds: 2, tens: 4, ones: 5 } },
+    markedCard(700, 1000, 100, '700'),
+    { id: 'item-2', value: 132, stimulus: { kind: 'base-ten', hundreds: 1, tens: 3, ones: 2 } },
+  ],
+  [{ name: 'Picture 1' }, { name: '700', mark: '700', at: 700 }, { name: 'Picture 3' }],
+);
+
+const readOnce = shortRoomsStory(
+  'g1-up',
+  [
+    markedCard(0.5, 1, 0.1, ' 1/2', '1/2 '),
+    markedCard(37, 100, 10, '37 ', ' 37'),
+    markedCard(88, 100, 10, ' ? ', ' 88¢ '),
+  ],
+  [
+    { name: 'one half', own: '1/2' },
+    { name: '37', mark: '37', at: 37 },
+    { name: '88¢ a missing number', own: '88¢', mark: '?', at: 88 },
+  ],
+);
+/**
+ * A number a card is given twice, or with spaces around it, is printed, named and said once and
+ * alike (#333): a fraction as the card's own, any other number at its mark.
+ */
+export const NumberGivenTwiceReadOnce: Story = {
+  ...readOnce,
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
+  play: async (context) => {
+    const audio = context.parameters.ui.audio as ReturnType<typeof spyAudio>;
+    clearSpies(audio);
+    await readOnce.play?.(context);
+    await expect(audio.say).toHaveBeenCalledWith('ui.frac.value', { f: '1/2' });
+    await expect(audio.say).toHaveBeenCalledWith('ui.money.amount', { cents: 88 });
+    const numbers = audio.sayPhrases.mock.calls
+      .flat(2)
+      .filter((p) => typeof p === 'object' && 'number' in p);
+    await expect(numbers.length).toBeGreaterThan(0);
+    for (const p of numbers) await expect(p).toEqual({ number: 37 });
+  },
+};
 
 /**
  * Two places whose number is missing, over its mark and beside a compact path (its ticks are too

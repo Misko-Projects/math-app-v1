@@ -1250,7 +1250,7 @@ export type WidgetConfig = TapCountConfig | MakeSetConfig | DotFlashConfig | Num
 - `balance` (#239): `heavy` and `light` two different sprites, `per` 2–4 (`BALANCE_PER_MAX`), the question pan 1–3 heavy things (`BALANCE_PAN_MAX`) and 0–3 light ones, at most 3 in all.
 - `bar-model` `open` (#239): exactly one part, a whole number at least 1; the whole a whole number above it, at most 100 (`BAR_OPEN_WHOLE_MAX`) and a multiple of it; no `compare`, `lower` or `letter`.
 - `ChartSpec` (every use: the `chart` stimulus and both bar-graph formats): category ids are distinct; `axisMax` > 0 and the axis has at most 20 steps of `scale` (`CHART_AXIS_STEPS_MAX`: up to 20 at scale 1, 200 at scale 10); every `value` is 0–`axisMax`, a whole number unless the chart is a bar graph, and a whole or half symbol of `scale` on a picture graph; tally charts and tables use scale 1; picture graphs, bar graphs, tally charts and tables have 1–6 categories (`CHART_CATEGORIES_MAX`); a line plot has a `lineScale` with step 1, 0.5 or 0.25, `min` and `max` whole numbers with `max` > `min`, at most 25 positions (`CHART_LINE_POSITIONS_MAX`), and each category id is a position on it, written as the number (`"1"`, `"1.5"`; never `"1.0"`).
-- Pictures shown together in `compare` and `order` share one scale (05 §11): `fraction` pictures are wholes of one `shape`; `chart` pictures share `kind`, `orientation`, `scale`, axis top and number of categories. An `order` card never shows a `chart` (a card cannot keep its numerals at 32 px); charts are compared in `compare` or read in the bar-graph formats. For the same reason a `number-line` on an `order` card has at most one mark and no jumps (#333): three 4-digit numbers side by side need 230 px at 32 px, and a card has 183 at 960 × 600.
+- Pictures shown together in `compare` and `order` share one scale (05 §11): `fraction` pictures are wholes of one `shape`; `chart` pictures share `kind`, `orientation`, `scale`, axis top and number of categories. An `order` card never shows a `chart` (a card cannot keep its numerals at 32 px); charts are compared in `compare` or read in the bar-graph formats. For the same reason a `number-line` on an `order` card has at most one mark and no jumps (#333): three 4-digit numbers side by side need 230 px at 32 px, and a card has 183 at 960 × 600. The format's schema refuses such a card, and `generateItem` never returns one (§5.3).
 
 **Answer → response compatibility.** `number` ← `{kind:'number'}`; `numbers` ← `{kind:'numbers'}`; `choice` ← `{kind:'choice'}`; `placement` ← `{kind:'placement'}`; `state` ← `{kind:'state'}`. `{kind:'skip'}` is accepted by every item. Any other pairing is a widget bug: `checkResponse` returns incorrect with `fb.retry` and logs a dev error.
 
@@ -1356,6 +1356,7 @@ for i in 0 .. N-1:
     if (g.accepts?.(p, t) ?? true) and every constraint in t.constraints holds for p: accept; break
   if none accepted: continue
   out = g.build({ params: p, template: t, rng: r.fork('build') })
+  if an order card has no room for its number line (§5): continue
   d   = difficulty(t, g, out.features)          // §5.4
   candidates.push({ i, out, d })
 if candidates is empty: throw GenerationError(t.id, seed)   // the property test turns this into V15

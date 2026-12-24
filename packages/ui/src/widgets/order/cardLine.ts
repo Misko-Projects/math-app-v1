@@ -6,7 +6,7 @@ import {
   numberLineHeight,
   numberLineViewScale,
 } from '../kit';
-import { PICTURE_NUMERAL_PX } from '../kit/NumberLineView';
+import { PICTURE_NUMERAL_PX, stepsBetween } from '../kit/NumberLineView';
 
 type LineSpec = Extract<StimulusSpec, { kind: 'number-line' }>;
 
@@ -74,7 +74,8 @@ export function cardLine(
 /**
  * A line's tick step where its ticks stand `pitch` px apart and `least` is wanted: 2, 5, 10, 20…
  * times as far apart, the closest far enough that lands on both the line's ends, or where none does
- * (0 to 101) the closest. A line too short for that keeps the ticks it can: at least one.
+ * (0 to 101) the closest. A line too short for that keeps the ticks it can: at least one, if it has
+ * any. What a step lands on is what `NumberLineView` draws at it.
  */
 export function thinnedTicks(
   { min, max, ticksEvery }: LineSpec,
@@ -82,15 +83,27 @@ export function thinnedTicks(
   least: number,
 ): number | null {
   if (ticksEvery === null || pitch >= least) return ticksEvery;
-  const span = (max - min) / ticksEvery;
-  const by = Math.min(span, pitch > 0 ? least / pitch : span);
-  const times: number[] = [];
-  for (let ten = 1; ten <= 10 * by; ten *= 10) times.push(ten, 2 * ten, 5 * ten);
-  const whole = (v: number) => Math.abs(v - Math.round(v)) < 1e-9;
-  const onEnds = (k: number) => whole(min / (ticksEvery * k)) && whole(max / (ticksEvery * k));
-  const onLine = (k: number) =>
-    Math.floor(max / (ticksEvery * k) + 1e-9) >= Math.ceil(min / (ticksEvery * k) - 1e-9);
-  const apart = times.filter((k) => k >= by);
-  const k = apart.find(onEnds) ?? apart.find(onLine) ?? times.reverse().find(onLine) ?? 1;
-  return ticksEvery * k;
+  const span = max - min;
+  // The step wanted, in the line's own numbers: no more than the whole line.
+  const wanted = pitch > 0 ? Math.min(span, (ticksEvery / pitch) * least) : span;
+  // Ticks too fine to be counted exactly give way to those of a power of ten.
+  const unit = Number.isSafeInteger(Math.ceil(span / ticksEvery))
+    ? ticksEvery
+    : 10 ** Math.floor(Math.log10(wanted));
+  const by = wanted / unit;
+  // A step too long or too short for a number to hold is no step to look for.
+  if (!Number.isFinite(by)) return ticksEvery;
+  const tens = Math.ceil(Math.log10(Math.max(1, by))) + 1;
+  const times = Array.from({ length: tens + 1 }, (_, n) =>
+    [1, 2, 5].map((k) => k * 10 ** n),
+  ).flat();
+  const drawn = (k: number) => stepsBetween(min, max, unit * k);
+  const onLine = (k: number) => drawn(k).length > 0;
+  const onEnds = (k: number) => {
+    const ticks = drawn(k);
+    return ticks[0] === min && ticks.at(-1) === max;
+  };
+  const apart = times.filter((k) => k >= by * (1 - 1e-9));
+  const k = apart.find(onEnds) ?? apart.find(onLine) ?? times.reverse().find(onLine);
+  return k === undefined ? ticksEvery : unit * k;
 }

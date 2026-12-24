@@ -119,6 +119,59 @@ describe('the name of an order card', () => {
     }
   });
 
+  /** What the first card shows: its name, its text, and its numbers drawn as content. */
+  const shown = (card: Omit<Item, 'id'>, other?: Omit<Item, 'id'>) => {
+    const [, tag = '', inside = ''] =
+      drawn(card, undefined, other).match(/(<div\b[^>]*data-card="a"[^>]*>)(.*?)<\/div>/s) ?? [];
+    return {
+      name: tag.match(/aria-label="([^"]*)"/)?.[1],
+      text: inside
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim(),
+      content: [...inside.matchAll(/data-n="([^"]*)"/g)].map(([, n]) => n).join(' '),
+      pointers: inside.match(/ni-numberline__pointer/g)?.length ?? 0,
+    };
+  };
+
+  it('prints a number given twice once: a whole number at its mark, a fraction as its own', () => {
+    const half = 'num.1 den.2.one';
+    const other = { value: 75, label: '3/4', stimulus: line({ at: 75 }) };
+    for (const [own, mark] of [
+      ['1/2', '1/2'],
+      [' 1/2 ', '1/2'],
+      ['1/2', ' 1/2'],
+    ]) {
+      const card = { value: 50, label: own, stimulus: line({ at: 50, label: mark }) };
+      // Stacked, where every card has a fraction, and in the row over the pictures.
+      expect(shown(card, other)).toEqual({ name: half, text: '', content: '1 2', pointers: 1 });
+      expect(shown(card)).toEqual({ name: half, text: '', content: '1/2', pointers: 1 });
+    }
+    expect(shown({ value: 37, label: ' 37', stimulus: line({ at: 37, label: '37' }) })).toEqual({
+      name: '37',
+      text: '37',
+      content: '',
+      pointers: 1,
+    });
+    // Two fractions that are not written alike are two numbers.
+    expect(
+      shown({ value: 50, label: '1/2', stimulus: line({ at: 50, label: '2/4' }) }, other),
+    ).toEqual({ name: `${half} 2/4`, text: '2/4', content: '1 2', pointers: 1 });
+  });
+
+  it('draws a spaced label as it names it', () => {
+    const plain: Omit<Item, 'id'> = { value: 0.25, label: '1/4' };
+    expect(shown({ value: 0.5, label: ' 1/2 ' }, plain)).toEqual(
+      shown({ value: 0.5, label: '1/2' }, plain),
+    );
+    expect(shown({ value: 0.5, label: ' 1/2 ' }, plain)).toMatchObject({
+      text: '',
+      content: '1 2',
+    });
+    expect(shown({ value: 37, label: ' 37 ' })).toEqual(shown({ value: 37, label: '37' }));
+    expect(shown({ value: 88, label: ' 88¢ ' })).toEqual(shown({ value: 88, label: '88¢' }));
+  });
+
   it('says a "?" is missing, however it is spaced, in the tray and in a box', () => {
     const missing = 'ui.widget.missing';
     const cards: [Omit<Item, 'id'>, string][] = [

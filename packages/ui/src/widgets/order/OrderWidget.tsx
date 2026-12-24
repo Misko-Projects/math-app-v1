@@ -549,34 +549,35 @@ function planLayout(s: Shape, room: WidgetRoom | null): Plan {
   return sizeOf(s, beside).w <= W + 0.5 ? beside : { ...smallest, check: 'below' };
 }
 
+/** A card's own label as it reads: no spaces around it ('' is a blank one). */
+const labelOf = (it: Item) => it.label?.trim();
+
+/**
+ * The numbers a card prints, in reading order: its own label and its line's, at the mark. The one
+ * rule for its face, its name and its size (#333). A blank label prints nothing, and a number given
+ * twice is printed once: at the mark, or, a fraction, as the card's own, which is said in words.
+ */
+const printedOn = (it: Item): { own?: string | undefined; mark?: string | undefined } => {
+  const own = labelOf(it) || undefined;
+  const at = it.stimulus?.kind === 'number-line' ? it.stimulus.marks?.[0]?.label?.trim() : '';
+  const mark = at || undefined;
+  if (own === undefined || own !== mark) return { own, mark };
+  return fractionLabel(own) ? { own } : { mark };
+};
+
 /**
  * A number line on a card keeps its ticks and mark (the place is the picture) but not its tick
  * numerals: drawn card-small they would be unreadable, and the card's own numeral (or the mark's
  * label) names it. Text a card shows is then exactly its name (axe label-content-name-mismatch).
  */
-const cardPicture = (spec: StimulusSpec): StimulusSpec => {
+const cardPicture = (it: Item): StimulusSpec | null => {
+  const spec = it.stimulus;
+  if (!spec || spec.kind === 'none') return null;
   if (spec.kind !== 'number-line') return spec;
-  // A mark's label as it reads: a blank one is a bare mark.
-  const marks = spec.marks?.map(({ label, ...mark }) =>
-    label?.trim() ? { ...mark, label: label.trim() } : mark,
-  );
+  const label = printedOn(it).mark;
+  const marks = spec.marks?.map(({ label: _, ...mark }) => (label ? { ...mark, label } : mark));
   return { ...spec, labelsEvery: null, marks };
 };
-
-/** The labels a card's line prints at its marks. */
-const markLabels = (it: Item): string[] =>
-  it.stimulus?.kind === 'number-line'
-    ? (it.stimulus.marks ?? []).flatMap((m) => m.label?.trim() || [])
-    : [];
-
-/** A card's own label, unless it is blank or its line already prints it at the mark. */
-const ownLabel = (it: Item): string | undefined => {
-  const label = it.label?.trim();
-  return label && !markLabels(it).includes(label) ? label : undefined;
-};
-
-/** What a card prints, in reading order: its own label, then its mark's. */
-const printedOn = (it: Item): string[] => [ownLabel(it) ?? [], markLabels(it)].flat();
 
 /** A card's label as drawn: a fraction "a/b" stacked (K02 slice 5a), anything else as it is. */
 const fracGlyph = (label: string | undefined) => {
@@ -684,8 +685,11 @@ export function OrderWidget({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const checkRef = useRef<HTMLSpanElement | null>(null);
   const room = useWidgetRoom(rootRef);
-  // Drawn-to-size card pictures (blocks, lines) share one scale: size is never a false cue.
-  const shared = useSharedScale();
+  // Drawn-to-size card pictures (blocks, strips) share one scale: size is never a false cue. Lines
+  // share their own (#333): a line is no size to compare with a strip, whose scale would shrink its
+  // number under 32 px.
+  const sharedPictures = useSharedScale();
+  const sharedLines = useSharedScale();
 
   const interactive = !disabled && !demoBusy;
   const fixed = config.fixed ?? {};
@@ -698,12 +702,14 @@ export function OrderWidget({
   const itemName = (it: Item) => {
     // The numbers it prints, then a "?" as missing, as the pictures' own names say them (#238). Its
     // own fraction is named as it is said ("three eighths"), never "3/8" (03 §8.3).
-    const printed = printedOn(it);
+    const { own, mark } = printedOn(it);
+    const frac = fractionLabel(own);
+    const printed = [frac ? fractionWords(t, frac.a, frac.b) : own, mark].filter((l) => l);
     if (printed.length > 0) {
       const given = printed.filter((l) => l !== '?');
-      const frac = fractionLabel(ownLabel(it));
-      const said = frac ? [fractionWords(t, frac.a, frac.b), ...given.slice(1)] : given;
-      return (given.length < printed.length ? [...said, t('ui.widget.missing')] : said).join(' ');
+      return [...given, ...(given.length < printed.length ? [t('ui.widget.missing')] : [])].join(
+        ' ',
+      );
     }
     // A blank card is told apart by its place: it does not show its value, so its name does not.
     return it.stimulus?.kind === 'coins'
@@ -721,18 +727,19 @@ export function OrderWidget({
     // Numerals speak their name (06 §5): the numeral the card shows, which need not be the value
     // it sorts by (FRA.08.t4 shows a part count and sorts by piece size). A card of objects names
     // its thing ("apple"), never how many or how much: a picture's quantity is the child's to find.
-    const frac = fractionLabel(it.label);
+    const label = labelOf(it);
+    const frac = fractionLabel(label);
     if (frac) say('ui.frac.value', { f: `${frac.a}/${frac.b}` });
-    else if (it.label !== undefined && isNumeral(it.label)) sayNumber(Number(it.label));
-    else if (it.label === undefined && !it.stimulus) sayNumber(it.value);
+    else if (label !== undefined && isNumeral(label)) sayNumber(Number(label));
+    else if (label === undefined && !it.stimulus) sayNumber(it.value);
     else if (it.stimulus?.kind === 'objects') say(spriteNameKey(it.stimulus.set.sprite));
     // Money (MON.08, PR #132 review): an amount card says its amount; a purse card says how many
     // pieces it shows, never their total. On a child's tap only: a demo move plays under its own
     // lesson line, which a card's speech would cut off (review round 2). The cards above speak
     // in a demo as they did before (review round 3).
     else if (byDemo) return;
-    else if (it.label !== undefined && /^\d+¢$/.test(it.label)) {
-      say('ui.money.amount', { cents: Number.parseInt(it.label, 10) });
+    else if (label !== undefined && /^\d+¢$/.test(label)) {
+      say('ui.money.amount', { cents: Number.parseInt(label, 10) });
     } else if (it.stimulus?.kind === 'coins') {
       const n = it.stimulus.coins.length + (it.stimulus.bills?.length ?? 0);
       say(n === 1 ? 'ui.coin.count-one' : 'ui.coin.count', { n });
@@ -958,27 +965,31 @@ export function OrderWidget({
   // Fraction labels (K02 slice 5a) are drawn stacked: at a strip's left (a tag above it would
   // make the card too tall for two rows at 960 × 600), or alone on a card two rows high. Among
   // other labels over pictures a fraction is written on their one line.
-  const fractions = config.items.every((it) => fractionLabel(it.label) !== null);
+  const fractions = config.items.every((it) => fractionLabel(labelOf(it)) !== null);
   const fracSide = fractions && hasPictures;
-  const tagRow = hasPictures && !fracSide && config.items.some((it) => ownLabel(it) !== undefined);
+  const tagRow = hasPictures && !fracSide && config.items.some((it) => printedOn(it).own);
   // Cards with a number of their own beside or above a line that prints another at its mark (#333).
-  const ownAndMark = (tagRow || fracSide) && config.items.some((it) => markLabels(it).length > 0);
+  const ownAndMark = (tagRow || fracSide) && config.items.some((it) => printedOn(it).mark);
   // A stacked fraction is as wide as its longer number.
   const longest = Math.max(
     ...config.items.map((it) => {
-      const f = fractionLabel(it.label);
+      const label = labelOf(it);
+      const f = fractionLabel(label);
       return f
         ? Math.max(String(f.a).length, String(f.b).length)
-        : (it.label ?? String(it.value)).length;
+        : (label ?? String(it.value)).length;
     }),
   );
   const words =
-    !hasPictures && !fractions && config.items.some((it) => it.label && !drawsAsNumeral(it.label));
+    !hasPictures &&
+    !fractions &&
+    config.items.some((it) => labelOf(it) && !drawsAsNumeral(labelOf(it)));
   // The room a fraction takes at its strip's left: its widest number (46 px type) and the gap.
   const fracSideW = fracSide ? Math.ceil(longest * 0.62 * FRAC_PX) + 4 + FRAC_SIDE_GAP : 0;
   /** Inside a card: its 5 px padding and 3 px border each side (a strip card fills it). */
   const cardInset = fracSide ? 16 : 2 * PIC_PAD;
-  const lineCards = config.items.some((it) => it.stimulus?.kind === 'number-line');
+  const cardPics = config.items.map(cardPicture);
+  const lineCards = cardPics.some((spec) => spec?.kind === 'number-line');
   // A fraction card is at least as tall as its stacked fraction needs (two 0.8 em rows and the
   // bar, inside the card's padding), so its digits never drop under 28 px.
   const target = fractions
@@ -986,9 +997,6 @@ export function OrderWidget({
     : ownAndMark
       ? Math.max(baseTarget, TAGGED_LINE_MIN_H)
       : baseTarget;
-  const cardPics = config.items.map((it) =>
-    it.stimulus && it.stimulus.kind !== 'none' ? cardPicture(it.stimulus) : null,
-  );
   /** The picture box of an h-tall card (its width is the card's less PIC_PAD each side). */
   const picHeight = (h: number) => h - (tagRow ? TAG_PAD_Y + TAG_PAD_BOTTOM + TAG_H : 2 * PIC_PAD);
   /** A legible plan's picture box: 10 px from an untagged card's top and bottom (sides keep 16). */
@@ -1028,14 +1036,10 @@ export function OrderWidget({
     });
   /** The least room across an h-tall card: its widest number, and a tick's room beside it. */
   const numbersW = (h: number) => {
-    const widest = (labels: string[], px: number) =>
-      Math.max(0, ...labels.map((l) => labelWidthPx(l, px)));
-    const marks = widest(config.items.flatMap(markLabels), cardLinesAt(h).drawnPx ?? 0);
-    const own = widest(
-      config.items.flatMap((it) => ownLabel(it) ?? []),
-      TAG_H,
-    );
-    return Math.ceil(fracSide ? marks : Math.max(marks, own)) + MIN_TICK_PITCH;
+    const widest = (which: 'own' | 'mark', px: number) =>
+      Math.max(0, ...config.items.map((it) => labelWidthPx(printedOn(it)[which] ?? '', px)));
+    const marks = widest('mark', cardLinesAt(h).drawnPx ?? 0);
+    return Math.ceil(fracSide ? marks : Math.max(marks, widest('own', TAG_H))) + MIN_TICK_PITCH;
   };
   /** A numeral card fits its longest label at ≥ 32 px (0.62 em a digit). */
   const numeralW = (h: number) =>
@@ -1312,13 +1316,15 @@ export function OrderWidget({
    */
   const compactLine = (spec: Extract<StimulusSpec, { kind: 'number-line' }>) =>
     !ownAndMark && cardPitch(spec) < MIN_TICK_PITCH;
-  const facePicture = (spec: StimulusSpec): StimulusSpec => {
-    const pic = cardPicture(spec);
-    if (pic.kind !== 'number-line' || !ownAndMark) return pic;
+  const facePicture = (it: Item): StimulusSpec | null => {
+    const pic = cardPicture(it);
+    if (pic?.kind !== 'number-line' || !ownAndMark) return pic;
     return { ...pic, ticksEvery: thinnedTicks(pic, cardPitch(pic), MIN_TICK_PITCH) };
   };
+  /** What stands beside a compact path: the card's one number. */
+  const besidePath = (it: Item) => printedOn(it).own ?? printedOn(it).mark ?? '';
   /** The numeral beside a compact path: as wide as the longest one at 32 px (none: no room). */
-  const sideChars = Math.max(...config.items.map((it) => printedOn(it).join(' ').length));
+  const sideChars = Math.max(...config.items.map((it) => besidePath(it).length));
   const sideTagW = sideChars > 0 ? Math.ceil(sideChars * 0.62 * SIDE_TAG_PX) + 2 : 0;
   const compactW = Math.max(
     40,
@@ -1354,9 +1360,10 @@ export function OrderWidget({
 
   const face = (it: Item) => {
     const spec = it.stimulus;
-    if (pictures && spec && spec.kind !== 'none') {
-      const own = ownLabel(it);
-      const pic = facePicture(spec);
+    const pic = facePicture(it);
+    if (pictures && spec && pic) {
+      const { own } = printedOn(it);
+      const shared = pic.kind === 'number-line' ? sharedLines : sharedPictures;
       // 5s and 10s are longer to read at a glance on a small card; the mark is a pointer standing
       // clear above the ticks (never on one, never at the end arrow).
       const lineLook = {
@@ -1368,7 +1375,7 @@ export function OrderWidget({
       };
       // The numeral and the picture are the card's glyphs: the guide's hand stays off both.
       if (pic.kind === 'number-line' && compactLine(pic)) {
-        const beside = lineGlyph(own) ?? markLabels(it).join(' ');
+        const beside = lineGlyph(besidePath(it));
         return (
           <span className="ni-ord__face" data-face="side">
             {beside ? (
@@ -1390,7 +1397,7 @@ export function OrderWidget({
         return (
           <span className="ni-ord__face" data-face="frac">
             <span className="ni-ord__fracside ni-invite-glyph" aria-hidden="true">
-              {fracGlyph(it.label)}
+              {fracGlyph(own)}
             </span>
             <span className="ni-ord__pic ni-invite-glyph">
               <FitPicture
@@ -1432,13 +1439,14 @@ export function OrderWidget({
         </span>
       );
     }
-    if (fractionLabel(it.label)) {
-      return <span className="ni-ord__frac ni-invite-glyph">{fracGlyph(it.label)}</span>;
+    const label = labelOf(it);
+    if (fractionLabel(label)) {
+      return <span className="ni-ord__frac ni-invite-glyph">{fracGlyph(label)}</span>;
     }
-    return it.label !== undefined && !drawsAsNumeral(it.label) ? (
-      <span className="ni-ord__word ni-invite-glyph">{it.label}</span>
+    return label !== undefined && !drawsAsNumeral(label) ? (
+      <span className="ni-ord__word ni-invite-glyph">{label}</span>
     ) : (
-      <span className="ni-ord__numeral ni-invite-glyph">{it.label ?? it.value}</span>
+      <span className="ni-ord__numeral ni-invite-glyph">{label ?? it.value}</span>
     );
   };
 
