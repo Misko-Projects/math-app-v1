@@ -40,7 +40,7 @@ import {
 } from '../kit';
 import { PlacePieceIcon } from '../kit/PlacePieceIcon';
 import type { ConfigFor, WidgetProps } from '../types';
-import { cardLine, severalMarks, thinnedTicks } from './cardLine';
+import { cardLine, cardScale, severalMarks, thinnedTicks } from './cardLine';
 import './order.css';
 
 /**
@@ -204,6 +204,8 @@ const FRAC_PX = 46;
  */
 const TAG_PAD_Y = 8;
 const TAG_PAD_BOTTOM = 10;
+/** The tag's row on a card too short for that: 32 px numerals, with only their ink's room (#333). */
+const TAG_H_TIGHT = 26;
 /** Drawn px between a path's ticks: closer than this, the path keeps every 5th tick (5s and 10s). */
 const MIN_TICK_PITCH = 8;
 /** A compact path's numeral (≥ 32 px, 05 §11), beside the path with this gap. */
@@ -996,6 +998,7 @@ export function OrderWidget({
   const lines = cardPics.filter(
     (spec): spec is Extract<StimulusSpec, { kind: 'number-line' }> => spec?.kind === 'number-line',
   );
+  const several = severalMarks(lines);
   /** Width a card's number line reads well at: ~22 px a tick at full size (plus end room). */
   const lineWidth = (h: number) =>
     Math.max(
@@ -1035,7 +1038,8 @@ export function OrderWidget({
       );
 
       if (lines.length === 0) return { min: pic, max: Math.max(pic, Math.round(1.6 * h)) };
-      const max = Math.max(pic, Math.min(3 * h, lineWidth(h)));
+      // Several numbers side by side take what width the row allows (#333).
+      const max = Math.max(pic, several ? 3 * h : Math.min(3 * h, lineWidth(h)));
       return { min: Math.min(max, Math.max(pic, Math.round(1.4 * h))), max };
     };
   /** A plan's content covers ≥ 62 % of a bounded room (60 % measured, with a margin). */
@@ -1257,10 +1261,11 @@ export function OrderWidget({
   const legiblePlan = plan !== plan0;
   const picW = plan.w - (reflow ? packedInset : cardInset) - fracSideW;
   // A line that prints its number reads it at 32 px, or takes the tighter margins (#333).
+  const tightTag = tagRow && several ? plan.h - 2 * PIC_PAD_Y_TIGHT - TAG_H_TIGHT : null;
   const cardLines = cardLine(
     lines,
-    { normal: picHeight(plan.h), tight: picHeightTight(plan.h) },
-    picW,
+    { normal: picHeight(plan.h), tight: tightTag ?? picHeightTight(plan.h) },
+    { normal: picW, tight: plan.w - 2 * PIC_PAD_Y_TIGHT },
   );
   const picH = legiblePlan ? picHeightTight(plan.h) : cardLines.h;
   /** Drawn px between the unit ticks of a card's path at the card's scale. */
@@ -1268,9 +1273,9 @@ export function OrderWidget({
     const every = spec.ticksEvery;
     if (every === null || every <= 0) return Number.POSITIVE_INFINITY;
     const span = spec.max - spec.min;
-    const scale = Math.min(1, picH / numberLineHeight(spec, true, cardLines.numeralPx));
+    const scale = cardScale(spec, { ...cardLines, h: picH });
     const pad = cardLines.pad ?? LINE_BARE_PAD;
-    return (Math.max(1, picW - 2 * pad * scale) * every) / Math.max(every, span);
+    return (Math.max(1, (cardLines.w ?? picW) - 2 * pad * scale) * every) / Math.max(every, span);
   };
   /**
    * A card's path: drawn to the card's scale with every unit tick when they are ≥ 8 px apart;
@@ -1278,7 +1283,6 @@ export function OrderWidget({
    * path with several marks a number would not say which it names: those keep their numbers over
    * their marks at every size, and only their ticks thin out (`thinnedTicks`).
    */
-  const several = severalMarks(lines);
   const compactLine = (spec: Extract<StimulusSpec, { kind: 'number-line' }>) =>
     !several && cardPitch(spec) < MIN_TICK_PITCH;
   /** The numeral beside a compact path: as wide as the longest one at 32 px (none: no room). */
@@ -1366,7 +1370,7 @@ export function OrderWidget({
         );
       }
       return (
-        <span className="ni-ord__face">
+        <span className="ni-ord__face" data-face={cardLines.h === tightTag ? 'tight' : undefined}>
           {tagRow ? (
             <span
               className="ni-ord__tag ni-invite-glyph"
@@ -1387,7 +1391,8 @@ export function OrderWidget({
               pointerMarks
               numeralPx={cardLines.numeralPx}
               linePad={cardLines.pad}
-              maxWidth={picW}
+              labelRow={cardLines.labelRow}
+              maxWidth={(spec.kind === 'number-line' ? cardLines.w : undefined) ?? picW}
               maxHeight={picH}
               cell={Number.isFinite(sharedCell) ? sharedCell : undefined}
               layout={layoutOf.get(it.id) ?? undefined}

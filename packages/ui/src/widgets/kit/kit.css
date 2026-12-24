@@ -272,6 +272,13 @@
   stroke: none;
   filter: drop-shadow(1px 1.5px 1px rgb(74 42 18 / 0.35));
 }
+/* From a number moved off its mark (a short card) to the mark's own pointer. */
+.ni-numberline__leader {
+  fill: none;
+  stroke: var(--color-coral-deep);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+}
 .ni-numberline__jump {
   fill: none;
   stroke: var(--color-coral-deep);

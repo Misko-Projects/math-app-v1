@@ -337,6 +337,13 @@ button.ni-ord__card:focus-visible,
   padding-top: 0.12em;
   text-align: center;
 }
+/* A short card whose line has several numbers of its own: the tag takes only its ink's room. */
+.ni-ord__face[data-face="tight"] .ni-ord__tag {
+  height: 26px;
+  font-size: 2rem;
+  line-height: 26px;
+  padding-top: 0;
+}
 .ni-ord__path .ni-numberline__axis {
   stroke-width: 4;
 }

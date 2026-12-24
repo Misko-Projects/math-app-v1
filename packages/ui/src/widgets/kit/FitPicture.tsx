@@ -9,6 +9,7 @@ import { chartGeometry } from './chartLayout';
 import { shapeFrame } from './fractionShapes';
 import { GAUGE_SIZE } from './GaugeView';
 import { gridSquarePx } from './GridPartsView';
+import { inkRise, type LabelRow } from './labelledLine';
 import { dotsLayout, type ObjectLayout, objectSetLayout, type PlacedObject } from './layout';
 import {
   marksHeadroom,
@@ -16,6 +17,7 @@ import {
   numeralsBelow,
   PICTURE_NUMERAL_PX,
   POINTER_HEADROOM,
+  POINTER_LABEL_RISE,
   pictureLineNumeralPx,
 } from './NumberLineView';
 import { ObjectSetView } from './ObjectSetView';
@@ -58,7 +60,7 @@ const LINE_Y_POINTER = 46;
 const LINE_BELOW_NUMERALS = numeralsBelow(PICTURE_NUMERAL_PX);
 const LINE_BELOW_BARE = 30;
 /** Widest a number line is drawn (NumberLineView default). */
-const LINE_MAX_W = 880;
+export const LINE_MAX_W = 880;
 
 /** A ten-frame stimulus as an object layout: frames side by side, or stacked (one above the other). */
 export function tenFrameLayout(
@@ -139,9 +141,16 @@ function lineHeadroom(
   spec: Extract<StimulusSpec, { kind: 'number-line' }>,
   pointerMarks = false,
   numeralPx = PICTURE_NUMERAL_PX,
+  labelRow?: LabelRow,
 ): number {
   const marks = spec.marks ?? [];
-  if ((spec.jumps?.length ?? 0) > 0) return LINE_Y_JUMPS;
+  const inks = labelRow ? marks.flatMap((m) => (m.label ? [inkRise(m.label, numeralPx)] : [])) : [];
+  const row =
+    labelRow && inks.length > 0
+      ? Math.ceil(POINTER_LABEL_RISE + labelRow.rise + Math.max(...inks))
+      : 0;
+  if ((spec.jumps?.length ?? 0) > 0) return Math.max(LINE_Y_JUMPS, row);
+  if (row > 0) return row;
   if (marks.some((m) => m.label !== undefined)) return marksHeadroom(numeralPx);
   if (pointerMarks && marks.length > 0) return POINTER_HEADROOM;
   return marks.some((m) => m.arrow) ? LINE_Y_POINTER : LINE_Y_BARE;
@@ -163,6 +172,7 @@ export function numberLineHeight(
   spec: Extract<StimulusSpec, { kind: 'number-line' }>,
   pointerMarks = false,
   numeralPx = PICTURE_NUMERAL_PX,
+  labelRow?: LabelRow,
 ): number {
   const below =
     spec.labelsEvery !== null
@@ -170,7 +180,7 @@ export function numberLineHeight(
       : pointerMarks
         ? LINE_BELOW_POINTER
         : LINE_BELOW_BARE;
-  return lineHeadroom(spec, pointerMarks, numeralPx) + below;
+  return lineHeadroom(spec, pointerMarks, numeralPx, labelRow) + below;
 }
 
 /**
@@ -517,6 +527,8 @@ export interface FitPictureProps {
   numeralPx?: number;
   /** A line's end room in px before scaling (NumberLineView `pad`). */
   linePad?: number;
+  /** A short card's row of labels (NumberLineView `labelRow`). */
+  labelRow?: LabelRow;
   /** The countable picture's layout, when the widget re-arranged it (`wrapLine`). */
   layout?: ObjectLayout;
   /** Draw a double ten-frame as two rows. */
@@ -561,6 +573,7 @@ export function FitPicture({
   pointerMarks = false,
   numeralPx,
   linePad,
+  labelRow,
   stackFrames = false,
   maxScale = 1,
   label,
@@ -582,7 +595,7 @@ export function FitPicture({
   if (spec.kind === 'number-line') {
     // The line takes the box's width at the scale its fixed height allows, so it is scaled no
     // more than it must be and its numerals stay as big as the box lets them.
-    const s = Math.min(1, h / numberLineHeight(spec, pointerMarks, numeralPx));
+    const s = Math.min(1, h / numberLineHeight(spec, pointerMarks, numeralPx, labelRow));
     // Named by its numbers, a "?" as missing (#238); a caller's label comes first.
     // Only the numerals the line prints at this width are said.
     const said = (drawn: readonly number[]) => describeNumberLine(spec, t, drawn);
@@ -597,7 +610,8 @@ export function FitPicture({
             marks={spec.marks}
             jumps={spec.jumps}
             width={Math.min(LINE_MAX_W, Math.floor(w / s))}
-            headroom={lineHeadroom(spec, pointerMarks, numeralPx)}
+            headroom={lineHeadroom(spec, pointerMarks, numeralPx, labelRow)}
+            labelRow={labelRow}
             pad={linePad ?? (numerals(spec) ? undefined : LINE_BARE_PAD)}
             tickRhythm={tickRhythm}
             rhythmUnit={rhythmUnit}

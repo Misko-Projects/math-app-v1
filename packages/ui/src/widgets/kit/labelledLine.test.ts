@@ -5,6 +5,7 @@ import {
   type LabelledLine,
   labelledLineWidth,
   labelWidthPx,
+  spreadRow,
 } from './labelledLine';
 import { plainLineNumeralPx } from './NumberLineView';
 
@@ -122,5 +123,27 @@ describe('plainLineNumeralPx (#333): the numerals of the standard picture card',
   it('is 0 where they would touch', () => {
     expect(plainLineNumeralPx(between(100, 104), { w: 156, h: 180 })).toBe(0);
     expect(plainLineNumeralPx(between(100, 104), { w: 640, h: 300 })).toBeGreaterThan(40);
+  });
+});
+
+describe('spreadRow (#333): numbers too wide to stand over close marks', () => {
+  const row = (...xs: number[]) => xs.map((x) => ({ x, w: 40 }));
+
+  it('leaves labels that are clear of each other where they are', () => {
+    expect(spreadRow(row(30, 80, 170), 5, 200)).toEqual([30, 80, 170]);
+    expect(spreadRow([], 5, 200)).toEqual([]);
+  });
+
+  it('moves touching ones apart by as little as it takes, the same each way', () => {
+    expect(spreadRow(row(98, 102), 5, 200)).toEqual([77.5, 122.5]);
+    expect(spreadRow(row(98, 102, 190), 5, 220)).toEqual([77.5, 122.5, 190]);
+    // The second push reaches the first two: all three share it.
+    expect(spreadRow(row(98, 102, 130), 5, 220)).toEqual([65, 110, 155]);
+  });
+
+  it('keeps them inside the drawing, in their order', () => {
+    expect(spreadRow(row(10, 12), 5, 200)).toEqual([22, 67]);
+    expect(spreadRow(row(188, 190), 5, 200)).toEqual([133, 178]);
+    expect(spreadRow(row(5, 100, 195), 5, 200)).toEqual([22, 100, 178]);
   });
 });
