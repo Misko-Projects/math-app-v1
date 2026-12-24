@@ -2,7 +2,7 @@ import type { SpriteId } from '@number-island/shared';
 import { type ReactElement, useId } from 'react';
 import grainUrl from '../../tokens/felt-grain.webp';
 import { ObjectSprite } from '../kit';
-import { CHROME, type ChromeEdges } from './layout';
+import { CHROME, type ChromeEdges, floorAt } from './layout';
 
 /**
  * Equal-groups art (05 §11, Felt & Stitch): felt containers in the token palette, a thin edge in
@@ -29,28 +29,33 @@ const HIGHLIGHT = 'rgb(255 255 255 / 0.55)';
 /** The felt grain over a shape: the same geometry, filled with the grain, blended soft-light. */
 const GRAIN_STYLE = { mixBlendMode: 'soft-light' } as const;
 
-/** The light floor the contents sit on: inside the rim, CHROME minus an 8 px margin. */
+/** The light floor the contents sit on, inside the rim (layout.ts `floorAt`). */
 function floor({ w, h, chrome = CHROME }: Box) {
-  const m = Math.min(10, Math.round(chrome.x * 0.4));
+  const { reach, stitch, corner, round } = floorAt(chrome);
   return {
-    x: chrome.x - m,
-    y: chrome.top - m,
-    w: w - 2 * (chrome.x - m),
-    h: h - chrome.top - chrome.bottom + 2 * m,
+    x: chrome.x - reach,
+    y: chrome.top - reach,
+    w: w - 2 * (chrome.x - reach),
+    h: h - chrome.top - chrome.bottom + 2 * reach,
+    stitch,
+    corner,
+    round,
   };
 }
+type Floor = ReturnType<typeof floor>;
 
-/** A running stitch set in 5 px from a rounded rectangle's edge. */
-function Stitch(b: { x: number; y: number; w: number; h: number; r: number; color: string }) {
+/** A running stitch set in from the floor's edge, clear of the contents. */
+function Stitch({ f, r, color }: { f: Floor; r: number; color: string }) {
   return (
     <rect
-      x={b.x + 5}
-      y={b.y + 5}
-      width={Math.max(0, b.w - 10)}
-      height={Math.max(0, b.h - 10)}
-      rx={Math.max(0, b.r - 5)}
+      data-egw-edge=""
+      x={f.x + f.stitch}
+      y={f.y + f.stitch}
+      width={Math.max(0, f.w - 2 * f.stitch)}
+      height={Math.max(0, f.h - 2 * f.stitch)}
+      rx={Math.max(0, r - f.stitch)}
       fill="none"
-      stroke={b.color}
+      stroke={color}
       strokeWidth="2"
       strokeDasharray="6 5"
       strokeLinecap="round"
@@ -60,6 +65,7 @@ function Stitch(b: { x: number; y: number; w: number; h: number; r: number; colo
 
 function Raft({ w, h, chrome, grain }: Box) {
   const f = floor({ w, h, chrome });
+  const r = Math.min(16, f.corner);
   // Logs run top to bottom; two rope lashings cross them.
   const logW = 30;
   const logs = Math.max(3, Math.round((w - 8) / logW));
@@ -103,7 +109,7 @@ function Raft({ w, h, chrome, grain }: Box) {
         y={f.y}
         width={f.w}
         height={f.h}
-        rx={16}
+        rx={r}
         fill="var(--color-sand)"
         stroke="var(--color-wood-deep)"
         strokeWidth="2"
@@ -114,12 +120,12 @@ function Raft({ w, h, chrome, grain }: Box) {
           y={f.y}
           width={f.w}
           height={f.h}
-          rx={16}
+          rx={r}
           fill={`url(#${grain})`}
           style={GRAIN_STYLE}
         />
       ) : null}
-      <Stitch x={f.x} y={f.y} w={f.w} h={f.h} r={16} color="var(--color-sand-deep)" />
+      <Stitch f={f} r={r} color="var(--color-sand-deep)" />
       {[f.y - 2, f.y + f.h + 2].map((y) => (
         <g key={y}>
           <path
@@ -143,6 +149,7 @@ function Raft({ w, h, chrome, grain }: Box) {
 
 function Basket({ w, h, chrome }: Box) {
   const f = floor({ w, h, chrome });
+  const r = Math.min(18, f.corner);
   const bodyTop = f.y - 4;
   const bottom = h - 8;
   const inset = Math.min(18, w * 0.06);
@@ -191,12 +198,12 @@ function Basket({ w, h, chrome }: Box) {
         y={f.y}
         width={f.w}
         height={f.h}
-        rx={18}
+        rx={r}
         fill="var(--color-paper)"
         stroke="var(--color-sun-deep)"
         strokeWidth="3"
       />
-      <Stitch x={f.x} y={f.y} w={f.w} h={f.h} r={18} color="var(--color-sunshine)" />
+      <Stitch f={f} r={r} color="var(--color-sunshine)" />
       <rect
         x={4}
         y={bodyTop - 4}
@@ -213,7 +220,8 @@ function Basket({ w, h, chrome }: Box) {
 
 function Plate({ w, h, chrome, grain }: Box) {
   const f = floor({ w, h, chrome });
-  const r = Math.min(h, w) / 2.4;
+  // The rim runs round the floor at an even width, corners included.
+  const r = f.round + f.x - 4;
   return (
     <>
       <rect
@@ -238,21 +246,22 @@ function Plate({ w, h, chrome, grain }: Box) {
         />
       ) : null}
       <rect
-        x={f.x - 2}
-        y={f.y - 2}
-        width={f.w + 4}
-        height={f.h + 4}
-        rx={Math.max(14, r - 12)}
+        x={f.x}
+        y={f.y}
+        width={f.w}
+        height={f.h}
+        rx={f.round}
         fill="var(--color-sky-light)"
         stroke="var(--color-sky)"
         strokeWidth="3"
       />
       <rect
-        x={f.x - 2}
-        y={f.y - 2}
-        width={f.w + 4}
-        height={f.h + 4}
-        rx={Math.max(14, r - 12)}
+        x={f.x}
+        y={f.y}
+        width={f.w}
+        height={f.h}
+        rx={f.round}
+        data-egw-edge=""
         fill="none"
         stroke="var(--color-sea)"
         strokeWidth="2"
@@ -266,60 +275,56 @@ function Plate({ w, h, chrome, grain }: Box) {
 
 function Nest({ w, h, chrome }: Box) {
   const f = floor({ w, h, chrome });
-  const rx = w / 2 - 4;
-  const ry = h / 2 - 6;
-  const cx = w / 2;
-  const cy = h / 2 - 2;
-  // Twigs: short strokes around the rim, alternating two wood shades.
-  const twigs = Math.max(14, Math.round((w + h) / 14));
+  const r = f.round;
+  // The rim runs round the floor at an even width, corners included.
+  const left = 2;
+  const top = 4;
+  const rim = f.x - left;
   return (
     <>
-      {/* A stadium, never an oval: the box is wider than it is tall. */}
       <rect
-        x={cx - rx}
-        y={cy - ry}
-        width={2 * rx}
-        height={2 * ry}
-        rx={Math.min(rx, ry)}
+        x={left}
+        y={top}
+        width={w - 2 * left}
+        height={h - 2 * top}
+        rx={r + rim}
         fill="var(--color-wood)"
         stroke="var(--color-wood-deep)"
         strokeWidth="2"
       />
-      {Array.from({ length: twigs }, (_, i) => {
-        const a = (i / twigs) * Math.PI * 2;
-        const x1 = cx + Math.cos(a) * (rx - 4);
-        const y1 = cy + Math.sin(a) * (ry - 4);
-        const x2 = cx + Math.cos(a + 0.35) * (rx - 12);
-        const y2 = cy + Math.sin(a + 0.35) * (ry - 10);
-        return (
-          <path
-            // biome-ignore lint/suspicious/noArrayIndexKey: twigs are positional
-            key={i}
-            d={`M${x1.toFixed(1)} ${y1.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}`}
-            stroke={i % 2 === 0 ? 'var(--color-wood-deep)' : 'var(--color-sand-deep)'}
-            strokeWidth="3"
-            strokeLinecap="round"
-          />
-        );
-      })}
+      {/* Twigs: two rows of strokes laid along the rim, in two shades. */}
+      {(
+        [
+          ['var(--color-sand-deep)', '11 9', 0],
+          ['var(--color-wood-deep)', '7 13', 10],
+        ] as const
+      ).map(([color, dash, offset]) => (
+        <rect
+          key={color}
+          x={left + rim / 2}
+          y={(top + f.y) / 2}
+          width={w - 2 * left - rim}
+          height={(f.y + f.h + h - top) / 2 - (top + f.y) / 2}
+          rx={r + rim / 2}
+          fill="none"
+          stroke={color}
+          strokeWidth={Math.min(3, rim / 3)}
+          strokeDasharray={dash}
+          strokeDashoffset={offset}
+          strokeLinecap="round"
+        />
+      ))}
       <rect
         x={f.x}
         y={f.y}
         width={f.w}
         height={f.h}
-        rx={Math.min(f.h / 2, 40)}
+        rx={r}
         fill="var(--color-sand)"
         stroke="var(--color-wood-deep)"
-        strokeWidth="3"
+        strokeWidth="2.5"
       />
-      <Stitch
-        x={f.x}
-        y={f.y}
-        w={f.w}
-        h={f.h}
-        r={Math.min(f.h / 2, 40)}
-        color="var(--color-sand-deep)"
-      />
+      <Stitch f={f} r={r} color="var(--color-sand-deep)" />
     </>
   );
 }

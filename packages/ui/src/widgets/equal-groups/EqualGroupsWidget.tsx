@@ -53,6 +53,7 @@ import {
 import type { ConfigFor, WidgetProps } from '../types';
 import { AddIcon, BucketArt, ContainerArt, type ContainerKind, LassoArt, TaskIcon } from './art';
 import {
+  centredIn,
   fivesCell,
   GROUP_GAP,
   groupsLayout,
@@ -723,6 +724,9 @@ export function EqualGroupsWidget({
     const n = groups[i] ?? 0;
     const id = `group-${i}`;
     const { zone, chrome } = layout;
+    // A picture to read shows its group in the middle of the container. While building, cells fill
+    // from the first one on, so no sprite moves when the next one lands.
+    const start = live ? { x: 0, y: 0 } : centredIn(zone, n, s);
     const zoneX = (layout.box.w - zone.w) / 2;
     const zoneY = chrome.top + (layout.box.h - chrome.top - chrome.bottom - zone.h) / 2;
     const counted = skip !== null && i <= skip.upTo && n > 0;
@@ -749,7 +753,8 @@ export function EqualGroupsWidget({
     const sprites: ReactNode[] = [];
     for (let j = 0; j < n; j += 1) {
       const spriteId = `sprite-${i}-${j}`;
-      const p = zoneCell(j, s, zone.upright);
+      const cell = zoneCell(j, s, zone.upright);
+      const p = { x: start.x + cell.x, y: start.y + cell.y };
       const style: CSSProperties = { left: p.x, top: p.y, width: s, height: s };
       const art = <ObjectSprite sprite={config.sprite} />;
       if (j === n - 1 && handleOn) {
