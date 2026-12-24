@@ -2436,6 +2436,7 @@ export const MarkNumbersOnShortCardsK: Story = {
       await expectOrderFits(canvasElement, root, 'k');
       await expect(drawn().map((c) => c.textContent?.trim())).toEqual(numbers);
       for (const [i, c] of drawn().entries()) {
+        await expect(c).toHaveAccessibleName(numbers[i]);
         if (!compact) {
           await expectPictureNumerals(c, [numbers[i] as string]);
           continue;

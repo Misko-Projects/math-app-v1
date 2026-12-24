@@ -557,10 +557,10 @@ const markShows = (spec: StimulusSpec | undefined, label: string | undefined) =>
   spec?.kind === 'number-line' && (spec.marks ?? []).some((m) => m.label === label);
 
 /**
- * The numbers beside a card's compact path, which prints none itself: the card's label, and any its
- * marks give that the label does not (each once).
+ * What a card prints, and so its name: its label, and any number its line's marks give that the
+ * label does not (each once). Beside a compact path, which prints none itself.
  */
-const besidePath = (it: Item): string => {
+const printedOn = (it: Item): string => {
   const marks = it.stimulus?.kind === 'number-line' ? (it.stimulus.marks ?? []) : [];
   const given = [it.label, ...marks.map((m) => m.label)].filter((l) => l !== undefined);
   return [...new Set(given)].join(' ');
@@ -685,7 +685,7 @@ export function OrderWidget({
     return frac ? fractionWords(t, frac.a, frac.b) : itemNameOf(it);
   };
   const itemNameOf = (it: Item) =>
-    it.label ??
+    printedOn(it) ||
     (it.stimulus?.kind === 'coins'
       ? describeCoins(it.stimulus.coins, it.stimulus.bills ?? [], t)
       : it.stimulus
@@ -1265,7 +1265,7 @@ export function OrderWidget({
     return pitch < MIN_TICK_PITCH;
   };
   /** The numeral beside a compact path: as wide as the longest one at 32 px (none: no room). */
-  const sideChars = Math.max(...config.items.map((it) => besidePath(it).length));
+  const sideChars = Math.max(...config.items.map((it) => printedOn(it).length));
   const sideTagW = sideChars > 0 ? Math.ceil(sideChars * 0.62 * SIDE_TAG_PX) + 2 : 0;
   const compactW = Math.max(
     40,
@@ -1306,7 +1306,7 @@ export function OrderWidget({
       const pic = cardPicture(spec);
       // The numeral and the picture are the card's glyphs: the guide's hand stays off both.
       if (pic.kind === 'number-line' && compactLine(pic)) {
-        const beside = besidePath(it);
+        const beside = printedOn(it);
         return (
           <span className="ni-ord__face" data-face="side">
             {beside ? (
