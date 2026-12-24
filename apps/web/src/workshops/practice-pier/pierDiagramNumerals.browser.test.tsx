@@ -107,7 +107,7 @@ function lineProblems(pic: Element, spec: LineSpec, marks: readonly Numeral[]): 
   return out;
 }
 
-/** The same for a split rectangle: its side, and each part's value over the part. */
+/** The same for a split rectangle: its side, each part's value over it and what the part holds. */
 function splitProblems(pic: Element, spec: AreaSpec): string[] {
   const out: string[] = [];
   const parts = spec.split?.parts ?? [];
@@ -117,7 +117,16 @@ function splitProblems(pic: Element, spec: AreaSpec): string[] {
   }
   const side = pic.querySelector('.ni-am__side[data-side="h"]')?.textContent;
   if (side !== String(spec.h)) out.push(`side ${side}, given ${spec.h}`);
-  for (const [i, part] of [...pic.querySelectorAll('.ni-am__part')].entries()) {
+  const { written = [], asked } = spec.split ?? {};
+  const given = parts.map((p, i) =>
+    written.includes(i) ? grouped(p * spec.h) : asked === i ? '?' : 'nothing',
+  );
+  const drawn = [...pic.querySelectorAll('.ni-am__part')];
+  const held = drawn.map((part) => part.textContent?.trim() || 'nothing');
+  if (held.join() !== given.join()) {
+    out.push(`parts hold ${held.join(', ')}, given ${given.join(', ')}`);
+  }
+  for (const [i, part] of drawn.entries()) {
     const r = part.getBoundingClientRect();
     const n = over[i];
     if (!n) continue;
@@ -242,37 +251,73 @@ async function problemsNow(item: GeneratedItem, mode: AgeMode, viewport: Viewpor
   return out;
 }
 
-/** The right answer, entered as a child enters it (Check is not pressed). */
+/** The right answer, first box to last: numbers, or the values of the cards in order. */
+function rightValues(item: GeneratedItem): number[] {
+  const { answer, widget } = item;
+  if (widget.format === 'order') {
+    const up = widget.items.map((it) => it.value).sort((a, b) => a - b);
+    return widget.direction === 'asc' ? up : up.reverse();
+  }
+  if (answer.kind === 'number') return [answer.value];
+  return answer.kind === 'numbers' ? answer.values : [];
+}
+
+/** A wrong try of the same width: every number one off, or the first two cards swapped. */
+function wrongValues(item: GeneratedItem): number[] {
+  const right = rightValues(item);
+  if (item.widget.format !== 'order') return right.map((v) => (v % 10 === 9 ? v - 1 : v + 1));
+  const [first, second, ...rest] = right as [number, number, ...number[]];
+  return [second, first, ...rest];
+}
+
+/**
+ * Enters an answer as a child does, over what is there: digits that differ are rubbed out, placed
+ * cards go back to the tray. Check is not pressed.
+ */
 async function enterAnswer(
   item: GeneratedItem,
+  values: readonly number[] = rightValues(item),
   eachKey: () => Promise<void> = async () => {},
 ): Promise<void> {
-  const { answer, widget } = item;
+  const { widget } = item;
+  const all = (selector: string) => [...(stageEl()?.querySelectorAll<HTMLElement>(selector) ?? [])];
   if (widget.format === 'number-pad') {
-    const values =
-      answer.kind === 'number' ? [answer.value] : answer.kind === 'numbers' ? answer.values : [];
-    const boxes = () => [...(stageEl()?.querySelectorAll<HTMLElement>('.ni-npw__blank') ?? [])];
     for (const [i, v] of values.entries()) {
-      boxes()[i]?.click();
-      for (const digit of String(v)) {
-        await pressPadKey(digit);
+      const digits = String(v);
+      const typed = () => (all('.ni-npw__blank')[i]?.textContent ?? '').replace(/\D/g, '');
+      const press = async (key: string) => {
+        await pressPadKey(key);
         await eachKey();
+      };
+      all('.ni-npw__blank')[i]?.click();
+      for (let left = typed().length; left > 0 && !digits.startsWith(typed()); left -= 1) {
+        await press('back');
       }
+      for (const digit of digits.slice(typed().length)) await press(digit);
     }
     return;
   }
   if (widget.format !== 'order') throw new Error(widget.format);
-  const sorted = [...widget.items].sort((a, b) =>
-    widget.direction === 'asc' ? a.value - b.value : b.value - a.value,
-  );
-  for (const [k, it] of sorted.entries()) {
-    const card = stageEl()?.querySelector(`[data-card="${it.id}"]`);
-    if (!card) throw new Error(`no card ${it.id}`);
-    await userEvent.click(card);
-    const slot = stageEl()?.querySelector(`[data-slot-pad="${k}"]`);
-    if (!slot) throw new Error(`no box ${k + 1}`);
-    await userEvent.click(slot);
+  const tap = async (selector: string) => {
+    const el = all(selector)[0];
+    if (!el) throw new Error(`nothing at ${selector}`);
+    await userEvent.click(el);
+  };
+  for (const _ of all('button[data-placed]')) await tap('button[data-placed]');
+  for (const [k, v] of values.entries()) {
+    await tap(`[data-card="${widget.items.find((it) => it.value === v)?.id}"]`);
+    await tap(`[data-slot-pad="${k}"]`);
   }
+}
+
+/** Presses Check: everything it sent. */
+async function pressCheck(item: GeneratedItem): Promise<unknown[]> {
+  fitState.responses.length = 0;
+  const check = stageEl()?.querySelector('.ni-check');
+  if (!check) throw new Error('no Check');
+  await userEvent.click(check);
+  await settle(item.templateId);
+  return [...fitState.responses];
 }
 
 /** How far Check is drawn below its laid-out place, px (`.ni-btn:disabled` sits 4 px lower). */
@@ -336,49 +381,45 @@ const CROWDED: [string, string, Record<string, string | number>][] = [
   ['9 × 9,999', 'MUL.20.t1', { a: 9999, b: 9 }],
 ];
 
+/** A question from its first drawing, through a wrong try, to the right answer: what goes wrong. */
+async function wholeQuestion(item: GeneratedItem, mode: AgeMode): Promise<string[]> {
+  const problems: string[] = [];
+  const sent = (values: number[]) =>
+    item.answer.kind === 'number'
+      ? { kind: 'number', value: values[0] }
+      : { kind: 'numbers', values };
+  for (const viewport of ['960x600', '1180x820'] as const) {
+    await setViewport(viewport);
+    const note = async (state: string) => {
+      for (const p of await problemsNow(item, mode, viewport)) {
+        problems.push(`${viewport} ${state}: ${p}`);
+      }
+    };
+    show(item, mode);
+    await note('before');
+    await enterAnswer(item, wrongValues(item));
+    await note('wrong');
+    expect(await pressCheck(item), 'the wrong try').toEqual([sent(wrongValues(item))]);
+    show(item, mode, { line: longestLine(item) }, undefined, true);
+    await note('look again');
+    await enterAnswer(item);
+    await note('corrected');
+    expect(await pressCheck(item), 'the right answer').toEqual([sent(rightValues(item))]);
+    showRight(item, mode);
+    await note('right');
+  }
+  return problems;
+}
+
 describe.each(MODES)('a crowded diagram through its whole question, %s mode (#333)', (mode) => {
-  it.each(CROWDED)('%s: before, typed, look again, right', async (_name, id, params) => {
-    const problems: string[] = [];
-    for (const viewport of ['960x600', '1180x820'] as const) {
-      await setViewport(viewport);
-      const item = engine.generateItemFromParams(tpl(id), params);
-      const note = async (state: string) => {
-        for (const p of await problemsNow(item, mode, viewport)) {
-          problems.push(`${viewport} ${state}: ${p}`);
-        }
-      };
-      show(item, mode);
-      await note('before');
-      await enterAnswer(item);
-      await note('typed');
-      show(item, mode, { line: longestLine(item) }, undefined, true);
-      await note('look again');
-      showRight(item, mode);
-      await note('right');
-    }
-    expect(problems).toEqual([]);
+  it.each(CROWDED)('%s: before, a wrong try, look again, right', async (_name, id, params) => {
+    const item = engine.generateItemFromParams(tpl(id), params);
+    expect(await wholeQuestion(item, mode)).toEqual([]);
   });
 
-  it('order cards on a line: before, placed, look again, right', async () => {
-    const problems: string[] = [];
-    for (const viewport of ['960x600', '1180x820'] as const) {
-      await setViewport(viewport);
-      const item = itemOf({ template: 'PV.06.t3', seed: 1 });
-      const note = async (state: string) => {
-        for (const p of await problemsNow(item, mode, viewport)) {
-          problems.push(`${viewport} ${state}: ${p}`);
-        }
-      };
-      show(item, mode);
-      await note('before');
-      await enterAnswer(item);
-      await note('placed');
-      show(item, mode, { line: longestLine(item) }, undefined, true);
-      await note('look again');
-      showRight(item, mode);
-      await note('right');
-    }
-    expect(problems).toEqual([]);
+  it('order cards on a line: before, a wrong order, look again, right', async () => {
+    const item = itemOf({ template: 'PV.06.t3', seed: 1 });
+    expect(await wholeQuestion(item, mode)).toEqual([]);
   });
 });
 
@@ -436,7 +477,7 @@ it('nothing moves under the child’s finger while a crowded answer is typed (#3
       lifts.push(check ? `${check.disabled ? 'off' : 'on'} ${checkLift(check)}` : 'no Check');
     };
     await note();
-    await enterAnswer(item, note);
+    await enterAnswer(item, rightValues(item), note);
     if (!(most <= 1)) moved.push(`${name}: ${most.toFixed(1)} px`);
     // Off and 4 px low until the last digit of the last box, then on and level.
     const first = lifts.indexOf('on 0');
