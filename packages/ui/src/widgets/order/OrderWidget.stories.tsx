@@ -2511,16 +2511,31 @@ interface MarkedFace {
   at: number[];
 }
 
-/** The widget at another room, once it is laid out for it. */
+/** The widget at another room, once its layout for it has settled; the height of its cards. */
 async function resizeOrder(
   canvasElement: HTMLElement,
   root: HTMLElement,
   room: { w: number; h: number },
 ) {
+  const area = areaBox(canvasElement);
   const cardHeight = () => root.style.getPropertyValue('--ord-h');
+  const layout = () =>
+    [
+      area.scrollHeight,
+      ...[...root.querySelectorAll<HTMLElement>('.ni-ord__card')].map(
+        (c) => `${c.offsetLeft},${c.offsetTop},${c.offsetWidth},${c.offsetHeight}`,
+      ),
+    ].join(' ');
   const before = cardHeight();
   setAreaRoom(canvasElement, room);
   await waitFor(() => expect(cardHeight()).not.toBe(before));
+  let last = '';
+  await waitFor(() => {
+    const was = last;
+    last = layout();
+    expect(last).toBe(was);
+  });
+  return Number.parseFloat(cardHeight());
 }
 
 /** A number's ink as drawn: its em box less what the face (Baloo 2 800) leaves empty over it. */
@@ -2712,7 +2727,8 @@ export const CloseMarksOnShortCardsK: Story = {
     await expectMarkedCards(canvasElement, root, [two, missing, three], true);
     await placeInOrder(root, ['item-2', 'item-0', 'item-1']);
     await expectMarkedCards(canvasElement, root, [three, two, missing], true);
-    await resizeOrder(canvasElement, root, SHORT_ROOMS.feedback);
+    // The shortest card the pier gives: 94 px beside feedback.
+    await expect(await resizeOrder(canvasElement, root, SHORT_ROOMS.feedback)).toBeLessThan(100);
     await expectMarkedCards(canvasElement, root, [three, two, missing], true);
     await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
     await expect(args.onResponse).toHaveBeenCalledWith({
@@ -2772,7 +2788,8 @@ const ownNumberStory = (close: boolean): Story => ({
     await expectMarkedCards(canvasElement, root, [a, b, c], close);
     await placeInOrder(root, ['item-2', 'item-0', 'item-1']);
     await expectMarkedCards(canvasElement, root, [c, a, b], close);
-    await resizeOrder(canvasElement, root, SHORT_ROOMS.feedback);
+    // The shortest card the pier gives: 94 px beside feedback.
+    await expect(await resizeOrder(canvasElement, root, SHORT_ROOMS.feedback)).toBeLessThan(100);
     await expectMarkedCards(canvasElement, root, [c, a, b], close);
     await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
     await expect(args.onResponse).toHaveBeenCalledWith({
