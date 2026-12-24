@@ -39,6 +39,10 @@ const ADVANCE: Record<string, number> = {
   '9': 0.558,
   '?': 0.498,
   ',': 0.243,
+  '.': 0.238,
+  '/': 0.343,
+  '-': 0.354,
+  '−': 0.505,
 };
 /** The face's ascent, in em. */
 const ASCENT = 1.078;

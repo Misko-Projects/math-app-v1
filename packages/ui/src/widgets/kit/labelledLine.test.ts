@@ -105,6 +105,8 @@ describe('fitLabelledLine (#333): a line sized to the labels it prints', () => {
   it('measures labels in the numerals\u2019 own face', () => {
     expect(labelWidthPx('?', 40)).toBeCloseTo(19.92, 3);
     expect(labelWidthPx('104', 40)).toBeCloseTo((0.393 + 0.606 + 0.602) * 40, 3);
+    expect(labelWidthPx('0.5', 40)).toBeCloseTo((0.606 + 0.238 + 0.522) * 40, 3);
+    expect(labelWidthPx('−1/4', 40)).toBeCloseTo((0.505 + 0.393 + 0.343 + 0.602) * 40, 3);
   });
 
   it('gives a character of another face a whole em', () => {

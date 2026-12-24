@@ -41,7 +41,7 @@ import {
 } from '../kit';
 import { PlacePieceIcon } from '../kit/PlacePieceIcon';
 import type { ConfigFor, WidgetProps } from '../types';
-import { cardLine, thinnedTicks } from './cardLine';
+import { cardLine, cardLineRoom, thinnedTicks, tickPitch } from './cardLine';
 import './order.css';
 
 /**
@@ -209,21 +209,29 @@ const TAG_PAD_BOTTOM = 10;
 const TAG_H_TIGHT = 26;
 /** The shortest card with a tag over a line that prints a number: both read at 32 px (#333). */
 const TAGGED_LINE_MIN_H = 2 * PIC_PAD_Y_TIGHT + TAG_H_TIGHT + 48;
+/** The same where both read at 40 px: the usual tag, and a line of 60 px. */
+const TAGGED_LINE_MIN_H_WIDE = TAG_PAD_Y + TAG_PAD_BOTTOM + TAG_H + 60;
 /** Drawn px between a path's ticks: closer than this, the path keeps every 5th tick (5s and 10s). */
 const MIN_TICK_PITCH = 8;
+/** From this room's width on (1180 × 820 and up) a card's numbers read at 40 px (05 §11). */
+const WIDE_ROOM = 1000;
 /** A compact path's numeral (≥ 32 px, 05 §11), beside the path with this gap. */
 const SIDE_TAG_PX = 32;
 const SIDE_TAG_GAP = 6;
+/** The shortest line a card is planned with: its ends and its middle, their ticks > 8 px apart. */
+const SHORT_LINE = 3 * MIN_TICK_PITCH;
 
 /**
  * A compact number path for a small card, in fixed screen-px ink so it reads at K size however
  * small the card (the card-scaled path would be hairlines): a 4 px track, ticks 3.5 px wide and
  * ≥ 12 px tall (14 at 5s, 18 at 10s), the mark an 18 × 18 px pointer standing ≥ 6 px above the
- * tallest tick, end arrows 10 px long ≥ 6 px from any pointer. The ticks stay evenly spaced on
- * the largest step of 10, 5, 2, 1 that divides the span with ticks ≥ 8 px apart, ranked by value;
- * a span no such step divides keeps 5s (or the first step ≥ 8 px apart) and both ends as long
- * ticks of their own. The pointer sits exactly over its own value's place. Same classes as
- * NumberLineView.
+ * tallest tick, end arrows 10 px long ≥ 6 px from any pointer. Ticks ≥ 8 px apart are all drawn (a
+ * coarse line among fine ones). Closer ones stay evenly spaced on the largest step of 10, 5, 2, 1
+ * that divides the span with ticks ≥ 8 px apart, ranked by value; a span no such step divides keeps
+ * 5s (or the first step ≥ 8 px apart) and both ends as long ticks of their own; ticks too fine even
+ * for 10s (thousandths) take the closest longer step that keeps the 8 px (`thinnedTicks`). A line
+ * given without ticks has none. The pointer sits exactly over its own value's place. Same classes
+ * as NumberLineView.
  */
 const PATH = {
   pad: 16,
@@ -248,18 +256,26 @@ function CardPath({
   width: number;
 }) {
   const { min, max } = spec;
-  const unit = spec.ticksEvery ?? 1;
-  const span = Math.max(unit, max - min);
+  const span = max - min || 1;
   const inner = width - 2 * PATH.pad;
+  const pitch = tickPitch(spec, inner);
+  const tooFine = pitch * 10 < MIN_TICK_PITCH;
+  const unit = (tooFine ? thinnedTicks(spec, pitch, MIN_TICK_PITCH) : spec.ticksEvery) ?? span;
   const x = (v: number) => PATH.pad + ((v - min) / span) * inner;
   // The step: the largest of 10, 5, 2, 1 units that divides the span with ticks ≥ 8 px apart;
   // when none divides it (a 0–11 ruler), the one with ticks ≥ 8 px apart (5s first), and the two
   // ends get ticks of their own, so the whole path always shows from its first value to its last.
   const wide = (k: number) => (inner * unit * k) / span >= MIN_TICK_PITCH;
   const divides = (k: number) => Math.abs(span / (unit * k) - Math.round(span / (unit * k))) < 1e-9;
-  const k = [10, 5, 2, 1].find((f) => wide(f) && divides(f)) ?? [5, 10, 2, 1].find(wide) ?? 10;
-  const steps = stepsBetween(min, max, unit * k);
-  const ends = [min, max].filter((v) => !steps.some((g) => Math.abs(g - v) < 1e-9));
+  const k =
+    tooFine || pitch >= MIN_TICK_PITCH
+      ? 1
+      : ([10, 5, 2, 1].find((f) => wide(f) && divides(f)) ?? [5, 10, 2, 1].find(wide) ?? 10);
+  const steps = spec.ticksEvery === null ? [] : stepsBetween(min, max, unit * k);
+  const ends =
+    spec.ticksEvery === null
+      ? []
+      : [min, max].filter((v) => !steps.some((g) => Math.abs(g - v) < 1e-9));
   // A step tick that would crowd an end's own tick (10 beside 11: under 8 px apart) is left out:
   // every drawn tick keeps the minimum pitch from its neighbours.
   const grid = steps.filter((g) => ends.every((e) => Math.abs(x(g) - x(e)) >= MIN_TICK_PITCH));
@@ -686,10 +702,9 @@ export function OrderWidget({
   const checkRef = useRef<HTMLSpanElement | null>(null);
   const room = useWidgetRoom(rootRef);
   // Drawn-to-size card pictures (blocks, strips) share one scale: size is never a false cue. Lines
-  // share their own (#333): a line is no size to compare with a strip, whose scale would shrink its
-  // number under 32 px.
+  // take no part in it (#333): a line is no size to compare with a strip, whose scale would shrink
+  // its number under 32 px, and `cardLine` already draws every line of a set alike.
   const sharedPictures = useSharedScale();
-  const sharedLines = useSharedScale();
 
   const interactive = !disabled && !demoBusy;
   const fixed = config.fixed ?? {};
@@ -962,14 +977,6 @@ export function OrderWidget({
   }, []);
 
   const hasPictures = config.items.some((it) => it.stimulus && it.stimulus.kind !== 'none');
-  // Fraction labels (K02 slice 5a) are drawn stacked: at a strip's left (a tag above it would
-  // make the card too tall for two rows at 960 × 600), or alone on a card two rows high. Among
-  // other labels over pictures a fraction is written on their one line.
-  const fractions = config.items.every((it) => fractionLabel(labelOf(it)) !== null);
-  const fracSide = fractions && hasPictures;
-  const tagRow = hasPictures && !fracSide && config.items.some((it) => printedOn(it).own);
-  // Cards with a number of their own beside or above a line that prints another at its mark (#333).
-  const ownAndMark = (tagRow || fracSide) && config.items.some((it) => printedOn(it).mark);
   // A stacked fraction is as wide as its longer number.
   const longest = Math.max(
     ...config.items.map((it) => {
@@ -980,23 +987,47 @@ export function OrderWidget({
         : (label ?? String(it.value)).length;
     }),
   );
+  // The larger screens' numbers read at 40 px, 960 × 600's and a portrait one's at 32 (05 §11).
+  const wideRoom = (room?.width ?? 0) >= WIDE_ROOM;
+  const lineFloorPx = wideRoom ? 40 : 32;
+  const widest = (which: 'own' | 'mark', px: number) =>
+    Math.max(0, ...config.items.map((it) => labelWidthPx(printedOn(it)[which] ?? '', px)));
+  /** The least room for a card's line: its widest number, and a short line's length beside it. */
+  const lineRoomW = Math.ceil(widest('mark', lineFloorPx)) + SHORT_LINE;
+  const cardPics = config.items.map(cardPicture);
+  const lineCards = cardPics.some((spec) => spec?.kind === 'number-line');
+  // Fraction labels (K02 slice 5a) are drawn stacked: at a strip's left (a tag above it would
+  // make the card too tall for two rows at 960 × 600), or alone on a card two rows high. Among
+  // other labels over pictures a fraction is written on their one line, and so are the fractions of
+  // a set of lines too many to stand beside them in this room's row (#333).
+  const fractions = config.items.every((it) => fractionLabel(labelOf(it)) !== null);
+  // The room a fraction takes at its strip's left: its widest number (46 px type) and the gap.
+  const stackedW = Math.ceil(longest * 0.62 * FRAC_PX) + 4 + FRAC_SIDE_GAP;
+  /** The least strip or line beside a stacked fraction. */
+  const besideFracW = lineCards ? Math.max(60, lineRoomW) : 176;
+  const stackedRowW = sizeOf(
+    { n, tray: 0, check: { w: 0, h: 0 } },
+    { w: stackedW + 2 * CARD_PAD + besideFracW, h: 0, chrome: 'compact', check: 'below' },
+  ).w;
+  const fracSide = fractions && hasPictures && !(lineCards && room && stackedRowW > room.width);
+  const fracSideW = fracSide ? stackedW : 0;
+  const tagRow = hasPictures && !fracSide && config.items.some((it) => printedOn(it).own);
+  // Cards with a number of their own beside or above a line that prints another at its mark (#333).
+  const ownAndMark = (tagRow || fracSide) && config.items.some((it) => printedOn(it).mark);
   const words =
     !hasPictures &&
     !fractions &&
     config.items.some((it) => labelOf(it) && !drawsAsNumeral(labelOf(it)));
-  // The room a fraction takes at its strip's left: its widest number (46 px type) and the gap.
-  const fracSideW = fracSide ? Math.ceil(longest * 0.62 * FRAC_PX) + 4 + FRAC_SIDE_GAP : 0;
   /** Inside a card: its 5 px padding and 3 px border each side (a strip card fills it). */
-  const cardInset = fracSide ? 16 : 2 * PIC_PAD;
-  const cardPics = config.items.map(cardPicture);
-  const lineCards = cardPics.some((spec) => spec?.kind === 'number-line');
+  const cardInset = 2 * (fracSide ? CARD_PAD : PIC_PAD);
   // A fraction card is at least as tall as its stacked fraction needs (two 0.8 em rows and the
   // bar, inside the card's padding), so its digits never drop under 28 px.
-  const target = fractions
-    ? Math.max(baseTarget, Math.ceil(1.8 * FRAC_PX) + 2 * (lineCards ? PIC_PAD_Y_TIGHT : PIC_PAD))
-    : ownAndMark
-      ? Math.max(baseTarget, TAGGED_LINE_MIN_H)
-      : baseTarget;
+  const target =
+    fractions && !tagRow
+      ? Math.max(baseTarget, Math.ceil(1.8 * FRAC_PX) + 2 * (lineCards ? PIC_PAD_Y_TIGHT : PIC_PAD))
+      : ownAndMark
+        ? Math.max(baseTarget, wideRoom ? TAGGED_LINE_MIN_H_WIDE : TAGGED_LINE_MIN_H)
+        : baseTarget;
   /** The picture box of an h-tall card (its width is the card's less PIC_PAD each side). */
   const picHeight = (h: number) => h - (tagRow ? TAG_PAD_Y + TAG_PAD_BOTTOM + TAG_H : 2 * PIC_PAD);
   /** A legible plan's picture box: 10 px from an untagged card's top and bottom (sides keep 16). */
@@ -1017,6 +1048,8 @@ export function OrderWidget({
   const lines = cardPics.filter(
     (spec): spec is Extract<StimulusSpec, { kind: 'number-line' }> => spec?.kind === 'number-line',
   );
+  /** The height every line of the set is drawn from: the tallest one's (`cardLine`). */
+  const tallestLine = Math.max(1, ...lines.map((spec) => numberLineHeight(spec, true)));
   /** Width a card's number line reads well at: ~22 px a tick at full size (plus end room). */
   const lineWidth = (h: number) =>
     Math.max(
@@ -1024,23 +1057,22 @@ export function OrderWidget({
       ...lines.map((spec) => {
         const span = spec.max - spec.min;
         const ticks = Math.min(40, span / (spec.ticksEvery ?? span / 10));
-        const scale = Math.min(1, picHeight(h) / numberLineHeight(spec, true));
+        const scale = Math.min(1, picHeight(h) / tallestLine);
         return Math.round(scale * (2 * LINE_BARE_PAD + ticks * 22)) + 2 * PIC_PAD;
       }),
     );
-  /** An h-tall card's lines: a line that prints its number reads it at 32 px (#333). */
+  /** The card's own number gives a line that prints another its room, at 32 px (#333). */
+  const tightTags = tagRow && ownAndMark && !wideRoom;
+  /** An h-tall card's lines: a line that prints its number reads it at the floor (#333). */
   const cardLinesAt = (h: number) =>
-    cardLine(lines, {
-      normal: picHeight(h),
-      tight: tagRow && ownAndMark ? h - 2 * PIC_PAD_Y_TIGHT - TAG_H_TIGHT : picHeightTight(h),
-    });
-  /** The least room across an h-tall card: its widest number, and a tick's room beside it. */
-  const numbersW = (h: number) => {
-    const widest = (which: 'own' | 'mark', px: number) =>
-      Math.max(0, ...config.items.map((it) => labelWidthPx(printedOn(it)[which] ?? '', px)));
-    const marks = widest('mark', cardLinesAt(h).drawnPx ?? 0);
-    return Math.ceil(fracSide ? marks : Math.max(marks, widest('own', TAG_H))) + MIN_TICK_PITCH;
-  };
+    cardLine(
+      lines,
+      {
+        normal: picHeight(h),
+        tight: tightTags ? h - 2 * PIC_PAD_Y_TIGHT - TAG_H_TIGHT : picHeightTight(h),
+      },
+      lineFloorPx,
+    );
   /** A numeral card fits its longest label at ≥ 32 px (0.62 em a digit). */
   const numeralW = (h: number) =>
     Math.max(h, Math.ceil(longest * 0.62 * (fractions ? FRAC_PX : 32)) + 2 * FACE_MARGIN);
@@ -1060,8 +1092,7 @@ export function OrderWidget({
       // A strip with its fraction at its left: the strip is short, so the card's height does not
       // set its width; it takes what the row has, at least 176 px of strip, or a line's number.
       if (fracSide) {
-        const strip = lineCards ? Math.max(60, numbersW(h)) : 176;
-        const min = fracSideW + cardInset + strip;
+        const min = fracSideW + cardInset + besideFracW;
         return { min, max: Math.max(min, Math.round(3.4 * h)) };
       }
       const pic = Math.min(
@@ -1072,7 +1103,8 @@ export function OrderWidget({
       if (lines.length === 0) return { min: pic, max: Math.max(pic, Math.round(1.6 * h)) };
       if (ownAndMark) {
         // Two numbers take what width the row allows, at least the wider one's at 32 px.
-        const min = Math.max(pic, numbersW(h) + 2 * PIC_PAD);
+        const numbers = Math.max(lineRoomW, Math.ceil(widest('own', TAG_H)) + MIN_TICK_PITCH);
+        const min = Math.max(pic, numbers + 2 * PIC_PAD);
         return { min, max: Math.max(min, 3 * h) };
       }
       const max = Math.max(pic, Math.min(3 * h, lineWidth(h)));
@@ -1085,19 +1117,17 @@ export function OrderWidget({
     (size.w * size.h) / (room.width * room.height) >= 0.62;
   /** The drawn pitch between a card's unit ticks under a plan (the tightest of the cards). */
   const linePitch = (p: Pick<Plan, 'w' | 'h'>) => {
-    const w = p.w - 2 * PIC_PAD;
-    const h = picHeight(p.h);
+    const w = p.w - cardInset - fracSideW;
+    const scale = Math.min(1, picHeight(p.h) / tallestLine);
     return Math.min(
       ...lines.map((spec) => {
-        const scale = Math.min(1, h / numberLineHeight(spec, true));
         const span = spec.max - spec.min;
         return (w - 2 * LINE_BARE_PAD * scale) / Math.max(1, span / (spec.ticksEvery ?? span));
       }),
     );
   };
-  /** How much of its natural size a card's path is drawn at under a plan (the smallest). */
-  const lineScale = (p: Pick<Plan, 'h'>) =>
-    Math.min(1, ...lines.map((spec) => picHeight(p.h) / numberLineHeight(spec, true)));
+  /** How much of its natural size a card's path is drawn at under a plan. */
+  const lineScale = (p: Pick<Plan, 'h'>) => Math.min(1, picHeight(p.h) / tallestLine);
   const planFor = (pictures: boolean) =>
     planLayout(
       {
@@ -1297,39 +1327,36 @@ export function OrderWidget({
   const legiblePlan = plan !== plan0;
   const picW = plan.w - (reflow ? packedInset : cardInset) - fracSideW;
   const cardLines = cardLinesAt(plan.h);
-  const tightTag = tagRow && ownAndMark && cardLines.numeralPx !== undefined;
+  const tightTag = tightTags && cardLines.numeralPx !== undefined;
   const picH = legiblePlan ? picHeightTight(plan.h) : cardLines.h;
-  /** Drawn px between the unit ticks of a card's path at the card's scale. */
-  const cardPitch = (spec: Extract<StimulusSpec, { kind: 'number-line' }>) => {
-    const every = spec.ticksEvery;
-    if (every === null || every <= 0) return Number.POSITIVE_INFINITY;
-    const span = spec.max - spec.min;
-    const scale = Math.min(1, picH / numberLineHeight(spec, true, cardLines.numeralPx));
-    const pad = cardLines.pad ?? LINE_BARE_PAD;
-    return ((picW - 2 * pad * scale) * every) / Math.max(every, span);
-  };
-  /**
-   * A card's path: drawn to the card's scale with every unit tick when they are ≥ 8 px apart;
-   * otherwise a compact path (`CardPath`) in fixed screen-px ink, its numeral beside it. Two
-   * numbers beside a path would not say which is its mark's: there the path keeps the mark's over
-   * its mark, and only its ticks thin out.
-   */
-  const compactLine = (spec: Extract<StimulusSpec, { kind: 'number-line' }>) =>
-    !ownAndMark && cardPitch(spec) < MIN_TICK_PITCH;
-  const facePicture = (it: Item): StimulusSpec | null => {
-    const pic = cardPicture(it);
-    if (pic?.kind !== 'number-line' || !ownAndMark) return pic;
-    return { ...pic, ticksEvery: thinnedTicks(pic, cardPitch(pic), MIN_TICK_PITCH) };
-  };
-  /** What stands beside a compact path: the card's one number. */
-  const besidePath = (it: Item) => printedOn(it).own ?? printedOn(it).mark ?? '';
+  /** What stands beside a compact path: the card's own number. */
+  const besidePath = (it: Item) => printedOn(it).own ?? '';
   /** The numeral beside a compact path: as wide as the longest one at 32 px (none: no room). */
   const sideChars = Math.max(...config.items.map((it) => besidePath(it).length));
   const sideTagW = sideChars > 0 ? Math.ceil(sideChars * 0.62 * SIDE_TAG_PX) + 2 : 0;
-  const compactW = Math.max(
-    40,
-    plan.w - 2 * PIC_PAD - (sideTagW > 0 ? sideTagW + SIDE_TAG_GAP : 0),
-  );
+  const compactW = plan.w - 2 * PIC_PAD - (sideTagW > 0 ? sideTagW + SIDE_TAG_GAP : 0);
+  /**
+   * How a set's paths are drawn, one way for all of them, so equal ranges are equally long: to the
+   * card's scale with every unit tick when they are ≥ 8 px apart on every card; otherwise compact
+   * paths (`CardPath`) in fixed screen-px ink, each card's numeral beside its own. A compact path
+   * has no place for a number at a mark, its numeral reads at 32 px, and a long numeral leaves it no
+   * length: a set with such numbers, a stacked fraction beside its lines, or a room that wants 40 px
+   * keeps the scaled paths, and only their ticks thin out.
+   */
+  const lineRoom = cardLineRoom(lines, cardLines, picW, MIN_TICK_PITCH, lineFloorPx);
+  const compactLines =
+    lineRoom.crowded &&
+    !wideRoom &&
+    !fracSide &&
+    !config.items.some((it) => printedOn(it).mark) &&
+    compactW - 2 * PATH.pad >= SHORT_LINE;
+  const drawnLine = lineRoom.crowded ? lineRoom.tight : lineRoom.usual;
+  const facePicture = (it: Item): StimulusSpec | null => {
+    const pic = cardPicture(it);
+    if (pic?.kind !== 'number-line' || compactLines) return pic;
+    const pitch = tickPitch(pic, drawnLine.length);
+    return { ...pic, ticksEvery: thinnedTicks(pic, pitch, MIN_TICK_PITCH) };
+  };
   const cellOf = (layouts: (ObjectLayout | null)[]) =>
     Math.min(...layouts.map((l) => (l ? cellToFit(l, picW, picH) : Number.POSITIVE_INFINITY)));
   const wrap = !lookMatters && cellOf(wrappedLayouts) > cellOf(flatLayouts);
@@ -1363,7 +1390,10 @@ export function OrderWidget({
     const pic = facePicture(it);
     if (pictures && spec && pic) {
       const { own } = printedOn(it);
-      const shared = pic.kind === 'number-line' ? sharedLines : sharedPictures;
+      const shared =
+        pic.kind === 'number-line'
+          ? {}
+          : { scale: sharedPictures.scale, onFit: sharedPictures.report(it.id) };
       // 5s and 10s are longer to read at a glance on a small card; the mark is a pointer standing
       // clear above the ticks (never on one, never at the end arrow).
       const lineLook = {
@@ -1371,10 +1401,11 @@ export function OrderWidget({
         rhythmUnit: spec.kind === 'number-line' ? (spec.ticksEvery ?? undefined) : undefined,
         pointerMarks: true,
         numeralPx: cardLines.numeralPx,
-        linePad: cardLines.pad,
+        linePad: drawnLine.pad,
+        lineHeight: cardLines.lineHeight,
       };
       // The numeral and the picture are the card's glyphs: the guide's hand stays off both.
-      if (pic.kind === 'number-line' && compactLine(pic)) {
+      if (pic.kind === 'number-line' && compactLines) {
         const beside = lineGlyph(besidePath(it));
         return (
           <span className="ni-ord__face" data-face="side">
@@ -1404,11 +1435,10 @@ export function OrderWidget({
                 spec={pic}
                 {...lineLook}
                 maxWidth={picW}
-                maxHeight={picH}
+                maxHeight={pic.kind === 'number-line' ? drawnLine.h : picH}
                 // A strip grows to the card's width: every strip shares one scale (one whole).
                 maxScale={4}
-                scale={shared.scale}
-                onFit={shared.report(it.id)}
+                {...shared}
               />
             </span>
           </span>
@@ -1427,13 +1457,12 @@ export function OrderWidget({
               spec={pic}
               {...lineLook}
               maxWidth={picW}
-              maxHeight={picH}
+              maxHeight={pic.kind === 'number-line' ? drawnLine.h : picH}
               cell={Number.isFinite(sharedCell) ? sharedCell : undefined}
               layout={layoutOf.get(it.id) ?? undefined}
               maxScale={spec.kind === 'base-ten' ? 1.5 : 1}
               stackFrames
-              scale={shared.scale}
-              onFit={shared.report(it.id)}
+              {...shared}
             />
           </span>
         </span>

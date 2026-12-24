@@ -98,6 +98,7 @@ export {
   type FitPictureProps,
   fittedLineNumeralPx,
   LINE_BARE_PAD,
+  LINE_MAX_W,
   naturalPictureSize,
   numberLineHeight,
   Scaled,

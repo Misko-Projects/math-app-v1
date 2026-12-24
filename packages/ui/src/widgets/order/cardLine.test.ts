@@ -4,7 +4,7 @@ import type { StimulusSpec } from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
 import { labelWidthPx } from '../kit/labelledLine';
 import { stepsBetween } from '../kit/NumberLineView';
-import { cardLine, thinnedTicks } from './cardLine';
+import { cardLine, cardLineRoom, thinnedTicks, tickPitch } from './cardLine';
 
 type LineSpec = Extract<StimulusSpec, { kind: 'number-line' }>;
 
@@ -56,18 +56,73 @@ describe('cardLine (#333): a number line on an order card', () => {
     const l = cardLine([near], { normal: 83, tight: 95 });
     expect(l.numeralPx).toBeUndefined();
     expect(l.pad).toBeGreaterThanOrEqual(labelWidthPx('0.95', 48) / 2);
-    expect(
-      cardLine([{ ...unit, marks: [{ at: 0.5, label: '?' }] }], { normal: 83, tight: 95 }).pad,
-    ).toBe(undefined);
+    // A "?" is narrower than that end room: the line keeps it, and says what it could do with.
+    const asked = [{ ...unit, marks: [{ at: 0.5, label: '?' }] }];
+    expect(cardLine(asked, { normal: 83, tight: 95 })).toMatchObject({ pad: 40, leastPad: 30 });
+  });
+
+  it('gives every line of a set one height and one end room, whichever print a number', () => {
+    const bare = { ...line(0), marks: [] };
+    for (const heights of [
+      { normal: 100, tight: 112 },
+      { normal: 72, tight: 84 },
+    ]) {
+      const numbered = cardLine([line(480, '480')], heights);
+      const mixed = cardLine([line(120), line(480, '480'), bare], heights);
+      expect(mixed.lineHeight).toBe(numbered.lineHeight);
+      expect(mixed.pad).toBe(numbered.leastPad);
+      expect(mixed.drawnPx).toBe(numbered.drawnPx);
+    }
+  });
+
+  it('reads at 40 px where the screen asks for it', () => {
+    const l = cardLine(CARDS, { normal: 83, tight: 95 }, 40);
+    expect(l.drawnPx).toBeGreaterThanOrEqual(40);
+    expect(cardLine(CARDS, { normal: 83, tight: 95 }).drawnPx).toBeLessThan(40);
   });
 
   it('leaves a line that reads already, or prints no number, as it was', () => {
-    expect(cardLine(CARDS, { normal: 100, tight: 112 })).toEqual({
-      h: 100,
-      drawnPx: 48 * (100 / 118),
-    });
-    expect(cardLine([line(120)], { normal: 40, tight: 52 })).toEqual({ h: 40, drawnPx: null });
-    expect(cardLine([], { normal: 40, tight: 52 })).toEqual({ h: 40, drawnPx: null });
+    const read = cardLine(CARDS, { normal: 100, tight: 112 });
+    expect(read).toMatchObject({ h: 100, drawnPx: 48 * (100 / 118), lineHeight: 118, pad: 69.6 });
+    expect(read.numeralPx).toBeUndefined();
+    const bare = { h: 40, drawnPx: null, pad: 30, leastPad: 30 };
+    expect(cardLine([line(120)], { normal: 40, tight: 52 })).toEqual({ ...bare, lineHeight: 74 });
+    expect(cardLine([], { normal: 40, tight: 52 })).toEqual({ ...bare, lineHeight: 0 });
+  });
+});
+
+describe('cardLineRoom (#333): the lines of a set in boxes of one width', () => {
+  const at = { normal: 100, tight: 112 };
+  const roomOf = (lines: LineSpec[], w: number) =>
+    cardLineRoom(lines, cardLine(lines, at), w, 8, 32);
+
+  it('keeps the usual end room where the ticks have theirs', () => {
+    const { usual, crowded } = roomOf(CARDS, 280);
+    expect(crowded).toBe(false);
+    expect(usual).toMatchObject({ h: 100, pad: 69.6 });
+    expect(tickPitch(CARDS[0] as LineSpec, usual.length)).toBeGreaterThanOrEqual(8);
+  });
+
+  it("keeps only the numbers' own end room where it does not, and the size", () => {
+    const { usual, crowded } = roomOf(CARDS, 174);
+    expect(crowded).toBe(false);
+    expect(usual.h).toBe(100);
+    expect(usual.pad).toBeLessThan(69.6);
+  });
+
+  it('gives a box too narrow for that a smaller line, its number still at the floor', () => {
+    const { usual, tight, crowded } = roomOf(CARDS, 80);
+    expect(crowded).toBe(true);
+    expect(tight.length).toBeGreaterThan(usual.length);
+    expect(48 * (tight.h / 118)).toBeGreaterThanOrEqual(32);
+    // With no number to keep, down to half the size.
+    const bare = roomOf([line(120)], 60);
+    expect(bare.tight).toMatchObject({ h: 37, length: 30 });
+  });
+
+  it('judges a line without ticks by its tenths', () => {
+    const none = { ...line(480, '480'), ticksEvery: null };
+    expect(roomOf([none], 174).usual).toEqual(roomOf([line(480, '480')], 174).usual);
   });
 });
 

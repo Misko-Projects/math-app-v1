@@ -1,6 +1,8 @@
 import type { StimulusSpec } from '@number-island/shared';
 import {
   fittedLineNumeralPx,
+  LINE_BARE_PAD,
+  LINE_MAX_W,
   labelWidthPx,
   NUMERAL_FLOOR_PX,
   numberLineHeight,
@@ -23,52 +25,120 @@ export interface CardLine {
   h: number;
   /** The px its numerals are drawn at (null: it prints none). */
   drawnPx: number | null;
-  /** `FitPicture`'s `numeralPx` and `linePad`, the same on every card (absent: its own). */
+  /** `FitPicture`'s `numeralPx`, the same on every card (absent: its own). */
   numeralPx?: number;
-  pad?: number;
+  /** `FitPicture`'s `lineHeight`, on every card the tallest line's: one scale for them all. */
+  lineHeight: number;
+  /** `FitPicture`'s `linePad`, on every card: the end room lines like these are drawn with. */
+  pad: number;
+  /** The least end room that still holds every number, for lines too short for `pad`. */
+  leastPad: number;
 }
 
 /**
  * How a set of order cards draws its number lines: as they were, `heights.normal` tall, where the
- * number a line prints reads at 32 px (05 §11). Where it does not, the line takes the card's
- * tighter margins (`heights.tight`) and larger numerals, with one end room for every card so a
- * place on one line is the same place on the next.
+ * number a line prints reads at `floorPx` (05 §11). Where it does not, the line takes the card's
+ * tighter margins (`heights.tight`) and larger numerals. Every line of the set gets one height and
+ * one end room, whichever cards print a number: equal ranges are equally long, and a place on one
+ * line is the same place on the next.
  */
 export function cardLine(
   lines: readonly LineSpec[],
   heights: { normal: number; tight: number },
+  floorPx: number = NUMERAL_FLOOR_PX,
 ): CardLine {
   const smallest = (h: number, px?: number) =>
     lines.reduce<number | null>((least, spec) => {
       const drawn = fittedLineNumeralPx(spec, h, true, px);
       return drawn === null ? least : Math.min(least ?? drawn, drawn);
     }, null);
-  const labels = lines.flatMap((spec) => (spec.marks ?? []).map((m) => m.label ?? ''));
+  const lineHeight = (px: number) =>
+    Math.max(0, ...lines.map((spec) => numberLineHeight(spec, true, px)));
+  const labels = lines.flatMap((spec) => (spec.marks ?? []).flatMap((m) => m.label ?? []));
   /** The end room that keeps the widest number inside its line, wherever its mark is. */
   const endRoom = (px: number) =>
-    Math.ceil(Math.max(0, ...labels.map((l) => labelWidthPx(l, px))) / 2) + 2;
+    Math.max(
+      LINE_BARE_PAD,
+      Math.ceil(Math.max(0, ...labels.map((l) => labelWidthPx(l, px))) / 2) + 2,
+    );
 
   const drawnPx = smallest(heights.normal);
-  if (drawnPx === null) return { h: heights.normal, drawnPx };
-  if (drawnPx >= NUMERAL_FLOOR_PX) {
-    // A line's own end room holds its own end numbers; a mark's number may be wider ("0.95").
-    const pad = endRoom(PICTURE_NUMERAL_PX);
-    const own = lines.map(
-      ({ min, max }) =>
-        numberLineViewScale({ min, max, headroom: 0, numeralPx: PICTURE_NUMERAL_PX }).pad,
+  if (drawnPx === null || drawnPx >= floorPx) {
+    const leastPad = endRoom(PICTURE_NUMERAL_PX);
+    // Lines that all print a number keep the end room such a line has for its own end numbers.
+    const pad = Math.min(
+      ...lines.map(({ min, max, marks }) =>
+        marks?.some((m) => m.label !== undefined)
+          ? numberLineViewScale({ min, max, headroom: 0, numeralPx: PICTURE_NUMERAL_PX }).pad
+          : LINE_BARE_PAD,
+      ),
     );
-    return { h: heights.normal, drawnPx, ...(pad > Math.min(...own) ? { pad } : {}) };
+    return {
+      h: heights.normal,
+      drawnPx,
+      lineHeight: lineHeight(PICTURE_NUMERAL_PX),
+      pad: lines.length > 0 ? Math.max(leastPad, pad) : leastPad,
+      leastPad,
+    };
   }
-  // The line's height is its numerals' and a fixed rest: the size that reads at 32 px follows.
-  const rest = Math.max(...lines.map((spec) => numberLineHeight(spec, true, 0)));
-  const need = (NUMERAL_FLOOR_PX * rest) / Math.max(1, heights.tight - NUMERAL_FLOOR_PX);
+  // The line's height is its numerals' and a fixed rest: the size that reads at the floor follows.
+  const rest = lineHeight(0);
+  const need = (floorPx * rest) / Math.max(1, heights.tight - floorPx);
   const numeralPx = Math.min(CARD_NUMERAL_MAX_PX, Math.max(CARD_NUMERAL_PX, Math.ceil(need)));
   return {
     h: heights.tight,
     drawnPx: smallest(heights.tight, numeralPx),
     numeralPx,
+    lineHeight: lineHeight(numeralPx),
     pad: endRoom(numeralPx),
+    leastPad: endRoom(numeralPx),
   };
+}
+
+/** The smallest scale a line without numbers is drawn at to win length: ticks 2 px wide. */
+const BARE_SCALE_MIN = 0.5;
+
+/** The drawn px between a line's ticks where it is `length` px long (no ticks: its tenths). */
+export const tickPitch = ({ min, max, ticksEvery }: LineSpec, length: number): number =>
+  ticksEvery === null ? length / 10 : (length * ticksEvery) / (max - min || 1);
+
+/** A set's lines in picture boxes of one size: how tall, with what end room, and how long. */
+export interface CardLineRoom {
+  h: number;
+  pad: number;
+  /** From the first value to the last, in drawn px. */
+  length: number;
+}
+
+/**
+ * The room a set's lines take in a picture box `w` px wide, the same on every card: as `cardLine`
+ * has them where every line's ticks stand `least` px apart, else with only the end room their
+ * numbers need. `tight`: for a box too narrow even for that, smaller as well, so that the end rooms
+ * leave half the box to the line, but never with a number under `floorPx`.
+ */
+export function cardLineRoom(
+  lines: readonly LineSpec[],
+  line: CardLine,
+  w: number,
+  least: number,
+  floorPx: number,
+): { usual: CardLineRoom; crowded: boolean; tight: CardLineRoom } {
+  const at = (scale: number, pad: number): CardLineRoom => ({
+    h: Math.min(line.h, Math.ceil(scale * line.lineHeight)),
+    pad,
+    length: Math.min(w, LINE_MAX_W * scale) - 2 * pad * scale,
+  });
+  const crowded = ({ length }: CardLineRoom) =>
+    lines.some((spec) => tickPitch(spec, length) < least);
+  const scale = Math.min(1, line.h / Math.max(1, line.lineHeight));
+  const wanted = { ...at(scale, line.pad), h: line.h };
+  const usual = crowded(wanted) ? { ...at(scale, line.leastPad), h: line.h } : wanted;
+  if (!crowded(usual)) return { usual, crowded: false, tight: usual };
+  const smallest =
+    line.drawnPx === null ? BARE_SCALE_MIN : floorPx / (line.numeralPx ?? PICTURE_NUMERAL_PX);
+  const wide = w / (4 * line.leastPad);
+  const tight = at(Math.min(scale, Math.max(smallest, wide)), line.leastPad);
+  return { usual, crowded: true, tight };
 }
 
 /**

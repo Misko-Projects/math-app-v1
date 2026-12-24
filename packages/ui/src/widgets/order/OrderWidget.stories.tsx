@@ -2398,88 +2398,12 @@ export const LineNumbersReadK: Story = {
   },
 };
 
-/** Cards that give their number only as their mark's label (a card's own `label` is optional). */
-const markedNumbers: Config = {
-  format: 'order',
-  items: [8888, 1204, 4560].map((v, i) => ({
-    id: `item-${i}`,
-    value: v,
-    stimulus: {
-      kind: 'number-line',
-      min: 0,
-      max: 10000,
-      ticksEvery: 1000,
-      labelsEvery: null,
-      marks: [{ at: v, label: String(v), arrow: true }],
-    },
-  })),
-  direction: 'asc',
-};
-
-/**
- * A number only the mark gives is on the card at every size (#333): over its mark, and beside the
- * compact path a shorter card draws, in the tray and in the boxes.
- */
-export const MarkNumbersOnShortCardsK: Story = {
-  globals: { ageMode: 'k' },
-  args: { config: markedNumbers, tier: 'pictorial' },
-  render: inArea('pierMinK'),
-  play: async ({ canvasElement, args }) => {
-    const root = await findWidget(canvasElement, ROOT);
-    const shown = async (numbers: string[], compact: boolean) => {
-      const drawn = () => [...root.querySelectorAll<HTMLElement>('.ni-ord__card')];
-      await waitFor(() =>
-        expect(drawn().map((c) => c.querySelector('.ni-ord__path') !== null)).toEqual(
-          numbers.map(() => compact),
-        ),
-      );
-      await expectOrderFits(canvasElement, root, 'k');
-      await expect(drawn().map((c) => c.textContent?.trim())).toEqual(numbers);
-      for (const [i, c] of drawn().entries()) {
-        await expect(c).toHaveAccessibleName(numbers[i]);
-        if (!compact) {
-          await expectPictureNumerals(c, [numbers[i] as string]);
-          continue;
-        }
-        // Beside its path, clear of it and inside the card; the pointer at the number's own place.
-        const box = (selector: string) =>
-          (c.querySelector(selector) as Element).getBoundingClientRect();
-        const tag = box('.ni-ord__tag');
-        const path = box('.ni-ord__path');
-        const inner = contentBox(c);
-        await expect(tag.left).toBeGreaterThanOrEqual(inner.left - 0.5);
-        await expect(path.left - tag.right).toBeGreaterThanOrEqual(4);
-        await expect(path.right).toBeLessThanOrEqual(inner.right + 0.5);
-        const middle = (r: DOMRect) => r.left + r.width / 2;
-        const from = middle(box('.ni-numberline__tick[data-at="0"]'));
-        const to = middle(box('.ni-numberline__tick[data-at="10000"]'));
-        const place = from + (Number(numbers[i]) / 10000) * (to - from);
-        await expect(Math.abs(middle(box('.ni-numberline__pointer')) - place)).toBeLessThan(1);
-      }
-    };
-    const short = { w: 858, h: 366 };
-    const taller = { w: 858, h: 400 };
-    await shown(['8888', '1204', '4560'], true);
-    setAreaRoom(canvasElement, taller);
-    await shown(['8888', '1204', '4560'], false);
-    await placeInOrder(root, ['item-1', 'item-2', 'item-0']);
-    await shown(['1204', '4560', '8888'], false);
-    setAreaRoom(canvasElement, short);
-    await shown(['1204', '4560', '8888'], true);
-    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
-    await expect(args.onResponse).toHaveBeenCalledWith({
-      kind: 'numbers',
-      values: [1204, 4560, 8888],
-    });
-  },
-};
-
-/** A card whose line, 0 to `max`, has one mark: at `value`, with `mark` over it. */
+/** A card whose line, 0 to `max`, has one mark: at `value`, with `mark` over it (none: bare). */
 const markedCard = (
   value: number,
   max: number,
   ticksEvery: number,
-  mark: string,
+  mark?: string,
   label?: string,
 ): Config['items'][number] => ({
   id: `item-${value}`,
@@ -2491,7 +2415,7 @@ const markedCard = (
     max,
     ticksEvery,
     labelsEvery: null,
-    marks: [{ at: value, label: mark, arrow: true }],
+    marks: [{ at: value, arrow: true, ...(mark === undefined ? {} : { label: mark }) }],
   },
 });
 
@@ -2548,14 +2472,16 @@ interface Face {
 }
 
 /**
- * Every number on every card is 32 px or more and inside the card; the line's is over its own mark,
- * at its own place, clear of the card's own label by 4 px; and the line's ticks stand 8 px apart.
+ * Every number on every card is `floor` px or more and inside the card; the line's is over its own
+ * mark, clear of the card's own label by 4 px; every mark is at its own place on a line whose ticks
+ * stand 8 px apart; and all the lines are equally long.
  */
 async function expectFaces(
   canvasElement: HTMLElement,
   root: HTMLElement,
   faces: Face[],
   age: 'k' | 'g1-up',
+  floor = 32,
 ) {
   await expectOrderFits(canvasElement, root, age);
   const drawn = [...root.querySelectorAll<HTMLElement>('.ni-ord__card')];
@@ -2568,20 +2494,20 @@ async function expectFaces(
     await expect(own && writtenIn(own)).toBe(face.own);
     const number = c.querySelector('.ni-numberline__marklabel');
     await expect(number?.textContent).toBe(face.mark);
-    if (!number) continue;
-    const ink = numeralInk(number);
     const stacked = own?.matches('.ni-ord__fracside');
-    for (const n of [ink, ...(own && !stacked ? [numeralInk(own)] : [])]) {
-      await expect(n.px).toBeGreaterThanOrEqual(31.95);
+    const ink = number && numeralInk(number);
+    for (const n of [...(ink ? [ink] : []), ...(own && !stacked ? [numeralInk(own)] : [])]) {
+      await expect(n.px).toBeGreaterThanOrEqual(floor - 0.05);
       await expect(n.left).toBeGreaterThanOrEqual(inner.left - 0.5);
       await expect(n.right).toBeLessThanOrEqual(inner.right + 0.5);
       await expect(n.top).toBeGreaterThanOrEqual(inner.top - 0.5);
     }
-    if (own && stacked) {
+    if (ink && own && stacked) {
       await expect(ink.left - own.getBoundingClientRect().right).toBeGreaterThanOrEqual(4);
-    } else if (own) {
+    } else if (ink && own) {
       await expect(ink.top - numeralInk(own).bottom).toBeGreaterThanOrEqual(3.9);
     }
+    if (face.at === undefined) continue;
     const middle = (el: Element) => {
       const r = el.getBoundingClientRect();
       return r.left + r.width / 2;
@@ -2593,45 +2519,69 @@ async function expectFaces(
     const [first, last] = [ticks[0], ticks.at(-1)] as [(typeof ticks)[0], (typeof ticks)[0]];
     await expect(ticks.length).toBeGreaterThan(2);
     await expect((last.x - first.x) / (ticks.length - 1)).toBeGreaterThanOrEqual(7.9);
-    const place =
-      first.x + (((face.at ?? 0) - first.at) / (last.at - first.at)) * (last.x - first.x);
+    const place = first.x + ((face.at - first.at) / (last.at - first.at)) * (last.x - first.x);
     const tip = middle(c.querySelector('.ni-numberline__pointer') as Element);
     await expect(Math.abs(tip - place)).toBeLessThan(1);
-    await expect(Math.abs((ink.left + ink.right) / 2 - tip)).toBeLessThanOrEqual(1);
+    if (ink) await expect(Math.abs((ink.left + ink.right) / 2 - tip)).toBeLessThanOrEqual(1);
   }
-  // Strips beside the lines are still wholes of one size.
-  const wholes = [...root.querySelectorAll('.ni-ord__card .ni-fraction svg')].map(
-    (strip) => strip.getBoundingClientRect().width,
-  );
-  for (const w of wholes) await expect(Math.abs(w - (wholes[0] ?? 0))).toBeLessThan(1);
+  // Lines of one set are one length, and strips beside them still wholes of one size.
+  for (const alike of ['.ni-numberline__axis', '.ni-fraction svg']) {
+    const widths = [...root.querySelectorAll(`.ni-ord__card ${alike}`)].map(
+      (el) => el.getBoundingClientRect().width,
+    );
+    for (const w of widths) await expect(Math.abs(w - (widths[0] ?? 0))).toBeLessThan(1);
+  }
 }
 
-/** The pier's short card rooms: beside feedback, at the answer, and a little taller. */
-const SHORT_ROOMS = {
-  feedback: { w: 858, h: 346 },
-  answer: { w: 858, h: 366 },
-  taller: { w: 858, h: 400 },
-};
+/** The pier's rooms for these cards, at the answer and beside feedback, and their numbers' floor. */
+const PIER_ROOMS = {
+  // 960 × 600, and a room a little taller.
+  short: {
+    area: 'pierMinK',
+    floor: 32,
+    answer: { w: 858, h: 366 },
+    feedback: { w: 858, h: 346 },
+    taller: { w: 858, h: 400 },
+  },
+  // 1280 × 800.
+  tablet: {
+    area: 'pierTablet',
+    floor: 40,
+    answer: { w: 1178, h: 566 },
+    feedback: { w: 1178, h: 546 },
+    taller: undefined,
+  },
+} as const;
+const SHORT_ROOMS = PIER_ROOMS.short;
 
-/** Three cards in every short room, in the tray and then in their boxes, and the answer. */
-const shortRoomsStory = (age: 'k' | 'g1-up', items: Config['items'], faces: Face[]): Story => ({
+/** Three cards in every room of a screen, in the tray and then in their boxes, and the answer. */
+const lineRoomsStory = (
+  screen: keyof typeof PIER_ROOMS,
+  age: 'k' | 'g1-up',
+  items: Config['items'],
+  faces: Face[],
+): Story => ({
   globals: { ageMode: age },
   args: { config: { format: 'order', items, direction: 'asc' }, tier: 'pictorial' },
-  render: inArea('pierMinK'),
+  render: inArea(PIER_ROOMS[screen].area),
   play: async ({ canvasElement, args }) => {
+    const { floor, answer, feedback, taller } = PIER_ROOMS[screen];
     const root = await findWidget(canvasElement, ROOT);
-    await expectFaces(canvasElement, root, faces, age);
-    await resizeOrder(canvasElement, root, SHORT_ROOMS.taller);
-    await expectFaces(canvasElement, root, faces, age);
+    await expectFaces(canvasElement, root, faces, age, floor);
     const sorted = [...items].sort((a, b) => a.value - b.value);
     const placedFaces = sorted.map((it) => faces[items.indexOf(it)] as Face);
+    for (const room of [feedback, ...(taller ? [taller] : [])]) {
+      await resizeOrder(canvasElement, root, room);
+      await expectFaces(canvasElement, root, faces, age, floor);
+    }
+    await resizeOrder(canvasElement, root, answer);
     await placeInOrder(
       root,
       sorted.map((it) => it.id),
     );
-    await expectFaces(canvasElement, root, placedFaces, age);
-    await resizeOrder(canvasElement, root, SHORT_ROOMS.feedback);
-    await expectFaces(canvasElement, root, placedFaces, age);
+    await expectFaces(canvasElement, root, placedFaces, age, floor);
+    await resizeOrder(canvasElement, root, feedback);
+    await expectFaces(canvasElement, root, placedFaces, age, floor);
     await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
     await expect(args.onResponse).toHaveBeenCalledWith({
       kind: 'numbers',
@@ -2639,6 +2589,81 @@ const shortRoomsStory = (age: 'k' | 'g1-up', items: Config['items'], faces: Face
     });
   },
 });
+const shortRoomsStory = (age: 'k' | 'g1-up', items: Config['items'], faces: Face[]) =>
+  lineRoomsStory('short', age, items, faces);
+
+/** A number only the mark gives (a card's own `label` is optional) is over its mark at every size. */
+export const MarkNumbersOnShortCardsK: Story = shortRoomsStory(
+  'k',
+  [8888, 1204, 4560].map((v) => markedCard(v, 10000, 1000, String(v))),
+  [8888, 1204, 4560].map((v) => ({ name: String(v), mark: String(v), at: v })),
+);
+
+/**
+ * Two of the three cards give their fraction twice, so it is printed once and their marks are bare;
+ * the third has a decimal at its mark (#333, review round 5). All three lines are one length: 0 to 1
+ * on one card is 0 to 1 on the next.
+ */
+const fractionTwice: [Config['items'], Face[]] = [
+  [
+    markedCard(0.75, 1, 0.1, '3/4', '3/4'),
+    markedCard(0.5, 1, 0.1, '0.5', '1/2'),
+    markedCard(0.25, 1, 0.1, '1/4', '1/4'),
+  ],
+  [
+    { name: 'three fourths', own: '3/4', at: 0.75 },
+    { name: 'one half 0.5', own: '1/2', mark: '0.5', at: 0.5 },
+    { name: 'one fourth', own: '1/4', at: 0.25 },
+  ],
+];
+export const FractionTwiceBesideDecimal = lineRoomsStory('short', 'g1-up', ...fractionTwice);
+export const FractionTwiceBesideDecimalTablet = lineRoomsStory('tablet', 'g1-up', ...fractionTwice);
+
+/** Fractions given twice on lines in thousandths (#333, review round 5): stacked, on a full line. */
+const thousandths: [Config['items'], Face[]] = [
+  [0.75, 0.25, 0.5].map((v, i) => {
+    const f = ['3/4', '1/4', '1/2'][i] as string;
+    return markedCard(v, 1, 0.001, f, f);
+  }),
+  [
+    { name: 'three fourths', own: '3/4', at: 0.75 },
+    { name: 'one fourth', own: '1/4', at: 0.25 },
+    { name: 'one half', own: '1/2', at: 0.5 },
+  ],
+];
+export const FractionsInThousandths = lineRoomsStory('short', 'g1-up', ...thousandths);
+export const FractionsInThousandthsTablet = lineRoomsStory('tablet', 'g1-up', ...thousandths);
+
+/** Every way a card can carry a number, on lines from hundreds to ones: one size, one length. */
+const denseMixed: [Config['items'], Face[]] = [
+  [
+    markedCard(750, 1000, 1, '750'),
+    markedCard(400, 1000, 100, undefined, '400'),
+    markedCard(100, 1000, 5, '?', '100'),
+  ],
+  [
+    { name: '750', mark: '750', at: 750 },
+    { name: '400', own: '400', at: 400 },
+    { name: '100 a missing number', own: '100', mark: '?', at: 100 },
+  ],
+];
+export const DenseMixedLinesK = lineRoomsStory('short', 'k', ...denseMixed);
+export const DenseMixedLinesKTablet = lineRoomsStory('tablet', 'k', ...denseMixed);
+
+/**
+ * Only one line's ticks are too close for the scaled path: all three take the compact one, or, where
+ * the numbers read at 40 px, all three the scaled one.
+ */
+const unlikeTicks: [Config['items'], Face[]] = [
+  [
+    markedCard(17, 20, 10, undefined, '17'),
+    markedCard(4, 20, 0.5, undefined, '4'),
+    markedCard(11, 20, 5, undefined, '11'),
+  ],
+  [17, 4, 11].map((v) => ({ name: String(v), own: String(v), at: v })),
+];
+export const UnlikeTicksDrawnOneWayK = lineRoomsStory('short', 'k', ...unlikeTicks);
+export const UnlikeTicksDrawnOneWayKTablet = lineRoomsStory('tablet', 'k', ...unlikeTicks);
 
 /**
  * A card with a label of its own over a line that gives another number, or a "?" (#333): both read
@@ -2708,7 +2733,7 @@ const readOnce = shortRoomsStory(
     markedCard(88, 100, 10, ' ? ', ' 88¢ '),
   ],
   [
-    { name: 'one half', own: '1/2' },
+    { name: 'one half', own: '1/2', at: 0.5 },
     { name: '37', mark: '37', at: 37 },
     { name: '88¢ a missing number', own: '88¢', mark: '?', at: 88 },
   ],
@@ -2735,8 +2760,8 @@ export const NumberGivenTwiceReadOnce: Story = {
 };
 
 /**
- * Two places whose number is missing, over its mark and beside a compact path (its ticks are too
- * close to draw), and a blank card pinned in its box.
+ * Two places whose number is missing, one on a line with too many ticks to draw, and a blank card
+ * pinned in its box.
  */
 const hiddenNumbers: Config = {
   format: 'order',
@@ -2766,8 +2791,7 @@ export const HiddenNumbersStayHiddenK: Story = {
       const all = () => [...root.querySelectorAll<HTMLElement>('.ni-ord__card')];
       await waitFor(() => expect(all().map((c) => c.textContent?.trim())).toEqual(printed));
       await expectOrderFits(canvasElement, root, 'k');
-      await expect(root.querySelectorAll('.ni-ord__path')).toHaveLength(1);
-      await expect(root.querySelectorAll('.ni-numberline__marklabel')).toHaveLength(1);
+      await expect(root.querySelectorAll('.ni-numberline__marklabel')).toHaveLength(2);
       const names = [...root.querySelectorAll('[aria-label]')].map((el) => el.ariaLabel).join(' ');
       await expect(names).toContain('Picture 3');
       await expect(names).toContain('a missing number');
