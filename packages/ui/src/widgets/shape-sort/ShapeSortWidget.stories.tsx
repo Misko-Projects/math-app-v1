@@ -33,6 +33,7 @@ import {
   expectPointerOn,
   expectTraceOrdered,
   findWidget,
+  inArea as inPierArea,
   renderWidget,
   traceOf,
 } from '../../test-support/widgetStory';
@@ -637,11 +638,10 @@ export const StressEightTabletK: Story = {
 
 /**
  * Stress, smallest landscape area (≈ 906 × 373, content 852 × 319), K. The height holds one row
- * of K cards in the tray and one in each bin: 8 + (84 + 24) + 12 + (36 + 84 + 24 + 6) = 278 of
- * 319 px at the smallest card (84 px); a second row needs 96 more (374 > 319), so more cards than
- * a row cannot fit at the K size. The row holds 7 cards (7 × 96 − 12 + 24 ≤ 712 px beside Check),
- * the most any shape-sort template makes (`cards` ≤ 7), and bins widen with their cards, so
- * 4 + 3 keeps one row each. (Seven cards in ONE of three bins would need a second row.)
+ * of K cards in the tray and one in each bin (sortPlan: 7 + 112 + 12 + 188 = 319 px at the 80 px
+ * target); the row holds 7 cards (7 × 92 − 12 + 32 ≤ 704 px beside Check), and two bins widen with
+ * their cards, so 4 + 3 keeps one row each. (Seven or more cards in three bins stand the tray
+ * beside the bins: StressNineThreeBinsLandscapeMinK.)
  */
 export const StressSevenLandscapeMinK: Story = {
   globals: { ageMode: 'k' },
@@ -856,9 +856,8 @@ export const StressTrayEightTabletK: Story = {
 };
 
 /**
- * Stress, smallest landscape area, K: the tray with the template maximum, 7 unsorted cards, in
- * one row beside Check; nothing clips or scrolls (the height holds one row: see
- * StressSevenLandscapeMinK).
+ * Stress, smallest landscape area, K: the tray with 7 unsorted cards for two bins, in one row
+ * beside Check; nothing clips or scrolls (the height holds one row: see StressSevenLandscapeMinK).
  */
 export const StressTraySevenLandscapeMinK: Story = {
   globals: { ageMode: 'k' },
@@ -1234,80 +1233,54 @@ const nineThings: Config = {
 const cardsIn = (root: HTMLElement, bin: string) => [
   ...root.querySelectorAll<HTMLElement>(`[data-bin="${bin}"] .ni-ssort__card`),
 ];
-/** Every card of a row has the same top: one row, nothing wrapped. */
-async function expectOneRow(cards: HTMLElement[], what: string) {
-  const tops = cards.map((c) => Math.round(c.getBoundingClientRect().top));
-  await expect(new Set(tops).size, `${what}: one row`).toBe(1);
+
+/**
+ * Every card, in the tray and in the bins, is a full kindergarten target, all one size, square, and
+ * 12 px from every other and from Check, inside an area that does not scroll (#332).
+ */
+async function expectFullCards(root: HTMLElement, box: HTMLElement, story: string) {
+  await settle(root);
+  await expectFitsArea(box, sortParts(root));
+  await expectControls(story, 'k', present(sortControls(root)));
+  const cards = [...root.querySelectorAll<HTMLElement>('.ni-ssort__card')];
+  const widths = cards.map((c) => c.getBoundingClientRect().width);
+  await expect(Math.max(...widths) - Math.min(...widths), 'one card size').toBeLessThan(1);
+  for (const c of cards) {
+    const r = c.getBoundingClientRect();
+    await expect(Math.abs(r.width - r.height), 'a square card').toBeLessThan(1);
+  }
+  recordEvidence(root, { card_px: Math.round(Math.min(...widths)) });
 }
-/** The card a pointer at (x, y) picks up (null: none). */
-const cardAtPoint = (x: number, y: number) =>
-  (document.elementFromPoint(x, y)?.closest('.ni-ssort__card') as HTMLElement | null)?.dataset.id ??
-  null;
 
 /**
  * DAT.01's nine things, then the most lopsided sort there is: all nine in one of the three bins.
- * Nothing scrolls. Where the area is short the crowded bin keeps one row and draws its cards
- * smaller, all one size and never squashed, at least 56 px across; each is picked up from a cell
- * the height of a touch target that reaches half-way to its neighbours (the nearer card wins). A
- * card taken back to the tray is full size again.
+ * Every card stays a full target 12 px from the next (#332: a crowded row drew them smaller), the
+ * full bin still takes a tap on its picture, and a card taken back to the tray is as large as before.
  */
 const ninePlay =
-  (story: string, short: boolean) =>
+  (story: string, arrange: 'rows' | 'columns') =>
   async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     const root = await findWidget(canvasElement, ROOT);
     const box = areaBox(canvasElement);
     await settle(root);
     await expect(formatModel('shape-sort')?.configSchema.safeParse(nineThings).success).toBe(true);
-    await expectFitsArea(box, sortParts(root));
-    if (short) await expectOneRow(cardsIn(root, 'tray'), 'the tray');
+    await expect(root).toHaveAttribute('data-arrange', arrange);
+    await expectFullCards(root, box, `${story} (tray)`);
     for (let i = 0; i < 9; i += 1) {
       await userEvent.click(cardEl(root, `c${i}`));
-      await userEvent.click(pad(root, 'b0'));
+      // The last by the bin's picture, over its cards: the whole bin takes the tap.
+      const head = root.querySelector('[data-drop-head="b0"]') as HTMLElement;
+      await userEvent.click(i === 8 ? head : pad(root, 'b0'));
     }
     await waitFor(() => expect(inBin(root, 'tray')).toEqual([]));
-    await settle(root);
-    await expectFitsArea(box, sortParts(root));
-    const crowded = cardsIn(root, 'b0');
-    await expect(crowded).toHaveLength(9);
-    const widths = crowded.map((c) => c.getBoundingClientRect().width);
-    const least = Math.min(...widths);
-    console.info(`[cards] ${story}: nine in one bin, each ${Math.round(least)} px across`);
-    recordEvidence(root, { crowded_card_px: Math.round(least) });
-    // One size for all, square (never squashed), and still readable.
-    await expect(Math.max(...widths) - least).toBeLessThan(1);
-    for (const c of crowded) {
-      const r = c.getBoundingClientRect();
-      await expect(Math.abs(r.width - r.height)).toBeLessThan(1);
-    }
-    await expect(least).toBeGreaterThanOrEqual(56);
-    if (short) {
-      await expectOneRow(crowded, 'the crowded bin');
-      await expect(least).toBeLessThan(80);
-      // The pick-up cell of a middle card: a target tall, and half-way to each neighbour.
-      const [a, b, c] = [crowded[3], crowded[4], crowded[5]].map((el) =>
-        (el as HTMLElement).getBoundingClientRect(),
-      ) as [DOMRect, DOMRect, DOMRect];
-      const cx = b.left + b.width / 2;
-      const cy = b.top + b.height / 2;
-      await expect(cardAtPoint(cx, cy - 39)).toBe('c4');
-      await expect(cardAtPoint(cx, cy + 39)).toBe('c4');
-      const leftEdge = (a.right + b.left) / 2;
-      const rightEdge = (b.right + c.left) / 2;
-      await expect(cardAtPoint(leftEdge + 1.5, cy)).toBe('c4');
-      await expect(cardAtPoint(leftEdge - 1.5, cy)).toBe('c3');
-      await expect(cardAtPoint(rightEdge - 1.5, cy)).toBe('c4');
-      await expect(cardAtPoint(rightEdge + 1.5, cy)).toBe('c5');
-    } else {
-      // Room to spare: every card stays full size.
-      await expectControls(`${story} (sorted)`, 'k', present(sortControls(root)));
-    }
-    // Taken back out, a card is full size in the tray again.
+    await expect(cardsIn(root, 'b0')).toHaveLength(9);
+    await expectFullCards(root, box, `${story} (sorted)`);
+    // Taken back out, a card is a full target in the tray again.
     await userEvent.click(cardEl(root, 'c4'));
     await userEvent.click(pad(root, 'tray'));
     await waitFor(() => expect(inBin(root, 'tray')).toEqual(['c4']));
-    await settle(root);
-    await expectTargetSize(cardEl(root, 'c4'), 'k');
-    await expectFitsArea(box, sortParts(root));
+    await expectFullCards(root, box, `${story} (one taken back)`);
+    await expect(root).toHaveAttribute('data-arrange', arrange);
     await settleFocus();
   };
 
@@ -1316,14 +1289,17 @@ export const StressNineThreeBinsTabletK: Story = {
   globals: { ageMode: 'k' },
   args: { config: nineThings, tier: 'concrete' },
   render: inArea('tablet'),
-  play: ninePlay('shape-sort StressNineThreeBinsTabletK', false),
+  play: ninePlay('shape-sort StressNineThreeBinsTabletK', 'rows'),
 };
 
-/** Stress, smallest landscape area, K: the same nine things, all in one bin. */
+/**
+ * Stress, smallest landscape area, K: the same nine things, all in one bin. One row of nine full
+ * targets is wider than the area, so the tray stands beside the bins, over Check.
+ */
 export const StressNineThreeBinsLandscapeMinK: Story = {
   ...StressNineThreeBinsTabletK,
   render: inArea('landscapeMin'),
-  play: ninePlay('shape-sort StressNineThreeBinsLandscapeMinK', true),
+  play: ninePlay('shape-sort StressNineThreeBinsLandscapeMinK', 'columns'),
 };
 
 /** The same nine at the smallest area, sorted evenly (three a bin): the usual end of DAT.01. */
@@ -1332,15 +1308,139 @@ export const StressNineSortedEvenlyLandscapeMinK: Story = {
   render: inArea('landscapeMin'),
   play: async ({ canvasElement }) => {
     const root = await findWidget(canvasElement, ROOT);
-    const box = areaBox(canvasElement);
     for (let i = 0; i < 9; i += 1) {
       await userEvent.click(cardEl(root, `c${i}`));
       await userEvent.click(pad(root, `b${i % 3}`));
     }
     await waitFor(() => expect(inBin(root, 'tray')).toEqual([]));
+    await expectFullCards(
+      root,
+      areaBox(canvasElement),
+      'shape-sort StressNineSortedEvenlyLandscapeMinK (sorted)',
+    );
+    await settleFocus();
+  },
+};
+
+/** DAT.01.t1 seed 5's shape: seven things for three bins, the sort #332 measured at 72 px. */
+const sevenThings: Config = { ...nineThings, cards: nineThings.cards.slice(0, 7) };
+
+/** A finger on a card that the browser takes back over `to` (a palm, the tablet turning). */
+async function cancelledDrag(root: HTMLElement, id: string, to: string) {
+  const from = center(cardEl(root, id));
+  const goal = center(pad(root, to));
+  const send = (el: Element, type: string, p: { x: number; y: number }, buttons: number) =>
+    el.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        pointerId: 77,
+        pointerType: 'touch',
+        isPrimary: true,
+        clientX: p.x,
+        clientY: p.y,
+        button: 0,
+        buttons,
+      }),
+    );
+  send(cardEl(root, id), 'pointerdown', from, 1);
+  send(document.body, 'pointermove', { x: (from.x + goal.x) / 2, y: (from.y + goal.y) / 2 }, 1);
+  send(document.body, 'pointermove', goal, 1);
+  await waitFor(() => expect(pad(root, to)).toHaveAttribute('data-over', 'true'));
+  send(document.body, 'pointercancel', goal, 0);
+  await waitFor(() => expect(pad(root, to)).not.toHaveAttribute('data-over'));
+}
+
+/**
+ * The portrait pier (800 × 1280), K, seven things for three bins (#332: one row drew them 72 px
+ * across). The tray and the bins wrap their cards into rows: every card is a full target 12 px from
+ * the next at the start, after a tap, after a drag, after a drag the browser cancels (which moves
+ * nothing) and with all seven in one bin, and none changes size on the way. The top of a bin's picture
+ * takes a drop as it takes a tap. Sorted right in the end.
+ */
+export const SevenThingsPierPortraitK: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: sevenThings, tier: 'concrete' },
+  render: inPierArea('pierPortrait'),
+  play: async ({ canvasElement, args }) => {
+    const story = 'shape-sort SevenThingsPierPortraitK';
+    const root = await findWidget(canvasElement, ROOT);
+    const box = areaBox(canvasElement);
+    await waitFor(() => expect(root).toHaveAttribute('data-arrange', 'rows'));
+    await expectFullCards(root, box, `${story} (tray)`);
+    const size = () => Math.round(cardEl(root, 'c6').getBoundingClientRect().width);
+    const first = size();
+    // Just inside the tray, right over a bin, a tap and a drop both leave the card in the tray.
+    const tray = pad(root, 'tray');
+    const overB0 = { x: center(pad(root, 'b0')).x, y: tray.getBoundingClientRect().bottom - 8 };
+    await expect(document.elementFromPoint(overB0.x, overB0.y)).toBe(tray);
+    await userEvent.click(cardEl(root, 'c1'));
+    await userEvent.click(tray);
+    await expect(inBin(root, 'tray')).toHaveLength(7);
+    await userEvent.click(cardEl(root, 'c1'));
+    await pointerDrag(cardEl(root, 'c1'), overB0, 'touch');
     await settle(root);
-    await expectFitsArea(box, sortParts(root));
-    for (const b of ['b0', 'b1', 'b2']) await expectOneRow(cardsIn(root, b), b);
+    await expect(inBin(root, 'b0')).toEqual([]);
+    await expect(inBin(root, 'tray')).toHaveLength(7);
+    // So does a drop there of a card held by its upper half, its middle over the bin already. Held by
+    // its lower half and let go with the finger on the bin's picture, it goes in, as after a tap.
+    await pointerDrag(cardEl(root, 'c1'), overB0, 'touch', 8, 0, { x: 0, y: -32 });
+    await settle(root);
+    await expect(inBin(root, 'b0')).toEqual([]);
+    const headB0 = root.querySelector('[data-drop-head="b0"]') as HTMLElement;
+    const onB0 = { x: overB0.x, y: headB0.getBoundingClientRect().top + 8 };
+    await pointerDrag(cardEl(root, 'c1'), onB0, 'touch', 8, 0, { x: 0, y: 32 });
+    await waitFor(() => expect(inBin(root, 'b0')).toEqual(['c1']));
+    await settle(root);
+    await userEvent.click(cardEl(root, 'c1'));
+    await userEvent.click(tray);
+    await waitFor(() => expect(inBin(root, 'tray')).toHaveLength(7));
+    await settle(root);
+    // A tap and a drag place a card the same way.
+    await userEvent.click(cardEl(root, 'c0'));
+    await userEvent.click(pad(root, 'b0'));
+    await waitFor(() => expect(inBin(root, 'b0')).toEqual(['c0']));
+    await settle(root);
+    await pointerDrag(cardEl(root, 'c1'), center(pad(root, 'b0')), 'touch');
+    await waitFor(() => expect(inBin(root, 'b0')).toEqual(['c0', 'c1']));
+    await expectFullCards(root, box, `${story} (one tapped, one dragged)`);
+    // A cancelled drag leaves what is placed, and its card where it was.
+    await cancelledDrag(root, 'c2', 'b2');
+    await settle(root);
+    await expect(inBin(root, 'b0')).toEqual(['c0', 'c1']);
+    await expect(inBin(root, 'b2')).toEqual([]);
+    await expect(inBin(root, 'tray')).toEqual(['c2', 'c3', 'c4', 'c5', 'c6']);
+    // A bin's picture, over its frame, takes a tap and a drop alike, up to its top.
+    const head = root.querySelector('[data-drop-head="b2"]') as HTMLElement;
+    const top = { x: center(head).x, y: head.getBoundingClientRect().top + 8 };
+    await userEvent.click(cardEl(root, 'c2'));
+    await userEvent.click(document.elementFromPoint(top.x, top.y) as Element);
+    await waitFor(() => expect(inBin(root, 'b2')).toEqual(['c2']));
+    await settle(root);
+    await pointerDrag(cardEl(root, 'c3'), top, 'touch');
+    await waitFor(() => expect(inBin(root, 'b2')).toEqual(['c2', 'c3']));
+    // All seven in one bin, the first and the last among them.
+    for (let i = 2; i < 7; i += 1) {
+      await userEvent.click(cardEl(root, `c${i}`));
+      await userEvent.click(pad(root, 'b0'));
+    }
+    await waitFor(() => expect(inBin(root, 'tray')).toEqual([]));
+    await expectFullCards(root, box, `${story} (all in one bin)`);
+    await expectBinLips(root, true);
+    await expect(size(), 'the cards keep their size').toBe(first);
+    // Sorted right, and checked.
+    for (let i = 0; i < 7; i += 1) {
+      if (i % 3 === 0) continue;
+      await userEvent.click(cardEl(root, `c${i}`));
+      await userEvent.click(pad(root, `b${i % 3}`));
+    }
+    await waitFor(() => expect(inBin(root, 'b2')).toEqual(['c2', 'c5']));
+    await expectFullCards(root, box, `${story} (sorted)`);
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(lastResponse(args.onResponse)).toMatchObject({
+      kind: 'state',
+      value: { bins: { b0: ['c0', 'c3', 'c6'], b1: ['c1', 'c4'], b2: ['c2', 'c5'] } },
+    });
     await settleFocus();
   },
 };

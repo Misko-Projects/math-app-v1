@@ -38,6 +38,41 @@ describe('snap geometry', () => {
     expect(findSnapTarget({ x: 150, y: 150 }, targets, 400)).toBe('jar');
   });
 
+  it('leaves an item let go inside the place it is in already, however near the next one is', () => {
+    const bin = { left: 100, top: 216, width: 200, height: 100 }; // 16 px under the basket
+    const targets = [
+      { id: 'basket', rect: basket, enabled: false, home: true },
+      { id: 'bin', rect: bin },
+    ];
+    expect(findSnapTarget({ x: 200, y: 192 }, targets, 48)).toBeNull(); // 24 px from the bin
+    expect(findSnapTarget({ x: 200, y: 200 }, targets, 120)).toBeNull(); // on its own edge
+    expect(findSnapTarget({ x: 200, y: 201 }, targets, 48)).toBe('bin'); // between the two
+    expect(findSnapTarget({ x: 200, y: 250 }, targets, 48)).toBe('bin');
+  });
+
+  it('lets the place under the finger decide first, however the item is held', () => {
+    const bin = { left: 100, top: 216, width: 200, height: 100 }; // 16 px under the basket
+    const targets = [
+      { id: 'basket', rect: basket, enabled: false, home: true },
+      { id: 'bin', rect: bin },
+      { id: 'full', rect: jar, enabled: false },
+    ];
+    const at = (fingerY: number, centreY: number) =>
+      findSnapTarget({ x: 200, y: centreY }, targets, 48, { x: 200, y: fingerY });
+    // Held 32 px under its middle, the finger 8 px inside the bin: the middle is still in the basket.
+    expect(at(224, 192)).toBe('bin');
+    // Held 32 px over its middle, the finger 8 px inside the basket: the middle is in the bin.
+    expect(at(192, 224)).toBeNull();
+    // The finger between the two: the middle decides, as without a finger.
+    expect(at(208, 176)).toBeNull();
+    expect(at(208, 240)).toBe('bin');
+    // Under both, the middle in reach of the bin, then out of it.
+    expect(at(380, 348)).toBe('bin');
+    expect(at(400, 368)).toBeNull();
+    // On a place that can't take it the item goes nowhere, as after a tap.
+    expect(findSnapTarget({ x: 340, y: 230 }, targets, 48, { x: 410, y: 150 })).toBeNull();
+  });
+
   it('treats a negative radius as 0', () => {
     expect(findSnapTarget({ x: 99, y: 150 }, [{ id: 'b', rect: basket }], -10)).toBeNull();
   });

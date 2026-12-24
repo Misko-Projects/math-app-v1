@@ -116,7 +116,7 @@
 .ni-ssort__word {
   font-family: var(--font-body);
   font-weight: 700;
-  font-size: 24px;
+  font-size: 24px; /* smaller where the set's longest word needs it (wordSize) */
   text-align: center;
 }
 /*
@@ -172,7 +172,7 @@
 }
 
 /* ---------- sort: tray and bins ---------- */
-/* The measures here are mirrored by sortLayout() in ShapeSortWidget.tsx. */
+/* The measures here are mirrored by sortLayout() in sortPlan.ts. */
 
 .ni-ssort__top {
   display: flex;
@@ -248,14 +248,18 @@
   padding: 16px;
   pointer-events: none;
 }
-/* The tray's cards sit centred in it, top to bottom (evidence review: they were top-packed). */
-.ni-ssort__tray-cards {
+/* Cards sit centred in their tray or bin, top to bottom (evidence review: they were top-packed)
+   and side to side: the widget sets the box's width to the columns its even rows take. */
+.ni-ssort__tray-cards,
+.ni-ssort__bin-cards {
   flex: 1;
+  align-self: center;
   align-content: center;
+  box-sizing: border-box;
+  max-width: 100%;
 }
 /* Under a bin's cards: 12 px free above the lip, the 10 px lip, the border, a card's 6 px base. */
 .ni-ssort__bin-cards {
-  align-content: flex-start;
   padding-bottom: 32px;
 }
 .ni-ssort__tray-cards > *,
@@ -271,7 +275,8 @@
   flex: 1 1 0;
   min-width: min-content;
 }
-/* A bin's header, above its frame: its picture (05: K content never relies on reading) and name. */
+/* A bin's header, above its frame: its picture (05: K content never relies on reading) and name.
+   It takes taps for its bin (the widget forwards them to the bin's pad). */
 .ni-ssort__bin-head {
   position: relative;
   display: flex;
@@ -282,7 +287,14 @@
   height: var(--bin-head);
   /* 8 px under the picture and name: clear of the frame and its ring. */
   padding: 2px 8px 8px;
-  pointer-events: none;
+  cursor: pointer;
+}
+/* It reaches under the frame's rounded top corners, so a tap there is the bin's too. */
+.ni-ssort__bin-head::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: var(--radius-card);
 }
 .ni-ssort__bin-icon {
   display: grid;
@@ -348,11 +360,30 @@
   text-transform: uppercase;
 }
 
+/* ---------- columns: the tray above Check, beside the bins (sortPlan, #332) ---------- */
+
+.ni-ssort[data-arrange="columns"] {
+  flex-direction: row;
+  gap: 20px;
+}
+.ni-ssort[data-arrange="columns"] .ni-ssort__top {
+  flex: none;
+  flex-direction: column;
+}
+.ni-ssort[data-arrange="columns"] .ni-ssort__bins {
+  flex: 1;
+  min-width: 0;
+}
+/* Only where the tray and a full-size Check leave no room for full-size cards. */
+.ni-ssort[data-small-check="true"] .ni-ssort__check {
+  --target-big: var(--target-min);
+}
+
 /* ---------- compact: the smallest landscape area (06 §1), target-sized cards ---------- */
 
 .ni-ssort[data-compact="true"] {
   gap: 12px; /* the tray and the bins are targets: 12 px apart */
-  padding: 2px 4px 6px;
+  padding: 1px 4px 6px;
 }
 .ni-ssort[data-compact="true"] .ni-ssort__top {
   gap: 20px;
@@ -433,11 +464,6 @@
 }
 .ni-ssort[data-big-cards="true"] .ni-ssort__tray-cards {
   padding: 2px 4px;
-}
-/* The name area takes taps for its bin (the widget forwards them to the bin's pad). */
-.ni-ssort[data-big-cards="true"] .ni-ssort__bin-head {
-  pointer-events: auto;
-  cursor: pointer;
 }
 .ni-ssort[data-big-cards="true"] .ni-ssort__bin-cards {
   padding: 2px 4px 12px;

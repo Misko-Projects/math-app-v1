@@ -147,8 +147,11 @@ export async function pointerDrag(
   steps = 8,
   /** Pause between pressing and moving (a slow frame on a busy device). */
   pauseAfterDownMs = 0,
+  /** Where the finger holds `el`, px from its middle. */
+  grip = { x: 0, y: 0 },
 ) {
-  const from = center(el);
+  const middle = center(el);
+  const from = { x: middle.x + grip.x, y: middle.y + grip.y };
   const pointerId = pointerType === 'mouse' ? 1 : ++pointerSeq;
   const init = (x: number, y: number, buttons: number): PointerEventInit => ({
     bubbles: true,
