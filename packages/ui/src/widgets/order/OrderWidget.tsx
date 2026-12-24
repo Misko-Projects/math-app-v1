@@ -556,6 +556,16 @@ const cardPicture = (spec: StimulusSpec): StimulusSpec =>
 const markShows = (spec: StimulusSpec | undefined, label: string | undefined) =>
   spec?.kind === 'number-line' && (spec.marks ?? []).some((m) => m.label === label);
 
+/**
+ * The numbers beside a card's compact path, which prints none itself: the card's label, and any its
+ * marks give that the label does not (each once).
+ */
+const besidePath = (it: Item): string => {
+  const marks = it.stimulus?.kind === 'number-line' ? (it.stimulus.marks ?? []) : [];
+  const given = [it.label, ...marks.map((m) => m.label)].filter((l) => l !== undefined);
+  return [...new Set(given)].join(' ');
+};
+
 /** A card's label as drawn: a fraction "a/b" stacked (K02 slice 5a), anything else as it is. */
 const fracGlyph = (label: string | undefined) => {
   const f = fractionLabel(label);
@@ -1254,10 +1264,13 @@ export function OrderWidget({
     const pitch = ((picW - 2 * pad * scale) * every) / Math.max(every, span);
     return pitch < MIN_TICK_PITCH;
   };
-  /** The numeral beside a compact path: as wide as the longest label at 32 px (none: no room). */
-  const labelled = config.items.some((it) => it.label !== undefined);
-  const sideTagW = labelled ? Math.ceil(longest * 0.62 * SIDE_TAG_PX) + 2 : 0;
-  const compactW = Math.max(40, plan.w - 2 * PIC_PAD - (labelled ? sideTagW + SIDE_TAG_GAP : 0));
+  /** The numeral beside a compact path: as wide as the longest one at 32 px (none: no room). */
+  const sideChars = Math.max(...config.items.map((it) => besidePath(it).length));
+  const sideTagW = sideChars > 0 ? Math.ceil(sideChars * 0.62 * SIDE_TAG_PX) + 2 : 0;
+  const compactW = Math.max(
+    40,
+    plan.w - 2 * PIC_PAD - (sideTagW > 0 ? sideTagW + SIDE_TAG_GAP : 0),
+  );
   const cellOf = (layouts: (ObjectLayout | null)[]) =>
     Math.min(...layouts.map((l) => (l ? cellToFit(l, picW, picH) : Number.POSITIVE_INFINITY)));
   const wrap = !lookMatters && cellOf(wrappedLayouts) > cellOf(flatLayouts);
@@ -1293,15 +1306,16 @@ export function OrderWidget({
       const pic = cardPicture(spec);
       // The numeral and the picture are the card's glyphs: the guide's hand stays off both.
       if (pic.kind === 'number-line' && compactLine(pic)) {
+        const beside = besidePath(it);
         return (
           <span className="ni-ord__face" data-face="side">
-            {it.label !== undefined ? (
+            {beside ? (
               <span
                 className="ni-ord__tag ni-invite-glyph"
                 aria-hidden="true"
                 style={{ width: sideTagW }}
               >
-                {it.label}
+                {beside}
               </span>
             ) : null}
             <span className="ni-ord__pic ni-invite-glyph">

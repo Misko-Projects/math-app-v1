@@ -1,7 +1,7 @@
 import { FRACTION_PARTS_MAX, type StimulusSpec, type WidgetConfig } from '@number-island/shared';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
-import { expectPictureNumerals } from '../../test-support/pictureNumerals';
+import { expectPictureNumerals, setAreaRoom } from '../../test-support/pictureNumerals';
 import { expectFractionPictures, expectOneScale } from '../../test-support/pictureStory';
 import {
   center,
@@ -2340,6 +2340,14 @@ function frameInviteStory(ageMode: 'k' | 'g1-up'): Story {
 export const FrameCardsKMinInvite = frameInviteStory('k');
 export const FrameCardsGradeOneMinInvite = frameInviteStory('g1-up');
 
+/** Taps each card into its box, first to last. */
+async function placeInOrder(root: HTMLElement, ids: readonly string[]) {
+  for (const [k, id] of ids.entries()) {
+    await userEvent.click(root.querySelector(`[data-card="${id}"]`) as HTMLElement);
+    await userEvent.click(root.querySelector(`[data-slot-pad="${k}"]`) as HTMLElement);
+  }
+}
+
 /** PV.06.t3: three numbers, each only at its place on a line from 0 to 1,000. */
 const placedNumbers: Config = {
   format: 'order',
@@ -2380,15 +2388,87 @@ export const LineNumbersReadK: Story = {
       await expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(0.5);
     };
     await readAll(['480', '909', '120']);
-    for (const [k, id] of ['item-2', 'item-0', 'item-1'].entries()) {
-      await userEvent.click(root.querySelector(`[data-card="${id}"]`) as HTMLElement);
-      await userEvent.click(root.querySelector(`[data-slot-pad="${k}"]`) as HTMLElement);
-    }
+    await placeInOrder(root, ['item-2', 'item-0', 'item-1']);
     await readAll(['120', '480', '909']);
     await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
     await expect(args.onResponse).toHaveBeenCalledWith({
       kind: 'numbers',
       values: [120, 480, 909],
+    });
+  },
+};
+
+/** Cards that give their number only as their mark's label (a card's own `label` is optional). */
+const markedNumbers: Config = {
+  format: 'order',
+  items: [8888, 1204, 4560].map((v, i) => ({
+    id: `item-${i}`,
+    value: v,
+    stimulus: {
+      kind: 'number-line',
+      min: 0,
+      max: 10000,
+      ticksEvery: 1000,
+      labelsEvery: null,
+      marks: [{ at: v, label: String(v), arrow: true }],
+    },
+  })),
+  direction: 'asc',
+};
+
+/**
+ * A number only the mark gives is on the card at every size (#333): over its mark, and beside the
+ * compact path a shorter card draws, in the tray and in the boxes.
+ */
+export const MarkNumbersOnShortCardsK: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: markedNumbers, tier: 'pictorial' },
+  render: inArea('pierMinK'),
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const shown = async (numbers: string[], compact: boolean) => {
+      const drawn = () => [...root.querySelectorAll<HTMLElement>('.ni-ord__card')];
+      await waitFor(() =>
+        expect(drawn().map((c) => c.querySelector('.ni-ord__path') !== null)).toEqual(
+          numbers.map(() => compact),
+        ),
+      );
+      await expectOrderFits(canvasElement, root, 'k');
+      await expect(drawn().map((c) => c.textContent?.trim())).toEqual(numbers);
+      for (const [i, c] of drawn().entries()) {
+        if (!compact) {
+          await expectPictureNumerals(c, [numbers[i] as string]);
+          continue;
+        }
+        // Beside its path, clear of it and inside the card; the pointer at the number's own place.
+        const box = (selector: string) =>
+          (c.querySelector(selector) as Element).getBoundingClientRect();
+        const tag = box('.ni-ord__tag');
+        const path = box('.ni-ord__path');
+        const inner = contentBox(c);
+        await expect(tag.left).toBeGreaterThanOrEqual(inner.left - 0.5);
+        await expect(path.left - tag.right).toBeGreaterThanOrEqual(4);
+        await expect(path.right).toBeLessThanOrEqual(inner.right + 0.5);
+        const middle = (r: DOMRect) => r.left + r.width / 2;
+        const from = middle(box('.ni-numberline__tick[data-at="0"]'));
+        const to = middle(box('.ni-numberline__tick[data-at="10000"]'));
+        const place = from + (Number(numbers[i]) / 10000) * (to - from);
+        await expect(Math.abs(middle(box('.ni-numberline__pointer')) - place)).toBeLessThan(1);
+      }
+    };
+    const short = { w: 858, h: 366 };
+    const taller = { w: 858, h: 400 };
+    await shown(['8888', '1204', '4560'], true);
+    setAreaRoom(canvasElement, taller);
+    await shown(['8888', '1204', '4560'], false);
+    await placeInOrder(root, ['item-1', 'item-2', 'item-0']);
+    await shown(['1204', '4560', '8888'], false);
+    setAreaRoom(canvasElement, short);
+    await shown(['1204', '4560', '8888'], true);
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith({
+      kind: 'numbers',
+      values: [1204, 4560, 8888],
     });
   },
 };
