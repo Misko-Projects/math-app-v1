@@ -72,15 +72,25 @@ export function cardLine(
 }
 
 /**
- * A line's tick step, taken 2, 5, 10, 20… times as far apart, `by` times at least: the closest that
- * lands on both the line's ends, or where none does (0 to 101) the closest of all.
+ * A line's tick step where its ticks stand `pitch` px apart and `least` is wanted: 2, 5, 10, 20…
+ * times as far apart, the closest far enough that lands on both the line's ends, or where none does
+ * (0 to 101) the closest. A line too short for that keeps the ticks it can: at least one.
  */
-export function thinnedTicks({ min, max, ticksEvery }: LineSpec, by: number): number | null {
-  if (ticksEvery === null || by <= 1) return ticksEvery;
-  const steps: number[] = [];
-  for (let ten = 1; ten <= 10 * by; ten *= 10) {
-    for (const k of [1, 2, 5]) if (ten * k >= by) steps.push(ticksEvery * ten * k);
-  }
+export function thinnedTicks(
+  { min, max, ticksEvery }: LineSpec,
+  pitch: number,
+  least: number,
+): number | null {
+  if (ticksEvery === null || pitch >= least) return ticksEvery;
+  const span = (max - min) / ticksEvery;
+  const by = Math.min(span, pitch > 0 ? least / pitch : span);
+  const times: number[] = [];
+  for (let ten = 1; ten <= 10 * by; ten *= 10) times.push(ten, 2 * ten, 5 * ten);
   const whole = (v: number) => Math.abs(v - Math.round(v)) < 1e-9;
-  return steps.find((step) => whole(min / step) && whole(max / step)) ?? (steps[0] as number);
+  const onEnds = (k: number) => whole(min / (ticksEvery * k)) && whole(max / (ticksEvery * k));
+  const onLine = (k: number) =>
+    Math.floor(max / (ticksEvery * k) + 1e-9) >= Math.ceil(min / (ticksEvery * k) - 1e-9);
+  const apart = times.filter((k) => k >= by);
+  const k = apart.find(onEnds) ?? apart.find(onLine) ?? times.reverse().find(onLine) ?? 1;
+  return ticksEvery * k;
 }

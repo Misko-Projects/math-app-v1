@@ -584,6 +584,10 @@ const fracGlyph = (label: string | undefined) => {
   return f ? <FracNumeral a={f.a} b={f.b} className="ni-ord__fracnum" drawn /> : label;
 };
 
+/** The same on one line: a fraction as drawn content too, since the card's name says it in words. */
+const lineGlyph = (label: string | undefined) =>
+  fractionLabel(label) ? <span className="ni-ord__linefrac" data-n={label} /> : label;
+
 // ---------- art ----------
 
 /** A pebble for the direction cue (decorative; the cue row carries the name). */
@@ -692,15 +696,13 @@ export function OrderWidget({
   const complete = slots.every((s) => s !== null);
 
   const itemName = (it: Item) => {
-    // The numbers it prints, then a "?" as missing, as the pictures' own names say them (#238). A
-    // fraction is named as it is said ("three eighths"), never "3/8" (03 §8.3).
+    // The numbers it prints, then a "?" as missing, as the pictures' own names say them (#238). Its
+    // own fraction is named as it is said ("three eighths"), never "3/8" (03 §8.3).
     const printed = printedOn(it);
     if (printed.length > 0) {
       const given = printed.filter((l) => l !== '?');
-      const said = given.map((l) => {
-        const frac = fractionLabel(l);
-        return frac ? fractionWords(t, frac.a, frac.b) : l;
-      });
+      const frac = fractionLabel(ownLabel(it));
+      const said = frac ? [fractionWords(t, frac.a, frac.b), ...given.slice(1)] : given;
       return (given.length < printed.length ? [...said, t('ui.widget.missing')] : said).join(' ');
     }
     // A blank card is told apart by its place: it does not show its value, so its name does not.
@@ -1313,8 +1315,7 @@ export function OrderWidget({
   const facePicture = (spec: StimulusSpec): StimulusSpec => {
     const pic = cardPicture(spec);
     if (pic.kind !== 'number-line' || !ownAndMark) return pic;
-    const by = MIN_TICK_PITCH / Math.max(1, cardPitch(pic));
-    return { ...pic, ticksEvery: thinnedTicks(pic, by) };
+    return { ...pic, ticksEvery: thinnedTicks(pic, cardPitch(pic), MIN_TICK_PITCH) };
   };
   /** The numeral beside a compact path: as wide as the longest one at 32 px (none: no room). */
   const sideChars = Math.max(...config.items.map((it) => printedOn(it).join(' ').length));
@@ -1367,7 +1368,7 @@ export function OrderWidget({
       };
       // The numeral and the picture are the card's glyphs: the guide's hand stays off both.
       if (pic.kind === 'number-line' && compactLine(pic)) {
-        const beside = printedOn(it).join(' ');
+        const beside = lineGlyph(own) ?? markLabels(it).join(' ');
         return (
           <span className="ni-ord__face" data-face="side">
             {beside ? (
@@ -1410,7 +1411,7 @@ export function OrderWidget({
         <span className="ni-ord__face" data-face={tightTag ? 'tight' : undefined}>
           {tagRow ? (
             <span className="ni-ord__tag ni-invite-glyph" aria-hidden="true">
-              {own}
+              {lineGlyph(own)}
             </span>
           ) : null}
           {own && ownAndMark ? ' ' : null}

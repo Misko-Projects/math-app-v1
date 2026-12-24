@@ -69,24 +69,40 @@ describe('cardLine (#333): a number line on an order card', () => {
 });
 
 describe('thinnedTicks (#333): ticks too close to draw every one', () => {
-  const ticks = (max: number, every: number | null) => ({ ...line(0), max, ticksEvery: every });
+  const ticks = (max: number, every: number | null, min = 0) => ({
+    ...line(0),
+    min,
+    max,
+    ticksEvery: every,
+  });
+  /** The step for ticks `pitch` px apart now, 8 px wanted. */
+  const step = (spec: ReturnType<typeof ticks>, pitch: number) => thinnedTicks(spec, pitch, 8);
 
   it('takes the closest step far enough apart that lands on both ends', () => {
-    expect(thinnedTicks(ticks(100, 1), 0.8)).toBe(1);
-    expect(thinnedTicks(ticks(100, 1), 1.2)).toBe(2);
-    expect(thinnedTicks(ticks(100, 1), 2.4)).toBe(5);
-    expect(thinnedTicks(ticks(1000, 1), 14)).toBe(20);
-    expect(thinnedTicks(ticks(1, 0.1), 1.5)).toBeCloseTo(0.2);
-    expect(thinnedTicks({ ...ticks(90, 1), min: 60 }, 2.4)).toBe(5);
+    expect(step(ticks(100, 1), 10)).toBe(1);
+    expect(step(ticks(100, 1), 8)).toBe(1);
+    expect(step(ticks(100, 1), 6.6)).toBe(2);
+    expect(step(ticks(100, 1), 3.3)).toBe(5);
+    expect(step(ticks(1, 0.1), 5.3)).toBeCloseTo(0.2);
+    expect(step(ticks(90, 1, 60), 3.3)).toBe(5);
+  });
+
+  it('is as strict on ticks less than a px apart', () => {
+    expect(step(ticks(1, 0.01), 0.64)).toBeCloseTo(0.2);
+    expect(step(ticks(1000, 1), 0.57)).toBe(20);
+    expect(step(ticks(10000, 1), 0.01)).toBe(1000);
   });
 
   it('never leaves a line without ticks: where none lands on both ends, the closest far enough', () => {
-    expect(thinnedTicks(ticks(101, 1), 2.4)).toBe(5);
-    expect(thinnedTicks(ticks(11, 1), 1.5)).toBe(2);
-    expect(thinnedTicks({ ...ticks(20, 1), min: 1 }, 2.4)).toBe(5);
+    expect(step(ticks(101, 1), 3.3)).toBe(5);
+    expect(step(ticks(11, 1), 5.3)).toBe(2);
+    expect(step(ticks(20, 1, 1), 3.3)).toBe(5);
+    // A line with no room for two ticks 8 px apart, or for any: one is still on it.
+    expect(step(ticks(39, 1, 21), 0.4)).toBe(10);
+    for (const none of [0, -2]) expect(step(ticks(39, 1, 21), none)).toBe(10);
   });
 
   it('leaves a line without ticks as it is', () => {
-    expect(thinnedTicks(ticks(100, null), 3)).toBeNull();
+    expect(step(ticks(100, null), 3)).toBeNull();
   });
 });

@@ -2534,6 +2534,11 @@ function numeralInk(el: Element) {
   return { left: box.left, right: box.right, top: bottom - 0.636 * px, bottom, px };
 }
 
+/** What is written in `el`: its text, or a fraction, whose numbers are drawn as content. */
+const writtenIn = (el: Element) =>
+  [...el.querySelectorAll<HTMLElement>('[data-n]')].map((n) => n.dataset.n).join('/') ||
+  el.textContent;
+
 /** What a card says and prints: its name, its own label, and its line's number and where it is. */
 interface Face {
   name: string;
@@ -2559,10 +2564,8 @@ async function expectFaces(
     const face = faces[i] as Face;
     await expect(c).toHaveAccessibleName(face.name);
     const inner = contentBox(c);
-    const own = [...c.querySelectorAll('.ni-ord__tag, .ni-ord__fracside')].find(
-      (el) => el.textContent,
-    );
-    await expect(own?.textContent ?? undefined).toBe(face.own);
+    const own = [...c.querySelectorAll('.ni-ord__tag, .ni-ord__fracside')].find(writtenIn);
+    await expect(own && writtenIn(own)).toBe(face.own);
     if (face.mark === undefined) continue;
     const number = c.querySelector('.ni-numberline__marklabel') as SVGTextElement;
     await expect(number.textContent).toBe(face.mark);
@@ -2659,9 +2662,9 @@ export const FractionBesideMarkedLine: Story = shortRoomsStory(
     markedCard(0.9, 1, 0.1, '0.9', '9/10'),
   ],
   [
-    { name: 'one half 0.5', own: '12', mark: '0.5', at: 0.5 },
-    { name: 'one fourth a missing number', own: '14', mark: '?', at: 0.25 },
-    { name: 'nine tenths 0.9', own: '910', mark: '0.9', at: 0.9 },
+    { name: 'one half 0.5', own: '1/2', mark: '0.5', at: 0.5 },
+    { name: 'one fourth a missing number', own: '1/4', mark: '?', at: 0.25 },
+    { name: 'nine tenths 0.9', own: '9/10', mark: '0.9', at: 0.9 },
   ],
 );
 

@@ -325,6 +325,10 @@ button.ni-ord__card:focus-visible,
   padding-top: 4px;
   font-variant-numeric: tabular-nums;
 }
+/* A fraction on one line, drawn as content: the card is named in words (as FracNumeral `drawn`). */
+.ni-ord__linefrac::before {
+  content: attr(data-n);
+}
 /* A small card's compact path: its numeral beside it, the path's ink in fixed screen px. */
 .ni-ord__face[data-face="side"] {
   flex-direction: row;
