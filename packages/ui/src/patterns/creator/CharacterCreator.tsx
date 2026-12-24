@@ -304,7 +304,7 @@ export function CharacterCreator({
             }}
           >
             <span className="ni-creator__rug" aria-hidden="true" />
-            <svg viewBox="-4 -26 208 280" className="ni-creator__doll-art" aria-hidden="true">
+            <svg viewBox="-4 -44 208 298" className="ni-creator__doll-art" aria-hidden="true">
               <DollArt
                 look={resolveAvatar(look)}
                 tier="lg"

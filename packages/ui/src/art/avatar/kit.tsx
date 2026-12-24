@@ -243,4 +243,14 @@ export function scallopEllipse(cx: number, cy: number, rx: number, ry: number, k
   return `${scallopArc(cx, cy, rx, ry, -90, 270, k)}z`;
 }
 
+/** A five-pointed felt star. */
+export function star(cx: number, cy: number, r: number): string {
+  const pts = Array.from({ length: 10 }, (_, i) => {
+    const a = (Math.PI / 5) * i - Math.PI / 2;
+    const rr = i % 2 ? r * 0.48 : r;
+    return `${(cx + rr * Math.cos(a)).toFixed(1)},${(cy + rr * Math.sin(a)).toFixed(1)}`;
+  });
+  return `M${pts.join('L')}Z`;
+}
+
 export { f1 };

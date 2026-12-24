@@ -68,10 +68,10 @@ export const PICTURES = {
   },
   /** The shoes alone. */
   shoes: { parts: ['shoes'], viewBox: '58 200 84 84', shows: ['shoes', 'shoesColor', 'skinTone'] },
-  /** A hat alone. */
+  /** A hat alone (each hat has its own crop, HAT_VIEW). */
   hat: {
     parts: ['hat'],
-    viewBox: '28 -52 144 144',
+    viewBox: '16 -68 168 168',
     shows: ['hat', 'hairStyle', 'shoesColor'],
   },
   /** The bow alone. */
@@ -83,6 +83,19 @@ export const PICTURES = {
 } as const satisfies Record<string, Picture>;
 
 export type PictureKind = keyof typeof PICTURES;
+
+/** The square round each hat at its widest (on any hair), so every hat shows whole and large. */
+const HAT_VIEW: Readonly<Record<string, string>> = {
+  'sun-hat': '-6 -91 212 212',
+  'hat-captain': '14 -72 172 172',
+  'hat-flower-crown': '24 -50 152 152',
+  'hat-festival': '46 -56 112 112',
+};
+
+/** The crop a picture of this look draws. */
+export function viewBoxOf(kind: PictureKind, look: ResolvedAvatar): string {
+  return (kind === 'hat' && look.hat && HAT_VIEW[look.hat]) || PICTURES[kind].viewBox;
+}
 
 /** The picture a section's tile shows for an option. */
 export function pictureOf(section: CreatorSection, optionId: string | null): PictureKind {
