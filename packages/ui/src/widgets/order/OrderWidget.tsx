@@ -10,7 +10,13 @@ import {
   useUiPreferences,
 } from '../../preferences/UiProvider';
 import { HandPointerIcon } from '../../primitives/icons';
-import { BAR_ROD_GAP_PX, BAR_ROD_PX, MIN_TARGET_PX, TARGET_PX } from '../../tokens/tokens';
+import {
+  type AgeMode,
+  BAR_ROD_GAP_PX,
+  BAR_ROD_PX,
+  MIN_TARGET_PX,
+  TARGET_PX,
+} from '../../tokens/tokens';
 import { useWidgetDemo, wait } from '../demo';
 import {
   CheckButton,
@@ -39,9 +45,10 @@ import {
   type WidgetRoom,
   wrapLine,
 } from '../kit';
+import { PICTURE_NUMERAL_PX } from '../kit/NumberLineView';
 import { PlacePieceIcon } from '../kit/PlacePieceIcon';
 import type { ConfigFor, WidgetProps } from '../types';
-import { cardLine, cardLineRoom, thinnedTicks, tickPitch } from './cardLine';
+import { cardLine, cardLineRoom, drawnLength, thinnedTicks, tickPitch } from './cardLine';
 import './order.css';
 
 /**
@@ -207,10 +214,13 @@ const TAG_PAD_Y = 8;
 const TAG_PAD_BOTTOM = 10;
 /** The tag's row on a card too short for that: 32 px numerals, with only their ink's room (#333). */
 const TAG_H_TIGHT = 26;
+/** The shortest line that prints its mark's number at 32 px, and at 40 (`cardLine`, #333). */
+const NUMBERED_LINE_H = 48;
+const NUMBERED_LINE_H_WIDE = 60;
 /** The shortest card with a tag over a line that prints a number: both read at 32 px (#333). */
-const TAGGED_LINE_MIN_H = 2 * PIC_PAD_Y_TIGHT + TAG_H_TIGHT + 48;
-/** The same where both read at 40 px: the usual tag, and a line of 60 px. */
-const TAGGED_LINE_MIN_H_WIDE = TAG_PAD_Y + TAG_PAD_BOTTOM + TAG_H + 60;
+const TAGGED_LINE_MIN_H = 2 * PIC_PAD_Y_TIGHT + TAG_H_TIGHT + NUMBERED_LINE_H;
+/** The same where both read at 40 px: the usual tag over the line. */
+const TAGGED_LINE_MIN_H_WIDE = TAG_PAD_Y + TAG_PAD_BOTTOM + TAG_H + NUMBERED_LINE_H_WIDE;
 /** Drawn px between a path's ticks: closer than this, the path keeps every 5th tick (5s and 10s). */
 const MIN_TICK_PITCH = 8;
 /** From this room's width on (1180 × 820 and up) a card's numbers read at 40 px (05 §11). */
@@ -220,6 +230,10 @@ const SIDE_TAG_PX = 32;
 const SIDE_TAG_GAP = 6;
 /** The shortest line a card is planned with: its ends and its middle, their ticks > 8 px apart. */
 const SHORT_LINE = 3 * MIN_TICK_PITCH;
+/** The shortest a line may get: those three ticks 8 px apart. */
+const LEAST_LINE = 2 * MIN_TICK_PITCH;
+/** What a line's end rooms take past its number's width, once drawn: from 3 to 6 px (`cardLine`). */
+const END_ROOM_AIR = { least: 3, most: 6 };
 
 /**
  * A compact number path for a small card, in fixed screen-px ink so it reads at K size however
@@ -376,6 +390,21 @@ const CHROME = {
 } as const;
 type Chrome = keyof typeof CHROME;
 const CHECK_GAP = 24;
+/** The same gaps where every pixel counts: 12 px between targets (06 §4), Check a little further. */
+const TIGHT_GAP = 12;
+const TIGHT_CHECK_GAP = 16;
+/** Between two rows of tray cards: the guide's 32 px hand points into a card from there. */
+const TRAY_ROW_GAP = 36;
+/** Check with its 6 px ledge: until it is measured (its tick, and its word from grade 1 on)… */
+const checkBox = (ageMode: AgeMode) => ({
+  w: ageMode === 'k' ? 114 : 180,
+  h: TARGET_PX[ageMode].big + 6,
+});
+/** …and compact, the kit's square with the tick alone. */
+const smallCheckBox = (ageMode: AgeMode) => ({
+  w: TARGET_PX[ageMode].big,
+  h: TARGET_PX[ageMode].big + 6,
+});
 /**
  * How far the guide's hand reaches below a card's bottom edge (kit useInviteHand: the 56 px hand, its
  * fingertip ~18 px up the card, its 8 px bob and 10 px edge margin), so a tray card's invite
@@ -445,11 +474,8 @@ function sizeOf(s: Pick<Shape, 'n' | 'tray' | 'check'>, p: Plan) {
  */
 function pictureRows(s: Pick<Shape, 'n' | 'tray' | 'check'>, room: WidgetRoom, target: number) {
   const tall = room.height > room.width;
-  const chrome = tall ? (room.height >= 900 ? 'tall' : 'compact') : 'short';
-  const c = CHROME[chrome];
-  const boardGap = tall ? CARD_GAP : 12;
-  const width = room.width - 2 * ((tall ? ROOT_PAD.x : 0) + BORDER + c.board.x);
-  const capacity = Math.floor((width + boardGap) / (target + boardGap));
+  const boardGap = tall ? CARD_GAP : TIGHT_GAP;
+  const capacity = Math.floor((rowsWidth(room) + boardGap) / (target + boardGap));
   let columns = s.n;
   if (columns > capacity) {
     // The tray may contain only the missing end of a repeat. Balance whole rows.
@@ -458,14 +484,64 @@ function pictureRows(s: Pick<Shape, 'n' | 'tray' | 'check'>, room: WidgetRoom, t
     if (columns === 1) columns = capacity;
   }
   if (!columns || columns > capacity) return null;
+  return rowsOf(s, room, target, { columns, boardGap, gap: CARD_GAP, checkGap: CHECK_GAP });
+}
+
+/**
+ * The room of number-line cards whose numbers leave the usual row no room for their lines, or Check
+ * none under it (#333): the first that `holds` them. A short room keeps one row, its gaps down to the
+ * 12 px between targets (06 §4), beside a compact Check where the whole one leaves too little. A
+ * tall room has as few rows as do, of boxes and of cards alike.
+ */
+function lineRows(
+  s: Pick<Shape, 'n' | 'tray' | 'check'>,
+  smallCheck: Shape['check'],
+  room: WidgetRoom,
+  target: number,
+  holds: (card: { w: number; h: number }) => boolean,
+) {
+  if (room.height > room.width) {
+    for (let rows = 2; rows <= s.n; rows++) {
+      const columns = Math.ceil(s.n / rows);
+      const by = { boardGap: CARD_GAP, gap: CARD_GAP, checkGap: CHECK_GAP };
+      const plan = rowsOf(s, room, target, { ...by, columns, trayColumns: columns });
+      if (plan && holds(plan)) return { ...plan, smallCheck: false };
+    }
+    return null;
+  }
+  const by = { columns: s.n, boardGap: TIGHT_GAP, gap: TIGHT_GAP, checkGap: TIGHT_CHECK_GAP };
+  for (const check of [s.check, smallCheck]) {
+    const plan = rowsOf({ ...s, check }, room, target, by);
+    if (plan && holds(plan)) return { ...plan, smallCheck: check === smallCheck };
+  }
+  return null;
+}
+
+/** What rows of cards have to share in a room: its width less the board's sides. */
+const rowsWidth = (room: WidgetRoom) =>
+  room.height > room.width
+    ? room.width - 2 * (ROOT_PAD.x + BORDER + CHROME.tall.board.x)
+    : room.width - 2 * (BORDER + CHROME.short.board.x);
+
+/** The biggest cards in rows of `columns` boxes over a tray `trayColumns` wide (absent: one row). */
+function rowsOf(
+  s: Pick<Shape, 'n' | 'tray' | 'check'>,
+  room: WidgetRoom,
+  target: number,
+  by: { columns: number; boardGap: number; gap: number; checkGap: number; trayColumns?: number },
+) {
+  const { columns, boardGap, gap, checkGap } = by;
+  const tall = room.height > room.width;
+  const chrome = tall ? (room.height >= 900 ? 'tall' : 'compact') : 'short';
+  const c = CHROME[chrome];
+  const width = rowsWidth(room);
   const rows = Math.ceil(s.n / columns);
+  const trayRow = Math.min(Math.max(1, s.tray), by.trayColumns ?? s.n);
+  const trayRows = Math.ceil(Math.max(1, s.tray) / trayRow);
   const check = tall ? 'below' : 'beside';
-  const trayWidth = width - (tall ? 0 : CHECK_GAP + s.check.w);
+  const trayWidth = width - (tall ? 0 : checkGap + s.check.w);
   const maxW = Math.floor(
-    Math.min(
-      (width + boardGap) / columns - boardGap,
-      (trayWidth + CARD_GAP) / Math.max(1, s.tray) - CARD_GAP,
-    ),
+    Math.min((width + boardGap) / columns - boardGap, (trayWidth + gap) / trayRow - gap),
   );
   const spare =
     room.height -
@@ -478,15 +554,16 @@ function pictureRows(s: Pick<Shape, 'n' | 'tray' | 'check'>, room: WidgetRoom, t
     c.gap -
     c.tray.top -
     c.tray.bottom -
+    (trayRows - 1) * TRAY_ROW_GAP -
     (tall ? c.gap + s.check.h : 0);
-  const h = Math.floor(Math.min(200, spare / (rows + 1), maxW * 1.6));
+  const h = Math.floor(Math.min(200, spare / (rows + trayRows), maxW * 1.6));
   if (
     h < target ||
     maxW < target ||
     (!tall && h + c.tray.top + c.tray.bottom + 2 * BORDER < s.check.h)
   )
     return null;
-  return { w: maxW, h, chrome, check, boardGap, columns } as const;
+  return { w: maxW, h, chrome, check, boardGap, gap, checkGap, columns, trayRows } as const;
 }
 
 /**
@@ -964,6 +1041,8 @@ export function OrderWidget({
     const el = checkRef.current;
     if (!el) return;
     const measure = () => {
+      // A compact Check says nothing of the whole one's size, which the plan starts from.
+      if (el.querySelector('.ni-check--compact')) return;
       const r = el.getBoundingClientRect();
       // The button's ledge sits below its box (margin).
       const next = { w: Math.ceil(r.width), h: Math.ceil(r.height) + 6 };
@@ -993,7 +1072,14 @@ export function OrderWidget({
   const widest = (which: 'own' | 'mark', px: number) =>
     Math.max(0, ...config.items.map((it) => labelWidthPx(printedOn(it)[which] ?? '', px)));
   /** The least room for a card's line: its widest number, and a short line's length beside it. */
-  const lineRoomW = Math.ceil(widest('mark', lineFloorPx)) + SHORT_LINE;
+  const markRoomW = Math.ceil(widest('mark', lineFloorPx));
+  const lineRoomW = markRoomW + SHORT_LINE;
+  /** The very least, where a line prints a number: the shortest line and its two end rooms. */
+  const leastRoomW = (air: number) =>
+    markRoomW > 0
+      ? LEAST_LINE +
+        Math.max(markRoomW + air, 2 * Math.ceil((LINE_BARE_PAD * lineFloorPx) / PICTURE_NUMERAL_PX))
+      : 0;
   const cardPics = config.items.map(cardPicture);
   const lineCards = cardPics.some((spec) => spec?.kind === 'number-line');
   // Fraction labels (K02 slice 5a) are drawn stacked: at a strip's left (a tag above it would
@@ -1004,12 +1090,27 @@ export function OrderWidget({
   // The room a fraction takes at its strip's left: its widest number (46 px type) and the gap.
   const stackedW = Math.ceil(longest * 0.62 * FRAC_PX) + 4 + FRAC_SIDE_GAP;
   /** The least strip or line beside a stacked fraction. */
-  const besideFracW = lineCards ? Math.max(60, lineRoomW) : 176;
-  const stackedRowW = sizeOf(
-    { n, tray: 0, check: { w: 0, h: 0 } },
-    { w: stackedW + 2 * CARD_PAD + besideFracW, h: 0, chrome: 'compact', check: 'below' },
-  ).w;
-  const fracSide = fractions && hasPictures && !(lineCards && room && stackedRowW > room.width);
+  const besideFracW = lineCards ? Math.max(60, lineRoomW, leastRoomW(END_ROOM_AIR.most)) : 176;
+  const shape = {
+    n,
+    tray: n - fixedIds.size,
+    check: checkSize ?? checkBox(ageMode),
+  };
+  /** Whether this room holds one row of cards this big, with Check beside the tray or below. */
+  const rowFits = (w: number, h: number) =>
+    !room ||
+    (['beside', 'below'] as const).some((check) => {
+      const size = sizeOf(shape, { w, h, chrome: 'compact', check });
+      return size.w <= room.width + 0.5 && size.h <= room.height + 0.5;
+    });
+  const stackedH = Math.max(
+    baseTarget,
+    Math.ceil(1.8 * FRAC_PX) + 2 * (lineCards ? PIC_PAD_Y_TIGHT : PIC_PAD),
+  );
+  const fracSide =
+    fractions &&
+    hasPictures &&
+    !(lineCards && !rowFits(stackedW + 2 * CARD_PAD + besideFracW, stackedH));
   const fracSideW = fracSide ? stackedW : 0;
   const tagRow = hasPictures && !fracSide && config.items.some((it) => printedOn(it).own);
   // Cards with a number of their own beside or above a line that prints another at its mark (#333).
@@ -1018,16 +1119,26 @@ export function OrderWidget({
     !hasPictures &&
     !fractions &&
     config.items.some((it) => labelOf(it) && !drawsAsNumeral(labelOf(it)));
-  /** Inside a card: its 5 px padding and 3 px border each side (a strip card fills it). */
-  const cardInset = 2 * (fracSide ? CARD_PAD : PIC_PAD);
   // A fraction card is at least as tall as its stacked fraction needs (two 0.8 em rows and the
   // bar, inside the card's padding), so its digits never drop under 28 px.
   const target =
     fractions && !tagRow
-      ? Math.max(baseTarget, Math.ceil(1.8 * FRAC_PX) + 2 * (lineCards ? PIC_PAD_Y_TIGHT : PIC_PAD))
+      ? stackedH
       : ownAndMark
         ? Math.max(baseTarget, wideRoom ? TAGGED_LINE_MIN_H_WIDE : TAGGED_LINE_MIN_H)
         : baseTarget;
+  /** The least width of a line card with its numbers in the usual row. */
+  const usualLineW = (air: number) =>
+    ownAndMark
+      ? Math.max(lineRoomW, Math.ceil(widest('own', TAG_H)) + MIN_TICK_PITCH) + 2 * PIC_PAD
+      : Math.max(
+          markRoomW > 0 ? leastRoomW(air) + 2 * PIC_PAD : 0,
+          tagRow ? Math.ceil(widest('own', TAG_H)) + 2 * CARD_PAD : 0,
+        );
+  const leastLineH = Math.max(
+    target,
+    markRoomW > 0 ? 2 * PIC_PAD_Y_TIGHT + (wideRoom ? NUMBERED_LINE_H_WIDE : NUMBERED_LINE_H) : 0,
+  );
   /** The picture box of an h-tall card (its width is the card's less PIC_PAD each side). */
   const picHeight = (h: number) => h - (tagRow ? TAG_PAD_Y + TAG_PAD_BOTTOM + TAG_H : 2 * PIC_PAD);
   /** A legible plan's picture box: 10 px from an untagged card's top and bottom (sides keep 16). */
@@ -1061,18 +1172,6 @@ export function OrderWidget({
         return Math.round(scale * (2 * LINE_BARE_PAD + ticks * 22)) + 2 * PIC_PAD;
       }),
     );
-  /** The card's own number gives a line that prints another its room, at 32 px (#333). */
-  const tightTags = tagRow && ownAndMark && !wideRoom;
-  /** An h-tall card's lines: a line that prints its number reads it at the floor (#333). */
-  const cardLinesAt = (h: number) =>
-    cardLine(
-      lines,
-      {
-        normal: picHeight(h),
-        tight: tightTags ? h - 2 * PIC_PAD_Y_TIGHT - TAG_H_TIGHT : picHeightTight(h),
-      },
-      lineFloorPx,
-    );
   /** A numeral card fits its longest label at ≥ 32 px (0.62 em a digit). */
   const numeralW = (h: number) =>
     Math.max(h, Math.ceil(longest * 0.62 * (fractions ? FRAC_PX : 32)) + 2 * FACE_MARGIN);
@@ -1092,7 +1191,7 @@ export function OrderWidget({
       // A strip with its fraction at its left: the strip is short, so the card's height does not
       // set its width; it takes what the row has, at least 176 px of strip, or a line's number.
       if (fracSide) {
-        const min = fracSideW + cardInset + besideFracW;
+        const min = fracSideW + 2 * CARD_PAD + besideFracW;
         return { min, max: Math.max(min, Math.round(3.4 * h)) };
       }
       const pic = Math.min(
@@ -1103,13 +1202,49 @@ export function OrderWidget({
       if (lines.length === 0) return { min: pic, max: Math.max(pic, Math.round(1.6 * h)) };
       if (ownAndMark) {
         // Two numbers take what width the row allows, at least the wider one's at 32 px.
-        const numbers = Math.max(lineRoomW, Math.ceil(widest('own', TAG_H)) + MIN_TICK_PITCH);
-        const min = Math.max(pic, numbers + 2 * PIC_PAD);
+        const min = Math.max(pic, usualLineW(END_ROOM_AIR.least));
         return { min, max: Math.max(min, 3 * h) };
       }
-      const max = Math.max(pic, Math.min(3 * h, lineWidth(h)));
-      return { min: Math.min(max, Math.max(pic, Math.round(1.4 * h))), max };
+      const max = Math.max(pic, usualLineW(END_ROOM_AIR.most), Math.min(3 * h, lineWidth(h)));
+      const min = Math.max(pic, usualLineW(END_ROOM_AIR.least), Math.round(1.4 * h));
+      return { min: Math.min(max, min), max };
     };
+  /** Own numbers too long for a card this wide at 40 px are 32 there, however tall it is (#333). */
+  const longTagsIn = (w: number) => tagRow && !wideRoom && widest('own', TAG_H) > w - 2 * CARD_PAD;
+  /** An h-tall card's lines: a line that prints its number reads it at the floor (#333). */
+  const cardLinesAt = (h: number, longTags: boolean) => {
+    // The card's own number gives a line that prints another its room, at 32 px.
+    const tight =
+      longTags || (tagRow && ownAndMark && !wideRoom)
+        ? h - 2 * PIC_PAD_Y_TIGHT - TAG_H_TIGHT
+        : picHeightTight(h);
+    return cardLine(lines, { normal: longTags ? tight : picHeight(h), tight }, lineFloorPx);
+  };
+  /** Whether a packed card holds its own number, and a line of three ticks with its mark's. */
+  const holdsNumbers = ({ w, h }: { w: number; h: number }) => {
+    const inner = w - 2 * CARD_PAD;
+    const drawn = cardLinesAt(h, longTagsIn(w));
+    const { crowded, tight, usual } = cardLineRoom(
+      lines,
+      drawn,
+      inner,
+      MIN_TICK_PITCH,
+      lineFloorPx,
+    );
+    return (
+      widest('own', wideRoom ? TAG_H : SIDE_TAG_PX) <= inner &&
+      drawnLength(drawn, crowded ? tight : usual, inner) >= LEAST_LINE
+    );
+  };
+  // Line cards too wide for one row in this room, with Check in it too, get rows of their own
+  // (#333): decided by what the cards print and the room, never by what one hides, and for the
+  // whole set at once.
+  const linePack =
+    room && lineCards && !fracSide && !rowFits(cardWidth(true)(leastLineH).min, leastLineH)
+      ? lineRows(shape, smallCheckBox(ageMode), room, leastLineH, holdsNumbers)
+      : null;
+  /** Inside a card: its 5 px padding and 3 px border each side (a strip card fills it). */
+  const cardInset = 2 * (fracSide || linePack ? CARD_PAD : PIC_PAD);
   /** A plan's content covers ≥ 62 % of a bounded room (60 % measured, with a margin). */
   const covers = (size: { w: number; h: number }) =>
     room !== null &&
@@ -1134,7 +1269,8 @@ export function OrderWidget({
         n,
         tray: n - fixedIds.size,
         width: cardWidth(pictures),
-        target,
+        // No lower than a line's number reads at.
+        target: leastLineH,
         // Picture cards grow to 2.2 × the target where the room allows (a ten-frame, blocks or
         // a number line read at that size); numeral cards to 1.8 ×.
         maxH: pictures ? Math.round(Math.max(target * 2.2, 150)) : Math.round(target * 1.8),
@@ -1151,7 +1287,7 @@ export function OrderWidget({
                 (linePitch(p) >= MIN_TICK_PITCH ? 500 : 0) +
                 lineScale(p) * 100
             : (p, size) => size.w * size.h * (p.chrome === 'compact' ? 1 : 1.15),
-        check: checkSize ?? { w: TARGET_PX[ageMode].big + 8, h: TARGET_PX[ageMode].big + 6 },
+        check: shape.check,
       },
       room,
     );
@@ -1260,10 +1396,7 @@ export function OrderWidget({
                 size.w * size.h * (q.chrome === 'compact' ? 1 : 1.15),
               // 5 % more of the bar (the coverage term stays under 1e6).
               handOptional: 5e5,
-              check: checkSize ?? {
-                w: TARGET_PX[ageMode].big + 8,
-                h: TARGET_PX[ageMode].big + 6,
-              },
+              check: shape.check,
             },
             room,
           );
@@ -1271,11 +1404,6 @@ export function OrderWidget({
         })();
   // A full row can run out of width (pinned patterns), height (double frames),
   // or space inside a card (small sets and strips).
-  const shape = {
-    n,
-    tray: n - fixedIds.size,
-    check: checkSize ?? { w: TARGET_PX[ageMode].big + 8, h: TARGET_PX[ageMode].big + 6 },
-  };
   const packedInset = 18;
   const reflow = (() => {
     if (!room || !pictures || tagRow || fracSide || lines.length) return null;
@@ -1299,10 +1427,11 @@ export function OrderWidget({
     const layouts = variants.reduce((a, b) => (ratio(b) > ratio(a) ? b : a));
     return fits && ratio(layouts) <= share ? null : { plan: packed, layouts };
   })();
-  const plan: Plan = reflow?.plan ?? plan1;
+  const packed = reflow?.plan ?? linePack;
+  const plan: Plan = packed ?? plan1;
   // A tight tray has no space below for the kit's full-size pointer. Point into
   // each card from the gap between rows instead. Empty boxes still use the kit.
-  const packedCard = reflow && cue?.kind === 'card' ? cue.id : null;
+  const packedCard = packed && cue?.kind === 'card' ? cue.id : null;
   const pointer = (id: string, direction: 'up' | 'down') =>
     id === packedCard ? (
       <span className="ni-hand ni-invite-hand ni-ord__pointer" aria-hidden="true">
@@ -1322,12 +1451,14 @@ export function OrderWidget({
     // box, so it covers neither the cue's pebbles and arrow above it nor the tray below it.
     cue?.kind === 'slot' ? 'inside' : undefined,
   );
-  const columns = reflow?.plan.columns ?? n;
+  const columns = packed?.columns ?? n;
   const rows = Math.ceil(n / columns);
-  const legiblePlan = plan !== plan0;
+  const legiblePlan = plan !== plan0 && !linePack;
   const picW = plan.w - (reflow ? packedInset : cardInset) - fracSideW;
-  const cardLines = cardLinesAt(plan.h);
-  const tightTag = tightTags && cardLines.numeralPx !== undefined;
+  const longTags = linePack !== null && longTagsIn(plan.w);
+  const cardLines = cardLinesAt(plan.h, longTags);
+  const tightTag =
+    longTags || (tagRow && ownAndMark && !wideRoom && cardLines.numeralPx !== undefined);
   const picH = legiblePlan ? picHeightTight(plan.h) : cardLines.h;
   /** What stands beside a compact path: the card's own number. */
   const besidePath = (it: Item) => printedOn(it).own ?? '';
@@ -1505,10 +1636,10 @@ export function OrderWidget({
 
   const vars = {
     '--n': columns,
-    '--ord-board-gap': `${reflow?.plan.boardGap ?? CARD_GAP}px`,
+    '--ord-board-gap': `${packed?.boardGap ?? CARD_GAP}px`,
     '--ord-w': `${plan.w}px`,
     '--ord-h': `${plan.h}px`,
-    '--ord-gap': `${CARD_GAP}px`,
+    '--ord-gap': `${packed?.gap ?? CARD_GAP}px`,
     '--ord-numeral': `${numeralPx}px`,
     '--ord-cue-cell': `${cueMax + 4}px`,
     '--ord-pad-x': `${short ? 0 : ROOT_PAD.x}px`,
@@ -1518,7 +1649,7 @@ export function OrderWidget({
     '--ord-board-pad': `${CHROME[plan.chrome].board.top}px ${CHROME[plan.chrome].board.x}px ${CHROME[plan.chrome].board.bottom}px`,
     '--ord-cue-gap': `${CHROME[plan.chrome].cueGap}px`,
     '--ord-tray-pad': `${CHROME[plan.chrome].tray.top}px ${CHROME[plan.chrome].tray.x}px ${CHROME[plan.chrome].tray.bottom}px`,
-    '--ord-check-gap': `${CHECK_GAP}px`,
+    '--ord-check-gap': `${packed?.checkGap ?? CHECK_GAP}px`,
   } as CSSProperties;
 
   return (
@@ -1529,9 +1660,10 @@ export function OrderWidget({
       data-direction={config.direction}
       data-chrome={plan.chrome}
       data-check={plan.check}
-      data-reflow={reflow ? 'true' : undefined}
-      data-span={reflow && fixedIds.size > 0 ? 'true' : undefined}
+      data-reflow={packed ? 'true' : undefined}
+      data-span={packed && fixedIds.size > 0 ? 'true' : undefined}
       data-wrap={rows > 1 ? 'true' : undefined}
+      data-tray-wrap={packed && packed.trayRows > 1 ? 'true' : undefined}
       data-cards={pictures ? 'picture' : 'numeral'}
       data-tagged={tagRow ? 'true' : undefined}
       data-disabled={disabled ? 'true' : undefined}
@@ -1693,7 +1825,11 @@ export function OrderWidget({
           </fieldset>
         ) : null}
         <span ref={checkRef} className="ni-ord__check">
-          <CheckButton onPress={submit} disabled={!interactive || !complete} />
+          <CheckButton
+            onPress={submit}
+            disabled={!interactive || !complete}
+            compact={linePack?.smallCheck}
+          />
         </span>
       </div>
 

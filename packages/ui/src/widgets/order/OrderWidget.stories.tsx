@@ -2543,6 +2543,37 @@ const PIER_ROOMS = {
     feedback: { w: 858, h: 346 },
     taller: { w: 858, h: 400 },
   },
+  // 960 × 600 from grade 1 on: the mat is 8 px shorter.
+  shortGradeOne: {
+    area: 'pierMinK',
+    floor: 32,
+    answer: { w: 858, h: 358 },
+    feedback: { w: 858, h: 338 },
+    taller: undefined,
+  },
+  // 800 × 1280, in kindergarten and from grade 1 on.
+  portrait: {
+    area: 'pierPortrait',
+    floor: 32,
+    answer: { w: 698, h: 1046 },
+    feedback: { w: 698, h: 1026 },
+    taller: undefined,
+  },
+  portraitGradeOne: {
+    area: 'pierPortrait',
+    floor: 32,
+    answer: { w: 698, h: 1014 },
+    feedback: { w: 698, h: 994 },
+    taller: undefined,
+  },
+  // 1180 × 820.
+  smallTablet: {
+    area: 'pierTablet',
+    floor: 40,
+    answer: { w: 1078, h: 566 },
+    feedback: { w: 1078, h: 546 },
+    taller: undefined,
+  },
   // 1280 × 800.
   tablet: {
     area: 'pierTablet',
@@ -2554,7 +2585,7 @@ const PIER_ROOMS = {
 } as const;
 const SHORT_ROOMS = PIER_ROOMS.short;
 
-/** Three cards in every room of a screen, in the tray and then in their boxes, and the answer. */
+/** A set in every room of a screen, in the tray and then in its boxes, and the answer. */
 const lineRoomsStory = (
   screen: keyof typeof PIER_ROOMS,
   age: 'k' | 'g1-up',
@@ -2756,6 +2787,116 @@ export const NumberGivenTwiceReadOnce: Story = {
       .filter((p) => typeof p === 'object' && 'number' in p);
     await expect(numbers.length).toBeGreaterThan(0);
     for (const p of numbers) await expect(p).toEqual({ number: 37 });
+  },
+};
+
+/**
+ * Five cards of two numbers of five digits (#333): in a short room one row beside a Check without
+ * its word where that leaves too little, in a tall one two rows, boxes and cards alike.
+ */
+const fiveLong: [Config['items'], Face[]] = [
+  [88000, 12000, 45000, 67000, 28000].map((v) =>
+    markedCard(v, 100000, 10000, String(v + 4), String(v)),
+  ),
+  [88000, 12000, 45000, 67000, 28000].map((v) => ({
+    name: `${v} ${v + 4}`,
+    own: String(v),
+    mark: String(v + 4),
+    at: v,
+  })),
+];
+export const FiveLongNumbersK = lineRoomsStory('short', 'k', ...fiveLong);
+export const FiveLongNumbersGradeOne = lineRoomsStory('shortGradeOne', 'g1-up', ...fiveLong);
+export const FiveLongNumbersPortraitK = lineRoomsStory('portrait', 'k', ...fiveLong);
+export const FiveLongNumbersPortraitGradeOne = lineRoomsStory(
+  'portraitGradeOne',
+  'g1-up',
+  ...fiveLong,
+);
+
+const FIVE_FRACTIONS = [
+  [0.75, '3/4', 'three fourths'],
+  [0.1, '1/10', 'one tenth'],
+  [0.5, '1/2', 'one half'],
+  [0.9, '9/10', 'nine tenths'],
+  [0.25, '1/4', 'one fourth'],
+] as const;
+/** Fractions too many to stand beside their lines (#333): written over them, each with a "?". */
+const fiveFractions: [Config['items'], Face[]] = [
+  FIVE_FRACTIONS.map(([v, f]) => markedCard(v, 1, 0.1, '?', f)),
+  FIVE_FRACTIONS.map(([at, own, name]) => ({
+    name: `${name} a missing number`,
+    own,
+    mark: '?',
+    at,
+  })),
+];
+export const FiveFractionsK = lineRoomsStory('short', 'k', ...fiveFractions);
+export const FiveFractionsGradeOne = lineRoomsStory('shortGradeOne', 'g1-up', ...fiveFractions);
+export const FiveFractionsSmallTablet = lineRoomsStory('smallTablet', 'g1-up', ...fiveFractions);
+
+/** Six cards in one row beside Check (#333), as big as targets are at least. */
+export const SixLinesK = lineRoomsStory(
+  'short',
+  'k',
+  [750, 100, 500, 900, 250, 400].map((v) => markedCard(v, 1000, 100, String(v))),
+  [750, 100, 500, 900, 250, 400].map((v) => ({ name: String(v), mark: String(v), at: v })),
+);
+
+const twoRowsDemo: WidgetDemo = createDemoController({ strict: true });
+/**
+ * Two rows of cards under two rows of boxes (#333): the guide's hand finds a card in the second row
+ * and covers no other, and touch, tap and keys take a card from either row to either.
+ */
+export const TwoRowsByHandPortrait: Story = {
+  globals: { ageMode: 'k' },
+  args: {
+    config: { format: 'order', items: fiveLong[0], direction: 'asc' },
+    tier: 'pictorial',
+    demo: twoRowsDemo,
+  },
+  render: inArea('pierPortrait'),
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await waitForSettled(root);
+    const rowsOf = (selector: string) => {
+      const rows = new Map<number, number>();
+      for (const el of root.querySelectorAll(selector)) {
+        const top = Math.round(el.getBoundingClientRect().top);
+        rows.set(top, (rows.get(top) ?? 0) + 1);
+      }
+      return [...rows.values()];
+    };
+    await expect(rowsOf('.ni-ord__slot')).toEqual([3, 2]);
+    await expect(rowsOf('.ni-ord__tray .ni-ord__card')).toEqual([3, 2]);
+    await expect(root.querySelectorAll('.ni-ord__arrow')).toHaveLength(2);
+    // The guide: a card of the second row, then its box in the second row.
+    twoRowsDemo.invite({ op: 'drag', args: { id: 'item-67000', slot: 3 } });
+    await expectInviteOn(root, card(root, '67000 67004'));
+    await expectOrderFits(canvasElement, root, 'k');
+    await userEvent.click(card(root, '67000 67004'));
+    await expectInviteOn(root, slot(root, 4));
+    await userEvent.click(slot(root, 4));
+    await noInvite(root);
+    // By touch from the second row up to the first.
+    await pointerDrag(card(root, '28000 28004'), center(slot(root, 2)), 'touch');
+    await expect(rowsOf('.ni-ord__tray .ni-ord__card')).toEqual([3]);
+    // By keys from the first row down to the second, over the full boxes.
+    card(root, '88000 88004').focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(slot(root, 1)).toHaveFocus();
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+    await expect(slot(root, 5)).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await placeInOrder(root, ['item-12000']);
+    await userEvent.click(card(root, '45000 45004'));
+    await userEvent.click(slot(root, 3));
+    await expectOrderFits(canvasElement, root, 'k');
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith({
+      kind: 'numbers',
+      values: [12000, 28000, 45000, 67000, 88000],
+    });
   },
 };
 

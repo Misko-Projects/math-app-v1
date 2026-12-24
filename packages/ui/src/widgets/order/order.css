@@ -441,6 +441,12 @@ button.ni-ord__card:focus-visible,
 .ni-ord[data-wrap] .ni-ord__slots {
   display: contents;
 }
+/* The tray's cards in rows like the boxes', with room for the guide's hand between them. */
+.ni-ord[data-tray-wrap] .ni-ord__tray {
+  display: grid;
+  grid-template-columns: repeat(var(--n), var(--ord-w));
+  row-gap: 36px;
+}
 .ni-ord[data-span][data-check="beside"] {
   grid-template-columns: auto;
   grid-template-areas: "board" "tray";

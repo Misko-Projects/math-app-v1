@@ -8,6 +8,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { UiProvider, type UiProviderProps } from '../../preferences/UiProvider';
+import { TARGET_PX } from '../../tokens/tokens';
 import { createDemoController } from '../demo';
 import { type FitPictureProps, labelWidthPx } from '../kit';
 import type { ConfigFor } from '../types';
@@ -41,16 +42,22 @@ vi.mock('../kit/FitPicture', async (original) => {
 /** The pier's rooms for these cards, and the least px a number reads at on each screen. */
 const ROOMS = [
   { at: '960 × 600, feedback', width: 858, height: 346, floor: 32 },
+  // From grade 1 on the mat is 8 px shorter there, and 32 px at 800 × 1280.
+  { at: '960 × 600, grade 1 feedback', width: 858, height: 338, floor: 32 },
   { at: '960 × 600', width: 858, height: 366, floor: 32 },
   { at: '960 × 600, a taller room', width: 858, height: 400, floor: 32 },
   { at: '800 × 1280', width: 698, height: 1046, floor: 32 },
+  { at: '800 × 1280, grade 1 feedback', width: 698, height: 994, floor: 32 },
   { at: '1180 × 820', width: 1078, height: 566, floor: 40 },
   { at: '1280 × 800, feedback', width: 1178, height: 546, floor: 40 },
 ] as const;
 
 type Room = (typeof ROOMS)[number];
 /** The shortest room of each floor, and the narrow one: a set that is well here is well in all. */
-const TIGHTEST = ROOMS.filter(({ height }) => height === 346 || height === 546 || height === 1046);
+const TIGHTEST = ROOMS.filter(({ height }) => [338, 346, 546, 994].includes(height));
+
+/** Kindergarten's rooms, a little taller than grade 1's. */
+const KINDERGARTEN = ROOMS.filter(({ at }) => !at.includes('grade 1'));
 
 const OWN = ['', 'number', 'fraction'] as const;
 const MARK = ['no mark', '', 'number', 'fraction', '?'] as const;
@@ -95,6 +102,19 @@ function cardOf(i: number, { own, mark, ticks }: Kind, max: number): Card {
   };
 }
 
+/** Lines for long numbers: where they start, how long they are, and where their marks stand. */
+const LONG_LINES = {
+  'from zero': { min: 0, span: 10_000, parts: [0.88, 0.12, 0.45, 0.67, 0.28] },
+  'with a mark at each end': { min: 4000, span: 400, parts: [0, 1, 0.1, 0.5, 0.9] },
+};
+/** The ways a card gives its number: its own label, one at the mark, both, or one over a "?". */
+const LONG_NUMBERS: Record<string, (value: number) => { own?: string; mark?: string }> = {
+  'its own number': (v) => ({ own: String(v) }),
+  'a number at the mark': (v) => ({ mark: String(v) }),
+  'two numbers': (v) => ({ own: String(v), mark: String(v + 4) }),
+  'a number over ?': (v) => ({ own: String(v), mark: '?' }),
+};
+
 const attr = (tag: string, name: string) =>
   Number(tag.match(new RegExp(` ${name}="([\\d.-]+)"`))?.[1] ?? Number.NaN);
 
@@ -115,8 +135,21 @@ const OWN_PX: Record<string, number> = { side: 32, tight: 32, frac: 46 };
 const TAG_ROW: Record<string, number> = { side: 0, frac: 0, tight: 26 };
 /** A card's 3 px border and 5 px padding, both sides. */
 const CARD_EDGES = 16;
+/** Check as wide as its tick and, from grade 1 on, its word make it (primitives.css `.ni-btn`). */
+const CHECK_W = { k: 114, 'g1-up': 180 };
+/** Between two rows of tray cards: the guide's 32 px hand stands there (order.css). */
+const TRAY_ROW_GAP = 36;
 
-function draw(items: Items, room: Room, ageMode: 'k' | 'g1-up'): { cards: Drawn[]; row: number } {
+/** A set as drawn: its cards, and how wide and tall the whole widget is. */
+interface DrawnSet {
+  cards: Drawn[];
+  row: number;
+  height: number;
+  /** Rows of boxes, and of cards in the tray. */
+  rows: number;
+}
+
+function draw(items: Items, room: Room, ageMode: 'k' | 'g1-up'): DrawnSet {
   seen.room = { width: room.width, height: room.height };
   seen.boxes = [];
   const html = renderToStaticMarkup(
@@ -136,16 +169,39 @@ function draw(items: Items, room: Room, ageMode: 'k' | 'g1-up'): { cards: Drawn[
   );
   const px = (name: string) => Number(html.match(new RegExp(`${name}:([\\d.]+)px`))?.[1]);
   const cardW = px('--ord-w');
-  const boardPad = Number(html.match(/--ord-board-pad:\S+ ([\d.]+)px/)?.[1]);
-  const check = html.includes('data-check="beside"') ? px('--ord-check-gap') + 64 : 0;
-  // The row of slots in its board (a 3 px border), and Check where it stands beside.
+  const cardH = px('--ord-h');
+  const pads = (name: string) =>
+    [...(html.match(new RegExp(`${name}:([^;"]+)`))?.[1] ?? '').matchAll(/([\d.]+)px/g)].map(
+      ([, n]) => Number(n),
+    ) as [number, number, number];
+  const [boardTop, boardPad, boardBottom] = pads('--ord-board-pad');
+  const [trayTop, , trayBottom] = pads('--ord-tray-pad');
+  const beside = html.includes('data-check="beside"');
+  const checkW = html.includes('ni-check--compact') ? TARGET_PX[ageMode].big : CHECK_W[ageMode];
+  const check = beside ? px('--ord-check-gap') + checkW : 0;
+  // A row of slots in its board (a 3 px border), and Check where it stands beside.
+  const columns = Number(html.match(/--n:(\d+)/)?.[1]);
   const row =
-    items.length * cardW +
-    (items.length - 1) * px('--ord-gap') +
+    columns * cardW +
+    (columns - 1) * px('--ord-gap') +
     2 * (boardPad + 3 + px('--ord-pad-x')) +
     check;
+  // Rows of slots, each under its cue, then the tray's rows and Check beside or below (order.css).
+  const rows = Math.ceil(items.length / columns);
+  const roomy = /data-chrome="(normal|tall)"/.test(html);
+  const cue = px('--ord-cue-cell') + (roomy ? 20 : 8);
+  const checkH = TARGET_PX[ageMode].big + 6;
+  const boardH =
+    6 + boardTop + boardBottom + rows * (cue + cardH) + (2 * rows - 1) * px('--ord-cue-gap');
+  const trayH = 6 + trayTop + trayBottom + rows * cardH + (rows - 1) * TRAY_ROW_GAP;
+  const height =
+    px('--ord-pad-y') +
+    px('--ord-pad-bottom') +
+    boardH +
+    px('--ord-gap-main') +
+    (beside ? Math.max(trayH, checkH) : trayH + px('--ord-gap-main') + checkH);
   const faces = html.split('class="ni-ord__face"').slice(1);
-  const inside = { w: cardW - CARD_EDGES, h: px('--ord-h') - CARD_EDGES };
+  const inside = { w: cardW - CARD_EDGES, h: cardH - CARD_EDGES };
   let box = 0;
   const cards = faces.map((face): Drawn => {
     const kind = face.match(/^ data-face="(\w+)"/)?.[1] ?? '';
@@ -190,22 +246,25 @@ function draw(items: Items, room: Room, ageMode: 'k' | 'g1-up'): { cards: Drawn[
             out: Math.max(half - attr(label, 'x'), attr(label, 'x') + half - attr(open, 'width')),
           }
         : undefined,
-      wide: (ownW === undefined ? Math.max(lineW, labelWidthPx(own, 40)) : ownW + lineW) - inside.w,
+      wide:
+        (ownW === undefined ? Math.max(lineW, labelWidthPx(own, ownPx)) : ownW + lineW) - inside.w,
       tall: (tag ? (TAG_ROW[kind] ?? 40) : 0) + attr(open, 'height') * s - inside.h,
     };
   });
-  return { cards, row };
+  return { cards, row, height, rows };
 }
 
 /** What is wrong with a set as drawn, in words; nothing when all is well. */
 function faults(items: Items, room: Room, ageMode: 'k' | 'g1-up'): string[] {
-  const { cards: drawn, row } = draw(items, room, ageMode);
+  const { cards: drawn, row, height } = draw(items, room, ageMode);
   const found = new Set<string>();
   if (drawn.length !== items.length) found.add('a card without a picture');
   if (row > room.width + 0.5) found.add('a row of cards wider than its room');
+  if (height > room.height + 0.5) found.add('rows of cards taller than their room');
   const lengths = drawn.map((d) => d.length);
   if (Math.max(...lengths) - Math.min(...lengths) > 1) found.add('lines of different lengths');
-  if (Math.min(...lengths) < 12) found.add('a line too short to read');
+  // Its two ends and its middle, 8 px apart.
+  if (Math.min(...lengths) < 16) found.add('a line too short to read');
   drawn.forEach((d, i) => {
     const { label, stimulus } = items[i] as Card;
     if (stimulus?.kind !== 'number-line') return;
@@ -293,8 +352,20 @@ describe('the lines of an order question, whatever its cards print (#333)', () =
       }),
     );
     expect(sets).toHaveLength(225);
-    expect(sweep(sets, [ROOMS[0], ROOMS[5]])).toEqual([]);
+    expect(sweep(sets, [ROOMS[0], ROOMS[7]])).toEqual([]);
   }, 60_000);
+
+  it('six cards, whatever they print, in one row beside Check or in two', () => {
+    const sets = PRINTS.map((prints) => ({
+      name: `6 of [${nameOf({ ...prints, ticks: 'coarse' })}], k`,
+      items: [0, 1, 2, 3, 4, 0].map((place, i) => ({
+        ...cardOf(place, { ...prints, ticks: 'coarse' }, 10),
+        id: `c${i}`,
+      })),
+      ageMode: 'k' as const,
+    }));
+    expect(sweep(sets, KINDERGARTEN)).toEqual([]);
+  });
 
   it('every kind of card among its own, three and five of them, on a longer line too', () => {
     const sets = PRINTS.flatMap((prints) =>
@@ -313,5 +384,46 @@ describe('the lines of an order question, whatever its cards print (#333)', () =
     );
     expect(sets).toHaveLength(90);
     expect(sweep(sets, TIGHTEST)).toEqual([]);
+  }, 60_000);
+
+  // Long numbers, to five digits: on a line from zero, and on one with a mark at each end in the
+  // widest digits there are. The format bounds neither a number's length nor the cards: a screen
+  // runs out of room some way past these.
+  it('numbers of four and five digits, two to five cards, given every way a card can', () => {
+    const sets = Object.entries(LONG_LINES).flatMap(([line, { min, span, parts }]) =>
+      Object.entries(LONG_NUMBERS).flatMap(([way, printed]) =>
+        [4, 5].flatMap((digits) =>
+          [2, 3, 4, 5].flatMap((n) =>
+            (['k', 'g1-up'] as const).map((ageMode) => {
+              const unit = 10 ** (digits - 4);
+              const items = parts.slice(0, n).map((part, i): Card => {
+                const value = Math.round((min + part * span) * unit);
+                const { own, mark } = printed(value);
+                return {
+                  id: `c${i}`,
+                  value,
+                  ...(own ? { label: own } : {}),
+                  stimulus: {
+                    kind: 'number-line',
+                    min: min * unit,
+                    max: (min + span) * unit,
+                    ticksEvery: (span * unit) / 10,
+                    labelsEvery: null,
+                    marks: [{ at: value, arrow: true, ...(mark ? { label: mark } : {}) }],
+                  },
+                };
+              });
+              return {
+                name: `${n} cards, ${way}, ${digits} digits ${line}, ${ageMode}`,
+                items,
+                ageMode,
+              };
+            }),
+          ),
+        ),
+      ),
+    );
+    expect(sets).toHaveLength(128);
+    expect(sweep(sets)).toEqual([]);
   }, 60_000);
 });

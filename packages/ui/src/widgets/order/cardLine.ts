@@ -142,6 +142,15 @@ export function cardLineRoom(
 }
 
 /**
+ * How long `FitPicture` draws a line in that room, to the px: at the scale of its height in whole px,
+ * in a width of whole units. A px or so under `length`, which matters only to the shortest.
+ */
+export function drawnLength(line: CardLine, { h, pad }: CardLineRoom, w: number): number {
+  const scale = Math.min(1, h / Math.max(1, line.lineHeight));
+  return (Math.min(LINE_MAX_W, Math.floor(w / scale)) - 2 * pad) * scale;
+}
+
+/**
  * A line's tick step where its ticks stand `pitch` px apart and `least` is wanted: 2, 5, 10, 20…
  * times as far apart, the closest far enough that lands on both the line's ends, or where none does
  * (0 to 101) the closest. A line too short for that keeps the ticks it can: at least one, if it has

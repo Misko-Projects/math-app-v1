@@ -4,7 +4,7 @@ import type { StimulusSpec } from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
 import { labelWidthPx } from '../kit/labelledLine';
 import { stepsBetween } from '../kit/NumberLineView';
-import { cardLine, cardLineRoom, thinnedTicks, tickPitch } from './cardLine';
+import { cardLine, cardLineRoom, drawnLength, thinnedTicks, tickPitch } from './cardLine';
 
 type LineSpec = Extract<StimulusSpec, { kind: 'number-line' }>;
 
@@ -118,6 +118,16 @@ describe('cardLineRoom (#333): the lines of a set in boxes of one width', () => 
     // With no number to keep, down to half the size.
     const bare = roomOf([line(120)], 60);
     expect(bare.tight).toMatchObject({ h: 37, length: 30 });
+  });
+
+  it('tells the length as drawn, at the scale of a height in whole px', () => {
+    const cards = [line(120, '88000'), line(480, '45000'), line(909, '12000')];
+    const drawn = cardLine(cards, { normal: 57, tight: 57 });
+    const { tight } = cardLineRoom(cards, drawn, 114, 8, 32);
+    const scale = tight.h / drawn.lineHeight;
+    const units = Math.floor(114 / scale) - 2 * tight.pad;
+    expect(drawnLength(drawn, tight, 114)).toBeCloseTo(units * scale, 5);
+    expect(tight.length - drawnLength(drawn, tight, 114)).toBeGreaterThan(0);
   });
 
   it('judges a line without ticks by its tenths', () => {
