@@ -106,6 +106,10 @@ describe('fitLabelledLine (#333): a line sized to the labels it prints', () => {
     expect(labelWidthPx('?', 40)).toBeCloseTo(19.92, 3);
     expect(labelWidthPx('104', 40)).toBeCloseTo((0.393 + 0.606 + 0.602) * 40, 3);
   });
+
+  it('gives a character of another face a whole em', () => {
+    expect(labelWidthPx('\uff18\uff18', 40)).toBe(80);
+  });
 });
 
 describe('plainLineNumeralPx (#333): the numerals of the standard picture card', () => {

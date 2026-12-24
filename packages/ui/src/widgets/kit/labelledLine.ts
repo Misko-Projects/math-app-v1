@@ -43,10 +43,10 @@ const ADVANCE: Record<string, number> = {
 /** The face's ascent, in em. */
 const ASCENT = 1.078;
 
-/** Drawn width of a label at `px`. A character outside the table counts as the widest digit. */
+/** Drawn width of a label at `px`. A character outside the table counts as a whole em. */
 export function labelWidthPx(text: string, px: number): number {
   let em = 0;
-  for (const ch of text) em += ADVANCE[ch] ?? 0.606;
+  for (const ch of text) em += ADVANCE[ch] ?? 1;
   return em * px;
 }
 
