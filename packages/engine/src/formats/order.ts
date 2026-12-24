@@ -58,6 +58,20 @@ const configSchema = orderConfigSchema.superRefine((c, ctx) => {
       });
     }
   });
+  // Nor has it room for a line with several places (#333): three 4-digit numbers side by side at
+  // 32 px take 230 px, and a card has 183. Such lines are shown in the formats that give the line
+  // the whole width.
+  c.items.forEach(({ stimulus }, k) => {
+    if (stimulus?.kind !== 'number-line') return;
+    if ((stimulus.marks?.length ?? 0) > 1 || (stimulus.jumps?.length ?? 0) > 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['items', k, 'stimulus'],
+        message:
+          'a number line on an order card shows at most one mark and no jumps (a card has no room for more at 32 px)',
+      });
+    }
+  });
   for (const [slot, id] of Object.entries(c.fixed ?? {})) {
     const k = Number(slot);
     if (!Number.isInteger(k) || k < 0 || k >= c.items.length || !ids.includes(id)) {

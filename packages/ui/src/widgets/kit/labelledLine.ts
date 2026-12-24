@@ -40,9 +40,8 @@ const ADVANCE: Record<string, number> = {
   '?': 0.498,
   ',': 0.243,
 };
-/** The face's ascent, and the top of its numerals' ink, in em. */
+/** The face's ascent, in em. */
 const ASCENT = 1.078;
-const NUMERAL_INK = 0.64;
 
 /** Drawn width of a label at `px`. A character outside the table counts as a whole em. */
 export function labelWidthPx(text: string, px: number): number {
@@ -122,72 +121,6 @@ function padFor(labels: readonly Label[], px: number, width: number): number {
     pad = Math.max(pad, (labelWidthPx(l.text, px) / 2 + EDGE_AIR - f * width) / (1 - 2 * f));
   }
   return pad;
-}
-
-/** The end padding a line `width` px wide needs to keep each label over its mark and inside it. */
-export const labelledPad = (spec: LineSpec, px: number, width: number): number =>
-  padFor(labelsOf(spec), px, width);
-
-/** Whether a line's labels, on one row over marks `inner` px end to end, stand `air` px apart. */
-export const labelsClear = (spec: LineSpec, px: number, inner: number, air: number): boolean =>
-  labelsOf(spec).every((b, i, row) => {
-    const a = row[i - 1];
-    if (!a) return true;
-    return (b.f - a.f) * inner >= (labelWidthPx(a.text, px) + labelWidthPx(b.text, px)) / 2 + air;
-  });
-
-/**
- * One row of labels on a short card, with no more room above it than their ink takes; in px before
- * scaling, as `NumberLineView` draws.
- */
-export interface LabelRow {
-  /** Clear space between two of them. */
-  air: number;
-  /** 0: each over its mark. More: this much higher, moved apart, with a leader to its mark. */
-  rise: number;
-}
-
-/** The room a label's ink takes above its baseline. A character outside the table: the face's ascent. */
-export const inkRise = (text: string, px: number): number =>
-  ([...text].every((ch) => ch in ADVANCE) ? NUMERAL_INK : ASCENT) * px + EDGE_AIR;
-
-/** The width labels take side by side on one row, `air` apart. */
-export const rowWidth = (texts: readonly string[], px: number, air: number): number =>
-  texts.reduce((sum, text) => sum + labelWidthPx(text, px) + air, -air) + 2 * EDGE_AIR;
-
-/**
- * The middles of one row of labels, given from left to right, moved as little as keeps them `air`
- * apart and inside `width`. Their order never changes, so straight leaders to `x` never cross.
- */
-export function spreadRow(
-  labels: readonly { x: number; w: number }[],
-  air: number,
-  width: number,
-): number[] {
-  const first = labels[0];
-  const last = labels.at(-1);
-  if (!first || !last) return [];
-  // Each label's place if it stood `air` after the one before it, all measured from the first.
-  const from: number[] = [];
-  labels.forEach((l, i) => {
-    const before = labels[i - 1];
-    from.push(before ? (from[i - 1] as number) + (before.w + l.w) / 2 + air : 0);
-  });
-  // Labels that would touch move as one block, to the middle of where their marks want them.
-  const blocks: { sum: number; n: number }[] = [];
-  labels.forEach((l, i) => {
-    let block = { sum: l.x - (from[i] as number), n: 1 };
-    for (let b = blocks.at(-1); b && b.sum / b.n > block.sum / block.n; b = blocks.at(-1)) {
-      block = { sum: b.sum + block.sum, n: b.n + block.n };
-      blocks.pop();
-    }
-    blocks.push(block);
-  });
-  const lo = first.w / 2 + EDGE_AIR;
-  const hi = width - last.w / 2 - EDGE_AIR - (from.at(-1) as number);
-  return blocks
-    .flatMap(({ sum, n }) => Array.from({ length: n }, () => sum / n))
-    .map((start, i) => Math.max(lo, Math.min(hi, start)) + (from[i] as number));
 }
 
 /**

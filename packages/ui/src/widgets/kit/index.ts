@@ -98,7 +98,6 @@ export {
   type FitPictureProps,
   fittedLineNumeralPx,
   LINE_BARE_PAD,
-  LINE_MAX_W,
   naturalPictureSize,
   numberLineHeight,
   Scaled,
@@ -195,13 +194,9 @@ export {
   fitLabelledLine,
   isLabelledLine,
   type LabelledLine,
-  type LabelRow,
   labelledLineWidth,
-  labelledPad,
-  labelsClear,
   labelWidthPx,
   NUMERAL_FLOOR_PX,
-  rowWidth,
 } from './labelledLine';
 export {
   dicePattern,
@@ -261,7 +256,6 @@ export {
   numberLineViewScale,
   numeralDrawnWidth,
   numeralText,
-  PICTURE_NUMERAL_PX,
   plainLineNumeralPx,
   stepsBetween,
 } from './NumberLineView';

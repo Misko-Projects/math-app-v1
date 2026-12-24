@@ -10,12 +10,10 @@ import {
   BARE_BELOW,
   belowBaseline,
   type LabelLevels,
-  type LabelRow,
   labelBelow,
   labelWidthPx,
   MARK_LABEL_RISE,
   roomBelowLabels,
-  spreadRow,
 } from './labelledLine';
 
 /**
@@ -138,11 +136,6 @@ export interface NumberLineViewProps {
    * short to hold them side by side (`fitLabelledLine`, #333). Default 1: every label over its mark.
    */
   labelLevels?: LabelLevels;
-  /**
-   * With `pointerMarks`: a short card's row of labels (#333). Those too wide to stand over their
-   * marks move apart, each joined to its own pointer by a leader.
-   */
-  labelRow?: LabelRow;
   /** Overlay drawn in the line's SVG coordinate space. */
   children?: (scale: NumberLineScale) => ReactNode;
   className?: string;
@@ -163,8 +156,6 @@ export const PICTURE_NUMERAL_PX = 48;
  */
 const POINTER_TIP_Y = 27;
 export const POINTER_HEADROOM = POINTER_TIP_Y + 22 + 3;
-/** The baseline of a label over its pointer. */
-export const POINTER_LABEL_RISE = POINTER_TIP_Y + 28;
 
 /** Room above a line whose marks carry labels, for numerals of `px` (88 at 40 px). */
 export const marksHeadroom = (px: number = NUMERAL_PX): number => 88 + (px - NUMERAL_PX);
@@ -358,7 +349,6 @@ export function NumberLineView({
   pointerMarks = false,
   numeralPx = NUMERAL_PX,
   labelLevels = 1,
-  labelRow,
   children,
   className,
 }: NumberLineViewProps) {
@@ -398,18 +388,6 @@ export function NumberLineView({
       : marks.some((m) => m.arrow || m.label !== undefined)
         ? marksHeadroom(numeralPx)
         : 30);
-  // A row with leaders: where each label stands, and pointers narrow enough to tell close marks apart.
-  const inPlace = [...marks].sort((a, b) => a.at - b.at);
-  const row = inPlace.flatMap((m) =>
-    m.label ? [{ m, x: s.x(m.at), w: labelWidthPx(m.label, numeralPx) }] : [],
-  );
-  const rise = labelRow?.rise ?? 0;
-  const moved = labelRow && rise > 0 ? spreadRow(row, labelRow.air, width) : [];
-  const labelX = new Map(row.map(({ m, x }, i) => [m, moved[i] ?? x]));
-  const closest = Math.min(
-    ...inPlace.slice(1).map((m, i) => s.x(m.at) - s.x((inPlace[i] as NumberLineMark).at)),
-  );
-  const pointerHalf = labelRow ? Math.min(11, Math.max(3, (closest - 4) / 2)) : 11;
   // Room below the line only when numerals are drawn there.
   const below = (m: NumberLineMark) => m.label !== undefined && labelBelow(m.label, labelLevels);
   const height =
@@ -527,27 +505,21 @@ export function NumberLineView({
               className="ni-numberline__pointer"
               d={
                 pointerMarks
-                  ? `M${s.x(m.at)} ${lineY - POINTER_TIP_Y}l-${pointerHalf} -22h${2 * pointerHalf}z`
+                  ? `M${s.x(m.at)} ${lineY - POINTER_TIP_Y}l-11 -22h22z`
                   : `M${s.x(m.at)} ${lineY - 16}l-14 -22h28z`
               }
-            />
-          ) : null}
-          {rise > 0 && m.label ? (
-            <path
-              className="ni-numberline__leader"
-              d={`M${labelX.get(m)} ${lineY - POINTER_LABEL_RISE - rise + 8}L${s.x(m.at)} ${lineY - POINTER_TIP_Y - 22}`}
             />
           ) : null}
           {m.label !== undefined ? (
             <text
               className="ni-numberline__marklabel"
-              x={labelX.get(m) ?? s.x(m.at)}
+              x={s.x(m.at)}
               y={
                 below(m)
                   ? lineY + belowBaseline(numeralPx)
                   : lineY -
                     (pointerMarks
-                      ? POINTER_LABEL_RISE + rise
+                      ? POINTER_TIP_Y + 28
                       : m.arrow && !jumpEnds.has(m.at)
                         ? ARROW_LABEL_RISE
                         : MARK_LABEL_RISE)
@@ -558,8 +530,6 @@ export function NumberLineView({
               {m.label}
             </text>
           ) : null}
-          {/* A card is named by its numbers: two of them read as two, not as one long one. */}
-          {pointerMarks && m.label !== undefined ? ' ' : null}
         </g>
       ))}
       {children?.({ ...s, lineY })}

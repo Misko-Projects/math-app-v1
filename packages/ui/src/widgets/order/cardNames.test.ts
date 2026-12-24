@@ -1,4 +1,4 @@
-// What an order card is called (#333, review rounds 1 and 2): the numbers it prints, a "?" as
+// What an order card is called (#333, review rounds 1 to 3): the numbers it prints, a "?" as
 // missing, and never a number it does not show.
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -73,32 +73,45 @@ describe('the name of an order card', () => {
     expect(names({ value: 37 }).tray).toBe('37');
   });
 
-  it('is each number its line gives, from left to right whatever order the marks are in', () => {
-    const marks = [
-      { at: 88, label: '88' },
-      { at: 60, label: '?' },
-      { at: 12, label: '12' },
-    ];
-    const several = '12 88 ui.widget.missing';
-    expect(names({ value: 60, stimulus: line(...marks) })).toEqual({
-      tray: several,
-      box: `ui.order.fixed(${several})`,
+  it('is its own label, then the other number its line gives', () => {
+    expect(names({ value: 37, label: 'A', stimulus: line({ at: 37, label: '37' }) })).toEqual({
+      tray: 'A 37',
+      box: 'ui.order.fixed(A 37)',
     });
-    expect(names({ value: 60, label: 'A', stimulus: line(...marks) }).tray).toBe(`A ${several}`);
+    // A fraction as it is said, wherever the card prints it.
+    const half = 'num.1 den.2.one';
+    const decimal = line({ at: 50, label: '0.5' });
+    expect(names({ value: 50, label: '1/2', stimulus: decimal }).tray).toBe(`${half} 0.5`);
+    expect(names({ value: 50, stimulus: line({ at: 50, label: '1/2' }) }).tray).toBe(half);
   });
 
-  it('says a "?" is missing, in the tray and in a box', () => {
-    expect(names({ value: 37, stimulus: line({ at: 37, label: '?' }) })).toEqual({
-      tray: 'ui.widget.missing',
-      box: 'ui.order.fixed(ui.widget.missing)',
-    });
+  it('says a "?" is missing, however it is spaced, in the tray and in a box', () => {
+    const missing = 'ui.widget.missing';
+    const cards: [Omit<Item, 'id'>, string][] = [
+      [{ value: 37, label: '?' }, missing],
+      [{ value: 37, label: ' ? ' }, missing],
+      [{ value: 37, stimulus: line({ at: 37, label: '?' }) }, missing],
+      [{ value: 37, stimulus: line({ at: 37, label: ' ? ' }) }, missing],
+      // The same "?" on the card and at its mark is one number missing.
+      [{ value: 37, label: '?', stimulus: line({ at: 37, label: ' ?' }) }, missing],
+      [{ value: 37, label: 'A', stimulus: line({ at: 37, label: '?' }) }, `A ${missing}`],
+      [
+        { value: 50, label: '1/2', stimulus: line({ at: 50, label: '?' }) },
+        `num.1 den.2.one ${missing}`,
+      ],
+    ];
+    for (const [card, name] of cards) {
+      expect(names(card)).toEqual({ tray: name, box: `ui.order.fixed(${name})` });
+    }
   });
 
   it('never gives a number the card does not show', () => {
     // Blank, or a bare mark: the card is told apart by its place among the cards.
     for (const card of [
       { value: 37, label: '' },
+      { value: 37, label: '  ' },
       { value: 37, stimulus: line({ at: 37 }) },
+      { value: 37, stimulus: line({ at: 37, label: ' ' }) },
     ]) {
       expect(names(card)).toEqual({
         tray: 'ui.order.picture(1)',
