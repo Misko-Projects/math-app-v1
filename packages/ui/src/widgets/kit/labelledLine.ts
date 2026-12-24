@@ -123,6 +123,18 @@ function padFor(labels: readonly Label[], px: number, width: number): number {
   return pad;
 }
 
+/** The end padding a line `width` px wide needs to keep each label over its mark and inside it. */
+export const labelledPad = (spec: LineSpec, px: number, width: number): number =>
+  padFor(labelsOf(spec), px, width);
+
+/** Whether a line's labels, on one row over marks `inner` px end to end, stand `air` px apart. */
+export const labelsClear = (spec: LineSpec, px: number, inner: number, air: number): boolean =>
+  labelsOf(spec).every((b, i, row) => {
+    const a = row[i - 1];
+    if (!a) return true;
+    return (b.f - a.f) * inner >= (labelWidthPx(a.text, px) + labelWidthPx(b.text, px)) / 2 + air;
+  });
+
 /**
  * The line drawn to fill `box.w`, with the largest numerals (48 down to 32 px) that leave clear
  * space between its labels: on one row where that holds 32 px, else on two. Null where neither

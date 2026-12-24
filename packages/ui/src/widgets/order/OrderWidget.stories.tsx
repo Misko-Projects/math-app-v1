@@ -2473,3 +2473,105 @@ export const MarkNumbersOnShortCardsK: Story = {
     });
   },
 };
+
+const markedCard = (id: string, value: number, marks: { at: number; label: string }[]) => ({
+  id,
+  value,
+  stimulus: {
+    kind: 'number-line' as const,
+    min: 0,
+    max: 10000,
+    ticksEvery: 1000,
+    labelsEvery: null,
+    marks: marks.map((m) => ({ ...m, arrow: true })),
+  },
+});
+/** Two marks on a card, the right one given first; one of them missing; and a blank card. */
+const severalMarks: Config = {
+  format: 'order',
+  items: [
+    markedCard('item-0', 8888, [
+      { at: 8888, label: '8888' },
+      { at: 1204, label: '1204' },
+    ]),
+    markedCard('item-1', 4560, [
+      { at: 4560, label: '?' },
+      { at: 700, label: '700' },
+    ]),
+    { id: 'item-2', value: 2345, label: '' },
+  ],
+  direction: 'asc',
+};
+
+/**
+ * Every number stands over its own mark at every size, whatever order the marks are given in
+ * (#333): 32 px or more, clear of the next and inside its card, in the tray and in the boxes. A
+ * card is named by the numbers it prints, a "?" as missing; a blank card never gives its value,
+ * in its name or aloud.
+ */
+export const SeveralMarksOnShortCardsK: Story = {
+  globals: { ageMode: 'k' },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
+  args: { config: severalMarks, tier: 'pictorial' },
+  render: inArea('pierMinK'),
+  play: async ({ canvasElement, args, parameters }) => {
+    const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
+    clearSpies(audio);
+    const root = await findWidget(canvasElement, ROOT);
+    type Face = { name: string; texts: string[]; at: number[] };
+    const twoMarks: Face = { name: '1204 8888', texts: ['1204', '8888'], at: [1204, 8888] };
+    const oneMissing: Face = { name: '700 a missing number', texts: ['700', '?'], at: [700, 4560] };
+    const blank: Face = { name: 'Picture 3', texts: [], at: [] };
+    const shown = async (room: { w: number; h: number }, faces: Face[]) => {
+      setAreaRoom(canvasElement, room);
+      await expectOrderFits(canvasElement, root, 'k');
+      const drawn = [...root.querySelectorAll<HTMLElement>('.ni-ord__card')];
+      await expect(drawn).toHaveLength(faces.length);
+      for (const [i, c] of drawn.entries()) {
+        const face = faces[i] as Face;
+        await expect(c).toHaveAccessibleName(face.name);
+        await expectPictureNumerals(c, face.texts);
+        await expect((c.textContent ?? '').split(/\s+/).filter(Boolean)).toEqual(face.texts);
+        const marks = [...c.querySelectorAll<SVGElement>('.ni-numberline__mark')];
+        await expect(marks.map((m) => Number(m.dataset.at))).toEqual(face.at);
+        const inner = contentBox(c);
+        const outer = c.getBoundingClientRect();
+        for (const label of c.querySelectorAll('.ni-numberline__marklabel')) {
+          const b = label.getBoundingClientRect();
+          await expect(b.left).toBeGreaterThanOrEqual(inner.left);
+          await expect(b.right).toBeLessThanOrEqual(inner.right);
+          await expect(b.top).toBeGreaterThanOrEqual(outer.top);
+          await expect(b.bottom).toBeLessThanOrEqual(outer.bottom);
+        }
+        // Each pointer at its own place between the line's two end ticks.
+        const middle = (el: Element) => {
+          const r = el.getBoundingClientRect();
+          return r.left + r.width / 2;
+        };
+        const tick = (v: number) =>
+          middle(c.querySelector(`.ni-numberline__tick[data-at="${v}"]`) as Element);
+        for (const m of marks) {
+          const place = tick(0) + (Number(m.dataset.at) / 10000) * (tick(10000) - tick(0));
+          const pointer = m.querySelector('.ni-numberline__pointer') as Element;
+          await expect(Math.abs(middle(pointer) - place)).toBeLessThan(1);
+        }
+      }
+      await expect(root).not.toHaveTextContent('2345');
+      const names = [...root.querySelectorAll('[aria-label]')].map((el) => el.ariaLabel);
+      await expect(names.join(' ')).not.toContain('2345');
+    };
+    const short = { w: 858, h: 366 };
+    const taller = { w: 858, h: 400 };
+    await shown(short, [twoMarks, oneMissing, blank]);
+    await shown(taller, [twoMarks, oneMissing, blank]);
+    await placeInOrder(root, ['item-2', 'item-1', 'item-0']);
+    await shown(taller, [blank, oneMissing, twoMarks]);
+    await shown(short, [blank, oneMissing, twoMarks]);
+    await expect(audio.sayPhrases).not.toHaveBeenCalledWith([{ number: 2345 }]);
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith({
+      kind: 'numbers',
+      values: [2345, 4560, 8888],
+    });
+  },
+};

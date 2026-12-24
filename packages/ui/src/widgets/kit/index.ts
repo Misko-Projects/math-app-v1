@@ -195,6 +195,8 @@ export {
   isLabelledLine,
   type LabelledLine,
   labelledLineWidth,
+  labelledPad,
+  labelsClear,
   labelWidthPx,
   NUMERAL_FLOOR_PX,
 } from './labelledLine';
@@ -256,6 +258,7 @@ export {
   numberLineViewScale,
   numeralDrawnWidth,
   numeralText,
+  PICTURE_NUMERAL_PX,
   plainLineNumeralPx,
   stepsBetween,
 } from './NumberLineView';

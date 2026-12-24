@@ -530,6 +530,8 @@ export function NumberLineView({
               {m.label}
             </text>
           ) : null}
+          {/* A card is named by its numbers: two of them read as two, not as one long one. */}
+          {pointerMarks && m.label !== undefined ? ' ' : null}
         </g>
       ))}
       {children?.({ ...s, lineY })}

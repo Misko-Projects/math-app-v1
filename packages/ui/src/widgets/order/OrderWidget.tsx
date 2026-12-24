@@ -40,7 +40,7 @@ import {
 } from '../kit';
 import { PlacePieceIcon } from '../kit/PlacePieceIcon';
 import type { ConfigFor, WidgetProps } from '../types';
-import { cardLine } from './cardLine';
+import { cardLine, severalMarks, thinnedTicks } from './cardLine';
 import './order.css';
 
 /**
@@ -544,26 +544,31 @@ function planLayout(s: Shape, room: WidgetRoom | null): Plan {
   return sizeOf(s, beside).w <= W + 0.5 ? beside : { ...smallest, check: 'below' };
 }
 
+/** A line's marks from its first value to its last, whatever order they are given in. */
+const marksInPlace = ({ marks = [] }: Extract<StimulusSpec, { kind: 'number-line' }>) =>
+  [...marks].sort((a, b) => a.at - b.at);
+
 /**
  * A number line on a card keeps its ticks and mark (the place is the picture) but not its tick
  * numerals: drawn card-small they would be unreadable, and the card's own numeral (or the mark's
- * label) names it. Text a card shows is then exactly its name (axe label-content-name-mismatch).
+ * label) names it. Text a card shows is then exactly its name (axe label-content-name-mismatch),
+ * its marks' numbers from left to right.
  */
 const cardPicture = (spec: StimulusSpec): StimulusSpec =>
-  spec.kind === 'number-line' ? { ...spec, labelsEvery: null } : spec;
+  spec.kind === 'number-line' ? { ...spec, labelsEvery: null, marks: marksInPlace(spec) } : spec;
 
 /** The number a number-line picture already prints at its mark (so the card needn't repeat it). */
 const markShows = (spec: StimulusSpec | undefined, label: string | undefined) =>
   spec?.kind === 'number-line' && (spec.marks ?? []).some((m) => m.label === label);
 
 /**
- * What a card prints, and so its name: its label, and any number its line's marks give that the
- * label does not (each once). Beside a compact path, which prints none itself.
+ * The labels a card prints, in reading order: its own, unless its line prints that at a mark, then
+ * its marks' from left to right. A blank label prints nothing.
  */
-const printedOn = (it: Item): string => {
-  const marks = it.stimulus?.kind === 'number-line' ? (it.stimulus.marks ?? []) : [];
-  const given = [it.label, ...marks.map((m) => m.label)].filter((l) => l !== undefined);
-  return [...new Set(given)].join(' ');
+const printedOn = (it: Item): string[] => {
+  const marks = it.stimulus?.kind === 'number-line' ? marksInPlace(it.stimulus) : [];
+  const own = markShows(it.stimulus, it.label) ? undefined : it.label;
+  return [own, ...marks.map((m) => m.label)].flatMap((l) => (l?.trim() ? [l] : []));
 };
 
 /** A card's label as drawn: a fraction "a/b" stacked (K02 slice 5a), anything else as it is. */
@@ -684,13 +689,19 @@ export function OrderWidget({
     const frac = fractionLabel(it.label);
     return frac ? fractionWords(t, frac.a, frac.b) : itemNameOf(it);
   };
-  const itemNameOf = (it: Item) =>
-    printedOn(it) ||
-    (it.stimulus?.kind === 'coins'
+  const itemNameOf = (it: Item) => {
+    // The numbers it prints, then each "?" as missing, as the pictures' own names say them (#238).
+    const printed = printedOn(it);
+    const given = printed.filter((l) => l !== '?');
+    const missing = printed.slice(given.length).map(() => t('ui.widget.missing'));
+    if (printed.length > 0) return [...given, ...missing].join(' ');
+    // A blank card is told apart by its place: it does not show its value, so its name does not.
+    return it.stimulus?.kind === 'coins'
       ? describeCoins(it.stimulus.coins, it.stimulus.bills ?? [], t)
-      : it.stimulus
+      : it.stimulus || it.label !== undefined
         ? t('ui.order.picture', { n: config.items.indexOf(it) + 1 })
-        : String(it.value));
+        : String(it.value);
+  };
   /**
    * `hearOnly`: the tap does nothing else (a pinned card). It and a worked solution's move (`byDemo`,
    * the lesson's narration) speak whatever speakOnTap says (owner's decision, 2026-12-04).
@@ -703,7 +714,7 @@ export function OrderWidget({
     const frac = fractionLabel(it.label);
     if (frac) say('ui.frac.value', { f: `${frac.a}/${frac.b}` });
     else if (it.label !== undefined && isNumeral(it.label)) sayNumber(Number(it.label));
-    else if (!it.label && !it.stimulus) sayNumber(it.value);
+    else if (it.label === undefined && !it.stimulus) sayNumber(it.value);
     else if (it.stimulus?.kind === 'objects') say(spriteNameKey(it.stimulus.set.sprite));
     // Money (MON.08, PR #132 review): an amount card says its amount; a purse card says how many
     // pieces it shows, never their total. On a child's tap only: a demo move plays under its own
@@ -1246,26 +1257,32 @@ export function OrderWidget({
   const legiblePlan = plan !== plan0;
   const picW = plan.w - (reflow ? packedInset : cardInset) - fracSideW;
   // A line that prints its number reads it at 32 px, or takes the tighter margins (#333).
-  const cardLines = cardLine(lines, {
-    normal: picHeight(plan.h),
-    tight: picHeightTight(plan.h),
-  });
+  const cardLines = cardLine(
+    lines,
+    { normal: picHeight(plan.h), tight: picHeightTight(plan.h) },
+    picW,
+  );
   const picH = legiblePlan ? picHeightTight(plan.h) : cardLines.h;
-  /**
-   * A card's path: drawn to the card's scale with every unit tick when they are ≥ 8 px apart;
-   * otherwise a compact path (`CardPath`) in fixed screen-px ink, its numeral beside it.
-   */
-  const compactLine = (spec: Extract<StimulusSpec, { kind: 'number-line' }>) => {
+  /** Drawn px between the unit ticks of a card's path at the card's scale. */
+  const cardPitch = (spec: Extract<StimulusSpec, { kind: 'number-line' }>) => {
     const every = spec.ticksEvery;
-    if (every === null || every <= 0) return false;
+    if (every === null || every <= 0) return Number.POSITIVE_INFINITY;
     const span = spec.max - spec.min;
     const scale = Math.min(1, picH / numberLineHeight(spec, true, cardLines.numeralPx));
     const pad = cardLines.pad ?? LINE_BARE_PAD;
-    const pitch = ((picW - 2 * pad * scale) * every) / Math.max(every, span);
-    return pitch < MIN_TICK_PITCH;
+    return (Math.max(1, picW - 2 * pad * scale) * every) / Math.max(every, span);
   };
+  /**
+   * A card's path: drawn to the card's scale with every unit tick when they are ≥ 8 px apart;
+   * otherwise a compact path (`CardPath`) in fixed screen-px ink, its numeral beside it. Beside a
+   * path with several marks a number would not say which it names: those keep their numbers over
+   * their marks at every size, and only their ticks thin out (`thinnedTicks`).
+   */
+  const several = severalMarks(lines);
+  const compactLine = (spec: Extract<StimulusSpec, { kind: 'number-line' }>) =>
+    !several && cardPitch(spec) < MIN_TICK_PITCH;
   /** The numeral beside a compact path: as wide as the longest one at 32 px (none: no room). */
-  const sideChars = Math.max(...config.items.map((it) => printedOn(it).length));
+  const sideChars = Math.max(...config.items.map((it) => printedOn(it).join(' ').length));
   const sideTagW = sideChars > 0 ? Math.ceil(sideChars * 0.62 * SIDE_TAG_PX) + 2 : 0;
   const compactW = Math.max(
     40,
@@ -1303,10 +1320,14 @@ export function OrderWidget({
     const spec = it.stimulus;
     if (pictures && spec && spec.kind !== 'none') {
       const tag = it.label !== undefined && !markShows(spec, it.label);
-      const pic = cardPicture(spec);
+      const whole = cardPicture(spec);
+      const pic =
+        several && whole.kind === 'number-line'
+          ? { ...whole, ticksEvery: thinnedTicks(whole, MIN_TICK_PITCH / cardPitch(whole)) }
+          : whole;
       // The numeral and the picture are the card's glyphs: the guide's hand stays off both.
       if (pic.kind === 'number-line' && compactLine(pic)) {
-        const beside = printedOn(it);
+        const beside = printedOn(it).join(' ');
         return (
           <span className="ni-ord__face" data-face="side">
             {beside ? (
@@ -1355,12 +1376,14 @@ export function OrderWidget({
               {tag ? fracGlyph(it.label) : ''}
             </span>
           ) : null}
+          {tag ? ' ' : null}
           <span className="ni-ord__pic ni-invite-glyph">
             <FitPicture
               spec={pic}
               // 5s and 10s are longer to read at a glance on a small card; the mark is a pointer
               // standing clear above the ticks (never on one, never at the end arrow).
               tickRhythm
+              rhythmUnit={spec.kind === 'number-line' ? (spec.ticksEvery ?? undefined) : undefined}
               pointerMarks
               numeralPx={cardLines.numeralPx}
               linePad={cardLines.pad}
