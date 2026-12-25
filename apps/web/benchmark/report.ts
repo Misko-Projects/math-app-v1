@@ -115,8 +115,11 @@ export interface RunRequest {
 
 export async function runBenchmark(request: RunRequest): Promise<Report> {
   const { content: base, intervention, days } = request;
+  // Read before the intervention runs: it may change the content it is given in place.
+  const { contentVersion } = base;
+  const gameData = digest(base.gameData);
   const content = intervention.content?.(base) ?? base;
-  if (content.contentVersion !== base.contentVersion)
+  if (content.contentVersion !== contentVersion)
     throw new BenchmarkError(
       `intervention ${intervention.id} must keep contentVersion: it seeds every plan`,
     );
@@ -172,8 +175,8 @@ export async function runBenchmark(request: RunRequest): Promise<Report> {
       days,
       policy: POLICY_VERSION,
       policyDigest: digest({ ASSUMPTIONS, PROFILES, TIMING }),
-      content: base.contentVersion,
-      gameData: digest(base.gameData),
+      content: contentVersion,
+      gameData,
       definitions: DEFINITIONS_DIGEST,
     },
     intervention: {

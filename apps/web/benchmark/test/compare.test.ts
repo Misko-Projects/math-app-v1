@@ -24,6 +24,7 @@ const run = (seed: number, more: Partial<RunFacts> = {}): RunFacts => ({
   },
   builds: [],
   unfinished: [],
+  relocked: [],
   firstWorkshop: null,
   longestStall: 0,
   stock: [],

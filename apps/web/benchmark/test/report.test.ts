@@ -185,6 +185,22 @@ describe('interventions', () => {
     expect(homes(free)).toBeGreaterThan(homes(base));
   });
 
+  it('one that changes the content in place still compares with the baseline', async () => {
+    const some = { scenarios: ['k-on-level/solo'] };
+    const base = await play(some);
+    const inPlace: Intervention = {
+      ...freeHomes,
+      content: (given) => {
+        given.gameData = withFreeHomes(given).gameData;
+        return given;
+      },
+    };
+    const tried = await play({ ...some, content: loadBenchmarkContent(), intervention: inPlace });
+    expect(tried.inputs).toEqual(base.inputs);
+    expect(refusals(base, tried)).toEqual([]);
+    expect(tried.intervention.playedContent).not.toBe(base.intervention.playedContent);
+  });
+
   it('refuses one that changes contentVersion, and an id that names no file', async () => {
     const intervention: Intervention = {
       ...NO_INTERVENTION,

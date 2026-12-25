@@ -130,6 +130,11 @@ export const RUN_MEASURES: Readonly<
     unit: 'count',
     of: (r) => r.unfinished.length,
   },
+  relocked: {
+    label: 'Recipes unlocked once and locked again at the end',
+    unit: 'count',
+    of: (r) => r.relocked.length,
+  },
   stalled: {
     label: `Stalled runs (${STALL_REQUESTS} or more requests without a build)`,
     unit: 'share',

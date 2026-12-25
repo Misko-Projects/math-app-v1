@@ -248,6 +248,8 @@ export const RUN_DEFINITIONS = {
     'Every building and level built, with the day, the family requests and the active minutes played before it. `waited` is the requests the family played between first seeing the recipe unlocked and building it.',
   unfinished:
     'Recipes unlocked but not built when the run ended, with the requests waited so far. They are left out of the mean wait, so read the two together.',
+  relocked:
+    'Recipes that were unlocked once, were not built, and were locked again when the run ended: a child no longer has the skill they need. They are not among the unfinished ones.',
   firstWorkshop:
     'The first workshop built that does not already work on the first day. The two free workshops and the pier work before they are placed, so placing them does not count.',
   firstSuitable:
@@ -289,12 +291,21 @@ export interface ChildFacts {
   firstSuitable: FirstFact | null;
 }
 
+/** A recipe the family saw unlocked and did not build. */
+export interface OpenRecipe {
+  buildingId: BuildingId;
+  level: 1 | 2 | 3;
+  /** Family requests since it was first seen unlocked. */
+  waited: number;
+}
+
 export interface RunFacts {
   scenario: string;
   seed: number;
   children: Partial<Record<'primary' | 'sibling', ChildFacts>>;
   builds: BuildFact[];
-  unfinished: { buildingId: BuildingId; level: 1 | 2 | 3; waited: number }[];
+  unfinished: OpenRecipe[];
+  relocked: OpenRecipe[];
   firstWorkshop: FirstFact | null;
   longestStall: number;
   /** At the end of each week. */

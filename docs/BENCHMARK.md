@@ -109,6 +109,8 @@ Whole runs also have:
 - **Requests waited** (requests to completion): the family requests between first seeing a recipe
   unlocked and building it. Recipes not built by the end are in **unfinished** and not in the mean,
   so read the two together.
+- **Locked again**: recipes that were unlocked, were not built, and are locked when the run ends. A
+  recipe can need a skill that placement assumed, and a failed review takes that skill away.
 - **Menus in a row without a match** and **requests in a row without credit**: the longest streak
   for one child.
 - **Stalled run**: 12 or more family requests in a row while something unlocked was short and
