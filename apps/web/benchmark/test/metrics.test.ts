@@ -3,9 +3,12 @@ import { describe, expect, it } from 'vitest';
 import type { BuildCard } from '@/island/building/rules';
 import { loadBenchmarkContent } from '../content';
 import {
+  type BuildFact,
   COUNTS,
   countMenu,
   emptyCounts,
+  firstNewWorkshop,
+  leftAtEnd,
   METRICS,
   type MetricDef,
   matching,
@@ -167,6 +170,71 @@ describe('a new workshop', () => {
     expect(isNew('lantern-grove' as never)).toBe(false);
     expect(isNew('shell-cottage' as never)).toBe(false);
     expect(isNew('weigh-station' as never)).toBe(true);
+  });
+});
+
+describe('the first new workshop built', () => {
+  const build = (
+    buildingId: string,
+    requests: number,
+    more: Partial<BuildFact> = {},
+  ): BuildFact => ({
+    buildingId: buildingId as BuildFact['buildingId'],
+    level: 1,
+    kind: 'workshop',
+    cost: 5,
+    day: requests,
+    week: 1,
+    requests,
+    minutes: requests * 3,
+    waited: 0,
+    ...more,
+  });
+  const isNew = newWorkshops(gameData);
+
+  it('is not a starter workshop, whatever that one cost', () => {
+    const builds = [build('the-crew', 1), build('the-bakery', 4), build('the-bakery', 6)];
+    expect(firstNewWorkshop(builds, isNew)).toEqual({
+      buildingId: 'the-bakery',
+      day: 4,
+      requests: 4,
+      minutes: 12,
+    });
+    expect(firstNewWorkshop([build('the-pier', 1), build('the-crew', 2)], isNew)).toBeNull();
+  });
+
+  it('counts when it is free, and an upgrade does not', () => {
+    const free = build('the-bakery', 3, { cost: 0 });
+    expect(firstNewWorkshop([free], isNew)?.requests).toBe(3);
+    expect(firstNewWorkshop([build('the-bakery', 5, { level: 2 })], isNew)).toBeNull();
+  });
+});
+
+describe('what a run leaves', () => {
+  it('is unfinished if unlocked at the end, and counted apart if locked again', () => {
+    const at = (id: string, state: BuildCard['state'], level = 1) =>
+      ({ ...card(id, state, { stone: 1 }), level }) as BuildCard;
+    const seen = [
+      { card: at('a', 'short'), since: 2 },
+      { card: at('b', 'short'), since: 5 },
+      { card: at('c', 'short', 2), since: 6 },
+    ];
+    // The last request unlocked `e`; `d` never was unlocked.
+    const last = [
+      at('c', 'ready', 2),
+      at('a', 'short'),
+      at('e', 'short'),
+      at('b', 'locked'),
+      at('d', 'locked'),
+    ];
+    expect(leftAtEnd(seen, last, 9)).toEqual({
+      unfinished: [
+        { buildingId: 'a', level: 1, waited: 7 },
+        { buildingId: 'c', level: 2, waited: 3 },
+        { buildingId: 'e', level: 1, waited: 0 },
+      ],
+      relocked: [{ buildingId: 'b', level: 1, waited: 4 }],
+    });
   });
 });
 

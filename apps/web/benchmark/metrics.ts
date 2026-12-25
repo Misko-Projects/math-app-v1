@@ -15,8 +15,9 @@ import { requestPlace } from '@/island/requestCards';
 /** The planner's generic host, which has every format and no material of its own (05 §4). */
 export const PIER = 'practice-pier';
 /**
- * The workshops a family has from the first day. They are named, not worked out from the game data:
- * a change may give one a price, and "a new workshop" must mean the same in both reports then.
+ * The workshops that the game as shipped lets a family use from the first day. The list says how the
+ * reports count, not what the app does: a change may give one of them a price, so that the family has
+ * to build it first, and "a new workshop" must still mean the same in both reports.
  */
 export const STARTER_WORKSHOPS: readonly string[] = [PIER, 'road-crew', 'lantern-grove'];
 const STONE: MaterialId = 'stone';
@@ -249,7 +250,7 @@ export const RUN_DEFINITIONS = {
   target:
     'The first card of the build sheet that is unlocked and short: the recipe with the least missing. Its missing materials are what a "match" brings.',
   workshopTarget:
-    'The next workshop: the unlocked new workshop with the least missing. New is every workshop but `starterWorkshops`, also when a change gives one of those a price. Counted beside the target because upgrades are nearly always the closest recipe.',
+    'The next workshop: the unlocked new workshop with the least missing. New is every workshop but `starterWorkshops`, a fixed list that says how this report counts: the game as shipped lets a family use those before they are placed. When a change gives one of them a price, the family has to build it first, and it still does not count as new. Counted beside the target because upgrades are nearly always the closest recipe.',
   pick: 'One card picked from one menu. Menus are planned again after every request and every build; only the menu a card was picked from counts.',
   builds:
     'Every building and level built, with the day, the family requests and the active minutes played before it. `cost` is the materials it took. `waited` is the requests the family played between first seeing the recipe unlocked and building it; the mean wait leaves out what costs nothing.',
@@ -258,7 +259,7 @@ export const RUN_DEFINITIONS = {
   relocked:
     'Recipes that were unlocked once, were not built, and were locked again when the run ended: a child no longer has the skill they need. They are not among the unfinished ones.',
   firstWorkshop:
-    'The first new workshop built. The `starterWorkshops` work before they are placed, so placing them does not count.',
+    'The first new workshop built; `workshopTarget` says what is new. Building one of the `starterWorkshops` never counts, whatever it costs.',
   firstSuitable:
     'For each child, the first time a menu holds a card played in such a workshop once it stands: the first one that suits what this child is learning. A strand check is played on the pier, whatever its workshop.',
   noMatchStreak: 'Eligible menus in a row, for one child, on which no card matches the target.',
@@ -328,6 +329,40 @@ export const newWorkshops =
     const workshopId = gameData.buildings.find((d) => d.id === buildingId)?.workshopId;
     return workshopId !== undefined && !STARTER_WORKSHOPS.includes(workshopId);
   };
+
+/** The first new workshop among a run's builds, whatever it cost. */
+export function firstNewWorkshop(
+  builds: readonly BuildFact[],
+  isNewWorkshop: (buildingId: BuildingId) => boolean,
+): FirstFact | null {
+  const found = builds.find((b) => b.level === 1 && isNewWorkshop(b.buildingId));
+  if (!found) return null;
+  const { buildingId, day, requests, minutes } = found;
+  return { buildingId, day, requests, minutes };
+}
+
+/**
+ * The recipes a family saw unlocked and did not build, by what the last build sheet says of them:
+ * still unlocked, or locked again. A recipe that only the last sheet shows unlocked waited for nothing.
+ */
+export function leftAtEnd(
+  seen: readonly { card: Pick<BuildCard, 'building' | 'level'>; since: number }[],
+  cards: readonly BuildCard[],
+  requests: number,
+): Pick<RunFacts, 'unfinished' | 'relocked'> {
+  const left: Pick<RunFacts, 'unfinished' | 'relocked'> = { unfinished: [], relocked: [] };
+  const same = (a: Pick<BuildCard, 'building' | 'level'>, b: typeof a) =>
+    a.building.id === b.building.id && a.level === b.level;
+  const last = cards
+    .filter((c) => c.state !== 'locked' && !seen.some((s) => same(s.card, c)))
+    .map((card) => ({ card, since: requests }));
+  for (const { card, since } of [...seen, ...last]) {
+    const now = cards.find((c) => same(c, card));
+    const into = now?.state === 'locked' ? left.relocked : left.unfinished;
+    into.push({ buildingId: card.building.id, level: card.level, waited: requests - since });
+  }
+  return left;
+}
 
 const pays = (request: PlannedRequest, material: MaterialId) =>
   (request.reward.materials[material] ?? 0) > 0;

@@ -300,8 +300,9 @@ describe('interventions', () => {
     const free = await play({ ...some, intervention: freeHomes });
     expect(free.inputs).toEqual(base.inputs);
     expect(free.intervention.playedContent).not.toBe(base.intervention.playedContent);
-    const homes = (r: Report) => r.runs[0]?.builds.filter((b) => b.kind === 'home').length ?? 0;
-    expect(homes(free)).toBeGreaterThan(homes(base));
+    const homes = free.runs[0]?.builds.filter((b) => b.kind === 'home') ?? [];
+    expect(homes.length).toBeGreaterThan(0);
+    expect(homes.map((b) => b.cost)).toEqual(homes.map(() => 1));
   });
 
   it('one that changes the content in place still compares with the baseline', async () => {

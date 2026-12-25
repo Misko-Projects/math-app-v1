@@ -63,8 +63,9 @@ import {
   type ChildFacts,
   countMenu,
   emptyCounts,
-  type FirstFact,
+  firstNewWorkshop,
   LONG_STREAK,
+  leftAtEnd,
   matching,
   neededNow,
   newWorkshops,
@@ -305,7 +306,6 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
   let activeMs = 0;
   let sinceBuild = 0;
   let longestStall = 0;
-  let firstWorkshop: FirstFact | null = null;
   const builds: BuildFact[] = [];
   /** Recipes seen unlocked and not built yet: the family requests played when each was first seen. */
   const unbuilt = new Map<string, { card: BuildCard; since: number }>();
@@ -337,13 +337,6 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
     });
     unbuilt.delete(keyOf(card));
     sinceBuild = 0;
-    if (isNewWorkshop(card.building.id) && card.level === 1 && firstWorkshop === null)
-      firstWorkshop = {
-        buildingId: card.building.id,
-        day: day + 1,
-        requests,
-        minutes: minutes(),
-      };
   };
 
   // ---------- the island ----------
@@ -572,7 +565,9 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
       (c) => c.building.id === target.building.id && c.level === target.level,
     );
     if (card?.state !== 'ready')
-      throw new BenchmarkError(`the boxes did not pay for ${target.building.id}`);
+      throw new BenchmarkError(
+        `the boxes did not pay for ${target.building.id} level ${target.level}: they give what level 1 takes, in its proportions`,
+      );
     await build(child, card);
   };
 
@@ -753,13 +748,6 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
   // The build sheet as the run leaves it: the last request may have unlocked a recipe no visit has
   // shown yet, and a recipe locks again when a child loses the skill it needs.
   const finalCards = evolving ? (await viewNow(await familyLearners())).cards : [];
-  see(finalCards);
-  const lockedAtEnd = new Set(finalCards.filter((c) => c.state === 'locked').map(keyOf));
-  const left = [...unbuilt].map(([key, { card, since }]) => ({
-    locked: lockedAtEnd.has(key),
-    recipe: { buildingId: card.building.id, level: card.level, waited: requests - since },
-  }));
-
   const events = await store.events();
   checkRun(events, await store.inventory(), await store.island(), gameData);
   const total = players.reduce((sum, p) => p.facts.weeks.reduce(addCounts, sum), emptyCounts());
@@ -770,9 +758,8 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
       seed,
       children: Object.fromEntries(players.map((p) => [p.spec.role, p.facts])),
       builds,
-      unfinished: left.filter((l) => !l.locked).map((l) => l.recipe),
-      relocked: left.filter((l) => l.locked).map((l) => l.recipe),
-      firstWorkshop,
+      ...leftAtEnd([...unbuilt.values()], finalCards, requests),
+      firstWorkshop: firstNewWorkshop(builds, isNewWorkshop),
       longestStall,
       stock,
     },

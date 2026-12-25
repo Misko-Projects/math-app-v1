@@ -82,9 +82,10 @@ request and every build; menus nobody picked from do not count.
 
 The **target** is the unlocked building or level with the least missing: the first one on the
 build sheet that cannot be paid for yet. The **next workshop** is the same among new workshops,
-leaving out the three that a family has from the first day (the pier, Road Crew and Lantern Grove),
-even when a change gives one of them a price. The target is nearly always an upgrade, so the
-two are counted apart.
+leaving out three: the pier, Road Crew and Lantern Grove. The game as shipped lets a family use those
+before they are placed. That list is fixed and only says how the reports count. If a change gives one
+of the three a price, the family has to build it before it works, and it still does not count as a new
+workshop. The target is nearly always an upgrade, so the two are counted apart.
 
 | Number | Counted | Out of |
 |---|---|---|
@@ -189,3 +190,8 @@ seed: a session, a request or a visit that never ends, a clock that stands still
 nothing to play, a request paid twice or for more than its right answers, more spent than the
 family had, a Storehouse that does not match its log, two buildings on one plot. There is no report
 then. Fix the cause; do not leave the seed out.
+
+One stop can come from recipes alone: "the boxes did not pay for shell-cottage". The boxes of the
+placement give materials in the proportions of the cottage's level 1, and a sibling builds level 2 from
+them (`apps/web/src/placement/cargo.ts`). A change that breaks that match leaves a sibling in the app
+with a first building they cannot pay for.
