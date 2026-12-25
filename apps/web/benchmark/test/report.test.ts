@@ -7,6 +7,7 @@ import {
   DEFINITIONS,
   digest,
   parseReport,
+  REPORT_SCHEMA,
   type Report,
   type RunRequest,
   reportText,
@@ -124,6 +125,114 @@ describe('a benchmark report', () => {
     expect(() => parseReport(reportText({ ...fast, schema: 99 }), 'x.json')).toThrow(
       'x.json has report schema 99',
     );
+  });
+
+  it('changes its shape only with a new schema: raise REPORT_SCHEMA, then this list', () => {
+    const keys = (value: object | null | undefined) => Object.keys(value ?? {}).sort();
+    const first = <T>(of: (run: Report['runs'][number]) => T | null | undefined) =>
+      fast.runs.map(of).find((v) => v !== null && v !== undefined);
+    expect({
+      schema: REPORT_SCHEMA,
+      report: keys(fast),
+      inputs: keys(fast.inputs),
+      intervention: keys(fast.intervention),
+      row: keys(fast.rows[0]),
+      run: keys(fast.runs[0]),
+      child: keys(first((r) => r.children.primary)),
+      build: keys(first((r) => r.builds[0])),
+      open: keys(first((r) => r.unfinished[0])),
+      firstWorkshop: keys(first((r) => r.firstWorkshop)),
+      stock: keys(first((r) => r.stock[0])),
+    }).toMatchInlineSnapshot(`
+      {
+        "build": [
+          "buildingId",
+          "cost",
+          "day",
+          "kind",
+          "level",
+          "minutes",
+          "requests",
+          "waited",
+          "week",
+        ],
+        "child": [
+          "firstSuitable",
+          "longNoMatchStreaks",
+          "longestNoCreditStreak",
+          "longestNoMatchStreak",
+          "weeks",
+        ],
+        "firstWorkshop": [
+          "buildingId",
+          "day",
+          "minutes",
+          "requests",
+        ],
+        "inputs": [
+          "content",
+          "days",
+          "definitions",
+          "gameData",
+          "policy",
+          "policyDigest",
+          "scenarioSet",
+          "scenarios",
+          "scenariosDigest",
+          "seeds",
+        ],
+        "intervention": [
+          "id",
+          "playedContent",
+          "summary",
+          "version",
+        ],
+        "open": [
+          "buildingId",
+          "level",
+          "waited",
+        ],
+        "report": [
+          "definitions",
+          "inputs",
+          "intervention",
+          "rows",
+          "runs",
+          "schema",
+          "tool",
+        ],
+        "row": [
+          "child",
+          "counts",
+          "grade",
+          "metrics",
+          "scenario",
+          "week",
+        ],
+        "run": [
+          "builds",
+          "children",
+          "firstWorkshop",
+          "longestStall",
+          "relocked",
+          "scenario",
+          "seed",
+          "stock",
+          "unfinished",
+        ],
+        "schema": 2,
+        "stock": [
+          "materials",
+          "residents",
+          "road",
+        ],
+      }
+    `);
+  });
+
+  it('is not summed up under other definitions than its own', () => {
+    const old = { ...fast, inputs: { ...fast.inputs, definitions: 'old' } };
+    expect(() => summarize(old)).toThrow('the report counts with the definitions "old"');
   });
 
   it('has a summary that names its inputs and labels the proxies', () => {

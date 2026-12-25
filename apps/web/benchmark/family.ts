@@ -53,7 +53,6 @@ import * as strands from '@/placement/strand';
 import { childContext } from '@/runner/childContext';
 import { createRemediationQueue } from '@/runner/remediationQueue';
 import type { QueuedRemediation } from '@/runner/TaskRunner';
-import { workshopCapabilities } from '@/workshops/registry';
 import { requestResult } from '@/workshops/requestResult';
 import type { BenchmarkContent } from './content';
 import { BenchmarkError, checkRun, LIMITS, progressGuard } from './guard';
@@ -68,6 +67,7 @@ import {
   LONG_STREAK,
   matching,
   neededNow,
+  newWorkshops,
   paysAny,
   pierCards,
   type RunFacts,
@@ -310,16 +310,7 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
   /** Recipes seen unlocked and not built yet: the family requests played when each was first seen. */
   const unbuilt = new Map<string, { card: BuildCard; since: number }>();
   const stock: RunFacts['stock'] = [];
-  // The workshops that work on the first day, before anything is placed (`workshopCapabilities`).
-  const fromStart = new Set(
-    workshopCapabilities(gameData, engine.initIsland(gameData)).flatMap((c) =>
-      c.available ? [c.workshopId] : [],
-    ),
-  );
-  const isNewWorkshop = (buildingId: string) => {
-    const def = gameData.buildings.find((b) => b.id === buildingId);
-    return def?.workshopId !== undefined && !fromStart.has(def.workshopId);
-  };
+  const isNewWorkshop = newWorkshops(gameData);
   const keyOf = (c: BuildCard) => `${c.building.id}@${c.level}`;
   const week = () => Math.floor(day / DAYS_PER_WEEK) + 1;
   const oneDecimal = (n: number) => Math.round(n * 10) / 10;

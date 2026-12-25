@@ -1,6 +1,7 @@
 import type { GameData, IslandState, PlannedRequest, Recipe } from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
 import type { BuildCard } from '@/island/building/rules';
+import { loadBenchmarkContent } from '../content';
 import {
   COUNTS,
   countMenu,
@@ -9,10 +10,12 @@ import {
   type MetricDef,
   matching,
   neededNow,
+  newWorkshops,
   PIER,
   paysAny,
   pierCards,
   rate,
+  STARTER_WORKSHOPS,
   suitableWorkshop,
 } from '../metrics';
 
@@ -149,6 +152,21 @@ describe('what the family lacks', () => {
     expect(matching({ light: 3 }, lacked)).toBe(0);
     expect(paysAny(request(PIER, { stone: 1 }), lacked)).toBe(true);
     expect(paysAny(request(PIER, { stone: 0, light: 1 }), lacked)).toBe(false);
+  });
+});
+
+describe('a new workshop', () => {
+  it('is every workshop but the ones the shipped game starts with', () => {
+    const { gameData: shipped } = loadBenchmarkContent();
+    // The start rule alone: a price does not make a starter workshop new.
+    const starters = shipped.buildings.flatMap((b) =>
+      b.workshopId !== undefined && 'start' in b.unlock ? [b.workshopId] : [],
+    );
+    expect([...STARTER_WORKSHOPS].sort()).toEqual(starters.sort());
+    const isNew = newWorkshops(shipped);
+    expect(isNew('lantern-grove' as never)).toBe(false);
+    expect(isNew('shell-cottage' as never)).toBe(false);
+    expect(isNew('weigh-station' as never)).toBe(true);
   });
 });
 

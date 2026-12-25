@@ -3,8 +3,9 @@
 
 import type { Comparison, Paired } from './compare';
 import { CHILD_MEASURES, RUN_MEASURES } from './compare';
+import { BenchmarkError } from './guard';
 import type { MetricId, RunFacts } from './metrics';
-import type { Report, ReportRow } from './report';
+import { DEFINITIONS_DIGEST, type Report, type ReportRow } from './report';
 import { scenarioById } from './scenarios';
 
 const share = (v: number | null | undefined) =>
@@ -55,6 +56,11 @@ const metricTable = (rows: readonly ReportRow[], columns: readonly [string, Metr
 
 export function summarize(report: Report): string {
   const { inputs, intervention, rows, runs } = report;
+  // The columns are named after this checkout's definitions.
+  if (inputs.definitions !== DEFINITIONS_DIGEST)
+    throw new BenchmarkError(
+      `the report counts with the definitions "${inputs.definitions}", and this checkout with "${DEFINITIONS_DIGEST}"`,
+    );
   const isFixed = (scenario: string) => scenarioById(scenario).access !== 'evolving';
   const fixed = rows.filter((r) => isFixed(r.scenario));
   const evolving = rows.filter((r) => !isFixed(r.scenario));
@@ -131,7 +137,7 @@ export function summarize(report: Report): string {
         ['Credit for it', 'workshopCredit'],
       ]),
       '## Islands',
-      'Workshop columns: runs in which it happened, and the median family requests before it. Builds, waited, unfinished and locked again: the mean over the runs. The menus in a row are the primary child’s. Stock: mean stone / light at the end of the week.',
+      'Workshop columns: runs in which it happened, and the median family requests before it. Builds, unfinished and locked again: the mean over the runs. Waited: the mean over the runs that paid for a build. The menus in a row are the primary child’s. Stock: mean stone / light at the end of the week.',
       table(
         [
           'Scenario',

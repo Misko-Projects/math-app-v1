@@ -14,6 +14,11 @@ import { requestPlace } from '@/island/requestCards';
 
 /** The planner's generic host, which has every format and no material of its own (05 §4). */
 export const PIER = 'practice-pier';
+/**
+ * The workshops a family has from the first day. They are named, not worked out from the game data:
+ * a change may give one a price, and "a new workshop" must mean the same in both reports then.
+ */
+export const STARTER_WORKSHOPS: readonly string[] = [PIER, 'road-crew', 'lantern-grove'];
 const STONE: MaterialId = 'stone';
 const LIGHT: MaterialId = 'light';
 
@@ -244,7 +249,7 @@ export const RUN_DEFINITIONS = {
   target:
     'The first card of the build sheet that is unlocked and short: the recipe with the least missing. Its missing materials are what a "match" brings.',
   workshopTarget:
-    'The next workshop: the unlocked new workshop with the least missing, of those not there from the start. Counted beside the target because upgrades are nearly always the closest recipe.',
+    'The next workshop: the unlocked new workshop with the least missing. New is every workshop but `starterWorkshops`, also when a change gives one of those a price. Counted beside the target because upgrades are nearly always the closest recipe.',
   pick: 'One card picked from one menu. Menus are planned again after every request and every build; only the menu a card was picked from counts.',
   builds:
     'Every building and level built, with the day, the family requests and the active minutes played before it. `cost` is the materials it took. `waited` is the requests the family played between first seeing the recipe unlocked and building it; the mean wait leaves out what costs nothing.',
@@ -253,7 +258,7 @@ export const RUN_DEFINITIONS = {
   relocked:
     'Recipes that were unlocked once, were not built, and were locked again when the run ended: a child no longer has the skill they need. They are not among the unfinished ones.',
   firstWorkshop:
-    'The first workshop built that does not already work on the first day. The two free workshops and the pier work before they are placed, so placing them does not count.',
+    'The first new workshop built. The `starterWorkshops` work before they are placed, so placing them does not count.',
   firstSuitable:
     'For each child, the first time a menu holds a card played in such a workshop once it stands: the first one that suits what this child is learning. A strand check is played on the pier, whatever its workshop.',
   noMatchStreak: 'Eligible menus in a row, for one child, on which no card matches the target.',
@@ -267,7 +272,7 @@ export interface BuildFact {
   buildingId: BuildingId;
   level: 1 | 2 | 3;
   kind: string;
-  /** Materials its recipe took; 0 for the two free workshops. */
+  /** Materials its recipe took; 0 for what is free. */
   cost: number;
   day: number;
   week: number;
@@ -315,6 +320,14 @@ export interface RunFacts {
   /** At the end of each week. */
   stock: { materials: Partial<Record<MaterialId, number>>; road: number; residents: number }[];
 }
+
+/** Whether a building is a workshop the family does not have from the first day. */
+export const newWorkshops =
+  (gameData: Pick<GameData, 'buildings'>) =>
+  (buildingId: BuildingId): boolean => {
+    const workshopId = gameData.buildings.find((d) => d.id === buildingId)?.workshopId;
+    return workshopId !== undefined && !STARTER_WORKSHOPS.includes(workshopId);
+  };
 
 const pays = (request: PlannedRequest, material: MaterialId) =>
   (request.reward.materials[material] ?? 0) > 0;

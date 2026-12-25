@@ -21,6 +21,7 @@ import {
   type RunFacts,
   rate,
   STALL_REQUESTS,
+  STARTER_WORKSHOPS,
 } from './metrics';
 import { ASSUMPTIONS, POLICY_VERSION } from './policy';
 import {
@@ -31,8 +32,8 @@ import {
 } from './scenarios';
 
 export const REPORT_TOOL = 'number-island-benchmark';
-/** Raise it when the report's shape changes. */
-export const REPORT_SCHEMA = 1;
+/** Raise it when the report's shape changes (a test fails until you do). */
+export const REPORT_SCHEMA = 2;
 
 export interface ReportInputs {
   /** `SCENARIO_SET_VERSION`, and a digest of the scenarios played. */
@@ -86,7 +87,11 @@ export const DEFINITIONS = {
   counts: COUNTS,
   metrics: METRICS,
   runs: RUN_DEFINITIONS,
-  constants: { stallRequests: STALL_REQUESTS, longStreak: LONG_STREAK },
+  constants: {
+    stallRequests: STALL_REQUESTS,
+    longStreak: LONG_STREAK,
+    starterWorkshops: STARTER_WORKSHOPS,
+  },
 } as const;
 
 /** JSON with sorted keys, so the same value always gives the same text. */

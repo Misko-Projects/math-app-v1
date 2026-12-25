@@ -82,7 +82,8 @@ request and every build; menus nobody picked from do not count.
 
 The **target** is the unlocked building or level with the least missing: the first one on the
 build sheet that cannot be paid for yet. The **next workshop** is the same among new workshops,
-leaving out the three that work from the first day. The target is nearly always an upgrade, so the
+leaving out the three that a family has from the first day (the pier, Road Crew and Lantern Grove),
+even when a change gives one of them a price. The target is nearly always an upgrade, so the
 two are counted apart.
 
 | Number | Counted | Out of |
@@ -108,12 +109,12 @@ session's time holds them all, and a session with only boxes in it still counts 
 
 Whole runs on evolving islands also have:
 
-- **New workshop built**: the first one that is not there from the start, with the family requests
+- **New workshop built**: the first one besides those three, with the family requests
   played before it.
 - **First card in one**: the first menu with a card played in such a workshop, for each child. A
   workshop can stand for days before it suits anything the child is learning.
 - **Requests waited** (requests to completion): the family requests between first seeing a recipe
-  unlocked and building it. The two free workshops are left out, because nobody waits for them.
+  unlocked and building it. What costs nothing is left out, because nobody waits for it.
   Recipes not built by the end are in **unfinished** and not in the mean, so read the two together.
 - **Locked again**: recipes that were unlocked, were not built, and are locked when the run ends. A
   recipe can need a skill that placement assumed, and a failed review takes that skill away.
@@ -167,7 +168,8 @@ seeds, so the two can differ a little. Decide what you expect to move before you
 It refuses, naming every reason, when the reports differ in the scenario set, the scenarios, the
 seeds, the days, the policy or its numbers, the content hash, the game data (unless allowed), or the
 definitions. It works the rates out again from the counts, so it also refuses a report whose
-definitions are not those of the checkout it runs on. It never compares part of a report.
+definitions are not those of the checkout it runs on. `pnpm benchmark summary` refuses that report
+too, because its numbers would stand under the wrong names. Part of a report is never compared.
 
 When you change the benchmark itself:
 
@@ -176,7 +178,7 @@ When you change the benchmark itself:
 | A scenario, a seed set or a starting balance | Raise `SCENARIO_SET_VERSION` (a test fails until you do) |
 | How a simulated child picks, builds or answers | Raise `POLICY_VERSION` (numbers and the first day are in its digest) |
 | A counter or a definition | Nothing to raise: the definitions are compared, with each other and with the checkout's |
-| The report's shape | Raise `REPORT_SCHEMA` |
+| The report's shape | Raise `REPORT_SCHEMA` (a test fails until you do) |
 
 Reports from before such a change no longer compare. Run both sides again.
 
