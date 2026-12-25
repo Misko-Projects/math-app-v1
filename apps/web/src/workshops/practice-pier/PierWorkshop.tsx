@@ -2,17 +2,17 @@
 // The pier's own summary screen comes before the exit, so every way out reports `completed` when
 // the request ran to its end and `child-exit` otherwise; a wind-down ends the request itself.
 //
-// Around the shared screen the pier shows who asked and what has really been made for them (#364):
-// the bench beside the beads while a task is on screen (`./PierScene`), and at the end the goods
-// going to the Storehouse and the decor going to the island (`./PierParade`), read from the
-// request's committed end (`./delivery`). The weekly event's turn plays on the same screen without
+// Around the shared screen the pier shows who asked and what they got (#364): the friend at the
+// bench with the progress beads while a task is on screen (`./PierScene`), and once the request's
+// end is written, the goods going to the Storehouse and the decor going to the island
+// (`./PierParade`), read from that end (`./delivery`). The weekly event's turn plays on the same screen without
 // this scene: nobody asked and nothing is made.
 
 import { useMemo } from 'react';
 import { useAppServices } from '@/app/AppServices';
 import { type PlayScene, RequestPlay } from '../play/RequestPlay';
 import type { AppWorkshopProps } from '../types';
-import { deliveryLine, deliveryOf, goodsMade } from './delivery';
+import { deliveryLine, deliveryOf } from './delivery';
 import { PierParade } from './PierParade';
 import { PierBottom } from './PierScene';
 
@@ -32,8 +32,6 @@ export default function PierWorkshop({ request, runner, onExit }: AppWorkshopPro
           done={p.done}
           total={p.total}
           friend={friend}
-          goods={goodsMade(reward.materials, p.materialEarned)}
-          products={products}
           cheer={moment.cue?.kind === 'right'}
         />
       ),

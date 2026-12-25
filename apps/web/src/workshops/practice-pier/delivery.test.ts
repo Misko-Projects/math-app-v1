@@ -17,7 +17,7 @@ import { CHILD_K, fixtureContent, profile, testEnv } from '@/data/store.test-sup
 import { childContext } from '@/runner/childContext';
 import { createTaskRunner, type RunnerEngine, type RunnerSession } from '@/runner/TaskRunner';
 import { withDecorGrant } from '../decorGrant';
-import { deliveryLine, deliveryOf, goodsMade } from './delivery';
+import { deliveryLine, deliveryOf } from './delivery';
 import { browseRequest, pierPlayable } from './pierRequest';
 
 const kid = profile(CHILD_K, 'K');
@@ -38,7 +38,11 @@ beforeAll(() => {
 async function start(
   tasks: number,
   materials: Recipe,
-  { decor = [], elapsedMs = 0 }: { decor?: string[]; elapsedMs?: number } = {},
+  {
+    decor = [],
+    elapsedMs = 0,
+    breakAfterOne = false,
+  }: { decor?: string[]; elapsedMs?: number; breakAfterOne?: boolean } = {},
 ) {
   const store = await testEnv().open();
   await store.putProfile(kid);
@@ -66,8 +70,9 @@ async function start(
     // Every task is played: the adaptive rules neither shorten nor lengthen the request here.
     adaptNext: (input, params) => {
       const own = engine.adaptNext(input, params);
-      return own.action === 'retry' || own.action === 'show-solution'
-        ? own
+      if (own.action === 'retry' || own.action === 'show-solution') return own;
+      return breakAfterOne
+        ? { action: 'end-request', reason: 'frustration' }
         : { action: 'continue' };
     },
   };
@@ -111,9 +116,8 @@ async function start(
     (await store.events())
       .filter((e) => e.type === 'material.produced')
       .map((e) => (e.payload as { materials: Recipe }).materials);
-  const soFar = () => goodsMade(request.reward.materials, runner.progress().materialEarned);
   const ended = async () => deliveryOf(await runner.finish(), request.reward.decor);
-  return { runner, play, committed, soFar, ended, granted };
+  return { runner, play, committed, ended, granted };
 }
 
 /** What a delivery shows, as the event writes it. */
@@ -130,8 +134,8 @@ describe('the goods shown are the goods the request wrote', () => {
   ])('%s', async (_, how, reward, want) => {
     const game = await start(how.length, reward);
     await game.play(how);
-    // The row beside the beads says the same before the end as the summary after it.
-    expect(asRecipe(game.soFar())).toEqual(want);
+    // Nothing is written, so nothing may be shown as made, until the request ends.
+    expect(await game.committed()).toEqual([]);
     const shown = await game.ended();
     expect(asRecipe(shown.goods)).toEqual(want);
     expect(await game.committed()).toEqual([want]);
@@ -140,7 +144,6 @@ describe('the goods shown are the goods the request wrote', () => {
   it('zero: nothing right, nothing written, nothing shown, and no Storehouse in the line', async () => {
     const game = await start(2, { plank: 2 });
     await game.play('xx');
-    expect(game.soFar()).toEqual([]);
     const shown = await game.ended();
     expect(shown).toEqual({ goods: [], decor: [] });
     expect(await game.committed()).toEqual([]);
@@ -164,6 +167,17 @@ describe('the goods shown are the goods the request wrote', () => {
     expect(game.granted).toEqual([]);
   });
 
+  it('a break taken: what was earned is kept, and no decor is shown', async () => {
+    const game = await start(3, { plank: 3 }, { decor: ['telescope'], breakAfterOne: true });
+    await game.play('r');
+    expect(game.runner.endReason()).toBe('frustration');
+    expect(await game.ended()).toEqual({ goods: [{ id: 'plank', n: 1 }], decor: [] });
+    expect(await game.committed()).toEqual([{ plank: 1 }]);
+    expect(game.granted).toEqual([]);
+  });
+
+  // Every way out ends in a second `finish()`: Okay or Home, and then the screen going away; the
+  // app's own reload for an update waits for that same end (`useRequestRunner`, `moduleReload`).
   it('asked for again (Okay, then the screen goes): the same delivery, written once', async () => {
     const game = await start(2, { plank: 2 }, { decor: ['telescope'] });
     await game.play('rr');

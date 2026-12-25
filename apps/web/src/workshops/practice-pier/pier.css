@@ -9,23 +9,8 @@
     #fbf6ea;
   background-blend-mode: soft-light;
   border: 3px solid #bfa27a;
-  border-inline-end: 0;
-  border-radius: 14px 0 0 14px;
-  margin-inline-end: -1.5rem;
+  border-radius: 14px;
 }
-/* A piece is there at once; the newest settles on the bench. */
-@keyframes ni-pier-set {
-  0% {
-    transform: translateY(-8px) scale(1.15);
-  }
-  100% {
-    transform: none;
-  }
-}
-.ni-pier-piece {
-  animation: ni-pier-set 350ms ease-out 1;
-}
-
 .ni-pier-panel {
   background:
     var(--felt-grain) 0 0 / var(--felt-grain-size),
@@ -74,12 +59,10 @@
   animation: ni-pier-deliver 800ms ease-out 1 backwards;
 }
 @media (prefers-reduced-motion: reduce) {
-  .ni-pier-piece,
   .ni-pier-deliver {
     animation: none;
   }
 }
-[data-reduced-motion="true"] .ni-pier-piece,
 [data-reduced-motion="true"] .ni-pier-deliver {
   animation: none;
 }

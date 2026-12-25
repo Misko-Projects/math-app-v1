@@ -7,7 +7,7 @@
 // summary is out) and goes to the island. Task progress is neither, and is drawn as beads.
 
 import type { NarrationKey, Recipe } from '@number-island/shared';
-import { dealMaterials, type RequestSummary } from '@/runner/TaskRunner';
+import type { RequestSummary } from '@/runner/TaskRunner';
 
 /** One product and how many of it there are (always at least one). */
 export interface Goods {
@@ -23,10 +23,6 @@ export interface Delivery {
 
 const goodsOf = (materials: Recipe): Goods[] =>
   Object.entries(materials).flatMap(([id, n]) => (n && n > 0 ? [{ id, n }] : []));
-
-/** The goods made so far: what the request would write if it ended now. */
-export const goodsMade = (reward: Recipe, materialEarned: number): Goods[] =>
-  goodsOf(dealMaterials(reward, materialEarned));
 
 export const countGoods = (goods: readonly Goods[]): number =>
   goods.reduce((sum, g) => sum + g.n, 0);
