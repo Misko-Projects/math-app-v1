@@ -19,6 +19,9 @@
 // Families of one and three children, the island named or not, the next stone offered or not,
 // "more" paged; the week's jar left out (#236); and at 1180 × 820 with a home-screen web app's
 // safe-area insets, one side's alone included.
+// And requests that look alike (#363: one friend, thing, count and place): two of them side by side
+// at 960 × 600, told apart by the ticket's picture, its caption and the card's name; the really
+// same ones say so; each caption is one whole line, clear of the row; hearing one starts nothing.
 //
 // Allowances: 1 px for centre lines, edges and gaps. Runs with the other fit checks (`web-fit`).
 
@@ -39,7 +42,13 @@ import { ChildHomePage } from './ChildHomePage';
 import { PlayLayout } from './PlayLayout';
 
 /** A scene's picture counts for its first material requests (`Scene.counts`), else the plan's. */
-const COUNTS = vi.hoisted(() => ({ now: null as readonly number[] | null, copies: false }));
+const COUNTS = vi.hoisted(() => ({
+  now: null as readonly number[] | null,
+  copies: false,
+  /** The plan's requests as look-alikes (#363), each with these items. */
+  alike: null as readonly string[] | null,
+  place: 'ten-boat-dock',
+}));
 // The plan as the island makes it, with the first material requests' counts set by the scene: two
 // cards of different counts show that every bubble keeps the column's edges and centres its row.
 vi.mock('./planRequests', async (original) => {
@@ -47,7 +56,30 @@ vi.mock('./planRequests', async (original) => {
   return {
     ...real,
     planIslandRequests: (...args: Parameters<typeof real.planIslandRequests>) => {
-      const base = real.planIslandRequests(...args);
+      const planned = real.planIslandRequests(...args);
+      const like = planned.requests[0];
+      const base =
+        COUNTS.alike && like
+          ? {
+              ...planned,
+              requests: COUNTS.alike.map((templateId, i) => ({
+                ...like,
+                id: `alike-${i}`,
+                residentId: 'marlo',
+                workshopId: COUNTS.place,
+                reward: { materials: { plank: 7 } },
+                tasks: [
+                  {
+                    skillId: templateId.split('.').slice(0, 2).join('.'),
+                    templateId,
+                    seed: i,
+                    context: 'practice' as const,
+                    mode: 'item' as const,
+                  },
+                ],
+              })),
+            }
+          : planned;
       // More asking than any column holds (#236: in portrait three cards fit, so "more" shows
       // only with more requests than a plan makes): the plan's requests three times over (a
       // kindergarten plan makes two).
@@ -752,6 +784,45 @@ function problems(what: string, kindergarten: boolean): string[] {
   return out;
 }
 
+/** A card's ticket (#363): its pictures' size, its captions whole on one line each, nothing touching. */
+function ticketProblems(li: HTMLElement, kindergarten: boolean): string[] {
+  const out: string[] = [];
+  const ticket = rect(one('.ni-place-tag', li));
+  const friend = rect(one('svg[data-pebbling]', li));
+  const speaker = rect(one('.ni-card__speaker button', li));
+  if (!ticket || !friend || !speaker) return ['a card without its ticket, friend or speaker'];
+  for (const svg of li.querySelectorAll('.ni-place-tag > svg')) {
+    const r = rect(svg);
+    if (!r || r.w < 30 - 0.5 || Math.abs(r.w - r.h) > 0.5)
+      out.push(`a ticket's picture is ${r?.w.toFixed(1)} × ${r?.h.toFixed(1)} px`);
+  }
+  if (ticket.l - friend.r < 4)
+    out.push(`the ticket is ${(ticket.l - friend.r).toFixed(1)} px from the friend`);
+  if (speaker.l - ticket.r < 4)
+    out.push(`the ticket is ${(speaker.l - ticket.r).toFixed(1)} px from the speaker`);
+  const caps = all('.ni-card__place .ni-caption', li);
+  if (caps.length !== (kindergarten ? 0 : 2)) out.push(`${caps.length} captions`);
+  for (const cap of caps) {
+    const c = rect(cap) as Box;
+    const text = cap.textContent?.trim();
+    if (c.h > 1.5 * Number.parseFloat(getComputedStyle(cap).fontSize)) out.push(`"${text}" wraps`);
+    const card = rect(li) as Box;
+    if (c.l < card.l - 0.5 || c.r > card.r + 0.5) out.push(`"${text}" leaves its card`);
+    if (c.t - ticket.b < 4 - 0.5)
+      out.push(`"${text}" is ${(c.t - ticket.b).toFixed(1)} px under the ticket`);
+    for (const [name, b] of [
+      ['friend', friend],
+      ['speaker', speaker],
+    ] as const) {
+      const dx = Math.max(c.l - b.r, b.l - c.r);
+      const dy = Math.max(c.t - b.b, b.t - c.b);
+      if (Math.max(dx, dy) < 4 - 0.5)
+        out.push(`"${text}" is ${Math.max(dx, dy).toFixed(1)} px from the ${name}`);
+    }
+  }
+  return out;
+}
+
 /** How much the suggested bubble's pulse widens it at its largest (0.05 for scale(1.05)). */
 function pulseGrowth(bubble: HTMLElement): number {
   const anim = bubble.getAnimations().find((a) => a instanceof CSSAnimation) as
@@ -808,6 +879,72 @@ describe('the fit check itself', () => {
       row.remove();
     }
   });
+});
+
+describe('requests that look alike are told apart (#363) at', () => {
+  // The first and the third are really the same offer; the second is other work.
+  const ITEMS = ['ADD.01.t3', 'ADD.05.t3', 'ADD.01.t3'];
+  // The widest place names, and the one that wrapped at 960 × 600.
+  const PLACES = ['ten-boat-dock', 'weigh-station'];
+  for (const [w, h] of VIEWPORTS)
+    it(`${w}x${h}, both modes: by picture, caption and name, paged and heard without a start`, async () => {
+      await page.viewport(w, h);
+      const failing: string[] = [];
+      try {
+        for (const [grade, mode] of MODES)
+          for (const place of PLACES) {
+            const what = `${w}x${h} ${mode}, ${place}`;
+            COUNTS.alike = ITEMS;
+            COUNTS.place = place;
+            await show(grade, SCENES[0] as Scene);
+            const say = (m: string) => failing.push(`${what}: ${m}`);
+            failing.push(...problems(what, grade === 'K'));
+            const seen = new Map<string, { name: string; picture: string }>();
+            for (let turn = 0; turn < 3 && seen.size < 3; turn += 1) {
+              const lis = all('[data-testid="requests"] > li');
+              // Two alternatives at once on every landscape tablet (one was all 960 × 600 had).
+              if (turn === 0 && lis.length < 2) say(`${lis.length} card shows`);
+              for (const li of lis) {
+                const pick = one('[data-request]', li) as HTMLElement;
+                const picture = one('.ni-place-tag [data-activity]', li);
+                seen.set(pick.dataset.request ?? '', {
+                  name: pick.getAttribute('aria-label') ?? '',
+                  picture: picture?.dataset.activity ?? '',
+                });
+                failing.push(...ticketProblems(li, grade === 'K').map((m) => `${what}: ${m}`));
+              }
+              const more = one('[data-testid="requests-more"] button');
+              if (!more) break;
+              await userEvent.click(more, { timeout: 5_000 });
+              await frames(6);
+              if (!document.activeElement?.matches('[data-request]'))
+                say('after "more" the focus is not on a card');
+            }
+            const [a, b, c] = ['alike-0', 'alike-1', 'alike-2'].map((id) => seen.get(id));
+            if (!a || !b || !c) say(`only ${[...seen.keys()].join(', ')} can be reached`);
+            else {
+              if (a.picture === b.picture) say(`both pictures are ${a.picture}`);
+              if (a.name === b.name) say(`both are named "${a.name}"`);
+              const twin = / Another card is the same\.$/;
+              if (!twin.test(a.name) || !twin.test(c.name) || a.name !== c.name)
+                say(`the same offers are named "${a.name}" and "${c.name}"`);
+              if (twin.test(b.name)) say(`other work is named "${b.name}"`);
+            }
+            // Heard, never started.
+            const before = location.href;
+            for (const speaker of all('[data-testid="requests"] .ni-replay'))
+              await userEvent.click(speaker);
+            await frames(4);
+            if (location.href !== before || !one('[data-testid="requests"] > li'))
+              say('hearing a card left the island');
+          }
+      } finally {
+        COUNTS.alike = null;
+        root?.unmount();
+        root = null;
+      }
+      expect(failing).toEqual([]);
+    });
 });
 
 describe('the island home lines up at', () => {

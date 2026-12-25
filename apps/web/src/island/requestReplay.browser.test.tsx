@@ -2,7 +2,7 @@
 // 1280 × 800 and 800 × 1280, in kindergarten and from grade 1. The island's request column is
 // rendered as wide as the home's (`--home-column`) with every kind of card: the recommended one,
 // an ordinary one, a repeated reward (two rows of pictures in kindergarten on a short screen), one
-// with a place's emblem (and caption from grade 1, also one that wraps), a Ten Turtle family
+// with a place's emblem (and caption from grade 1, also under the activity's), a Ten Turtle family
 // without and with a place (and a family of one ten, whose row is taller than the speaker, with a
 // place), and a Puzzle Tower piece, paged with "more" until every card has been shown. On each card:
 // - R1: the speaker is a whole target (80 px in kindergarten, 64 from grade 1), and so is the
@@ -10,7 +10,7 @@
 // - R2: hit testing (`document.elementFromPoint`) finds the speaker at its centre and just inside
 //   each edge, nothing at all in the air around it toward the card (left, above and below), and
 //   the pick everywhere else on the card (its rounded corners aside), under the speaker too when
-//   a wrapped caption makes the row taller than it. What the pick takes and what the speaker takes stand
+//   its captions make the row taller than it. What the pick takes and what the speaker takes stand
 //   at least 12 px apart (06 §4), also while the speaker is pressed (its squish keeps an
 //   invisible margin, `.ni-btn:active::after`); and as far from every other card's pick, the
 //   next card's under it (its recommended star too), by boxes and by hit testing;
@@ -23,6 +23,7 @@
 // No allowance: the air is counted in whole px between the px each side takes, so it can only
 // read short. Runs with the other fit checks (`web-fit`).
 
+import type { ItemFormat } from '@number-island/shared';
 import {
   type PebblingSpec,
   planLine,
@@ -30,6 +31,7 @@ import {
   RequestColumn,
   UiProvider,
 } from '@number-island/ui';
+import { ActivityPicture } from '@number-island/ui/activity-art';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
@@ -65,26 +67,30 @@ const card = (
   resident: PebblingSpec,
   pictures: string[],
   place?: string,
+  activity?: ItemFormat,
 ): RequestCardInfo => ({
   id,
   label: `${id} Can you help me make some things?`,
   resident,
   pictures,
   place: place ? { art: `building/${place}`, stage: 3, name: `game.building.${place}` } : null,
+  activity: activity
+    ? { name: `ui.activity.${activity}`, picture: <ActivityPicture format={activity} /> }
+    : null,
 });
 const many = (n: number, art: string) => Array.from({ length: n }, () => `material/${art}`);
 /** Every kind of card, the recommended one first. */
 const CARDS = [
   card('Kip', crab, many(3, 'brick')),
-  card('Nell', seahorse, many(7, 'stone'), 'road-crew'),
+  card('Nell', seahorse, many(7, 'stone'), 'road-crew', 'measure-length'),
   card('Bo', starfish, many(8, 'produce')),
   card('Tens', tens, many(4, 'brick')),
-  card('TensAt', tens, many(5, 'stone'), 'brick-factory'),
+  card('TensAt', tens, many(5, 'stone'), 'brick-factory', 'base-ten-trade'),
   // A family of one ten (Tenley): a row taller than the speaker, then the place's row.
   card('Tenley', tenley, many(3, 'brick'), 'ten-boat-dock'),
   card('Tower', starfish, ['decor/sandcastle'], 'puzzle-tower'),
-  // A place whose caption wraps from grade 1, so the row runs taller than the speaker.
-  card('Wren', crab, many(4, 'stone'), 'weigh-station'),
+  // Two captions from grade 1 (#363), the longest of each: the row runs taller than the speaker.
+  card('Wren', crab, many(4, 'stone'), 'weigh-station', 'balance'),
 ];
 
 let root: Root | null = null;

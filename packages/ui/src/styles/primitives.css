@@ -473,6 +473,34 @@ button.ni-bubble:active::after {
   border-radius: calc(18px - 3px - var(--stitch-inset));
   pointer-events: none;
 }
+/*
+ * With the request's activity (#363) the tag is a ticket: the activity's picture, a stitched seam,
+ * the place's emblem. Both pictures keep the tag's 13 px inset, 6 px and the seam between them; in
+ * kindergarten they are as large as the card's row leaves beside the friend and the speaker (30 px
+ * or more, at most the 42 px of a lone emblem).
+ */
+.ni-place-tag[data-ticket] {
+  --ticket-seam: 14px;
+  --emblem: clamp(
+    30px,
+    (100cqi - var(--friend, 96px) - var(--target-icon) - 16px - 26px - var(--ticket-seam)) /
+    2,
+    var(--place-h) -
+    26px
+  );
+  width: calc(2 * var(--emblem) + var(--ticket-seam) + 26px);
+}
+.ni-place-tag[data-ticket] > svg {
+  width: var(--emblem);
+  height: var(--emblem);
+}
+.ni-place-tag__seam {
+  flex: none;
+  align-self: stretch;
+  width: 0;
+  margin: 10px 6px;
+  border-left: var(--stitch-width) dashed rgb(63 94 138 / 0.5);
+}
 
 button.ni-bubble {
   appearance: none;
@@ -1810,9 +1838,34 @@ button.ni-number {
   align-items: center;
   gap: 4px;
 }
-/* The place's caption 4 px under the 56 px disc itself, not under its band. */
+/* The first caption 4 px under the 56 px disc itself, not under its band; the place's right under
+   the activity's. Each is one line: the place's may be wider than the tag, under the friend and the
+   speaker (its width does not count for the row's). */
 .ni-card__place > .ni-caption {
+  max-width: none;
+  margin-inline: -100px;
+  white-space: nowrap;
+}
+.ni-card__band + .ni-caption {
   margin-top: calc((56px - var(--card-band)) / 2);
+}
+.ni-card__place > .ni-caption + .ni-caption {
+  margin-top: -4px;
+}
+/* Captioned cards closer set, where that shows one card more (`requestSizes` says when): the
+   bubble as tall as its pictures and the speaker at grade 1's 64 px (06 §4); the tag, the pictures
+   and the words keep their size. */
+.ni-card[data-dense] {
+  --target-icon: 64px;
+}
+.ni-card[data-dense] .ni-bubble--card {
+  min-height: 0;
+}
+.ni-card[data-dense] .ni-place-tag {
+  --place-h: 56px;
+}
+.ni-card[data-dense] .ni-caption {
+  line-height: 1.1;
 }
 .ni-card__speaker {
   grid-row: 2;

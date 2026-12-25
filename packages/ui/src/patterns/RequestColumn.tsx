@@ -30,6 +30,12 @@ export interface RequestCardInfo {
    * card's own name already says it).
    */
   place?: { art: string; stage: 1 | 2 | 3; name?: string } | null;
+  /**
+   * What the request has the child do (#363): its picture, on the place's tag before the place,
+   * and its narration key, the caption over the place's when captions show (the card's own name
+   * already says it). A request whose activity is not known yet has none.
+   */
+  activity?: { picture: ReactNode; name: string } | null;
 }
 
 export interface RequestColumnProps {
@@ -78,6 +84,10 @@ export const REQUEST_PICTURE_MIN = 22;
  */
 export const PICTURE_ART_SCALE = 1.15;
 
+/** The screen heights whose column holds three dense captioned cards but not three full ones. */
+const DENSE_FROM = 810;
+const DENSE_TO = 860;
+
 /**
  * A request's picture cells, the gaps between them and the friend's size for a screen `height`
  * px tall, measured so that the cards stand whole in the column: on the 960 × 600 tablet two
@@ -94,6 +104,11 @@ export function requestSizes(height: number, kindergarten: boolean) {
     oneRow: !large && kindergarten ? 4 : Number.POSITIVE_INFINITY,
     gap: large ? 12 : kindergarten ? 12 : 11,
     resident: large ? 96 : 88,
+    /**
+     * Captioned cards a little closer set (`.ni-card[data-dense]`), only where that shows one card
+     * more: two at 960 × 600 (one without it, #363) and three at 1180 × 820.
+     */
+    dense: !kindergarten && (!large || (height >= DENSE_FROM && height < DENSE_TO)),
   };
 }
 /**
@@ -445,15 +460,26 @@ function RequestCard({
   // caption is not read out: the card's name ends with it.
   const disc =
     request.place && placeEmblemId(request.place.art) ? (
-      <PlaceTag art={request.place.art} data-place={request.place.art} />
+      <PlaceTag
+        art={request.place.art}
+        activity={request.activity?.picture}
+        data-place={request.place.art}
+      />
     ) : null;
   // The row under the bubble is one band (#36, `.ni-card` in primitives.css): the friend, the
   // place's disc and the speaker each stand centred in it, so their centres share one line; the
   // place's caption hangs under the disc and never moves it, however many lines it takes.
+  // The activity's caption is over the place's, in the order the card's name says them.
+  const captions = textLabels && disc !== null;
   const place = disc ? (
     <span className="ni-card__place">
       <span className="ni-card__band">{disc}</span>
-      {textLabels && request.place?.name ? (
+      {captions && request.activity ? (
+        <span className="ni-caption" aria-hidden="true" data-activity-caption="">
+          {` ${say(request.activity.name)}`}
+        </span>
+      ) : null}
+      {captions && request.place?.name ? (
         <span className="ni-caption" aria-hidden="true" data-place-caption="">
           {/* A space first (not drawn: a line's leading space collapses) keeps its words apart
               from the family's number in the card's visible text, which its name must contain. */}
@@ -472,6 +498,7 @@ function RequestCard({
       className="ni-card pointer-events-auto relative shrink-0"
       data-beside={beside || undefined}
       data-turtles={family ?? undefined}
+      data-dense={(captions && sizes.dense) || undefined}
       style={{ '--friend': `${sizes.resident}px` } as CSSProperties}
       data-ghost={ghost ? request.id : undefined}
     >

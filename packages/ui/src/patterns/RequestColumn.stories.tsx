@@ -1,5 +1,7 @@
+import type { ItemFormat } from '@number-island/shared';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import { ActivityPicture } from '../art/activities/ActivityPicture';
 import type { PebblingSpec } from '../art/characters/pebbling';
 import { inkBox } from '../art/core/inkBox';
 import { expectTargetSize } from '../test-support/storyHelpers';
@@ -262,6 +264,7 @@ async function expectPartsApart(canvasElement: HTMLElement, discs = 0) {
       ['friend', li.querySelector('[data-request] svg[data-pebbling]')],
       ['badge', li.querySelector('[data-family-tag]')],
       ['tag', li.querySelector('.ni-place-tag')],
+      ['activity caption', li.querySelector('[data-activity-caption]')],
       ['caption', li.querySelector('[data-place-caption]')],
       ['speaker', li.querySelector('.ni-replay')],
     ].filter((p): p is [string, Element] => p[1] !== null);
@@ -442,6 +445,74 @@ export const BeachAndTowerK: Story = {
     await expect(canvasElement.querySelector('svg[data-emblem="treasure-beach"]')).not.toBeNull();
     await expect(canvasElement.querySelector('svg[data-emblem="puzzle-tower"]')).not.toBeNull();
     await expectPartsApart(canvasElement);
+    await expectColumnFits(canvasElement, 'k');
+  },
+};
+
+/**
+ * Requests that look alike (#363): one friend, one thing, one count, one place, and work that
+ * differs. The ticket draws what each has the child do before the place, captioned from grade 1.
+ * At 960 × 600 two of them show at once, with the longest captions there are.
+ */
+const doing = (id: string, format: ItemFormat, words: string, place = 'weigh-station') => ({
+  ...placed({ ...request('Kip', crab, seven('plank')), id }, place),
+  label: `Kip Can you help me make some things? planks ${words} ${PLACE_NAMES[place]}`,
+  activity: { name: `ui.activity.${format}`, picture: <ActivityPicture format={format} /> },
+});
+const LOOK_ALIKES = [
+  doing('a', 'tenframe-fill', 'Ten frames'),
+  doing('b', 'balance', 'Make it balance'),
+  doing('c', 'measure-length', 'How long is it?'),
+];
+async function expectToldApart(canvasElement: HTMLElement, captions: string[]) {
+  const c = within(canvasElement);
+  const cards = c.getAllByRole('listitem');
+  await expect(cards).toHaveLength(2);
+  await expect(
+    cards.map((li) =>
+      li.querySelector('.ni-place-tag [data-activity]')?.getAttribute('data-activity'),
+    ),
+  ).toEqual(['tenframe-fill', 'balance']);
+  await expect(
+    cards.flatMap((li) =>
+      [...li.querySelectorAll('.ni-card__place .ni-caption')].map((x) => x.textContent?.trim()),
+    ),
+  ).toEqual(captions);
+  const names = cards.map((li) => li.querySelector('[data-request]')?.getAttribute('aria-label'));
+  await expect(new Set(names).size).toBe(2);
+  await expectPartsApart(canvasElement);
+}
+export const LookAlikesToldApart: Story = {
+  render: () => (
+    <div data-testid="look-alikes">
+      <InColumn requests={LOOK_ALIKES} at="960" mode="g" />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await expectToldApart(canvasElement, [
+      'Ten frames',
+      'Weigh Station and Lookout',
+      'Make it balance',
+      'Weigh Station and Lookout',
+    ]);
+    await expectColumnFits(canvasElement, 'g1-up');
+  },
+};
+export const LookAlikesToldApartK: Story = {
+  globals: { ageMode: 'k' },
+  parameters: { ui: { textLabels: false } },
+  render: () => (
+    <div data-short-screen>
+      <style>{'[data-short-screen] .ni-card[data-beside] { --target-icon: 84px; }'}</style>
+      <InColumn
+        requests={LOOK_ALIKES.map((r) => ({ ...r, pictures: r.pictures.slice(0, 4) }))}
+        at="960"
+        mode="k"
+      />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await expectToldApart(canvasElement, []);
     await expectColumnFits(canvasElement, 'k');
   },
 };
