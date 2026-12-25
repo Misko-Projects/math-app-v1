@@ -9,7 +9,7 @@
  * panel (drop target for taking back) and the add button.
  */
 
-import { balancedRows, fivesGrid, type Grid, MIN_ITEM_PX, zoneGrid } from '../kit/fives';
+import { balancedRows, fivesGrid, type Grid, itemGap, MIN_ITEM_PX, zoneGrid } from '../kit/fives';
 
 export { fivesCell, MIN_ITEM_PX, zoneCell } from '../kit/fives';
 
@@ -36,6 +36,35 @@ export function chromeAt(s: number): ChromeEdges {
     top: Math.round(CHROME.top * k),
     bottom: Math.round(CHROME.bottom * k),
   };
+}
+
+/**
+ * The floor inside a rim: how far it reaches past the sprites' cells, how far its stitching is
+ * set in, and its corner radius (`corner` for square-built containers, `round` for plates and
+ * nests). The first and last sprites of a full container sit in its corners, so all of these
+ * follow the rim's size: the stitching stays nearer the floor's edge than the cells, and
+ * no corner is rounder than the sprites leave room for (the stories measure the drawings). The
+ * lines keep their width when the rim gets thinner, so `round` gives up 2 px for them.
+ */
+export function floorAt(chrome: ChromeEdges): {
+  reach: number;
+  stitch: number;
+  corner: number;
+  round: number;
+} {
+  const reach = chrome.x / 2;
+  return { reach, stitch: reach * 0.4, corner: reach * 2, round: reach * 2.5 - 2 };
+}
+
+/**
+ * Where a zone's first cell goes so that `n` sprites sit in the middle of it (a picture to read).
+ * The fives keep their shape: a second five starts beside the first.
+ */
+export function centredIn(zone: Layout['zone'], n: number, s: number): { x: number; y: number } {
+  const step = s + itemGap(s);
+  const along = (Math.max(zone.cols, zone.rows) - Math.min(5, Math.max(1, n))) * (step / 2);
+  const across = (Math.min(zone.cols, zone.rows) - Math.ceil(Math.max(1, n) / 5)) * (step / 2);
+  return zone.upright ? { x: across, y: along } : { x: along, y: across };
 }
 
 export interface Parts {
