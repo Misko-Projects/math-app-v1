@@ -1,0 +1,278 @@
+// @vitest-environment jsdom
+//
+// The benchmark mirrors the order in which the app's screens do things. This checks that mirror
+// against the screens: it plays a family in the benchmark, opens the real child home (`PlayLayout`,
+// `ChildHomePage`, `IslandHub`, the build sheet and the workshop host, on the app's own boot and
+// Dexie store) at chosen moments of that family's log, and requires the same plan, the same cards,
+// the same build sheet, the same request started by a tap and the same events from a build.
+
+import '@/island/island.test-support';
+import type { AnyEventEnvelope } from '@number-island/shared';
+import {
+  act,
+  cleanup,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { AppProviders } from '@/app/AppServices';
+import type { AppServices } from '@/app/boot/boot';
+import { testDevice } from '@/app/boot/boot.test-support';
+import { ChildHomePage } from '@/island/ChildHomePage';
+import { PlayLayout } from '@/island/PlayLayout';
+import { planIslandRequests } from '@/island/planRequests';
+import { markRested } from '@/placement/deviceNotes';
+import { remediationQueue } from '@/runner/remediationQueue';
+import { WorkshopHost } from '@/workshops/WorkshopHost';
+import { type BenchmarkContent, bindContent, loadBenchmarkContent } from '../content';
+import { type FamilyRun, type MenuMoment, playFamily } from '../family';
+import { NO_INTERVENTION } from '../intervention';
+import { scenarioById } from '../scenarios';
+import { BENCHMARK_TIMEZONE } from '../store';
+
+// Called through: the test reads the plan the island made.
+vi.mock('@/island/planRequests', async (original) => {
+  const actual = await original<typeof import('@/island/planRequests')>();
+  return { ...actual, planIslandRequests: vi.fn(actual.planIslandRequests) };
+});
+
+configure({ asyncUtilTimeout: 20_000 });
+
+interface Trace {
+  run: FamilyRun;
+  menus: MenuMoment[];
+}
+
+let content: BenchmarkContent;
+const traces = new Map<string, Trace>();
+const SCENARIOS = ['k-on-level/solo', 'g2-on-level/sibling', 'g2-advanced/saver'] as const;
+beforeAll(async () => {
+  content = loadBenchmarkContent();
+  bindContent(content);
+  for (const id of SCENARIOS) {
+    const menus: MenuMoment[] = [];
+    const run = await playFamily({
+      content,
+      scenario: scenarioById(id),
+      seed: 3,
+      days: 9,
+      intervention: NO_INTERVENTION,
+      onMenu: (m) => menus.push(m),
+    });
+    traces.set(id, { run, menus });
+  }
+});
+
+const booted: AppServices[] = [];
+let restore = () => {};
+const close = (childId?: string) => {
+  cleanup();
+  for (const s of booted.splice(0)) s.dispose();
+  restore();
+  localStorage.clear();
+  while (childId && remediationQueue.take(childId));
+};
+afterEach(() => close());
+
+/** What the app writes and the benchmark leaves out (docs/BENCHMARK.md): no menu or price reads it. */
+const LEFT_OUT: ReadonlySet<string> = new Set(['festival.started']);
+
+const trace = (id: string) => traces.get(id) as Trace;
+
+/** The home of `childId`, `ts` into the family's log, which holds its first `events` events. */
+async function openHome(
+  { run }: Trace,
+  at: Pick<
+    MenuMoment,
+    'ts' | 'childId' | 'sessionId' | 'sessionStartedAt' | 'events' | 'remediation' | 'rested'
+  >,
+) {
+  // What the app keeps outside the log: in memory, and in this browser's storage.
+  if (at.remediation) remediationQueue.add(at.childId, at.remediation);
+  if (at.rested) markRested(at.childId, at.rested.placementId, at.rested.day);
+  const device = testDevice();
+  restore = device.enableLiveQueries();
+  device.clock.set(at.sessionStartedAt);
+  const app = await device.boot({
+    timezone: BENCHMARK_TIMEZONE,
+    session: {
+      // No tick: the clock stands where the benchmark's stood.
+      timers: { setInterval: () => 0, clearInterval: () => {} },
+      visibility: { visible: () => true, subscribe: () => () => {} },
+    },
+  });
+  booted.push(app);
+  await app.store.putProfiles(run.profiles);
+  const log = run.events.slice(0, at.events);
+  const start = log.findIndex(
+    (e) => e.type === 'session.started' && e.payload.sessionId === at.sessionId,
+  );
+  await app.store.ingest(log.slice(0, start), { source: 'backup' });
+  const started = await app.session.start(at.childId);
+  expect(started.ok).toBe(true);
+  await app.store.ingest(log.slice(start + 1), { source: 'backup' });
+  device.clock.set(at.ts);
+  vi.mocked(planIslandRequests).mockClear();
+  const before = new Set((await app.store.events()).map((e) => e.id));
+  const router = createMemoryRouter(
+    [
+      { path: '/', element: <p>picker</p> },
+      {
+        path: '/play/:childId',
+        Component: PlayLayout,
+        children: [
+          { index: true, Component: ChildHomePage },
+          { path: 'workshop/:workshopId', Component: WorkshopHost },
+        ],
+      },
+    ],
+    { initialEntries: [`/play/${at.childId}`] },
+  );
+  render(
+    <AppProviders services={app}>
+      <RouterProvider router={router} />
+    </AppProviders>,
+  );
+  const cards = within(await screen.findByTestId('requests')).getAllByRole('button', {
+    name: /\?/,
+  });
+  return {
+    app,
+    cards,
+    /** What the app has written since the home opened. */
+    written: async () =>
+      (await app.store.events()).filter((e) => !before.has(e.id) && !LEFT_OUT.has(e.type)),
+  };
+}
+
+/** An event as both logs must have it: without its ids. */
+const bare = ({ type, childId, payload }: AnyEventEnvelope) => {
+  const { sessionId: _session, ...rest } = payload as unknown as Record<string, unknown>;
+  return { type, childId, payload: rest };
+};
+
+/** Opens the build sheet: every card on every page, as the child counts it. */
+async function openSheet() {
+  const button = screen.getByRole('button', { name: 'Build' }) as HTMLButtonElement;
+  await waitFor(() => expect(button.disabled).toBe(false));
+  fireEvent.click(button);
+  const dialog = (await screen.findByTestId('build-sheet')).closest('dialog') as HTMLElement;
+  return [...dialog.querySelectorAll<HTMLElement>('[data-card]')];
+}
+
+const shownCard = (card: HTMLElement) => ({
+  id: card.dataset.card,
+  level: Number(card.dataset.level),
+  state: card.dataset.state,
+  needs: [...card.querySelectorAll<HTMLElement>('[data-need]')].map((n) => [
+    n.dataset.material,
+    Number(n.dataset.need),
+    Number(n.dataset.missing),
+  ]),
+});
+
+const plannedCard = (card: MenuMoment['cards'][number]) => ({
+  id: card.building.id,
+  level: card.level,
+  state: card.state,
+  needs: card.needs.map((n) => [n.materialId, n.need, n.missing]),
+});
+
+/** Menus spread over the run: the first of a session (its warmup is still owed) and later ones. */
+function chosen({ menus }: Trace) {
+  const first = menus.filter((m, i) => menus[i - 1]?.sessionId !== m.sessionId);
+  const later = menus.filter((m) => !first.includes(m));
+  const spread = <T,>(list: T[], n: number) =>
+    Array.from(
+      { length: Math.min(n, list.length) },
+      (_, i) => list[Math.floor(((i + 0.5) * list.length) / n)],
+    ) as T[];
+  return { first: spread(first, 3), later: spread(later, 2) };
+}
+
+describe.each(SCENARIOS)('%s in the benchmark and in the app', (id) => {
+  it('plans the same menu and shows the same build sheet, first in a session and later', async () => {
+    const { first, later } = chosen(trace(id));
+    expect(first.length + later.length).toBeGreaterThanOrEqual(4);
+    for (const moment of [...first, ...later]) {
+      const { cards, written } = await openHome(trace(id), moment);
+      const planned = vi.mocked(planIslandRequests).mock.results.at(-1);
+      expect(planned?.value).toEqual(moment.plan);
+      expect(cards).toHaveLength(moment.plan.requests.length);
+      for (const [i, request] of moment.plan.requests.entries()) {
+        const asks = content.gameData.residents.find((r) => r.id === request.residentId);
+        if (asks) expect(cards[i]?.getAttribute('aria-label')).toContain(asks.name);
+      }
+      expect((await openSheet()).map(shownCard)).toEqual(moment.cards.map(plannedCard));
+      // The benchmark had already settled everything a visit writes.
+      expect((await written()).map((e) => e.type)).toEqual([]);
+      close(moment.childId);
+    }
+  });
+
+  it('starts the same request, warmup included, when the same card is tapped', async () => {
+    const { run } = trace(id);
+    for (const moment of chosen(trace(id)).first) {
+      const { cards, written } = await openHome(trace(id), moment);
+      const index = moment.plan.requests.findIndex((r) => r.id === moment.picked.id);
+      fireEvent.click(cards[index] as HTMLElement);
+      const next = run.events[moment.events] as AnyEventEnvelope;
+      expect(next.type).toBe(
+        moment.mini?.requestId === moment.picked.id ? 'placement.started' : 'request.accepted',
+      );
+      await waitFor(async () => expect((await written()).length).toBeGreaterThan(0));
+      expect(bare((await written())[0] as AnyEventEnvelope)).toEqual(bare(next));
+      close(moment.childId);
+    }
+  });
+});
+
+describe('a build in the benchmark and in the app', () => {
+  it('writes the same events when the same card is bought and the same plot is tapped', async () => {
+    const { run, menus } = trace('g2-on-level/sibling');
+    const placed = run.events.flatMap((e, i) => (e.type === 'building.placed' ? [i] : []));
+    // A build of an ordinary visit: on a day with boxes the first run opens the sheet by itself.
+    const index = placed.find((i) => {
+      const since = run.events.slice(0, i);
+      const from = since.findLastIndex((e) => e.type === 'session.started');
+      return !since.slice(from).some((e) => e.type === 'placement.probe');
+    }) as number;
+    expect(index).toBeGreaterThan(0);
+    const built = run.events[index] as Extract<AnyEventEnvelope, { type: 'building.placed' }>;
+    const session = run.events
+      .slice(0, index)
+      .findLast((e) => e.type === 'session.started') as Extract<
+      AnyEventEnvelope,
+      { type: 'session.started' }
+    >;
+    const { written } = await openHome(trace('g2-on-level/sibling'), {
+      ts: built.ts,
+      childId: session.childId as string,
+      sessionId: session.payload.sessionId,
+      sessionStartedAt: session.ts,
+      events: index,
+      remediation: null,
+      rested: menus.find((m) => m.sessionId === session.payload.sessionId)?.rested ?? null,
+    });
+    const card = (await openSheet()).find((c) => c.dataset.card === built.payload.buildingId);
+    fireEvent.click(
+      within(card as HTMLElement).getByRole('button', { name: 'Build it', hidden: true }),
+    );
+    const targets = await screen.findByTestId('plot-targets');
+    const plot = within(targets)
+      .getAllByRole('button')
+      .find((b) => b.getAttribute('data-plot') === built.payload.plot.join(','));
+    await act(async () => {
+      fireEvent.click(plot as HTMLElement);
+    });
+    await screen.findByTestId('construction');
+    const app = (await written()).map(bare);
+    expect(app.map((e) => e.type).slice(0, 2)).toEqual(['building.placed', 'material.spent']);
+    expect(app).toEqual(run.events.slice(index, index + app.length).map(bare));
+  });
+});

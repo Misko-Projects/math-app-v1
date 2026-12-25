@@ -1,0 +1,368 @@
+// What a benchmark counts, and what each number means. Every rate is a count over another count,
+// and both are defined here once: `METRICS` is written into every report, and `compare` refuses
+// two reports whose definitions differ. docs/BENCHMARK.md explains them in prose.
+
+import type { BuildingId, MaterialId, PlannedRequest } from '@number-island/shared';
+import type { BuildCard } from '@/island/building/rules';
+
+/** The planner's generic host, which has every format and no material of its own (05 §4). */
+export const PIER = 'practice-pier';
+const STONE: MaterialId = 'stone';
+const LIGHT: MaterialId = 'light';
+
+/** A run stalled when the family played this many requests in a row short and built nothing. */
+export const STALL_REQUESTS = 12;
+/** Eligible menus in a row without a match that count as a long streak. */
+export const LONG_STREAK = 3;
+
+/** One child's counts in one week. */
+export const COUNTS = {
+  sessions: 'sessions played',
+  activeMs: 'simulated session time',
+  menus: 'menus a card was picked from',
+  menusAllPier: 'menus on which every card is played on the pier',
+  menusNoStone: 'menus on which no card pays stone',
+  menusNoLight: 'menus on which no card pays light',
+  menusNoStoneNoLight: 'menus on which no card pays stone and none pays light',
+  cards: 'cards on those menus',
+  cardsPier: 'cards played on the pier',
+  eligibleMenus:
+    'menus shown while an unlocked building or level lacks materials (something to help with)',
+  eligibleMenusMatch: 'eligible menus with a card that pays a material the target recipe lacks',
+  eligibleMenusAnyRecipe:
+    'eligible menus with a card that pays a material any unlocked recipe lacks',
+  picksMatch: 'picks, on eligible menus, of a card that pays a material the target recipe lacks',
+  creditMatch:
+    'requests picked on eligible menus that really brought a material the target recipe lacked',
+  workshopMenus: 'menus shown while an unlocked new workshop lacks materials',
+  workshopMenusMatch: 'of those, menus with a card that pays a material the next workshop lacks',
+  workshopCredit:
+    'requests picked on those menus that really brought a material the next workshop lacked',
+  requests: 'requests played, strand checks included',
+  requestsPier: 'requests played on the pier, strand checks left out',
+  requestsThemed: 'requests played in a workshop other than the pier',
+  strandChecks: 'requests played as a short check of a new strand',
+  units:
+    'materials requests brought to the Storehouse (without the stone a Road Crew request lays on the road)',
+  paradeStones: 'stones Road Crew requests laid on the road',
+  unitsMatch: 'of those, the ones the target recipe lacked when the card was picked',
+  probes: 'boxes and strand-check items answered',
+  firstTries: 'items answered (first tries)',
+  firstTriesRight: 'items right on the first try',
+  sameTemplate: 'items on a template the child already met in the same session',
+  sameItem: 'items with a template and numbers the child already met in the run',
+  lessons: 'lessons opened',
+  itemMs: 'simulated time on items, from the question to the end of its feedback',
+  reviewsDue: 'skills due for review when a session started',
+  reviewsDone: 'of those, the ones no longer due when it ended',
+} as const;
+
+export type Count = keyof typeof COUNTS;
+export type Counts = Record<Count, number>;
+
+export const emptyCounts = (): Counts =>
+  Object.fromEntries(Object.keys(COUNTS).map((k) => [k, 0])) as Counts;
+
+export interface MetricDef {
+  label: string;
+  numerator: Count;
+  denominator: Count;
+  /** `share`: 0 to 1. `mean`: a number per denominator; `minutes` and `seconds` are times. */
+  unit: 'share' | 'mean' | 'minutes' | 'seconds';
+  /** Set when the number only stands in for what it is about. */
+  proxy?: string;
+}
+
+const PROXY_ANY_RECIPE =
+  'Any-recipe proxy: a card that helps some recipe need not help the one the family is closest to.';
+const MODELLED = 'Modelled time (fixed costs per step), not measured on children.';
+
+/** Every rate of the report. */
+export const METRICS = {
+  menusAllPier: {
+    label: 'All-pier menus',
+    numerator: 'menusAllPier',
+    denominator: 'menus',
+    unit: 'share',
+  },
+  menusNoStone: {
+    label: 'Menus without stone',
+    numerator: 'menusNoStone',
+    denominator: 'menus',
+    unit: 'share',
+  },
+  menusNoLight: {
+    label: 'Menus without light',
+    numerator: 'menusNoLight',
+    denominator: 'menus',
+    unit: 'share',
+  },
+  menusNoStoneNoLight: {
+    label: 'Menus without stone and light',
+    numerator: 'menusNoStoneNoLight',
+    denominator: 'menus',
+    unit: 'share',
+  },
+  cardsPier: {
+    label: 'Cards on the pier',
+    numerator: 'cardsPier',
+    denominator: 'cards',
+    unit: 'share',
+  },
+  eligible: {
+    label: 'Eligible menus',
+    numerator: 'eligibleMenus',
+    denominator: 'menus',
+    unit: 'share',
+  },
+  offeredMatch: {
+    label: 'Eligible menus with a match',
+    numerator: 'eligibleMenusMatch',
+    denominator: 'eligibleMenus',
+    unit: 'share',
+  },
+  offeredAnyRecipe: {
+    label: 'Eligible menus helping any recipe (proxy)',
+    numerator: 'eligibleMenusAnyRecipe',
+    denominator: 'eligibleMenus',
+    unit: 'share',
+    proxy: PROXY_ANY_RECIPE,
+  },
+  pickedMatch: {
+    label: 'Picks that match',
+    numerator: 'picksMatch',
+    denominator: 'eligibleMenus',
+    unit: 'share',
+  },
+  creditMatch: {
+    label: 'Requests with matching credit',
+    numerator: 'creditMatch',
+    denominator: 'eligibleMenus',
+    unit: 'share',
+  },
+  workshopEligible: {
+    label: 'Menus while saving for a workshop',
+    numerator: 'workshopMenus',
+    denominator: 'menus',
+    unit: 'share',
+  },
+  workshopOffered: {
+    label: 'Menus with a card for the next workshop',
+    numerator: 'workshopMenusMatch',
+    denominator: 'workshopMenus',
+    unit: 'share',
+  },
+  workshopCredit: {
+    label: 'Requests with credit for the next workshop',
+    numerator: 'workshopCredit',
+    denominator: 'workshopMenus',
+    unit: 'share',
+  },
+  unitsMatch: {
+    label: 'Credited materials that match',
+    numerator: 'unitsMatch',
+    denominator: 'units',
+    unit: 'share',
+  },
+  playedPier: {
+    label: 'Requests played on the pier',
+    numerator: 'requestsPier',
+    denominator: 'requests',
+    unit: 'share',
+  },
+  unitsPerRequest: {
+    label: 'Materials per request',
+    numerator: 'units',
+    denominator: 'requests',
+    unit: 'mean',
+  },
+  requestsPerSession: {
+    label: 'Requests per session',
+    numerator: 'requests',
+    denominator: 'sessions',
+    unit: 'mean',
+  },
+  firstTry: {
+    label: 'Right on the first try',
+    numerator: 'firstTriesRight',
+    denominator: 'firstTries',
+    unit: 'share',
+  },
+  sameTemplate: {
+    label: 'Same template again in a session',
+    numerator: 'sameTemplate',
+    denominator: 'firstTries',
+    unit: 'share',
+  },
+  sameItem: {
+    label: 'Same item again in the run',
+    numerator: 'sameItem',
+    denominator: 'firstTries',
+    unit: 'share',
+  },
+  reviewsDue: {
+    label: 'Skills due at the start of a session',
+    numerator: 'reviewsDue',
+    denominator: 'sessions',
+    unit: 'mean',
+  },
+  reviewCoverage: {
+    label: 'Due reviews done in the session',
+    numerator: 'reviewsDone',
+    denominator: 'reviewsDue',
+    unit: 'share',
+  },
+  itemTime: {
+    label: 'Time per item',
+    numerator: 'itemMs',
+    denominator: 'firstTries',
+    unit: 'seconds',
+    proxy: MODELLED,
+  },
+  sessionTime: {
+    label: 'Time per session',
+    numerator: 'activeMs',
+    denominator: 'sessions',
+    unit: 'minutes',
+    proxy: MODELLED,
+  },
+} as const satisfies Record<string, MetricDef>;
+
+export type MetricId = keyof typeof METRICS;
+
+/** What the numbers of a whole run mean (`RunFacts`), written into every report. */
+export const RUN_DEFINITIONS = {
+  target:
+    'The first card of the build sheet that is unlocked and short: the recipe with the least missing. Its missing materials are what a "match" brings.',
+  workshopTarget:
+    'The next workshop: the unlocked new workshop with the least missing, of those not there from the start. Counted beside the target because upgrades are nearly always the closest recipe.',
+  pick: 'One card picked from one menu. Menus are planned again after every request and every build; only the menu a card was picked from counts.',
+  builds:
+    'Every building and level built, with the day, the family requests and the active minutes played before it. `waited` is the requests the family played between first seeing the recipe unlocked and building it.',
+  unfinished:
+    'Recipes unlocked but not built when the run ended, with the requests waited so far. They are left out of the mean wait, so read the two together.',
+  firstWorkshop:
+    'The first workshop built that does not already work on the first day. The two free workshops and the pier work before they are placed, so placing them does not count.',
+  firstSuitable:
+    'For each child, the first time a menu holds a card played in such a workshop once it stands: the first one that suits what this child is learning.',
+  noMatchStreak: 'Eligible menus in a row, for one child, on which no card matches the target.',
+  noCreditStreak:
+    'Requests in a row, for one child, picked on eligible menus, that brought nothing the target lacked.',
+  stall: `The longest row of family requests played while something unlocked was short and nothing was built. A run is stalled at ${STALL_REQUESTS} or more.`,
+  stock: 'The Storehouse and the road at the end of each week.',
+} as const;
+
+export interface BuildFact {
+  buildingId: BuildingId;
+  level: 1 | 2 | 3;
+  kind: string;
+  day: number;
+  week: number;
+  /** Family requests played before it. */
+  requests: number;
+  /** Family active minutes before it (one decimal). */
+  minutes: number;
+  /** Family requests between first seeing the recipe unlocked and building it. */
+  waited: number;
+}
+
+export interface FirstFact {
+  buildingId: BuildingId;
+  day: number;
+  requests: number;
+  minutes: number;
+}
+
+export interface ChildFacts {
+  weeks: Counts[];
+  longestNoMatchStreak: number;
+  /** Streaks of `LONG_STREAK` or more. */
+  longNoMatchStreaks: number;
+  longestNoCreditStreak: number;
+  firstSuitable: FirstFact | null;
+}
+
+export interface RunFacts {
+  scenario: string;
+  seed: number;
+  children: Partial<Record<'primary' | 'sibling', ChildFacts>>;
+  builds: BuildFact[];
+  unfinished: { buildingId: BuildingId; level: 1 | 2 | 3; waited: number }[];
+  firstWorkshop: FirstFact | null;
+  longestStall: number;
+  /** At the end of each week. */
+  stock: { materials: Partial<Record<MaterialId, number>>; road: number; residents: number }[];
+}
+
+const pays = (request: PlannedRequest, material: MaterialId) =>
+  (request.reward.materials[material] ?? 0) > 0;
+
+/** Counts of the menu itself: what is on it, whatever the family needs. */
+export function countMenu(counts: Counts, requests: readonly PlannedRequest[]): void {
+  const stone = requests.some((r) => pays(r, STONE));
+  const light = requests.some((r) => pays(r, LIGHT));
+  const pier = requests.filter((r) => r.workshopId === PIER).length;
+  counts.menus += 1;
+  counts.cards += requests.length;
+  counts.cardsPier += pier;
+  if (pier === requests.length) counts.menusAllPier += 1;
+  if (!stone) counts.menusNoStone += 1;
+  if (!light) counts.menusNoLight += 1;
+  if (!stone && !light) counts.menusNoStoneNoLight += 1;
+}
+
+export type Missing = ReadonlyMap<MaterialId, number>;
+
+const missingOf = (card: BuildCard): Missing =>
+  new Map(card.needs.filter((n) => n.missing > 0).map((n) => [n.materialId, n.missing]));
+
+export interface Needed {
+  /** What the target recipe lacks. */
+  target: Missing;
+  /** What the next workshop lacks, or null when none is unlocked and short. */
+  workshop: Missing | null;
+  /** What any unlocked recipe lacks. */
+  any: ReadonlySet<MaterialId>;
+}
+
+/** What the family lacks now (`RUN_DEFINITIONS`), or null when nothing unlocked is short. */
+export function neededNow(cards: readonly BuildCard[]): Needed | null {
+  // The build sheet lists the short cards by how little they lack.
+  const short = cards.filter((c) => c.state === 'short');
+  const [target] = short;
+  if (!target) return null;
+  const workshop = short.find((c) => c.building.kind === 'workshop' && c.instanceId === null);
+  return {
+    target: missingOf(target),
+    workshop: workshop ? missingOf(workshop) : null,
+    any: new Set(short.flatMap((c) => [...missingOf(c).keys()])),
+  };
+}
+
+/** How many of a request's materials the recipe lacked. */
+export const matching = (
+  brought: Readonly<Record<string, number | undefined>>,
+  lacked: Missing,
+): number => [...lacked].reduce((n, [m, short]) => n + Math.min(short, brought[m] ?? 0), 0);
+
+export const paysAny = (
+  request: PlannedRequest,
+  wanted: { has(material: MaterialId): boolean },
+): boolean =>
+  Object.entries(request.reward.materials).some(([m, n]) => (n ?? 0) > 0 && wanted.has(m));
+
+export const addCounts = (into: Counts, from: Counts): Counts => {
+  for (const key of Object.keys(COUNTS) as Count[]) into[key] += from[key];
+  return into;
+};
+
+/** A metric's value, or null when its denominator is 0 (nothing to measure). */
+export function rate(metric: MetricId, counts: Counts): number | null {
+  const def: MetricDef = METRICS[metric];
+  const below = counts[def.denominator];
+  if (below === 0) return null;
+  const value = counts[def.numerator] / below;
+  if (def.unit === 'seconds') return value / 1000;
+  if (def.unit === 'minutes') return value / 60_000;
+  return value;
+}

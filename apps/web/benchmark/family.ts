@@ -1,0 +1,770 @@
+// Plays one simulated family for the scenario's days, session by session, in the order the app does
+// things (`ChildHomePage`, `IslandHub`, `WorkshopHost`), and records what docs/BENCHMARK.md defines.
+// Every rule is the app's own: the plan and where its requests are played, the runners, what a
+// request pays, the build sheet, the build, road and arrival writes, and the first run's steps.
+//
+// Left out, because nothing they write changes a menu, a price or a credit: badges and their cards,
+// decorating, the weekly event, gifts and milestones.
+
+import * as engine from '@number-island/engine';
+import { createRng, evaluateUnlock, islandFacts, type UnlockFacts } from '@number-island/engine';
+import { createLearner, PROFILES, TIMING } from '@number-island/engine/sim';
+import {
+  type AnyEventEnvelope,
+  type ChildId,
+  type ChildProfile,
+  type ChildSettings,
+  defaultChildSettings,
+  type GameData,
+  type InventoryState,
+  type IslandState,
+  type PlannedRequest,
+} from '@number-island/shared';
+import { ensureGradePlacement } from '@/data/gradePlacement';
+import { currentAdventureId } from '@/data/placementEvents';
+import {
+  layNextStone,
+  placeBuilding,
+  settleResidents,
+  upgradeBuilding,
+} from '@/island/building/actions';
+import { familyFacts, loadFamilyLearners } from '@/island/building/familyFacts';
+import { type BuildCard, buildCards, freeAnchors, nextStone } from '@/island/building/rules';
+import {
+  type FirstBuildTarget,
+  firstBuildTarget,
+  firstRunStep,
+  hasBuilt,
+  isNewcomer,
+} from '@/island/firstRun';
+import { islandNames } from '@/island/naming/names';
+import {
+  type IslandPlan,
+  isRemediation,
+  planIslandRequests,
+  strandStep,
+  warmupDue,
+  withWarmup,
+} from '@/island/planRequests';
+import { placementHosts } from '@/island/requestCards';
+import { adventureState, localDay } from '@/placement/adventure';
+import { cargoRule, payCargo } from '@/placement/cargo';
+import * as strands from '@/placement/strand';
+import { childContext } from '@/runner/childContext';
+import { createRemediationQueue } from '@/runner/remediationQueue';
+import type { QueuedRemediation } from '@/runner/TaskRunner';
+import { workshopCapabilities } from '@/workshops/registry';
+import { requestResult } from '@/workshops/requestResult';
+import type { BenchmarkContent } from './content';
+import { BenchmarkError, checkRun, LIMITS, progressGuard } from './guard';
+import type { Intervention, Plan } from './intervention';
+import {
+  addCounts,
+  type BuildFact,
+  type ChildFacts,
+  countMenu,
+  emptyCounts,
+  type FirstFact,
+  LONG_STREAK,
+  matching,
+  neededNow,
+  PIER,
+  paysAny,
+  type RunFacts,
+} from './metrics';
+import { ASSUMPTIONS, type IslandView, POLICIES } from './policy';
+import {
+  type Clock,
+  type PlayingChild,
+  type PlaySession,
+  playProbes,
+  playRequest,
+  playStrandCheck,
+  type World,
+} from './request';
+import { type Access, DAYS_PER_WEEK, type Scenario, type ScenarioChild } from './scenarios';
+import { type BenchmarkStore, createMemoryStore, type StoreFactory } from './store';
+
+const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
+/** The first simulated day: a Monday, 15:00 UTC, after school. */
+export const START = Date.UTC(2026, 0, 5, 15);
+
+/** The name, the boxes, the first build, and one more look at what is next. */
+const FIRST_RUN_STEPS = 4;
+
+/** A menu as the child saw it, for the checks against the app's own screen. */
+export interface MenuMoment {
+  ts: number;
+  childId: ChildId;
+  sessionId: string;
+  sessionStartedAt: number;
+  budgetMinutes: number;
+  plan: IslandPlan;
+  cards: readonly BuildCard[];
+  mini: strands.MiniPlacement | null;
+  /** The request as it is played, the warmup included. */
+  picked: PlannedRequest;
+  /** What was waiting in the remediation queue when the menu was planned. */
+  remediation: QueuedRemediation | null;
+  /** The device's note that today's boxes ended early (`placement/deviceNotes.ts`). */
+  rested: { placementId: string; day: string } | null;
+  /** How many events the log held. */
+  events: number;
+}
+
+export interface FamilyInput {
+  /** What is played: `runBenchmark` has applied the intervention's `content` and bound it. */
+  content: BenchmarkContent;
+  scenario: Scenario;
+  seed: number;
+  days: number;
+  intervention: Intervention;
+  /** The store to play on; the in-memory one when absent. */
+  createStore?: StoreFactory;
+  onMenu?(moment: MenuMoment): void;
+}
+
+export interface FamilyRun {
+  facts: RunFacts;
+  events: AnyEventEnvelope[];
+  store: BenchmarkStore;
+  profiles: ChildProfile[];
+}
+
+interface Player extends PlayingChild {
+  spec: ScenarioChild;
+  settings: ChildSettings;
+  facts: ChildFacts;
+  noMatchStreak: number;
+  noCreditStreak: number;
+  /** The day a frustration stop ended the adventure's mini-session (the app's device note). */
+  rested: { placementId: string; day: string } | null;
+}
+
+const uuid = (group: string, n: number) =>
+  `01900000-${group}-7000-8000-${n.toString(16).padStart(12, '0')}`;
+
+/** A child of nobody: the role is the only name. */
+function profileOf(
+  spec: ScenarioChild,
+  id: ChildId,
+  familyId: string,
+  skip: boolean,
+): ChildProfile {
+  return {
+    id,
+    familyId,
+    name: spec.role,
+    birthYear: spec.grade === 'K' ? 2020 : 2018,
+    grade: spec.grade,
+    advanced: spec.level === 'advanced',
+    avatar: {
+      skinTone: 's03',
+      faceShape: 'round',
+      hairStyle: 'short',
+      hairColor: 'brown',
+      eyeShape: 'round',
+      eyeColor: 'brown',
+      eyebrows: 'soft',
+      glasses: null,
+      freckles: false,
+      beautyMark: false,
+      top: 'tee',
+      topColor: 'blue',
+      bottom: 'shorts',
+      bottomColor: 'green',
+      shoes: 'sneakers',
+      shoesColor: 'red',
+      hat: null,
+      accessory: null,
+      buddy: 'nib',
+    },
+    picturePasswordHash: null,
+    guide: 'shelly',
+    avatarMade: true,
+    ...(skip ? { skipPlacement: true as const } : {}),
+    createdAt: 0,
+    updatedAt: 0,
+  };
+}
+
+/**
+ * The island of a fixed-access scenario. `fixed-starter` is the first day's island. `fixed-full` has
+ * every ring, the whole road and every workshop at level 1, and the residents those bring; no home
+ * stands, so a resident who comes with a home is not there.
+ */
+export function fixedIsland(gameData: GameData, access: Exclude<Access, 'evolving'>): IslandState {
+  let island: IslandState = engine.initIsland(gameData);
+  if (access === 'fixed-starter') return island;
+  island = {
+    ...island,
+    ringsUnlocked: gameData.island.rings.length,
+    roadLength: Math.max(0, ...gameData.island.road.map((s) => s.n)),
+  };
+  for (const b of gameData.buildings) {
+    if (b.kind !== 'workshop') continue;
+    const [plot] = freeAnchors(gameData, island, b.footprint);
+    if (!plot) throw new BenchmarkError(`no room for ${b.id} on the full island`);
+    const instance = { buildingId: b.id, plot, level: 1 as const, placedBy: null, ts: START };
+    island = { ...island, buildings: { ...island.buildings, [b.id]: instance } };
+  }
+  for (let settled = false; !settled; ) {
+    settled = true;
+    for (const r of gameData.residents) {
+      if (r.arrival.via === 'start' || r.id in island.residents) continue;
+      if (!evaluateUnlock(r.arrival.unlock, islandFacts(island))) continue;
+      const arrived = { arrivedTs: START, homeInstanceId: null };
+      island = { ...island, residents: { ...island.residents, [r.id]: arrived } };
+      settled = false;
+    }
+  }
+  return island;
+}
+
+export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
+  if (new Date(START).getTimezoneOffset() !== 0)
+    throw new BenchmarkError('the benchmark runs with TZ=UTC: a local day is part of its results');
+  const { content, scenario, seed, days, intervention } = input;
+  const { gameData, graph } = content;
+  const evolving = scenario.access === 'evolving';
+  const fixed = scenario.access === 'evolving' ? null : fixedIsland(gameData, scenario.access);
+
+  let now = START;
+  const clock: Clock = {
+    now: () => now,
+    advance: (ms) => {
+      if (!(ms >= 0)) throw new BenchmarkError(`the clock cannot move by ${ms} ms`);
+      now += ms;
+    },
+  };
+  let ids = 0;
+  const newId = () => {
+    ids += 1;
+    return uuid('e000', ids);
+  };
+
+  // The seed names the child, so every scenario of a seed plays the same children, and the plans
+  // (seeded by the child's id and the time) differ from seed to seed.
+  const root = createRng(seed).fork('benchmark');
+  const players: Player[] = scenario.children.map((spec, i) => {
+    const id = uuid('c000', seed * 16 + i);
+    const profile = profileOf(spec, id, uuid('f000', seed), scenario.placement === 'skipped');
+    const settings: ChildSettings = {
+      ...defaultChildSettings(spec.grade),
+      ...(spec.sessionMinutes !== undefined ? { sessionMinutes: spec.sessionMinutes } : {}),
+    };
+    const base = spec.grade === 'K' ? PROFILES.K : PROFILES.G2;
+    const own = root.fork(`child:${spec.role}`);
+    return {
+      spec,
+      profile,
+      settings,
+      context: childContext(profile, settings),
+      learner: createLearner(
+        graph,
+        { ...base, advanced: profile.advanced },
+        own.int(0, 0x7fffffff),
+        START,
+      ),
+      rng: own.fork('choices'),
+      slips: own.fork('slips'),
+      itemsMet: new Set(),
+      templatesMet: new Set(),
+      facts: {
+        weeks: Array.from({ length: Math.ceil(days / DAYS_PER_WEEK) }, emptyCounts),
+        longestNoMatchStreak: 0,
+        longNoMatchStreaks: 0,
+        longestNoCreditStreak: 0,
+        firstSuitable: null,
+      },
+      noMatchStreak: 0,
+      noCreditStreak: 0,
+      rested: null,
+    };
+  });
+  const profiles = players.map((p) => p.profile);
+  const store = await (input.createStore ?? createMemoryStore)({
+    content,
+    profiles,
+    settings: new Map(players.map((p) => [p.profile.id, p.settings])),
+    now: clock.now,
+    newId,
+  });
+  const world: World = { engine, content, store, clock, remediation: createRemediationQueue() };
+  const appPlan: Plan = (e, planInput) => planIslandRequests(e, planInput);
+  const plan = intervention.plan?.(appPlan) ?? appPlan;
+
+  // ---------- what the family did ----------
+
+  let day = 0;
+  let requests = 0;
+  let activeMs = 0;
+  let sinceBuild = 0;
+  let longestStall = 0;
+  let firstWorkshop: FirstFact | null = null;
+  const builds: BuildFact[] = [];
+  /** Recipes seen unlocked and not built yet: the family requests played when each was first seen. */
+  const open = new Map<string, { card: BuildCard; since: number }>();
+  const stock: RunFacts['stock'] = [];
+  // The workshops that work on the first day, before anything is placed (`workshopCapabilities`).
+  const fromStart = new Set(
+    workshopCapabilities(gameData, engine.initIsland(gameData)).flatMap((c) =>
+      c.available ? [c.workshopId] : [],
+    ),
+  );
+  const isNewWorkshop = (buildingId: string) => {
+    const def = gameData.buildings.find((b) => b.id === buildingId);
+    return def?.workshopId !== undefined && !fromStart.has(def.workshopId);
+  };
+  const keyOf = (c: BuildCard) => `${c.building.id}@${c.level}`;
+  const week = () => Math.floor(day / DAYS_PER_WEEK) + 1;
+  const oneDecimal = (n: number) => Math.round(n * 10) / 10;
+  /** Active minutes the family has played, the open session's included. */
+  let sessionStart = START;
+  const minutes = () => oneDecimal((activeMs + (now - sessionStart)) / 60_000);
+
+  const see = (cards: readonly BuildCard[]) => {
+    for (const card of cards)
+      if (card.state !== 'locked' && !open.has(keyOf(card)))
+        open.set(keyOf(card), { card, since: requests });
+  };
+  const noteBuild = (card: BuildCard) => {
+    builds.push({
+      buildingId: card.building.id,
+      level: card.level,
+      kind: card.building.kind,
+      day: day + 1,
+      week: week(),
+      requests,
+      minutes: minutes(),
+      waited: requests - (open.get(keyOf(card))?.since ?? requests),
+    });
+    open.delete(keyOf(card));
+    sinceBuild = 0;
+    if (isNewWorkshop(card.building.id) && card.level === 1 && firstWorkshop === null)
+      firstWorkshop = {
+        buildingId: card.building.id,
+        day: day + 1,
+        requests,
+        minutes: minutes(),
+      };
+  };
+
+  // ---------- the island ----------
+
+  const islandNow = async (): Promise<IslandState> => fixed ?? (await store.island());
+  const inventoryNow = async (): Promise<Pick<InventoryState, 'materials'>> =>
+    fixed
+      ? { materials: { ...scenario.startingMaterials } as Record<string, number> }
+      : await store.inventory();
+
+  const viewNow = async (learners: Partial<UnlockFacts>): Promise<IslandView> => {
+    const island = await islandNow();
+    const inventory = await inventoryNow();
+    const facts = { ...learners, ...islandFacts(island) };
+    return {
+      cards: buildCards(gameData, island, inventory, facts),
+      materials: inventory.materials,
+    };
+  };
+
+  const build = async (child: Player, card: BuildCard) => {
+    const id = child.profile.id;
+    const result =
+      card.instanceId === null
+        ? await placeBuilding(store, id, gameData, card, child.rng.pick(card.anchors))
+        : await upgradeBuilding(store, id, gameData, card);
+    if (!result.ok) throw new BenchmarkError(`${keyOf(card)} was ready, but: ${result.reason}`);
+    clock.advance(ASSUMPTIONS.buildMs);
+    noteBuild(card);
+  };
+
+  /** What a visit to the island does before the next card is picked. */
+  const visit = async (child: Player, over: () => boolean): Promise<UnlockFacts> => {
+    const id = child.profile.id;
+    const learners = familyFacts(
+      engine,
+      graph,
+      await islandNow(),
+      await loadFamilyLearners(store, profiles),
+      now,
+    );
+    if (!evolving) return learners;
+    // The app settles arrivals when the island opens and again once the family's facts are read.
+    await settleResidents(store, id, gameData, {});
+    await settleResidents(store, id, gameData, learners);
+    const policy = POLICIES[child.spec.policy];
+    const step = progressGuard(`${scenario.id}: building`, LIMITS.buildsPerVisit, clock.now);
+    while (!over()) {
+      step();
+      const view = await viewNow(learners);
+      see(view.cards);
+      const card = policy.build(view, child.rng);
+      if (card) {
+        await build(child, card);
+        continue;
+      }
+      const stone = nextStone(gameData, await store.island());
+      if (!stone || !policy.layStone(view, child.rng)) break;
+      const laid = await layNextStone(store, id, gameData);
+      if (!laid.ok) break;
+      clock.advance(ASSUMPTIONS.stoneMs);
+    }
+    return learners;
+  };
+
+  /** The island's plan, in the order `IslandHub`'s plan effect makes it. */
+  const planMenu = async (child: Player, session: PlaySession) => {
+    const id = child.profile.id;
+    await ensureGradePlacement(engine, store, graph, child.context);
+    const step = await strandStep(
+      store,
+      id,
+      async () => strands,
+      (rules) => rules.settleStrandPlacements(engine, store, graph, child.context),
+    );
+    const state = await store.skillStates(id);
+    if (!state) throw new BenchmarkError(`no learner state for ${id}`);
+    const remediation = world.remediation.peek(id);
+    const planned = plan(engine, {
+      placedAt: step.placedAt,
+      child: child.context,
+      state,
+      graph,
+      gameData,
+      island: await islandNow(),
+      inventory: await inventoryNow(),
+      now,
+      minutes: Math.max(1, Math.ceil((session.budgetMs - session.elapsedMs()) / 60_000)),
+      ...(remediation ? { remediation } : {}),
+    });
+    if (planned.requests.length === 0) throw new BenchmarkError('the plan holds nothing to play');
+    if (remediation && !planned.requests.some(isRemediation)) world.remediation.take(id);
+    const mini =
+      step.strands?.findMiniPlacement(engine, {
+        requests: placementHosts(planned.requests),
+        events: step.events,
+        graph,
+        child: child.context,
+        state,
+      }) ?? null;
+    return { planned, mini, remediation };
+  };
+
+  // ---------- one session ----------
+
+  const playSession = async (child: Player) => {
+    const id = child.profile.id;
+    const counts = child.facts.weeks[week() - 1];
+    if (!counts) throw new BenchmarkError(`no week ${week()}`);
+    const budgetMinutes = child.settings.sessionMinutes;
+    const sessionId = newId();
+    sessionStart = now;
+    child.templatesMet.clear();
+    let mathMs = 0;
+    let items = 0;
+    const session: PlaySession = {
+      sessionId,
+      budgetMs: budgetMinutes * 60_000,
+      elapsedMs: () => now - sessionStart,
+      windingDown: () => now - sessionStart >= budgetMinutes * 60_000,
+      recordMath: (ms) => {
+        mathMs += ms;
+      },
+      recordItem: () => {
+        items += 1;
+      },
+      counts,
+    };
+    const model = engine.learnerModelFor(graph, { childId: id, isK: child.context.isK });
+    const dueAtStart = async () => {
+      const state = await store.skillStates(id);
+      return state ? model.dueReviews(state, sessionStart).map((d) => d.skillId) : [];
+    };
+    const due = await dueAtStart();
+    await store.append(
+      'session.started',
+      { sessionId, budgetMinutes, trigger: 'child' },
+      { childId: id },
+    );
+    const ended = await firstRun(child, session);
+    if (!ended) await playIsland(child, session);
+    const still = new Set(await dueAtStart());
+    counts.sessions += 1;
+    counts.activeMs += session.elapsedMs();
+    counts.reviewsDue += due.length;
+    counts.reviewsDone += due.filter((s) => !still.has(s)).length;
+    await store.append(
+      'session.ended',
+      {
+        sessionId,
+        reason: 'wind-down',
+        activeMs: session.elapsedMs(),
+        mathMs: Math.min(mathMs, session.elapsedMs()),
+        items,
+      },
+      { childId: id },
+    );
+    activeMs += session.elapsedMs();
+    sessionStart = now;
+  };
+
+  /** The boxes become materials (`ChildHomePage`): whatever the placement still owes is paid. */
+  const payBoxes = async (child: Player, sessionId: string) => {
+    const id = child.profile.id;
+    const home = firstBuildTarget(gameData, { buildings: {} });
+    if (!home) return;
+    const events = await store.events();
+    const target = firstBuildTarget(gameData, await store.island());
+    const newcomer = isNewcomer(events, id) && !hasBuilt(events, id);
+    const rule = cargoRule(home.recipe, newcomer && target ? target.recipe : null);
+    await payCargo(store, id, currentAdventureId(events, id), rule, sessionId);
+  };
+
+  /** The child's first-run steps until the island is free. True when the day ended with one. */
+  const firstRun = async (child: Player, session: PlaySession): Promise<boolean> => {
+    const id = child.profile.id;
+    let boxesDone = false;
+    for (let turn = 0; turn < FIRST_RUN_STEPS; turn += 1) {
+      await payBoxes(child, session.sessionId);
+      const next = firstRunStep({
+        child: child.profile,
+        madeHere: false,
+        log: { events: await store.events(), island: await store.island() },
+        gameData,
+        boxesDone,
+        left: false,
+      });
+      if (next === 'name') {
+        const names = islandNames(gameData);
+        const { name } = child.rng.pick(names);
+        await store.append('island.named', { name }, { childId: id });
+        clock.advance(ASSUMPTIONS.nameMs);
+      } else if (next === 'boxes') {
+        await playBoxes(child, session);
+        boxesDone = true;
+      } else if (next === 'build' && evolving) {
+        const target = firstBuildTarget(gameData, await store.island());
+        if (!target || session.windingDown()) return session.windingDown();
+        await firstBuild(child, target);
+        return true;
+      } else return session.windingDown();
+      if (session.windingDown()) return true;
+    }
+    throw new BenchmarkError(`${scenario.id}: the first run never ends`);
+  };
+
+  const firstBuild = async (child: Player, target: FirstBuildTarget) => {
+    const view = await viewNow({});
+    see(view.cards);
+    const card = view.cards.find(
+      (c) => c.building.id === target.building.id && c.level === target.level,
+    );
+    if (card?.state !== 'ready')
+      throw new BenchmarkError(`the boxes did not pay for ${target.building.id}`);
+    await build(child, card);
+  };
+
+  /** Today's boxes of the placement adventure (`PlacementScreen`). */
+  const playBoxes = async (child: Player, session: PlaySession) => {
+    const id = child.profile.id;
+    const adventure = adventureState(engine, {
+      events: await store.events(),
+      graph,
+      child: child.context,
+      restedDay: child.rested,
+      now,
+    });
+    if (adventure.status === 'finish' && adventure.run)
+      await store.append('placement.completed', engine.completePlacement(adventure.run), {
+        childId: id,
+      });
+    if ((adventure.status !== 'invite' && adventure.status !== 'play') || !adventure.run) return;
+    const run = await playProbes(world, child, session, adventure.run, { dayOf: localDay });
+    if (run.session.ended === 'frustration' && run.done === null)
+      child.rested = { placementId: run.placementId, day: localDay(now) };
+  };
+
+  const playIsland = async (child: Player, session: PlaySession) => {
+    const id = child.profile.id;
+    const { counts } = session;
+    let warmedUp = false;
+    const step = progressGuard(`${scenario.id}: session`, LIMITS.requestsPerSession, clock.now);
+    while (!session.windingDown()) {
+      step();
+      const learners = await visit(child, session.windingDown);
+      if (session.windingDown()) return;
+      const { planned, mini, remediation } = await planMenu(child, session);
+      const menu = planned.requests;
+      const view = await viewNow(learners);
+      countMenu(counts, menu);
+      const needed = evolving ? neededNow(view.cards) : null;
+      if (needed) {
+        counts.eligibleMenus += 1;
+        if (menu.some((r) => paysAny(r, needed.any))) counts.eligibleMenusAnyRecipe += 1;
+        const { workshop } = needed;
+        if (workshop) {
+          counts.workshopMenus += 1;
+          if (menu.some((r) => paysAny(r, workshop))) counts.workshopMenusMatch += 1;
+        }
+        if (menu.some((r) => paysAny(r, needed.target))) {
+          counts.eligibleMenusMatch += 1;
+          child.noMatchStreak = 0;
+        } else {
+          child.noMatchStreak += 1;
+          if (child.noMatchStreak === LONG_STREAK) child.facts.longNoMatchStreaks += 1;
+          child.facts.longestNoMatchStreak = Math.max(
+            child.facts.longestNoMatchStreak,
+            child.noMatchStreak,
+          );
+        }
+      }
+      if (evolving && child.facts.firstSuitable === null) {
+        const built = await store.island();
+        const suitable = Object.values(built.buildings).find(
+          (b) =>
+            isNewWorkshop(b.buildingId) &&
+            menu.some(
+              (r) =>
+                gameData.buildings.find((d) => d.id === b.buildingId)?.workshopId === r.workshopId,
+            ),
+        );
+        if (suitable)
+          child.facts.firstSuitable = {
+            buildingId: suitable.buildingId,
+            day: day + 1,
+            requests,
+            minutes: minutes(),
+          };
+      }
+
+      const index = POLICIES[child.spec.policy].pick(menu, view, child.rng);
+      const picked = menu[index];
+      if (!picked) throw new BenchmarkError(`the policy picked card ${index} of ${menu.length}`);
+      if (isRemediation(picked)) world.remediation.take(id);
+      const check = mini?.requestId === picked.id ? mini : null;
+      let played = picked;
+      if (!check && warmupDue(planned.warmup, warmedUp)) {
+        warmedUp = true;
+        played = withWarmup(picked, planned.warmup);
+      }
+      if (input.onMenu)
+        input.onMenu({
+          ts: now,
+          childId: id,
+          sessionId: session.sessionId,
+          sessionStartedAt: sessionStart,
+          budgetMinutes: session.budgetMs / 60_000,
+          plan: planned,
+          cards: view.cards,
+          mini,
+          picked: played,
+          remediation: remediation ?? null,
+          rested: child.rested,
+          events: (await store.events()).length,
+        });
+      clock.advance(TIMING.requestOverheadMs);
+
+      let brought: Readonly<Record<string, number | undefined>>;
+      if (check) {
+        brought = await playStrandCheck(
+          world,
+          child,
+          session,
+          picked,
+          check.strand,
+          check.placementId,
+        );
+        counts.strandChecks += 1;
+      } else {
+        const { summary, laid } = await playRequest(world, child, session, played);
+        brought = requestResult(picked.id, summary.materials, [], laid).materials;
+        if (laid !== null) counts.paradeStones += 1;
+        if (picked.workshopId === PIER) counts.requestsPier += 1;
+        else counts.requestsThemed += 1;
+      }
+      counts.requests += 1;
+      requests += 1;
+      const units = Object.values(brought).reduce<number>((n, v) => n + (v ?? 0), 0);
+      counts.units += units;
+      if (needed) {
+        if (paysAny(picked, needed.target)) counts.picksMatch += 1;
+        if (needed.workshop && matching(brought, needed.workshop) > 0) counts.workshopCredit += 1;
+        const matched = matching(brought, needed.target);
+        counts.unitsMatch += matched;
+        if (matched > 0) {
+          counts.creditMatch += 1;
+          child.noCreditStreak = 0;
+        } else {
+          child.noCreditStreak += 1;
+          child.facts.longestNoCreditStreak = Math.max(
+            child.facts.longestNoCreditStreak,
+            child.noCreditStreak,
+          );
+        }
+        sinceBuild += 1;
+        longestStall = Math.max(longestStall, sinceBuild);
+      } else sinceBuild = 0;
+    }
+  };
+
+  // ---------- the days ----------
+
+  const starting = intervention.startingMaterials?.(scenario) ?? scenario.startingMaterials;
+  if (Object.values(starting).some((n) => (n ?? 0) > 0))
+    await store.append(
+      'material.produced',
+      {
+        sessionId: null,
+        requestId: 'benchmark:start',
+        workshopId: null,
+        materials: starting,
+      },
+      { childId: players[0]?.profile.id ?? null },
+    );
+  for (day = 0; day < days; day += 1) {
+    let slot = 0;
+    for (const child of players) {
+      if (!child.spec.days.includes(day % DAYS_PER_WEEK)) continue;
+      now = Math.max(now, START + day * DAY_MS + slot * HOUR_MS);
+      slot += 1;
+      await playSession(child);
+    }
+    if (evolving && ((day + 1) % DAYS_PER_WEEK === 0 || day === days - 1)) {
+      const island = await store.island();
+      const { materials } = await store.inventory();
+      stock.push({
+        materials: Object.fromEntries(
+          Object.entries(materials).sort(([a], [b]) => (a < b ? -1 : 1)),
+        ),
+        road: island.roadLength,
+        residents: Object.keys(island.residents).length,
+      });
+    }
+  }
+
+  const events = await store.events();
+  checkRun(events, await store.inventory(), await store.island(), gameData);
+  const total = players.reduce((sum, p) => p.facts.weeks.reduce(addCounts, sum), emptyCounts());
+  if (total.requests === 0) throw new BenchmarkError('the family played no request');
+  return {
+    facts: {
+      scenario: scenario.id,
+      seed,
+      children: Object.fromEntries(players.map((p) => [p.spec.role, p.facts])),
+      builds,
+      unfinished: [...open.values()].map(({ card, since }) => ({
+        buildingId: card.building.id,
+        level: card.level,
+        waited: requests - since,
+      })),
+      firstWorkshop,
+      longestStall,
+      stock,
+    },
+    events,
+    store,
+    profiles,
+  };
+}

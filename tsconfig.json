@@ -6,6 +6,7 @@
     { "path": "packages/engine" },
     { "path": "packages/ui" },
     { "path": "apps/web" },
+    { "path": "apps/web/tsconfig.benchmark.json" },
     { "path": "apps/api" },
     { "path": "tools/narration" },
     { "path": "tools/content-check" },

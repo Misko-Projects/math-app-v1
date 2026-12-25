@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+import { compareReports, pair, refusals } from '../compare';
+import { emptyCounts, type RunFacts } from '../metrics';
+import { DEFINITIONS, REPORT_SCHEMA, REPORT_TOOL, type Report } from '../report';
+import { summarizeComparison } from '../summary';
+
+const run = (seed: number, more: Partial<RunFacts> = {}): RunFacts => ({
+  scenario: 'k-on-level/solo',
+  seed,
+  children: {
+    primary: {
+      weeks: [{ ...emptyCounts(), menus: 10, menusAllPier: seed }],
+      longestNoMatchStreak: 0,
+      longNoMatchStreaks: 0,
+      longestNoCreditStreak: 0,
+      firstSuitable: null,
+    },
+  },
+  builds: [],
+  unfinished: [],
+  firstWorkshop: null,
+  longestStall: 0,
+  stock: [],
+  ...more,
+});
+
+const report = (runs: RunFacts[], inputs: Partial<Report['inputs']> = {}): Report => ({
+  tool: REPORT_TOOL,
+  schema: REPORT_SCHEMA,
+  inputs: {
+    scenarioSet: '1',
+    scenariosDigest: 's',
+    scenarios: ['k-on-level/solo'],
+    seeds: runs.map((r) => r.seed),
+    days: 7,
+    policy: '1',
+    policyDigest: 'p',
+    content: 'c',
+    definitions: 'd',
+    ...inputs,
+  },
+  intervention: { id: 'none', version: '1', summary: '', playedContent: 'x' },
+  definitions: DEFINITIONS,
+  rows: [],
+  runs,
+});
+
+describe('comparing two reports', () => {
+  const base = report([run(1), run(2)]);
+
+  it.each([
+    ['scenarioSet', '2', 'the scenario set version'],
+    ['scenariosDigest', 'other', 'what the scenarios hold'],
+    ['scenarios', ['k-on-level/saver'], 'the scenarios played'],
+    ['seeds', [1, 3], 'the seeds'],
+    ['days', 14, 'the days played'],
+    ['policy', '2', 'the policy version'],
+    ['policyDigest', 'other', "the policies' or the simulated learner's numbers"],
+    ['content', 'other', 'the content hash'],
+    ['definitions', 'other', 'the definitions (numerators and denominators)'],
+  ] as const)('refuses another %s, naming it', (key, value, reason) => {
+    const other = { ...base, inputs: { ...base.inputs, [key]: value } } as Report;
+    expect(refusals(base, other).some((r) => r.startsWith(`${reason}: `))).toBe(true);
+    expect(() => compareReports(base, other)).toThrow(reason);
+    expect(() => compareReports(other, base)).toThrow(reason);
+  });
+
+  it('names every difference at once', () => {
+    const other = report([run(1), run(2)], { days: 14, content: 'other' });
+    expect(refusals(base, other)).toHaveLength(2);
+  });
+
+  it('refuses a report whose runs are not the ones its inputs name', () => {
+    const short = { ...base, runs: [run(1)] };
+    expect(refusals(base, short)).toEqual(["the second report's runs: 1, and its inputs name 2"]);
+    const twice = { ...base, runs: [run(1), run(1)] };
+    expect(refusals(twice, base)[0]).toContain('the first report');
+  });
+
+  it('pairs by seed, whatever the order of the runs', () => {
+    const built = { buildingId: 'weigh-station', day: 2, requests: 6, minutes: 9 };
+    const b = report([
+      run(1, { firstWorkshop: built, longestStall: 12 }),
+      run(2, { longestStall: 3 }),
+    ]);
+    const { measures } = compareReports(base, b);
+    expect(compareReports(base, { ...b, runs: [...b.runs].reverse() }).measures).toEqual(measures);
+    const of = (id: string) => measures.find((m) => m.measure === id);
+    expect(of('menusAllPier')).toMatchObject({ who: 'primary', week: 1, diff: 0, same: 2 });
+    expect(of('stalled')).toMatchObject({ meanA: 0, meanB: 0.5, up: 1, down: 0, same: 1 });
+    expect(of('longestStall')).toMatchObject({ diff: 7.5, pairs: 2 });
+    // Built in one report only: there is no difference to take, and the table says so.
+    expect(of('firstWorkshopRequests')).toMatchObject({ pairs: 0, onlyA: 0, onlyB: 1 });
+    // Nothing to measure in either report: no line at all.
+    expect(of('offeredMatch')).toBeUndefined();
+    const text = summarizeComparison(compareReports(base, b));
+    expect(text).toContain('only A 0, only B 1');
+    expect(text).toContain('| 0.0% | 50.0% | +50.0 pts | 50.0 pts | 1 / 0 / 1 |');
+    expect(text).toContain('2 seeds are too few to judge by');
+    expect(text).not.toMatch(/undefined|NaN/);
+  });
+});
+
+describe('pair', () => {
+  it('works out the mean, the standard error and the counts of the differences', () => {
+    // Differences 1, 2, 3, 0: mean 1.5, sample deviation 1.290994, over the root of 4.
+    const result = pair([
+      [1, 2],
+      [1, 3],
+      [1, 4],
+      [1, 1],
+    ]);
+    expect(result).toMatchObject({ pairs: 4, meanA: 1, meanB: 2.5, diff: 1.5, up: 3, same: 1 });
+    expect(result?.error).toBeCloseTo(0.645497, 5);
+  });
+
+  it('leaves out a seed only one report can measure, and counts it', () => {
+    expect(
+      pair([
+        [null, 3],
+        [2, null],
+        [null, null],
+        [1, 0],
+      ]),
+    ).toMatchObject({ pairs: 1, onlyA: 1, onlyB: 1, diff: -1, error: null, down: 1 });
+    expect(pair([[null, null]])).toBeNull();
+  });
+});
