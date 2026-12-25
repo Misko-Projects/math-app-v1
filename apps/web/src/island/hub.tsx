@@ -114,6 +114,23 @@ export interface Hub {
   nonMath: NonMathTime;
 }
 
+/**
+ * A late result comes to a tab that may miss parts of its version. A card whose code cannot load
+ * is left out: it would take the child's island away with it. The jar and the badges stay as they are.
+ */
+function withItsCards(came: RequestResult | null): RequestResult | null {
+  if (!came?.moments) return came;
+  const moments = came.moments.then((m) =>
+    m.mastered || m.jarFilled
+      ? import('./moments/MomentCards').then(
+          () => m,
+          () => ({}),
+        )
+      : m,
+  );
+  return { ...came, moments };
+}
+
 const HubContext = createContext<Hub | null>(null);
 
 /** One child's hub (`PlayLayout` keys it by the child). */
@@ -164,14 +181,14 @@ export function HubProvider({ childId, children }: { childId: ChildId; children?
           return;
         }
         // One arrival with what waited meanwhile, so their cards are one queue too.
-        const came = visitingNow.current ? takeWaiting(childId) : null;
+        const came = visitingNow.current ? withItsCards(takeWaiting(childId)) : null;
         noteShown(childId, done);
         setPicked((now) => (now?.id === done.requestId ? null : now));
         setResult(came ? together(came, done) : done);
       },
       late,
       takeLate() {
-        const came = takeWaiting(childId);
+        const came = withItsCards(takeWaiting(childId));
         // The cards of a result already here are the island's by now: they are not queued again.
         if (came) setResult((now) => (now ? together({ ...now, moments: undefined }, came) : came));
       },

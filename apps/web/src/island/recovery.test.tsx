@@ -345,7 +345,8 @@ it('two requests owed: nothing shown arrives again, and what is new of both is o
   expect(await payloads('material.produced')).toHaveLength(2);
 });
 
-it('a shell that filled the jar, written late: its card shows on the next island, once', async () => {
+/** Mia fills her jar with a request whose end is written late; she is back at the picker. */
+async function fillJarLate(): Promise<number> {
   const app = await open();
   const target = (await app.store.childSettings(CHILD_K)).weeklyGoal;
   const { timezone } = await app.store.familySettings();
@@ -360,6 +361,30 @@ it('a shell that filled the jar, written late: its card shows on the next island
   full.add('request.completed');
   await playRequest(GONE);
   await writeLate('request.completed');
+  return target;
+}
+
+it('the code of a late card is gone too: the island stays, and the rest arrives without the card', async () => {
+  // First of the two, while the card's code has not been loaded.
+  vi.doMock('./moments/MomentCards', () => {
+    throw new TypeError('Failed to fetch dynamically imported module');
+  });
+  try {
+    const target = await fillJarLate();
+    await pick('Mia');
+    await waitFor(() => expect(arriving()).toEqual(BOTH));
+    await pass(1000);
+    expect(screen.queryByTestId('route-error')).toBeNull();
+    expect(screen.queryByTestId('jar-full-moment')).toBeNull();
+    // The jar itself is full.
+    expect(screen.getByTestId('weekly-jar').dataset.shells).toBe(String(target));
+  } finally {
+    vi.doUnmock('./moments/MomentCards');
+  }
+});
+
+it('a shell that filled the jar, written late: its card shows on the next island, once', async () => {
+  const target = await fillJarLate();
   await pick('Mia');
   const jar = await screen.findByTestId('jar-full-moment');
   await act(async () => void fireEvent.click(jar));
