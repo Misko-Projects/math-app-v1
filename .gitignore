@@ -20,6 +20,7 @@ blob-report/
 e2e/.cache/
 e2e/soak/out/
 e2e/perf/out/
+benchmark-reports/
 docs/build/.published.json
 apps/web/src/**/__fit__/
 .vitest-attachments/

@@ -34,6 +34,8 @@ apps/
     src/data/           Dexie db, repositories, sync client, event folding
     src/audio/          AudioManager wiring, narration lookup
     src/sw.ts           service worker
+    benchmark/          the progression benchmark (04 §8, docs/BENCHMARK.md): Node only, plays the app's
+                        own rules; nothing in src/ imports it
   api/                  Hono Worker: auth, pairing, sync, AI proxy, static assets in prod
     src/routes/  src/db/ (drizzle schema + migrations)  src/ai/ (providers)  wrangler.jsonc
 packages/

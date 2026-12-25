@@ -21,6 +21,8 @@
     "test": "pnpm browsers && vitest run",
     "test:watch": "vitest",
     "test:sim": "pnpm --filter @number-island/engine test:sim",
+    "benchmark": "pnpm --filter @number-island/web benchmark",
+    "test:benchmark": "pnpm --filter @number-island/web test:benchmark",
     "content:build": "pnpm --filter @number-island/content-check build",
     "content:validate": "pnpm --filter @number-island/content validate && pnpm --filter @number-island/content-check check",
     "content:sample": "pnpm --filter @number-island/content-check sample",

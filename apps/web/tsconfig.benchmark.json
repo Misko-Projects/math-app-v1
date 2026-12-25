@@ -1,0 +1,19 @@
+{
+  // The progression benchmark (benchmark/, docs/BENCHMARK.md), run by Node with tsx. It plays the
+  // app's own modules, so it references the app's project; the app never imports it.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "build/tsc/benchmark",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "types": ["node", "vite/client"],
+    "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["benchmark"],
+  "references": [
+    { "path": "./tsconfig.json" },
+    { "path": "../../packages/shared" },
+    { "path": "../../packages/content" },
+    { "path": "../../packages/engine" }
+  ]
+}
