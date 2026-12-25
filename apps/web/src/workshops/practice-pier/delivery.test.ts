@@ -13,6 +13,7 @@ import {
   type ResponseValue,
 } from '@number-island/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { writeOnceGone, writesSettled } from '@/app/moduleReload';
 import { CHILD_K, fixtureContent, profile, testEnv } from '@/data/store.test-support';
 import { childContext } from '@/runner/childContext';
 import { createTaskRunner, type RunnerEngine, type RunnerSession } from '@/runner/TaskRunner';
@@ -176,8 +177,22 @@ describe('the goods shown are the goods the request wrote', () => {
     expect(game.granted).toEqual([]);
   });
 
-  // Every way out ends in a second `finish()`: Okay or Home, and then the screen going away; the
-  // app's own reload for an update waits for that same end (`useRequestRunner`, `moduleReload`).
+  it('the app reloads itself for an update mid-request: it waits for the end, written once', async () => {
+    const game = await start(3, { plank: 3 }, { decor: ['telescope'] });
+    await game.play('r');
+    // As the screen's hook does when its screen goes away (`useRequestRunner`).
+    writeOnceGone(
+      () => true,
+      () => game.runner.finish(),
+    );
+    expect(await writesSettled()).toBe(true);
+    expect(await game.committed()).toEqual([{ plank: 1 }]);
+    expect(await writesSettled()).toBe(true);
+    expect(await game.committed()).toEqual([{ plank: 1 }]);
+    expect(game.granted).toEqual([]);
+  });
+
+  // Every way out ends in a second end: Okay or Home, and then the screen going away.
   it('asked for again (Okay, then the screen goes): the same delivery, written once', async () => {
     const game = await start(2, { plank: 2 }, { decor: ['telescope'] });
     await game.play('rr');
