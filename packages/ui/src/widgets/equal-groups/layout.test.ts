@@ -130,12 +130,12 @@ describe('container rim', () => {
     expect(chromeAt(26)).toEqual({ x: 14, top: 17, bottom: 15 });
   });
 
-  it('keeps its floor inside the rim, and its stitching off the sprites (drawn 1.105 cells wide)', () => {
+  it('keeps its floor inside the rim, and its stitching off the widest drawing (1.12 cells)', () => {
     for (let s = MIN_ITEM_PX; s <= 96; s += 1) {
       const chrome = chromeAt(s);
       const { reach, stitch } = floorAt(chrome);
       expect(reach, `${s} px`).toBeLessThan(Math.min(chrome.x, chrome.top, chrome.bottom));
-      expect(reach - stitch - 1, `${s} px`).toBeGreaterThan(0.0525 * s);
+      expect(reach - stitch - 1, `${s} px`).toBeGreaterThan(0.06 * s);
     }
   });
 });

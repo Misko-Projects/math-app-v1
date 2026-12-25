@@ -22,6 +22,7 @@ export {
   zoomed,
   zoomFor,
 } from './arrange';
+export { artCentre } from './artBox';
 export {
   CategoryLabel,
   ChartView,

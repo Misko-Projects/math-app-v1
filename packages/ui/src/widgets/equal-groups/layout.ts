@@ -42,7 +42,7 @@ export function chromeAt(s: number): ChromeEdges {
  * The floor inside a rim: how far it reaches past the sprites' cells, how far its stitching is
  * set in, and its corner radius (`corner` for square-built containers, `round` for plates and
  * nests). The first and last sprites of a full container sit in its corners, so all of these
- * follow the rim's size: the stitching runs halfway between the floor's edge and the cells, and
+ * follow the rim's size: the stitching stays nearer the floor's edge than the cells, and
  * no corner is rounder than the sprites leave room for (the stories measure the drawings).
  */
 export function floorAt(chrome: ChromeEdges): {
@@ -52,7 +52,7 @@ export function floorAt(chrome: ChromeEdges): {
   round: number;
 } {
   const reach = chrome.x / 2;
-  return { reach, stitch: reach / 2, corner: reach * 2, round: reach * 3 };
+  return { reach, stitch: reach * 0.4, corner: reach * 2, round: reach * 2.5 };
 }
 
 /**

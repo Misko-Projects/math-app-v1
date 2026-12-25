@@ -861,9 +861,10 @@ const insideRim = (
   groups: number,
   perGroup: number,
   area: 'landscapeMin' | 'tablet' = 'landscapeMin',
+  sprite: Config['sprite'] = 'fish',
 ): Story => ({
   args: {
-    config: { ...read, container, groups, perGroup, maxGroups: groups, sprite: 'fish' },
+    config: { ...read, container, groups, perGroup, maxGroups: groups, sprite },
     tier: 'concrete',
   },
   render: inArea(area),
@@ -883,6 +884,13 @@ export const PlatesOfSeven: Story = insideRim('plate', 3, 7, 'tablet');
 export const PlatesOfTen: Story = insideRim('plate', 6, 10);
 export const RaftsOfTen: Story = insideRim('raft', 6, 10);
 export const BasketsOfTen: Story = insideRim('basket', 6, 10);
+/** Crabs: the drawing that sits lowest in its box, small and large, in every container. */
+export const NestsOfTenCrabs: Story = insideRim('nest', 3, 10, 'tablet', 'crab');
+export const NestsOfTenSmallCrabs: Story = insideRim('nest', 6, 10, 'landscapeMin', 'crab');
+export const PlatesOfTenCrabs: Story = insideRim('plate', 3, 10, 'tablet', 'crab');
+export const RaftsOfTenCrabs: Story = insideRim('raft', 3, 10, 'tablet', 'crab');
+export const BasketsOfTenCrabs: Story = insideRim('basket', 3, 10, 'tablet', 'crab');
+export const NestsOfTenShells: Story = insideRim('nest', 6, 10, 'landscapeMin', 'shell');
 
 /** While building, a sprite keeps its place when the next one lands beside it. */
 export const BuildKeepsPlaces: Story = {

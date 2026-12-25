@@ -29,6 +29,7 @@ import { useWidgetDemo } from '../demo';
 import {
   AskEntry,
   AskStep,
+  artCentre,
   buildRoom,
   COMPACT_ROOM_H,
   nextPadKey,
@@ -719,6 +720,12 @@ export function EqualGroupsWidget({
   /** The picture in words: every count a sighted child can see. */
   const pictureLabel = [t('ui.widget.picture'), ...groups.map((_, i) => groupLabel(i))].join('. ');
 
+  /** Every sprite of a step is one size, so one shift centres what each of them paints. */
+  const artShift = (s: number) => {
+    const { x, y } = artCentre(config.sprite, s);
+    return { '--egw-art-x': `${x * 100}%`, '--egw-art-y': `${y * 100}%` } as CSSProperties;
+  };
+
   const renderGroup = (i: number, layout: Layout, live: boolean) => {
     const s = layout.s;
     const n = groups[i] ?? 0;
@@ -990,7 +997,7 @@ export function EqualGroupsWidget({
       </div>
     );
     return (
-      <div className="ni-egw__main" data-flow={layout.flow}>
+      <div className="ni-egw__main" data-flow={layout.flow} style={artShift(s)}>
         <div className="ni-egw__top" style={{ height: layout.top }}>
           {task ? (
             <p className="ni-egw__task">
@@ -1035,6 +1042,7 @@ export function EqualGroupsWidget({
       className="ni-egw__main ni-egw__picture"
       role="img"
       aria-label={pictureLabel}
+      style={artShift(layout.s)}
       onClick={onPictureTap}
     >
       {renderGroups(layout, false)}
