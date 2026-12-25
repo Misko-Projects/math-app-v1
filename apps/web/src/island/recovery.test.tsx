@@ -1,0 +1,405 @@
+// What the island shows of a reward that was written late (#376; 06 §8 "Recovery from an update").
+//
+// The app's own routes over the real store, session, hub and error screen: a child plays a request
+// to its end, a part of the workshop is gone, and a write of what they earned fails. The workshop,
+// its island and the visit are gone by the time Try again writes it; the server is out of reach, so
+// no page loads and the child goes on through the picker. Only the workshop's screen is a stand-in:
+// it answers every question right and then asks for the part that is gone.
+import './island.test-support';
+import * as engine from '@number-island/engine';
+import { type GeneratedItem, weekStartOf } from '@number-island/shared';
+import {
+  act,
+  cleanup,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { StrictMode, useState } from 'react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { AppProviders } from '@/app/AppServices';
+import type { AppServices } from '@/app/boot/boot';
+import { testDevice } from '@/app/boot/boot.test-support';
+import { RELOAD_MARK, writesSettled } from '@/app/moduleReload';
+import { routes } from '@/app/router';
+import type { SessionTimers } from '@/app/session/SessionController';
+import { CHILD_G2, CHILD_K, profile } from '@/data/store.test-support';
+import type { PierTaskRunner } from '@/runner/TaskRunner';
+import { WORKSHOPS } from '@/workshops/registry';
+import { layParadeStone } from '@/workshops/road-crew/paradeStone';
+import type { AppWorkshopProps } from '@/workshops/types';
+import { handOver, resetHandoverForTests } from './handover';
+
+/** Every question made, so the stand-in screen can answer it. */
+const items = vi.hoisted(() => [] as unknown[]);
+vi.mock('@number-island/engine', async (original) => {
+  const real = await original<typeof import('@number-island/engine')>();
+  return {
+    ...real,
+    generateItem: (...args: Parameters<typeof real.generateItem>) => {
+      const item = real.generateItem(...args);
+      items.push(item);
+      return item;
+    },
+  };
+});
+// The planner's own first request, with two questions and a piece of decor to earn.
+vi.mock('./planRequests', async (original) => {
+  const real = await original<typeof import('./planRequests')>();
+  return {
+    ...real,
+    planIslandRequests: (...args: Parameters<typeof real.planIslandRequests>) => {
+      const plan = real.planIslandRequests(...args);
+      const [first] = plan.requests;
+      const task = first?.tasks.find((t) => t.mode === 'item');
+      if (!first || !task) throw new Error('the planner offered no question');
+      const reward = { materials: { stone: 2 }, decor: ['telescope'] };
+      const request = { ...first, workshopId: 'practice-pier', tasks: [task, task], reward };
+      return { requests: [request], warmup: null };
+    },
+  };
+});
+
+configure({ asyncUtilTimeout: 15_000 });
+vi.setConfig({ testTimeout: 60_000 });
+
+/** Whether the stand-in workshop lays a road stone at its end, as Road Crew does. */
+let laysStone = false;
+let services: AppServices | null = null;
+let restore = () => {};
+const reload = vi.fn();
+/** The kinds of event the device has no room for. */
+const full = new Set<string>();
+
+const GONE = 'play, then the part that is gone';
+const HOME = 'play, then go home';
+const LEAVE = 'go home at once';
+
+function StandIn({ runner, childId, onRoadStone, onExit }: AppWorkshopProps) {
+  const [gone, setGone] = useState(false);
+  if (gone) throw new TypeError('Failed to fetch dynamically imported module');
+  const play = async () => {
+    await playToEnd(runner);
+    if (!laysStone || !services) return;
+    const { store, content } = services;
+    // What it made is in the Storehouse, whether or not the decor could be granted.
+    await runner.finish().catch(() => {});
+    const laying = layParadeStone(store, childId, content.store.gameData, { stone: 2 });
+    onRoadStone(laying);
+    await laying;
+  };
+  return (
+    <>
+      <button type="button" onClick={() => void play().then(() => setGone(true))}>
+        {GONE}
+      </button>
+      <button type="button" onClick={() => void play().then(() => onExit('completed'))}>
+        {HOME}
+      </button>
+      <button type="button" onClick={() => onExit('completed')}>
+        {LEAVE}
+      </button>
+    </>
+  );
+}
+
+async function playToEnd(runner: PierTaskRunner): Promise<void> {
+  for (let task = runner.current(); task; task = runner.next())
+    await runner.submit(engine.itemExampleCorrect(items.at(-1) as GeneratedItem), {
+      latencyMs: 2000,
+    });
+}
+
+beforeEach(() => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  for (const w of WORKSHOPS) vi.spyOn(w, 'load').mockResolvedValue({ default: StandIn } as never);
+  // The server is out of reach: no page would load.
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Load failed')));
+  vi.stubGlobal('location', { ...window.location, reload });
+});
+afterEach(async () => {
+  full.clear();
+  await writesSettled();
+  cleanup();
+  services?.dispose();
+  services = null;
+  resetHandoverForTests();
+  laysStone = false;
+  restore();
+  localStorage.clear();
+  sessionStorage.removeItem(RELOAD_MARK);
+  reload.mockReset();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+/** Lets time pass on the device's clock, and the session count it. */
+let pass: (ms: number) => Promise<void> = async () => {};
+
+async function open({ strict = false } = {}): Promise<AppServices> {
+  const device = testDevice();
+  restore = device.enableLiveQueries();
+  const ticks = new Set<() => void>();
+  const timers: SessionTimers = {
+    setInterval: (fn) => {
+      ticks.add(fn);
+      return fn;
+    },
+    clearInterval: (fn) => void ticks.delete(fn as () => void),
+  };
+  const app = await device.boot({
+    session: { timers, visibility: { visible: () => true, subscribe: () => () => {} } },
+  });
+  services = app;
+  pass = (ms) =>
+    act(async () => {
+      device.clock.advance(ms);
+      for (const tick of [...ticks]) tick();
+    });
+  await app.store.putProfile({ ...profile(CHILD_K, 'K', 'Mia'), createdAt: 1 });
+  await app.store.putProfile({ ...profile(CHILD_G2, '2', 'Leo'), createdAt: 2 });
+  const { append, appendBatch } = app.store;
+  const noRoom = () => Promise.reject(new DOMException('Full', 'QuotaExceededError'));
+  vi.spyOn(app.store, 'append').mockImplementation(((...args: Parameters<typeof append>) =>
+    full.has(args[0]) ? noRoom() : append.apply(app.store, args)) as never);
+  vi.spyOn(app.store, 'appendBatch').mockImplementation((events, opts) =>
+    events.some((e) => full.has(e.type)) ? noRoom() : appendBatch.call(app.store, events, opts),
+  );
+  const page = (
+    <AppProviders services={app}>
+      <RouterProvider router={createMemoryRouter(routes)} />
+    </AppProviders>
+  );
+  render(strict ? <StrictMode>{page}</StrictMode> : page);
+  await click(await screen.findByTestId('tap-to-start'));
+  return app;
+}
+
+const click = (button: HTMLElement) => act(async () => void fireEvent.click(button));
+const tap = async (name: string | RegExp) => click(await screen.findByRole('button', { name }));
+const card = () => document.querySelector<HTMLElement>('[data-request]');
+
+/** From the picker to the child's island, its request on screen. */
+async function pick(name: string) {
+  await tap(name);
+  await screen.findByTestId('child-home');
+  await waitFor(() => expect(card()).not.toBeNull());
+}
+/** Opens the island's request, plays it to its end and leaves it one way or the other. */
+async function playRequest(then: string) {
+  await click(card() as HTMLElement);
+  await tap(then);
+}
+
+/** What the island shows arriving beside the Storehouse, or null. */
+const arriving = () => {
+  const tray = screen.queryByTestId('arrived');
+  if (!tray) return null;
+  return {
+    materials: Number(tray.dataset.count),
+    decor: (tray.dataset.decor ?? '').split(' ').filter(Boolean),
+  };
+};
+const payloads = async (type: string) =>
+  ((await services?.store.events()) ?? []).filter((e) => e.type === type).map((e) => e.payload);
+
+/** The write that failed is made by Try again; no page loads, so the child goes back themselves. */
+async function writeLate(type: string) {
+  await screen.findByTestId('route-error');
+  expect(await payloads(type)).toEqual([]);
+  full.clear();
+  await tap('Try again');
+  await waitFor(async () => expect(await payloads(type)).toHaveLength(1));
+  await tap('Back to the island');
+  await screen.findByTestId('profile-cards');
+}
+/** The visit ends: the picker is back. */
+async function allDone() {
+  await tap('All done');
+  await screen.findByTestId('profile-cards');
+}
+
+const BOTH = { materials: 2, decor: ['telescope'] };
+
+/** One request, played right to its end: everything it earned is in the log once. */
+async function expectPaidOnce() {
+  expect(await payloads('collection.unlocked')).toEqual([{ kind: 'decor', id: 'telescope' }]);
+  expect(await payloads('material.produced')).toEqual([
+    expect.objectContaining({ materials: { stone: 2 } }),
+  ]);
+  expect(await payloads('request.completed')).toHaveLength(1);
+  expect(await payloads('goal.progress')).toHaveLength(1);
+  expect(reload).not.toHaveBeenCalled();
+}
+
+it.each([
+  ['', false],
+  [' (StrictMode)', true],
+])(
+  'decor granted late, after the workshop and its island are gone, arrives on the next island, once%s',
+  async (_, strict) => {
+    const app = await open({ strict });
+    await pick('Mia');
+    full.add('collection.unlocked');
+    await playRequest(GONE);
+    await writeLate('collection.unlocked');
+    await pick('Mia');
+    expect((await app.store.collection()).decorOwned.telescope).toBe(1);
+    await expectPaidOnce();
+    await waitFor(() => expect(arriving()).toEqual(BOTH));
+    // The next visit shows it no second time.
+    await allDone();
+    await pick('Mia');
+    expect(arriving()).toBeNull();
+    await expectPaidOnce();
+  },
+);
+
+it.each([
+  ['materials', 'material.produced'],
+  ['the shell', 'goal.progress'],
+])('%s written late: what the request earned arrives on the next island', async (_, type) => {
+  await open();
+  await pick('Mia');
+  full.add(type);
+  await playRequest(GONE);
+  await writeLate(type);
+  await pick('Mia');
+  await expectPaidOnce();
+  await waitFor(() => expect(arriving()).toEqual(BOTH));
+});
+
+it('a road stone laid before a late write: the next island counts on to it', async () => {
+  laysStone = true;
+  const app = await open();
+  await pick('Mia');
+  full.add('collection.unlocked');
+  await playRequest(GONE);
+  await writeLate('collection.unlocked');
+  const phrases = vi.spyOn(app.audio, 'sayPhrases');
+  await pick('Mia');
+  await expectPaidOnce();
+  expect(await payloads('road.extended')).toEqual([{ to: 1 }]);
+  await waitFor(() => expect(arriving()).toEqual({ materials: 1, decor: ['telescope'] }));
+  await waitFor(() =>
+    expect(phrases.mock.calls.map(([parts]) => parts[0])).toContainEqual({ number: 1 }),
+  );
+});
+
+it('nothing failed but the part: what was earned arrives on the next island too', async () => {
+  await open();
+  await pick('Mia');
+  await playRequest(GONE);
+  await screen.findByTestId('route-error');
+  await tap('Back to the island');
+  await pick('Mia');
+  await expectPaidOnce();
+  await waitFor(() => expect(arriving()).toEqual(BOTH));
+});
+
+it('a sibling who plays first sees and uses up nothing of it; it waits for the child who earned it', async () => {
+  await open();
+  await pick('Mia');
+  full.add('collection.unlocked');
+  await playRequest(GONE);
+  await writeLate('collection.unlocked');
+  await expectPaidOnce();
+  await pick('Leo');
+  expect(arriving()).toBeNull();
+  // Leo's own request brings his own things, and those alone.
+  await playRequest(HOME);
+  await waitFor(() => expect(arriving()).toEqual(BOTH));
+  await allDone();
+  await pick('Mia');
+  await waitFor(() => expect(arriving()).toEqual(BOTH));
+  expect(await payloads('collection.unlocked')).toHaveLength(2);
+});
+
+it('two requests owed: nothing shown arrives again, and what is new of both is one arrival', async () => {
+  await open();
+  await pick('Mia');
+  full.add('collection.unlocked');
+  // The workshop closes as it should: its island shows the materials, the grant is owed.
+  await playRequest(HOME);
+  await waitFor(() => expect(arriving()).toEqual({ materials: 2, decor: [] }));
+  await waitFor(() => expect(card()).not.toBeNull());
+  await pass(1000);
+  // The island plans again, so the next request is another one.
+  await allDone();
+  await pick('Mia');
+  expect(arriving()).toBeNull();
+  await playRequest(GONE);
+  await screen.findByTestId('route-error');
+  full.clear();
+  await tap('Try again');
+  await waitFor(async () => expect(await payloads('collection.unlocked')).toHaveLength(2));
+  await tap('Back to the island');
+  await pick('Mia');
+  // Both pieces, and the second request's stones alone.
+  await waitFor(() =>
+    expect(arriving()).toEqual({ materials: 2, decor: ['telescope', 'telescope'] }),
+  );
+  expect(await payloads('material.produced')).toHaveLength(2);
+});
+
+it('a shell that filled the jar, written late: its card shows on the next island, once', async () => {
+  const app = await open();
+  const target = (await app.store.childSettings(CHILD_K)).weeklyGoal;
+  const { timezone } = await app.store.familySettings();
+  const weekStart = weekStartOf(app.store.now(), timezone);
+  for (let n = 1; n < target; n += 1)
+    await app.store.append(
+      'goal.progress',
+      { weekStart, delta: 1, requestId: `before-${n}`, target },
+      { childId: CHILD_K },
+    );
+  await pick('Mia');
+  full.add('request.completed');
+  await playRequest(GONE);
+  await writeLate('request.completed');
+  await pick('Mia');
+  const jar = await screen.findByTestId('jar-full-moment');
+  await act(async () => void fireEvent.click(jar));
+  await waitFor(() => expect(screen.queryByTestId('jar-full-moment')).toBeNull());
+  await waitFor(() => expect(arriving()).toEqual(BOTH));
+  await allDone();
+  await pick('Mia');
+  await pass(1000);
+  expect(screen.queryByTestId('jar-full-moment')).toBeNull();
+  expect(await payloads('goal.progress')).toHaveLength(target);
+});
+
+const LATE = { requestId: 'late', materials: { stone: 3 }, decor: [] };
+
+it('a visit that winds down shows nothing late: it waits for the next island', async () => {
+  await open();
+  await pick('Mia');
+  await click(card() as HTMLElement);
+  await screen.findByRole('button', { name: LEAVE });
+  // An earlier request of hers is written now, and her time is up during this one.
+  handOver(CHILD_K, LATE);
+  await pass(10 * 60_000);
+  await tap(LEAVE);
+  await screen.findByTestId('sunset');
+  await tap('Okay!');
+  await pick('Mia');
+  await waitFor(() => expect(arriving()).toEqual({ materials: 3, decor: [] }));
+});
+
+it('a write that ends while the island is open arrives there; during a request, with its result', async () => {
+  await open();
+  await pick('Mia');
+  await act(async () => handOver(CHILD_G2, LATE));
+  expect(arriving()).toBeNull();
+  await act(async () => handOver(CHILD_K, LATE));
+  await waitFor(() => expect(arriving()).toEqual({ materials: 3, decor: [] }));
+  await waitFor(() => expect(card()).not.toBeNull());
+  await click(card() as HTMLElement);
+  await screen.findByRole('button', { name: HOME });
+  await act(async () => handOver(CHILD_K, { ...LATE, requestId: 'later' }));
+  await tap(HOME);
+  await waitFor(() => expect(arriving()).toEqual({ materials: 5, decor: ['telescope'] }));
+});

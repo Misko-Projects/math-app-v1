@@ -314,8 +314,13 @@ export function IslandHub({
   const home = useRef<HTMLDivElement>(null);
   const corner = useRef<HTMLDivElement>(null);
 
-  // The island waits for a request that is still being written (the child just left it).
-  const idle = hub.picked === null;
+  // The island waits for a request that is still being written (the child just left it), and first
+  // takes what came in while the child's island was gone (`handover.ts`), before it is painted.
+  const { late, takeLate } = hub;
+  useLayoutEffect(() => {
+    if (late) takeLate();
+  }, [late, takeLate]);
+  const idle = hub.picked === null && !late;
   const made = [...(cargo ? units(cargo) : []), ...(hub.result ? units(hub.result.materials) : [])];
   // The first run's moment after the first build: the resident at the door, then the day's end.
   const target = firstRun?.kind === 'build' ? firstRun.target : null;
