@@ -1,8 +1,10 @@
+import { resolveAvatar } from '@number-island/shared';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
-import { AvatarArt } from './AvatarDoll';
-import { hatCovers } from './extras';
+import { viewBoxOf } from '../../patterns/creator/crops';
+import { AvatarArt, DollArt, type DollPart } from './AvatarDoll';
 import type { Expression } from './face';
+import { BRIM_HALF, hatCovers, rimOf } from './hats';
 import { sampleAvatars } from './sample';
 
 /*
@@ -359,5 +361,99 @@ export const BustHats: StoryObj = {
     }
     const bow = canvasElement.querySelector('[data-bow] [data-pass="fill"]');
     await expect(bow?.querySelector('[data-layer="accessory-head"] path')).not.toBeNull();
+  },
+};
+
+const HAT_ONLY: ReadonlySet<DollPart> = new Set(['hat']);
+
+/**
+ * No hat is a flat bar: on every hair class a hat stands at least 0.36 as high as it is wide (its
+ * brim included), shows whole on the full doll even as it bobs, lets no hair show beside it above
+ * its rim, and shows whole in its creator tile.
+ */
+export const HatShapes: StoryObj = {
+  render: () => (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, padding: 12, background: '#f3e6cc' }}>
+      {HATS.flatMap((hat) =>
+        HAIR_BY_CLASS.map((hairStyle) => {
+          const avatar = { ...ONE, hat, hairStyle, accessory: null };
+          const look = resolveAvatar(avatar);
+          return (
+            <div key={`${hat}-${hairStyle}`} style={{ display: 'flex' }} data-hat={hat}>
+              <div style={{ width: 160, height: 160 }} data-doll="">
+                <AvatarArt
+                  avatar={avatar}
+                  framing="full"
+                  tier="lg"
+                  ring={RINGS[0] as string}
+                  className="size-full"
+                />
+              </div>
+              <svg
+                viewBox={viewBoxOf('hat', look)}
+                style={{ width: 96, height: 96 }}
+                aria-hidden="true"
+                data-tile=""
+              >
+                <DollArt look={look} tier="md" parts={HAT_ONLY} />
+              </svg>
+            </div>
+          );
+        }),
+      )}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const cells = canvasElement.querySelectorAll<HTMLElement>('[data-hat]');
+    await expect(cells.length).toBe(HATS.length * HAIR_BY_CLASS.length);
+    for (const cell of cells) {
+      const tag = cell.dataset.hat;
+      const doll = cell.querySelector('[data-doll] svg') as SVGSVGElement;
+      const worn = doll.querySelector('[data-pass="fill"] [data-layer="hat"]') as SVGGElement;
+      const size = worn.getBBox();
+      await expect(size.height / size.width, `${tag}: height to width`).toBeGreaterThan(0.36);
+      // The whole hat is on the cream inside the ring (r 84 of 200), with 3 to spare for the idle bob
+      // (3 doll units up) and the felt edge.
+      const box = doll.getBoundingClientRect();
+      const [cx, cy] = center(box);
+      for (const path of worn.querySelectorAll<SVGPathElement>('path')) {
+        const ctm = path.getScreenCTM();
+        const len = path.getTotalLength();
+        if (!ctm || !(len > 0)) continue;
+        for (let k = 0; k < 24; k += 1) {
+          const p = path.getPointAtLength((len * k) / 24).matrixTransform(ctm);
+          const d = Math.hypot(p.x - cx, p.y - cy) / box.width;
+          await expect(d, `${tag}: inside the ring`).toBeLessThanOrEqual(0.405);
+        }
+      }
+      if (hatCovers(tag ?? null)) {
+        const y = rimOf(tag ?? null);
+        for (const pass of ['edge', 'fill']) {
+          const shown = doll.querySelector(`[data-pass="${pass}"] clipPath path`) as SVGPathElement;
+          for (const side of [-1, 1]) {
+            const x = 100 + side * (BRIM_HALF.tall + 4);
+            await expect(
+              shown.isPointInFill(new DOMPoint(x, y - 0.5)),
+              `${tag}: hair beside the hat (${pass})`,
+            ).toBe(false);
+            await expect(
+              shown.isPointInFill(new DOMPoint(x, y + 12)),
+              `${tag}: hair under the hat (${pass})`,
+            ).toBe(true);
+          }
+        }
+      }
+      const tile = (cell.querySelector('[data-tile]') as SVGSVGElement).getBoundingClientRect();
+      const hat = cell
+        .querySelector('[data-tile] [data-pass="fill"] [data-layer="hat"]')
+        ?.getBoundingClientRect() as DOMRect;
+      await expect(
+        hat.left >= tile.left &&
+          hat.right <= tile.right &&
+          hat.top >= tile.top &&
+          hat.bottom <= tile.bottom,
+        `${tag}: whole in its tile`,
+      ).toBe(true);
+    }
   },
 };

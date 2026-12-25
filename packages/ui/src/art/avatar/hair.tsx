@@ -12,9 +12,8 @@ import { edgeOn, HAIR, lightOf, mix, type SkinFelt, shadeOf, threadOn } from './
  *   back   behind the head and body (volume, length, a drape),
  *   front  over the face's edge (the hairline, fringe, locks over the shoulders, a hijab's hem).
  *
- * Each style has a volume class, which decides the hat it takes (hats.tsx): `close` and `full`
- * hair takes a hat's own brim, `tall` hair its wide brim (a separate drawing, nothing stretched),
- * `covered` styles take a hat on the covering. A worn hat hides every hair part above BRIM_Y.
+ * Each style has a volume class, which decides how wide a hat's rim is on it (hats.tsx). A covering
+ * hat hides every hair part above its rim, and big hair puffs out under it.
  * No front part comes below the brow line on the forehead, and no side part comes inside the
  * glasses' temple arms (x 56–144 at eye level), so glasses and hair never cross.
  */
