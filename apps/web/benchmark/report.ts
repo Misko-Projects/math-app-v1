@@ -44,8 +44,10 @@ export interface ReportInputs {
   /** `POLICY_VERSION`, and a digest of the family's and the simulated learner's numbers. */
   policy: string;
   policyDigest: string;
-  /** The hash of the content sources (03 §9.1), before an intervention changed anything. */
+  /** The hash of the learning content (03 §9.1), which seeds every plan. It leaves out game data. */
   content: string;
+  /** A digest of the game data (recipes, unlocks, residents), before an intervention changed it. */
+  gameData: string;
   /** A digest of `definitions`. */
   definitions: string;
 }
@@ -98,6 +100,9 @@ export function stableJson(value: unknown, indent?: number): string {
 
 export const digest = (value: unknown): string =>
   createHash('sha256').update(stableJson(value)).digest('hex').slice(0, 16);
+
+/** What this checkout counts and divides by. */
+export const DEFINITIONS_DIGEST = digest(DEFINITIONS);
 
 export interface RunRequest {
   content: BenchmarkContent;
@@ -167,8 +172,9 @@ export async function runBenchmark(request: RunRequest): Promise<Report> {
       days,
       policy: POLICY_VERSION,
       policyDigest: digest({ ASSUMPTIONS, PROFILES, TIMING }),
-      content: content.contentVersion,
-      definitions: digest(DEFINITIONS),
+      content: base.contentVersion,
+      gameData: digest(base.gameData),
+      definitions: DEFINITIONS_DIGEST,
     },
     intervention: {
       id: intervention.id,

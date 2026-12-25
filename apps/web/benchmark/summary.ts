@@ -96,7 +96,7 @@ export function summarize(report: Report): string {
 
   const parts = [
     `# Benchmark: ${intervention.id}`,
-    `${intervention.summary} Scenario set ${inputs.scenarioSet}, policy ${inputs.policy}, content \`${inputs.content}\`, ${n} seeds (${inputs.seeds[0]} to ${inputs.seeds.at(-1)}), ${inputs.days} days. Intervention version ${intervention.version}. Definitions: docs/BENCHMARK.md.`,
+    `${intervention.summary} Scenario set ${inputs.scenarioSet}, policy ${inputs.policy}, content \`${inputs.content}\`, game data \`${inputs.gameData}\`, ${n} seeds (${inputs.seeds[0]} to ${inputs.seeds.at(-1)}), ${inputs.days} days. Intervention version ${intervention.version}. Definitions: docs/BENCHMARK.md.`,
   ];
   if (fixed.length > 0)
     parts.push(
@@ -211,6 +211,11 @@ export function summarizeComparison(c: Comparison): string {
   return `${[
     '# Benchmark comparison',
     `A: ${name(c.a)}. B: ${name(c.b)}. Paired by scenario and seed: scenario set ${c.inputs.scenarioSet}, policy ${c.inputs.policy}, content \`${c.inputs.content}\`, ${c.inputs.seeds.length} seeds, ${c.inputs.days} days.`,
+    ...(c.otherGameData === null
+      ? []
+      : [
+          `**The game data differs:** A has \`${c.inputs.gameData}\`, B has \`${c.otherGameData}\`. The differences below include every recipe, unlock and resident that is not the same.`,
+        ]),
     `${c.measures.length} measures: ${clear.length} differ by ${CLEAR} standard errors or more, ${rest.length} differ by less, ${c.measures.length - changed.length} are the same. ${c.inputs.seeds.length < ENOUGH_SEEDS ? `**${c.inputs.seeds.length} seeds are too few to judge by: use the full set.** ` : ''}With this many measures, about one in twenty of the unchanged ones looks clear by chance: read the ones you set out to change, and look for others that moved the wrong way.`,
     ...(clear.length > 0 ? ['## Clear differences', table(head, clear.map(line))] : []),
     ...(rest.length > 0 ? ['## Smaller differences', table(head, rest.map(line))] : []),

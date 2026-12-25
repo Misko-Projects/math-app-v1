@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { compareReports, pair, refusals } from '../compare';
 import { emptyCounts, type RunFacts } from '../metrics';
-import { DEFINITIONS, REPORT_SCHEMA, REPORT_TOOL, type Report } from '../report';
+import {
+  DEFINITIONS,
+  DEFINITIONS_DIGEST,
+  REPORT_SCHEMA,
+  REPORT_TOOL,
+  type Report,
+} from '../report';
 import { summarizeComparison } from '../summary';
 
 const run = (seed: number, more: Partial<RunFacts> = {}): RunFacts => ({
@@ -36,7 +42,8 @@ const report = (runs: RunFacts[], inputs: Partial<Report['inputs']> = {}): Repor
     policy: '1',
     policyDigest: 'p',
     content: 'c',
-    definitions: 'd',
+    gameData: 'g',
+    definitions: DEFINITIONS_DIGEST,
     ...inputs,
   },
   intervention: { id: 'none', version: '1', summary: '', playedContent: 'x' },
@@ -57,12 +64,34 @@ describe('comparing two reports', () => {
     ['policy', '2', 'the policy version'],
     ['policyDigest', 'other', "the policies' or the simulated learner's numbers"],
     ['content', 'other', 'the content hash'],
+    ['gameData', 'other', 'the game data (recipes, unlocks, residents)'],
     ['definitions', 'other', 'the definitions (numerators and denominators)'],
   ] as const)('refuses another %s, naming it', (key, value, reason) => {
     const other = { ...base, inputs: { ...base.inputs, [key]: value } } as Report;
     expect(refusals(base, other).some((r) => r.startsWith(`${reason}: `))).toBe(true);
     expect(() => compareReports(base, other)).toThrow(reason);
     expect(() => compareReports(other, base)).toThrow(reason);
+  });
+
+  it('compares other game data only when asked, and says that it differs', () => {
+    const recipes = report([run(1), run(2)], { gameData: 'other' });
+    expect(refusals(base, recipes, { allowGameData: true })).toEqual([]);
+    const compared = compareReports(base, recipes, { allowGameData: true });
+    expect(compared).toMatchObject({ inputs: { gameData: 'g' }, otherGameData: 'other' });
+    expect(summarizeComparison(compared)).toContain('**The game data differs:**');
+    expect(summarizeComparison(compareReports(base, base))).not.toContain('game data differs');
+    // It allows nothing else.
+    const more = report([run(1), run(2)], { gameData: 'other', content: 'other' });
+    expect(refusals(base, more, { allowGameData: true })).toHaveLength(1);
+  });
+
+  it('refuses two reports that agree on definitions this checkout does not have', () => {
+    const old = report([run(1), run(2)], { definitions: 'old' });
+    expect(refusals(old, old).map((r) => r.split(':')[0])).toEqual([
+      "the first report's definitions",
+      "the second report's definitions",
+    ]);
+    expect(() => compareReports(old, old)).toThrow('this checkout counts with');
   });
 
   it('names every difference at once', () => {

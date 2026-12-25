@@ -86,8 +86,8 @@ two are counted apart.
 
 | Number | Counted | Out of |
 |---|---|---|
-| All-pier menus | Menus on which every card is played on the pier | Menus |
-| Played on the pier | Requests played on the pier | Requests |
+| All-pier menus | Menus on which every card is played on the pier, as the cards show it. The short check of a new strand is played there whatever its workshop, so it counts as the pier | Menus |
+| Played on the pier | Requests played on the pier, strand checks included | Requests |
 | No stone; no light; neither | Menus on which no card pays it; three separate counts, so a menu without light may still pay stone | Menus |
 | Eligible menus | Menus shown while something unlocked lacks materials | Menus |
 | Match (offered) | Eligible menus with a card that pays something the target lacks | Eligible menus |
@@ -104,8 +104,8 @@ Whole runs also have:
 
 - **New workshop built**: the first one that is not there from the start, with the family requests
   played before it.
-- **First card in one**: the first menu with a card in such a workshop, for each child. A workshop
-  can stand for days before it suits anything the child is learning.
+- **First card in one**: the first menu with a card played in such a workshop, for each child. A
+  workshop can stand for days before it suits anything the child is learning.
 - **Requests waited** (requests to completion): the family requests between first seeing a recipe
   unlocked and building it. Recipes not built by the end are in **unfinished** and not in the mean,
   so read the two together.
@@ -135,9 +135,15 @@ const intervention: Intervention = {
 };
 ```
 
-**A change in the content sources** (YAML) gets a new content hash, and the plans are seeded with
-that hash. Two such runs are not paired, so `compare` refuses them. Try the change as an
-intervention first, on the old content. Once it is in the YAML, the report's
+**A change in the game data** (recipes, unlocks, residents: `packages/content/game/`) has its own
+digest in the report, because the content hash leaves game data out. `compare` refuses two reports
+with different game data, so a recipe never differs unnoticed. When the recipes are the change you
+are measuring, add `--allow-game-data`: the plans are seeded alike, so the runs still pair, and the
+comparison says that the game data differs.
+
+**A change in the learning content** (skills, templates, narration) gets a new content hash, and the
+plans are seeded with that hash. Two such runs are not paired, so `compare` always refuses them. Try
+the change as an intervention first, on the old content. Once it is in the YAML, the report's
 `intervention.playedContent` shows whether the sources now hold exactly what you tried. The same
 goes for a branch that also adds narration: measure its code before the content commit, or on top
 of `main`'s content.
@@ -151,8 +157,9 @@ those are chance. A mean here is the mean of each seed's own rate, while a repor
 seeds, so the two can differ a little. Decide what you expect to move before you look, and check what should not have.
 
 It refuses, naming every reason, when the reports differ in the scenario set, the scenarios, the
-seeds, the days, the policy or its numbers, the content hash, or the definitions. It never compares
-part of a report.
+seeds, the days, the policy or its numbers, the content hash, the game data (unless allowed), or the
+definitions. It works the rates out again from the counts, so it also refuses a report whose
+definitions are not those of the checkout it runs on. It never compares part of a report.
 
 When you change the benchmark itself:
 
@@ -160,7 +167,7 @@ When you change the benchmark itself:
 |---|---|
 | A scenario, a seed set or a starting balance | Raise `SCENARIO_SET_VERSION` (a test fails until you do) |
 | How a simulated child picks or builds | Raise `POLICY_VERSION` |
-| A counter or a definition | Nothing to raise: the definitions are compared |
+| A counter or a definition | Nothing to raise: the definitions are compared, with each other and with the checkout's |
 | The report's shape | Raise `REPORT_SCHEMA` |
 
 Reports from before such a change no longer compare. Run both sides again.

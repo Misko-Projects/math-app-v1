@@ -66,9 +66,9 @@ describe('a benchmark report', () => {
         expect(counts.menus, scenario).toBeGreaterThan(0);
         // Each menu had one card picked from it, and each pick was played.
         expect(counts.requests).toBe(counts.menus);
-        expect(counts.requestsPier + counts.requestsThemed + counts.strandChecks).toBe(
-          counts.requests,
-        );
+        expect(counts.requestsPier + counts.requestsThemed).toBe(counts.requests);
+        // A strand check is played on the pier.
+        expect(counts.strandChecks).toBeLessThanOrEqual(counts.requestsPier);
         if (access !== 'evolving') expect(counts.eligibleMenus).toBe(0);
       }
       if (access === 'evolving') {
@@ -142,23 +142,40 @@ describe('interventions', () => {
     expect(same.measures.every((m) => m.diff === 0 && m.up + m.down === 0)).toBe(true);
   });
 
+  const withFreeHomes = (base: BenchmarkContent): BenchmarkContent => ({
+    ...base,
+    gameData: {
+      ...base.gameData,
+      buildings: base.gameData.buildings.map((b) =>
+        b.kind === 'home'
+          ? { ...b, levels: b.levels.map((l) => ({ ...l, recipe: { stone: 1 } })) }
+          : b,
+      ) as typeof base.gameData.buildings,
+    },
+  });
+  const freeHomes: Intervention = {
+    id: 'free-homes',
+    version: '1',
+    summary: 'Homes cost one stone.',
+    content: withFreeHomes,
+  };
+
+  it('the same recipes in the sources are refused, unless asked for, and play the same', async () => {
+    const some = { scenarios: ['k-on-level/solo'] };
+    const base = await play(some);
+    const inSources = await play({ ...some, content: withFreeHomes(content) });
+    // Recipes are no part of the content hash, so only the game data's own digest can tell.
+    expect(inSources.inputs.content).toBe(base.inputs.content);
+    expect(refusals(base, inSources)).toHaveLength(1);
+    expect(refusals(base, inSources)[0]).toMatch(/^the game data/);
+    expect(refusals(base, inSources, { allowGameData: true })).toEqual([]);
+    const tried = await play({ ...some, intervention: freeHomes });
+    expect(refusals(base, tried)).toEqual([]);
+    expect(inSources.intervention.playedContent).toBe(tried.intervention.playedContent);
+    expect(stableJson(inSources.runs)).toBe(stableJson(tried.runs));
+  });
+
   it('other game data is played and has its own digest beside the hash of the sources', async () => {
-    const freeHomes: Intervention = {
-      id: 'free-homes',
-      version: '1',
-      summary: 'Homes cost one stone.',
-      content: (base) => ({
-        ...base,
-        gameData: {
-          ...base.gameData,
-          buildings: base.gameData.buildings.map((b) =>
-            b.kind === 'home'
-              ? { ...b, levels: b.levels.map((l) => ({ ...l, recipe: { stone: 1 } })) }
-              : b,
-          ) as typeof base.gameData.buildings,
-        },
-      }),
-    };
     const some = { scenarios: ['k-on-level/solo'] };
     const base = await play(some);
     const free = await play({ ...some, intervention: freeHomes });

@@ -14,7 +14,7 @@ import { RUN_SETS, SCENARIOS } from './scenarios';
 import { summarize, summarizeComparison } from './summary';
 
 const USAGE = `pnpm benchmark [run] [--set full|fast] [--intervention <id>] [--scenario <text>]... [--seeds <a-b>] [--out <name>]
-pnpm benchmark compare <a.json> <b.json> [--out <name>]
+pnpm benchmark compare <a.json> <b.json> [--allow-game-data] [--out <name>]
 pnpm benchmark summary <report.json>
 
 run       plays the set (full: every scenario) and writes <name>.json and <name>.md
@@ -22,6 +22,7 @@ run       plays the set (full: every scenario) and writes <name>.json and <name>
           --scenario      only scenarios whose id holds this text (may repeat)
           --seeds         for example 1-40 (default: the set's)
 compare   B against A, seed by seed; refuses reports with other inputs
+          --allow-game-data  the recipes, unlocks or residents may differ: they are the change
 summary   prints a report's tables again`;
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -63,6 +64,7 @@ async function main(args: string[]): Promise<void> {
       scenario: { type: 'string', multiple: true, default: [] },
       seeds: { type: 'string' },
       out: { type: 'string' },
+      'allow-game-data': { type: 'boolean', default: false },
       help: { type: 'boolean', default: false },
     },
   });
@@ -72,7 +74,9 @@ async function main(args: string[]): Promise<void> {
     return;
   }
   if (command === 'compare' && first && second && more.length === 0) {
-    const comparison = compareReports(read(first), read(second));
+    const comparison = compareReports(read(first), read(second), {
+      allowGameData: values['allow-game-data'],
+    });
     const text = summarizeComparison(comparison);
     if (values.out === undefined) console.log(text);
     else save(values.out, `${stableJson(comparison, 1)}\n`, text);

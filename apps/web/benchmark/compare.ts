@@ -12,7 +12,7 @@ import {
   rate,
   STALL_REQUESTS,
 } from './metrics';
-import type { Report, ReportInputs } from './report';
+import { DEFINITIONS_DIGEST, type Report, type ReportInputs } from './report';
 
 /** What two reports must share, and why each one matters. */
 const MUST_MATCH: Readonly<Record<keyof ReportInputs, string>> = {
@@ -24,14 +24,24 @@ const MUST_MATCH: Readonly<Record<keyof ReportInputs, string>> = {
   policy: 'the policy version',
   policyDigest: "the policies' or the simulated learner's numbers",
   content: 'the content hash',
+  gameData: 'the game data (recipes, unlocks, residents)',
   definitions: 'the definitions (numerators and denominators)',
 };
 
+export interface CompareOptions {
+  /**
+   * Accept other game data: the recipes themselves are what is compared. The game data does not seed
+   * the plans, so the runs still pair, and the comparison says that it differs.
+   */
+  allowGameData?: boolean;
+}
+
 /** Why two reports cannot be compared; empty when they can. */
-export function refusals(a: Report, b: Report): string[] {
+export function refusals(a: Report, b: Report, options: CompareOptions = {}): string[] {
   const why: string[] = [];
   if (a.schema !== b.schema) why.push(`the report schema: ${a.schema} and ${b.schema}`);
   for (const [key, name] of Object.entries(MUST_MATCH) as [keyof ReportInputs, string][]) {
+    if (key === 'gameData' && options.allowGameData) continue;
     const [x, y] = [JSON.stringify(a.inputs[key]), JSON.stringify(b.inputs[key])];
     if (x !== y) why.push(`${name}: ${x} and ${y}`);
   }
@@ -39,6 +49,11 @@ export function refusals(a: Report, b: Report): string[] {
     ['first', a],
     ['second', b],
   ] as const) {
+    // The rates are worked out here, from the counts, with this checkout's definitions.
+    if (report.inputs.definitions !== DEFINITIONS_DIGEST)
+      why.push(
+        `the ${name} report's definitions: "${report.inputs.definitions}", and this checkout counts with "${DEFINITIONS_DIGEST}"`,
+      );
     const has = new Set(report.runs.map(runKey));
     const missing = report.inputs.scenarios.flatMap((scenario) =>
       report.inputs.seeds.filter((seed) => !has.has(runKey({ scenario, seed }))),
@@ -80,7 +95,10 @@ export interface Paired {
 export interface Comparison {
   a: Report['intervention'];
   b: Report['intervention'];
+  /** A's inputs, and B's but for the game data when that was allowed to differ. */
   inputs: ReportInputs;
+  /** B's game data, when it is not A's. */
+  otherGameData: string | null;
   measures: Paired[];
 }
 
@@ -217,8 +235,8 @@ export function pair(
 }
 
 /** Compares two reports, B against A. Throws, naming every reason, when they do not match. */
-export function compareReports(a: Report, b: Report): Comparison {
-  const why = refusals(a, b);
+export function compareReports(a: Report, b: Report, options: CompareOptions = {}): Comparison {
+  const why = refusals(a, b, options);
   if (why.length > 0)
     throw new BenchmarkError(
       `these reports cannot be compared; they differ in\n${why.map((w) => `- ${w}`).join('\n')}`,
@@ -265,5 +283,11 @@ export function compareReports(a: Report, b: Report): Comparison {
         pairs.map(([x, y]) => [of(x), of(y)]),
       );
   }
-  return { a: a.intervention, b: b.intervention, inputs: a.inputs, measures };
+  return {
+    a: a.intervention,
+    b: b.intervention,
+    inputs: a.inputs,
+    otherGameData: a.inputs.gameData === b.inputs.gameData ? null : b.inputs.gameData,
+    measures,
+  };
 }

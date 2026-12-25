@@ -68,9 +68,10 @@ import {
   LONG_STREAK,
   matching,
   neededNow,
-  PIER,
   paysAny,
+  pierCards,
   type RunFacts,
+  suitableWorkshop,
 } from './metrics';
 import { ASSUMPTIONS, type IslandView, POLICIES } from './policy';
 import {
@@ -103,6 +104,8 @@ export interface MenuMoment {
   plan: IslandPlan;
   cards: readonly BuildCard[];
   mini: strands.MiniPlacement | null;
+  /** For each card, whether it counts as played on the pier. */
+  onPier: readonly boolean[];
   /** The request as it is played, the warmup included. */
   picked: PlannedRequest;
   /** What was waiting in the remediation queue when the menu was planned. */
@@ -305,7 +308,7 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
   let firstWorkshop: FirstFact | null = null;
   const builds: BuildFact[] = [];
   /** Recipes seen unlocked and not built yet: the family requests played when each was first seen. */
-  const open = new Map<string, { card: BuildCard; since: number }>();
+  const unbuilt = new Map<string, { card: BuildCard; since: number }>();
   const stock: RunFacts['stock'] = [];
   // The workshops that work on the first day, before anything is placed (`workshopCapabilities`).
   const fromStart = new Set(
@@ -326,8 +329,8 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
 
   const see = (cards: readonly BuildCard[]) => {
     for (const card of cards)
-      if (card.state !== 'locked' && !open.has(keyOf(card)))
-        open.set(keyOf(card), { card, since: requests });
+      if (card.state !== 'locked' && !unbuilt.has(keyOf(card)))
+        unbuilt.set(keyOf(card), { card, since: requests });
   };
   const noteBuild = (card: BuildCard) => {
     builds.push({
@@ -338,9 +341,9 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
       week: week(),
       requests,
       minutes: minutes(),
-      waited: requests - (open.get(keyOf(card))?.since ?? requests),
+      waited: requests - (unbuilt.get(keyOf(card))?.since ?? requests),
     });
-    open.delete(keyOf(card));
+    unbuilt.delete(keyOf(card));
     sinceBuild = 0;
     if (isNewWorkshop(card.building.id) && card.level === 1 && firstWorkshop === null)
       firstWorkshop = {
@@ -380,20 +383,25 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
     noteBuild(card);
   };
 
-  /** What a visit to the island does before the next card is picked. */
-  const visit = async (child: Player, over: () => boolean): Promise<UnlockFacts> => {
+  const familyLearners = async (): Promise<UnlockFacts> =>
+    familyFacts(engine, graph, await islandNow(), await loadFamilyLearners(store, profiles), now);
+
+  /** What opening the island does (`useIslandBuild`): the family's facts are read, arrivals settled. */
+  const open = async (child: Player): Promise<UnlockFacts> => {
     const id = child.profile.id;
-    const learners = familyFacts(
-      engine,
-      graph,
-      await islandNow(),
-      await loadFamilyLearners(store, profiles),
-      now,
-    );
+    const learners = await familyLearners();
     if (!evolving) return learners;
     // The app settles arrivals when the island opens and again once the family's facts are read.
     await settleResidents(store, id, gameData, {});
     await settleResidents(store, id, gameData, learners);
+    return learners;
+  };
+
+  /** What a visit to the island does before the next card is picked. */
+  const visit = async (child: Player, over: () => boolean): Promise<UnlockFacts> => {
+    const id = child.profile.id;
+    const learners = await open(child);
+    if (!evolving) return learners;
     const policy = POLICIES[child.spec.policy];
     const step = progressGuard(`${scenario.id}: building`, LIMITS.buildsPerVisit, clock.now);
     while (!over()) {
@@ -522,6 +530,16 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
     await payCargo(store, id, currentAdventureId(events, id), rule, sessionId);
   };
 
+  /**
+   * The island behind the first run's name and build sheets. It opens and plans as on any visit, so
+   * the grade's starting level is written there, though no card can be picked yet.
+   */
+  const openBehindSheet = async (child: Player, session: PlaySession): Promise<UnlockFacts> => {
+    const learners = await open(child);
+    await planMenu(child, session);
+    return learners;
+  };
+
   /** The child's first-run steps until the island is free. True when the day ended with one. */
   const firstRun = async (child: Player, session: PlaySession): Promise<boolean> => {
     const id = child.profile.id;
@@ -537,6 +555,7 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
         left: false,
       });
       if (next === 'name') {
+        await openBehindSheet(child, session);
         const names = islandNames(gameData);
         const { name } = child.rng.pick(names);
         await store.append('island.named', { name }, { childId: id });
@@ -547,7 +566,7 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
       } else if (next === 'build' && evolving) {
         const target = firstBuildTarget(gameData, await store.island());
         if (!target || session.windingDown()) return session.windingDown();
-        await firstBuild(child, target);
+        await firstBuild(child, target, await openBehindSheet(child, session));
         return true;
       } else return session.windingDown();
       if (session.windingDown()) return true;
@@ -555,8 +574,8 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
     throw new BenchmarkError(`${scenario.id}: the first run never ends`);
   };
 
-  const firstBuild = async (child: Player, target: FirstBuildTarget) => {
-    const view = await viewNow({});
+  const firstBuild = async (child: Player, target: FirstBuildTarget, learners: UnlockFacts) => {
+    const view = await viewNow(learners);
     see(view.cards);
     const card = view.cards.find(
       (c) => c.building.id === target.building.id && c.level === target.level,
@@ -598,7 +617,8 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
       const { planned, mini, remediation } = await planMenu(child, session);
       const menu = planned.requests;
       const view = await viewNow(learners);
-      countMenu(counts, menu);
+      const onPier = pierCards(gameData, mini);
+      countMenu(counts, menu, onPier);
       const needed = evolving ? neededNow(view.cards) : null;
       if (needed) {
         counts.eligibleMenus += 1;
@@ -622,17 +642,10 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
       }
       if (evolving && child.facts.firstSuitable === null) {
         const built = await store.island();
-        const suitable = Object.values(built.buildings).find(
-          (b) =>
-            isNewWorkshop(b.buildingId) &&
-            menu.some(
-              (r) =>
-                gameData.buildings.find((d) => d.id === b.buildingId)?.workshopId === r.workshopId,
-            ),
-        );
+        const suitable = suitableWorkshop(menu, built, gameData, isNewWorkshop, onPier);
         if (suitable)
           child.facts.firstSuitable = {
-            buildingId: suitable.buildingId,
+            buildingId: suitable,
             day: day + 1,
             requests,
             minutes: minutes(),
@@ -659,6 +672,7 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
           plan: planned,
           cards: view.cards,
           mini,
+          onPier: menu.map(onPier),
           picked: played,
           remediation: remediation ?? null,
           rested: child.rested,
@@ -681,9 +695,9 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
         const { summary, laid } = await playRequest(world, child, session, played);
         brought = requestResult(picked.id, summary.materials, [], laid).materials;
         if (laid !== null) counts.paradeStones += 1;
-        if (picked.workshopId === PIER) counts.requestsPier += 1;
-        else counts.requestsThemed += 1;
       }
+      if (onPier(picked)) counts.requestsPier += 1;
+      else counts.requestsThemed += 1;
       counts.requests += 1;
       requests += 1;
       const units = Object.values(brought).reduce<number>((n, v) => n + (v ?? 0), 0);
@@ -744,6 +758,9 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
     }
   }
 
+  // The last request may have unlocked a recipe no visit has shown yet.
+  if (evolving) see((await viewNow(await familyLearners())).cards);
+
   const events = await store.events();
   checkRun(events, await store.inventory(), await store.island(), gameData);
   const total = players.reduce((sum, p) => p.facts.weeks.reduce(addCounts, sum), emptyCounts());
@@ -754,7 +771,7 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
       seed,
       children: Object.fromEntries(players.map((p) => [p.spec.role, p.facts])),
       builds,
-      unfinished: [...open.values()].map(({ card, since }) => ({
+      unfinished: [...unbuilt.values()].map(({ card, since }) => ({
         buildingId: card.building.id,
         level: card.level,
         waited: requests - since,

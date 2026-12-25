@@ -26,6 +26,7 @@ import { testDevice } from '@/app/boot/boot.test-support';
 import { ChildHomePage } from '@/island/ChildHomePage';
 import { PlayLayout } from '@/island/PlayLayout';
 import { planIslandRequests } from '@/island/planRequests';
+import { localDay } from '@/placement/adventure';
 import { markRested } from '@/placement/deviceNotes';
 import { remediationQueue } from '@/runner/remediationQueue';
 import { WorkshopHost } from '@/workshops/WorkshopHost';
@@ -51,21 +52,22 @@ interface Trace {
 let content: BenchmarkContent;
 const traces = new Map<string, Trace>();
 const SCENARIOS = ['k-on-level/solo', 'g2-on-level/sibling', 'g2-advanced/saver'] as const;
+const play = async (id: string, seed: number, days: number): Promise<Trace> => {
+  const menus: MenuMoment[] = [];
+  const run = await playFamily({
+    content,
+    scenario: scenarioById(id),
+    seed,
+    days,
+    intervention: NO_INTERVENTION,
+    onMenu: (m) => menus.push(m),
+  });
+  return { run, menus };
+};
 beforeAll(async () => {
   content = loadBenchmarkContent();
   bindContent(content);
-  for (const id of SCENARIOS) {
-    const menus: MenuMoment[] = [];
-    const run = await playFamily({
-      content,
-      scenario: scenarioById(id),
-      seed: 3,
-      days: 9,
-      intervention: NO_INTERVENTION,
-      onMenu: (m) => menus.push(m),
-    });
-    traces.set(id, { run, menus });
-  }
+  for (const id of SCENARIOS) traces.set(id, await play(id, 3, 9));
 });
 
 const booted: AppServices[] = [];
@@ -84,8 +86,8 @@ const LEFT_OUT: ReadonlySet<string> = new Set(['festival.started']);
 
 const trace = (id: string) => traces.get(id) as Trace;
 
-/** The home of `childId`, `ts` into the family's log, which holds its first `events` events. */
-async function openHome(
+/** Opens the home of `childId`, `ts` into the family's log, which holds its first `events` events. */
+async function openAt(
   { run }: Trace,
   at: Pick<
     MenuMoment,
@@ -138,16 +140,21 @@ async function openHome(
       <RouterProvider router={router} />
     </AppProviders>,
   );
-  const cards = within(await screen.findByTestId('requests')).getAllByRole('button', {
-    name: /\?/,
-  });
   return {
     app,
-    cards,
     /** What the app has written since the home opened. */
     written: async () =>
       (await app.store.events()).filter((e) => !before.has(e.id) && !LEFT_OUT.has(e.type)),
   };
+}
+
+/** The same, once the island shows its request cards. */
+async function openHome(...at: Parameters<typeof openAt>) {
+  const home = await openAt(...at);
+  const cards = within(await screen.findByTestId('requests')).getAllByRole('button', {
+    name: /\?/,
+  });
+  return { ...home, cards };
 }
 
 /** An event as both logs must have it: without its ids. */
@@ -155,6 +162,8 @@ const bare = ({ type, childId, payload }: AnyEventEnvelope) => {
   const { sessionId: _session, ...rest } = payload as unknown as Record<string, unknown>;
   return { type, childId, payload: rest };
 };
+
+const sameChild = (e: AnyEventEnvelope, childId: string) => e.childId === childId;
 
 /** Opens the build sheet: every card on every page, as the child counts it. */
 async function openSheet() {
@@ -194,6 +203,100 @@ function chosen({ menus }: Trace) {
     ) as T[];
   return { first: spread(first, 3), later: spread(later, 2) };
 }
+
+describe('where a card is played, in the benchmark and in the app', () => {
+  it('is the pier for the same cards, a strand check on a themed card included', async () => {
+    const pier = content.narration['game.building.practice-pier' as keyof typeof content.narration];
+    const name = (pier as { text: string }).text;
+    const isCheck = (m: MenuMoment) =>
+      m.plan.requests.some((r) => r.id === m.mini?.requestId && r.workshopId !== 'practice-pier');
+    // Such a check is rare, so the first family that meets one is looked for.
+    let family = trace('g2-advanced/saver');
+    for (let seed = 1; seed <= 60 && !family.menus.some(isCheck); seed += 1)
+      family = await play('g2-advanced/saver', seed, 6);
+    const check = family.menus.find(isCheck);
+    expect(check, 'no family met a strand check on a themed card').toBeDefined();
+    const mixed = family.menus.find((m) => !isCheck(m) && new Set(m.onPier).size === 2);
+    expect(mixed, 'no menu mixed the pier with a workshop').toBeDefined();
+    for (const moment of [check, mixed] as MenuMoment[]) {
+      const { cards } = await openHome(family, moment);
+      expect(cards.map((c) => c.getAttribute('aria-label')?.endsWith(name))).toEqual(moment.onPier);
+      close(moment.childId);
+    }
+  });
+});
+
+describe('the first run in the benchmark and in the app', () => {
+  /** The benchmark's events from `from` to the next one of `type`, and what the app writes there. */
+  const between = (events: readonly AnyEventEnvelope[], from: number, type: string) => {
+    const to = events.findIndex((e, i) => i >= from && e.type === type);
+    expect(to).toBeGreaterThan(from);
+    return { to, ts: (events[to] as AnyEventEnvelope).ts, expected: events.slice(from, to) };
+  };
+  const sameWrites = async (
+    written: () => Promise<AnyEventEnvelope[]>,
+    expected: readonly AnyEventEnvelope[],
+  ) => {
+    await waitFor(async () =>
+      expect((await written()).length).toBeGreaterThanOrEqual(expected.length),
+    );
+    expect((await written()).map(bare)).toEqual(expected.map(bare));
+  };
+
+  it('writes the same starting level while the first child names the island', async () => {
+    const { run } = trace('k-on-level/solo');
+    const { expected } = between(run.events, 1, 'island.named');
+    expect(expected.map((e) => e.type)).toContain('placement.completed');
+    const start = run.events[0] as Extract<AnyEventEnvelope, { type: 'session.started' }>;
+    const { written } = await openAt(trace('k-on-level/solo'), {
+      ts: start.ts,
+      childId: start.childId as string,
+      sessionId: start.payload.sessionId,
+      sessionStartedAt: start.ts,
+      events: 1,
+      remediation: null,
+      rested: null,
+    });
+    await screen.findByTestId('name-sheet');
+    await sameWrites(written, expected);
+  });
+
+  it('writes the same cargo and starting level before a sibling’s first build', async () => {
+    const id = 'g2-on-level/sibling';
+    const { run } = trace(id);
+    const sibling = run.profiles[1]?.id as string;
+    const build = run.events.findIndex(
+      (e) =>
+        sameChild(e, sibling) && (e.type === 'building.placed' || e.type === 'building.upgraded'),
+    );
+    const from = run.events.slice(0, build).findLastIndex((e) => e.type === 'placement.probe') + 1;
+    const last = run.events[from - 1] as Extract<AnyEventEnvelope, { type: 'placement.probe' }>;
+    const expected = run.events.slice(from, build);
+    // No measured placement yet, so the prior is due: by the build, not by the next day's menu.
+    expect(expected.map((e) => e.type)).toEqual(
+      expect.arrayContaining(['material.produced', 'placement.completed']),
+    );
+    const start = run.events
+      .slice(0, from)
+      .findLast((e) => e.type === 'session.started') as Extract<
+      AnyEventEnvelope,
+      { type: 'session.started' }
+    >;
+    expect(start.childId).toBe(sibling);
+    const { written } = await openAt(trace(id), {
+      ts: (run.events[from] as AnyEventEnvelope).ts,
+      childId: sibling,
+      sessionId: start.payload.sessionId,
+      sessionStartedAt: start.ts,
+      events: from,
+      remediation: null,
+      // Its boxes are over for the day; a stop for frustration is only a note on the device.
+      rested: { placementId: last.payload.placementId, day: localDay(last.ts) },
+    });
+    await screen.findByTestId('build-sheet');
+    await sameWrites(written, expected);
+  });
+});
 
 describe.each(SCENARIOS)('%s in the benchmark and in the app', (id) => {
   it('plans the same menu and shows the same build sheet, first in a session and later', async () => {

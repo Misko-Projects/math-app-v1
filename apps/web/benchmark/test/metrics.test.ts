@@ -1,4 +1,4 @@
-import type { PlannedRequest, Recipe } from '@number-island/shared';
+import type { GameData, IslandState, PlannedRequest, Recipe } from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
 import type { BuildCard } from '@/island/building/rules';
 import {
@@ -11,11 +11,21 @@ import {
   neededNow,
   PIER,
   paysAny,
+  pierCards,
   rate,
+  suitableWorkshop,
 } from '../metrics';
 
-const request = (workshopId: string, materials: Recipe) =>
-  ({ workshopId, reward: { materials } }) as unknown as PlannedRequest;
+const request = (workshopId: string, materials: Recipe, id = workshopId) =>
+  ({ id, workshopId, reward: { materials } }) as unknown as PlannedRequest;
+
+const gameData = {
+  buildings: [
+    { id: 'the-pier', kind: 'workshop', workshopId: PIER },
+    { id: 'the-crew', kind: 'workshop', workshopId: 'road-crew' },
+    { id: 'the-bakery', kind: 'workshop', workshopId: 'bakery' },
+  ],
+} as unknown as Pick<GameData, 'buildings'>;
 
 const card = (
   id: string,
@@ -38,7 +48,7 @@ const card = (
 describe('what a menu counts for', () => {
   const count = (...menu: PlannedRequest[]) => {
     const counts = emptyCounts();
-    countMenu(counts, menu);
+    countMenu(counts, menu, pierCards(gameData, null));
     return counts;
   };
 
@@ -65,6 +75,37 @@ describe('what a menu counts for', () => {
     expect(of(planks, planks)).toEqual([1, 1, 1]);
     // A material named with 0 units is not paid.
     expect(of(request(PIER, { stone: 0, light: 2 }))).toEqual([1, 0, 0]);
+  });
+});
+
+describe('a strand check on a themed card', () => {
+  const pier = request(PIER, { stone: 5 });
+  const bakery = request('bakery', { bread: 5 });
+  const island = {
+    buildings: { b: { buildingId: 'the-crew' }, a: { buildingId: 'the-bakery' } },
+  } as unknown as IslandState;
+  const isNew = (id: string) => id === 'the-bakery';
+
+  it('is a card on the pier, as the child sees it', () => {
+    const counts = emptyCounts();
+    countMenu(counts, [pier, bakery], pierCards(gameData, { requestId: bakery.id }));
+    expect(counts).toMatchObject({ menusAllPier: 1, cardsPier: 2 });
+    const other = emptyCounts();
+    countMenu(other, [pier, bakery], pierCards(gameData, { requestId: pier.id }));
+    expect(other).toMatchObject({ menusAllPier: 0, cardsPier: 1 });
+  });
+
+  it('is not yet a card in the new workshop', () => {
+    const suitable = (mini: { requestId: string } | null, menu = [pier, bakery]) =>
+      suitableWorkshop(menu, island, gameData, isNew, pierCards(gameData, mini));
+    expect(suitable({ requestId: bakery.id })).toBeNull();
+    expect(suitable(null)).toBe('the-bakery');
+    // Beside another card that does open it, the workshop suits the child.
+    expect(
+      suitable({ requestId: bakery.id }, [bakery, request('bakery', { bread: 5 }, 'second')]),
+    ).toBe('the-bakery');
+    // A workshop from the first day is not new, and one that does not stand is not there.
+    expect(suitable(null, [request('road-crew', { stone: 5 })])).toBeNull();
   });
 });
 

@@ -2,8 +2,15 @@
 // and both are defined here once: `METRICS` is written into every report, and `compare` refuses
 // two reports whose definitions differ. docs/BENCHMARK.md explains them in prose.
 
-import type { BuildingId, MaterialId, PlannedRequest } from '@number-island/shared';
+import type {
+  BuildingId,
+  GameData,
+  IslandState,
+  MaterialId,
+  PlannedRequest,
+} from '@number-island/shared';
 import type { BuildCard } from '@/island/building/rules';
+import { requestPlace } from '@/island/requestCards';
 
 /** The planner's generic host, which has every format and no material of its own (05 §4). */
 export const PIER = 'practice-pier';
@@ -20,12 +27,12 @@ export const COUNTS = {
   sessions: 'sessions played',
   activeMs: 'simulated session time',
   menus: 'menus a card was picked from',
-  menusAllPier: 'menus on which every card is played on the pier',
+  menusAllPier: 'menus on which every card is played on the pier, a strand check included',
   menusNoStone: 'menus on which no card pays stone',
   menusNoLight: 'menus on which no card pays light',
   menusNoStoneNoLight: 'menus on which no card pays stone and none pays light',
   cards: 'cards on those menus',
-  cardsPier: 'cards played on the pier',
+  cardsPier: 'cards played on the pier, a strand check included',
   eligibleMenus:
     'menus shown while an unlocked building or level lacks materials (something to help with)',
   eligibleMenusMatch: 'eligible menus with a card that pays a material the target recipe lacks',
@@ -39,9 +46,9 @@ export const COUNTS = {
   workshopCredit:
     'requests picked on those menus that really brought a material the next workshop lacked',
   requests: 'requests played, strand checks included',
-  requestsPier: 'requests played on the pier, strand checks left out',
+  requestsPier: 'requests played on the pier, strand checks included',
   requestsThemed: 'requests played in a workshop other than the pier',
-  strandChecks: 'requests played as a short check of a new strand',
+  strandChecks: 'of those on the pier, the ones played as a short check of a new strand',
   units:
     'materials requests brought to the Storehouse (without the stone a Road Crew request lays on the road)',
   paradeStones: 'stones Road Crew requests laid on the road',
@@ -244,7 +251,7 @@ export const RUN_DEFINITIONS = {
   firstWorkshop:
     'The first workshop built that does not already work on the first day. The two free workshops and the pier work before they are placed, so placing them does not count.',
   firstSuitable:
-    'For each child, the first time a menu holds a card played in such a workshop once it stands: the first one that suits what this child is learning.',
+    'For each child, the first time a menu holds a card played in such a workshop once it stands: the first one that suits what this child is learning. A strand check is played on the pier, whatever its workshop.',
   noMatchStreak: 'Eligible menus in a row, for one child, on which no card matches the target.',
   noCreditStreak:
     'Requests in a row, for one child, picked on eligible menus, that brought nothing the target lacked.',
@@ -297,11 +304,46 @@ export interface RunFacts {
 const pays = (request: PlannedRequest, material: MaterialId) =>
   (request.reward.materials[material] ?? 0) > 0;
 
+export type OnPier = (request: Pick<PlannedRequest, 'id' | 'workshopId'>) => boolean;
+
+/**
+ * Whether a card is played on the pier, as the card itself shows it (`requestPlace`): the pier's own
+ * requests, and the menu's strand check whatever its workshop.
+ */
+export function pierCards(
+  gameData: Pick<GameData, 'buildings'>,
+  mini: { requestId: string } | null,
+): OnPier {
+  const pier = requestPlace({ workshopId: PIER }, gameData, undefined)?.name;
+  if (pier === undefined) throw new Error('the game data has no building for the pier');
+  return (r) => requestPlace(r, gameData, undefined, mini?.requestId === r.id)?.name === pier;
+}
+
+/** The first of these standing workshops that a card of the menu is played in. */
+export function suitableWorkshop(
+  menu: readonly Pick<PlannedRequest, 'id' | 'workshopId'>[],
+  island: Pick<IslandState, 'buildings'>,
+  gameData: Pick<GameData, 'buildings'>,
+  isNewWorkshop: (buildingId: BuildingId) => boolean,
+  onPier: OnPier,
+): BuildingId | null {
+  const themed = new Set(menu.filter((r) => !onPier(r)).map((r) => r.workshopId));
+  const found = Object.values(island.buildings).find(({ buildingId }) => {
+    const workshopId = gameData.buildings.find((d) => d.id === buildingId)?.workshopId;
+    return workshopId !== undefined && isNewWorkshop(buildingId) && themed.has(workshopId);
+  });
+  return found?.buildingId ?? null;
+}
+
 /** Counts of the menu itself: what is on it, whatever the family needs. */
-export function countMenu(counts: Counts, requests: readonly PlannedRequest[]): void {
+export function countMenu(
+  counts: Counts,
+  requests: readonly PlannedRequest[],
+  onPier: OnPier,
+): void {
   const stone = requests.some((r) => pays(r, STONE));
   const light = requests.some((r) => pays(r, LIGHT));
-  const pier = requests.filter((r) => r.workshopId === PIER).length;
+  const pier = requests.filter(onPier).length;
   counts.menus += 1;
   counts.cards += requests.length;
   counts.cardsPier += pier;
