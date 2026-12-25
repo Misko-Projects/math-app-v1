@@ -20,7 +20,7 @@ import { Friend, type ProductLook, ProductPiece, useGoodsLabel } from './PierSce
 const FIVE = 5;
 /**
  * The sizes drawn on a low screen, px. On a taller one the panel is taller and `pier.css` draws
- * the same pictures larger (`--pier-friend`, `--pier-piece`, `--pier-decor`).
+ * the same pictures larger (`--pier-friend` and the others there).
  */
 const FRIEND = 76;
 const PIECE = 40;
@@ -102,7 +102,7 @@ export function PierParade({
             <span
               role="img"
               aria-label={t('game.building.storehouse')}
-              className="flex h-[4.75rem] flex-none [@media(min-height:44rem)]:h-28"
+              className="flex h-[4.75rem] flex-none"
               data-part="storehouse"
             >
               <BuildingArtView id="storehouse" stage={1} size={200} className="h-full w-auto" />

@@ -79,10 +79,18 @@ const find = (selector: string) => {
   return el;
 };
 const box = (selector: string) => find(selector).getBoundingClientRect();
-/** What a picture draws, never its empty box. */
+/**
+ * What a picture draws, never its empty box. A Pebbling's swinging limbs each hold an unpainted
+ * circle (`Pivot`: the swing's centre), which `inkBox` counts: it is taken out while measuring.
+ */
 const drawn = (el: Element) => {
   const svg = el.matches('svg') ? el : el.querySelector('svg');
+  const centres = [
+    ...(svg?.querySelectorAll<SVGElement>('circle[fill="none"]:not([stroke])') ?? []),
+  ];
+  for (const c of centres) c.style.display = 'none';
   const ink = svg && inkBox(svg as SVGSVGElement);
+  for (const c of centres) c.style.display = '';
   if (!ink) throw new Error('nothing drawn');
   return { ...ink, width: ink.right - ink.left, height: ink.bottom - ink.top };
 };
@@ -185,6 +193,12 @@ describe.each(VIEWPORTS)("the Pier's delivery layout fit at %s", (viewport) => {
         const what = `${name}, ${mode}`;
         const stage = find('[data-testid="pier-stage"]');
         if (stage.scrollHeight > stage.clientHeight + SLACK_PX) failing.push(`${what}: scrolls`);
+        if (stage.scrollWidth > stage.clientWidth + SLACK_PX)
+          failing.push(`${what}: ${stage.scrollWidth - stage.clientWidth} px too wide`);
+        const room = stage.getBoundingClientRect();
+        for (const el of stage.querySelectorAll('button, .ni-bubble, [data-testid="pier-parade"]'))
+          if (!inside(el.getBoundingClientRect(), room))
+            failing.push(`${what}: ${el.className.slice(0, 40)} leaves the mat`);
         const panel = box('[data-testid="pier-parade"]');
         const groups = [
           '[data-testid="pier-friend"]',
@@ -197,7 +211,10 @@ describe.each(VIEWPORTS)("the Pier's delivery layout fit at %s", (viewport) => {
           if (!inside(g.getBoundingClientRect(), panel))
             failing.push(`${what}: ${g.outerHTML.slice(0, 60)} leaves the panel`);
         for (const el of document.querySelectorAll('[data-testid="pier-parade"] svg'))
-          if (!inside(drawn(el), panel)) failing.push(`${what}: a drawing is cut`);
+          if (!inside(drawn(el), panel))
+            failing.push(
+              `${what}: a drawing is cut (${el.getAttribute('data-pebbling') ?? 'art'})`,
+            );
         groups.forEach((a, i) => {
           for (const b of groups.slice(i + 1)) {
             const [p, q] = [a.getBoundingClientRect(), b.getBoundingClientRect()];

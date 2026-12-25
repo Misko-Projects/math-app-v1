@@ -1,15 +1,14 @@
 import { expect, type Page, test } from '@playwright/test';
-import { answerBlind, answerRight, answerTurn, lastAttempt } from '../fixtures/dockPlay';
 import {
   type LocalEvent,
   localEvents,
   seedLocalChild,
   seedLocalEvents,
 } from '../fixtures/localChild';
-import { attemptItem, skillIds } from '../fixtures/placementMirror';
+import { skillIds } from '../fixtures/placementMirror';
 import { quietNarration } from '../fixtures/quietNarration';
 import { recordSpeech } from '../fixtures/recordSpeech';
-import { waiting } from '../fixtures/workshopPlay';
+import { playRequest } from '../soak/play';
 
 // #364, what the Practice Pier delivers. A kindergartner whose family has a home and no Ten-Boat
 // Dock, and whose every skill but the partners of ten (CPS.03) a parent marked mastered, gets that
@@ -22,8 +21,9 @@ import { waiting } from '../fixtures/workshopPlay';
 // what was not written is never claimed. (The middle of a request writes no goods, in any
 // workshop: the answers are kept, the goods are not.)
 //
-// The children are local to this browser (no pairing). The spec learns each item from the attempt
-// the app logged, never from the page. Time: Playwright's clock.
+// The children are local to this browser (no pairing). The pier plays every format, so the soak's
+// answerer (e2e/soak/play.ts) plays: the first item wrong and then right, the others right at once.
+// Every line ends as soon as it is said (`recordSpeech`); nothing asserts elapsed time.
 
 const HOME_BUILT = (childId: string) => ({
   type: 'building.placed',
@@ -40,7 +40,6 @@ const sum = (materials: Record<string, number>) =>
   Object.values(materials).reduce((a, b) => a + b, 0);
 
 async function openPier(page: Page, child: { id: string; name: string; grade: 'K' }) {
-  await page.clock.install();
   await seedLocalChild(page, child);
   await seedLocalEvents(page, [
     HOME_BUILT(child.id),
@@ -63,59 +62,24 @@ async function openPier(page: Page, child: { id: string; name: string; grade: 'K
   return picked;
 }
 
-/** Plays the request, each item wrong first where a blind answer is, until `stop` or its end: the items answered right. */
-async function play(page: Page, stop: (right: number) => boolean) {
-  const stage = page.getByTestId('pier-stage');
-  const cue = page.getByTestId('pier-cue');
-  const pieces = page.getByTestId('pier').locator('[data-piece]');
-  const playMore = page.getByRole('button', { name: 'Play more', exact: true });
-  const check = async () => {
-    await page.clock.fastForward(3000);
-    await stage.getByRole('button', { name: 'Check' }).click();
-  };
-  const next = async () => {
-    for (let i = 0; i < 60; i += 1) {
-      if (await playMore.isVisible()) await playMore.click();
-      const screen = await page.evaluate(() => {
-        if (document.querySelector('[data-testid="pier-summary"]')) return 'summary';
-        const phase = document.querySelector('[data-testid="pier"]')?.getAttribute('data-phase');
-        return phase === 'feedback' || phase === 'turn' || phase === 'answer' ? phase : null;
-      });
-      if (screen) return screen;
-      await page.clock.runFor(1000);
-    }
-    return waiting(page);
-  };
-  let right = 0;
-  for (;;) {
-    const screen = await next();
-    if (screen === 'summary') return right;
-    if (screen === 'feedback') {
-      if (stop(right)) return right;
-      await page.getByRole('button', { name: 'Next', exact: true }).click();
-      continue;
-    }
-    const format = (await stage.locator('.ni-widget').getAttribute('data-format')) ?? '';
-    await page.clock.fastForward(3000);
-    // Nothing is written yet, so no goods are on screen.
-    await expect(pieces).toHaveCount(0);
-    if (screen === 'turn') {
-      await answerTurn(stage, format);
-      await check();
-      continue;
-    }
-    await answerBlind(stage, format);
-    await check();
-    await expect(cue).not.toHaveAttribute('data-cue', 'none');
-    if ((await cue.getAttribute('data-cue')) === 'again') {
-      const attempt = await lastAttempt(page);
-      expect(await next()).toBe('answer');
-      await answerRight(stage, attemptItem(attempt.templateId, attempt.seed, attempt.params));
-      await check();
-      await expect(cue).toHaveAttribute('data-cue', 'right');
-    }
-    right += 1;
-  }
+/**
+ * Plays the open request to its end, or until `items` are answered: the first wrong and then
+ * right, the others right. After every item no goods are on screen: none are written yet.
+ */
+async function play(page: Page, items?: number) {
+  const pier = page.getByTestId('pier');
+  await expect(pier.getByTestId('pier-friend')).toBeVisible();
+  const goods = pier.locator('[data-product], [data-part="storehouse"]');
+  await expect(goods).toHaveCount(0);
+  const log = await playRequest(page, {
+    wrongEvery: 1000,
+    think: 500,
+    dump: () => {},
+    tick: () => expect(goods).toHaveCount(0),
+    items,
+  });
+  const tries = log.items.map((i) => `${i.phase}:${i.format}:${i.tries.join('/')}`).join(', ');
+  expect(log.end, `played (${tries}; ${log.stuck ?? ''})`).toBe(items ? 'feedback' : 'summary');
 }
 
 test('the pier shows who asked, then what the request made and where it goes', async ({ page }) => {
@@ -130,7 +94,7 @@ test('the pier shows who asked, then what the request made and where it goes', a
     grade: 'K',
   });
   const asked = await page.getByTestId('pier-friend').getAttribute('data-resident');
-  await play(page, () => false);
+  await play(page);
 
   // The summary: the same friend, and as many pieces as the log records.
   const summary = page.getByTestId('pier-summary');
@@ -171,9 +135,10 @@ for (const way of ['Home', 'Back'] as const)
   }) => {
     test.setTimeout(90_000);
     await quietNarration(page);
+    await recordSpeech(page);
     const child = { id: '019c0000-0000-7000-8000-00000000e365', name: 'Omar', grade: 'K' as const };
     const picked = await openPier(page, child);
-    expect(await play(page, (n) => n >= 1)).toBe(1);
+    await play(page, 1);
     if (way === 'Home') await page.getByRole('button', { name: 'Go home' }).click();
     else await page.goBack();
     await expect(page.getByTestId('child-home')).toBeVisible();
@@ -190,9 +155,10 @@ for (const way of ['Home', 'Back'] as const)
 test('the page reloaded on the summary: what it showed is kept, once', async ({ page }) => {
   test.setTimeout(120_000);
   await quietNarration(page);
+  await recordSpeech(page);
   const child = { id: '019c0000-0000-7000-8000-00000000e366', name: 'Lena', grade: 'K' as const };
   const picked = await openPier(page, child);
-  await play(page, () => false);
+  await play(page);
   const shown = await page.getByTestId('pier-summary').locator('[data-piece]').count();
   expect(shown).toBeGreaterThan(1);
   await openAgain(page, child.name);
@@ -205,9 +171,10 @@ test('the page killed in the middle of a request: the answers are kept, no goods
 }) => {
   test.setTimeout(90_000);
   await quietNarration(page);
+  await recordSpeech(page);
   const child = { id: '019c0000-0000-7000-8000-00000000e367', name: 'Teo', grade: 'K' as const };
   const picked = await openPier(page, child);
-  expect(await play(page, (n) => n >= 1)).toBe(1);
+  await play(page, 1);
   const attempts = (events: LocalEvent[]) => events.filter((e) => e.type === 'attempt').length;
   const answered = attempts(await localEvents(page));
   expect(answered).toBeGreaterThan(0);
@@ -220,5 +187,5 @@ test('the page killed in the middle of a request: the answers are kept, no goods
   // At once into a request: nothing to clear up first.
   await page.getByTestId('requests').locator('[data-request]').first().click();
   await expect(page.getByTestId('pier')).toBeVisible();
-  await expect(page.getByTestId('pier').locator('[data-piece]')).toHaveCount(0);
+  await expect(page.getByTestId('pier').locator('[data-product]')).toHaveCount(0);
 });
