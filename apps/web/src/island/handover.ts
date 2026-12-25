@@ -28,7 +28,8 @@ const changed = () => {
 
 const keyOf = (childId: ChildId) => childId.toLowerCase();
 const requestOf = (childId: ChildId, done: RequestResult) => `${keyOf(childId)} ${done.requestId}`;
-const any = (materials: Recipe) => Object.values(materials).some((n) => (n ?? 0) > 0);
+export const hasMaterials = (materials: Recipe) =>
+  Object.values(materials).some((n) => (n ?? 0) > 0);
 
 /** What of `done` no island has shown yet, or null. */
 function unseen(childId: ChildId, done: RequestResult): RequestResult | null {
@@ -37,7 +38,7 @@ function unseen(childId: ChildId, done: RequestResult): RequestResult | null {
   const decor: DecorId[] = done.decor.slice(had?.decor ?? 0);
   const road = had?.road ? undefined : done.road;
   const moments = had?.moments ? undefined : done.moments;
-  if (!any(materials) && decor.length === 0 && road === undefined && !moments) return null;
+  if (!hasMaterials(materials) && decor.length === 0 && road === undefined && !moments) return null;
   return {
     requestId: done.requestId,
     materials,
@@ -51,7 +52,7 @@ function unseen(childId: ChildId, done: RequestResult): RequestResult | null {
 export function noteShown(childId: ChildId, done: RequestResult): void {
   const had = shown.get(requestOf(childId, done));
   shown.set(requestOf(childId, done), {
-    materials: Boolean(had?.materials) || any(done.materials),
+    materials: Boolean(had?.materials) || hasMaterials(done.materials),
     decor: Math.max(had?.decor ?? 0, done.decor.length),
     road: Boolean(had?.road) || done.road !== undefined,
     moments: Boolean(had?.moments) || done.moments !== undefined,

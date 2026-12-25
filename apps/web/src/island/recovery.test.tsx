@@ -31,6 +31,7 @@ import type { PierTaskRunner } from '@/runner/TaskRunner';
 import { WORKSHOPS } from '@/workshops/registry';
 import { layParadeStone } from '@/workshops/road-crew/paradeStone';
 import type { AppWorkshopProps } from '@/workshops/types';
+import { buildClock, manualClock } from './building/clock';
 import { handOver, resetHandoverForTests } from './handover';
 
 /** Every question made, so the stand-in screen can answer it. */
@@ -498,10 +499,8 @@ it('a child who is decorating is not shown it behind the mode: it waits, for the
   await waitFor(() => expect(arriving()).toEqual({ materials: 1, decor: [] }));
 });
 
-it('a request that ends while the child decorates does not use up what waits', async () => {
-  const app = await open();
-  await pick('Mia');
-  // The request is still being written when its island opens.
+/** The end of the next request is not written until the returned call. */
+function holdWrite(app: AppServices): () => void {
   const batch = vi.mocked(app.store.appendBatch);
   const append = batch.getMockImplementation();
   let write = () => {};
@@ -512,6 +511,14 @@ it('a request that ends while the child decorates does not use up what waits', a
     if (events.some((e) => e.type === 'request.completed')) await held;
     return append?.(events, opts) as never;
   });
+  return () => write();
+}
+
+it('a request that ends while the child decorates does not use up what waits', async () => {
+  const app = await open();
+  await pick('Mia');
+  // The request is still being written when its island opens.
+  const write = holdWrite(app);
   await playThenDecorate();
   await act(async () => handOver(CHILD_K, LATE));
   expect(arriving()).toBeNull();
@@ -541,4 +548,104 @@ it('it arrives under no sheet and no card: once the home is free', async () => {
   expect(arriving()).toEqual({ materials: 6, decor: [] });
   await click(jar);
   await waitFor(() => expect(arriving()).toEqual({ materials: 9, decor: [] }));
+});
+
+/** Mia is choosing her guide, her request still being written, when an earlier one comes in. */
+async function chooseGuideMeanwhile() {
+  const app = await open();
+  await pick('Mia');
+  const write = holdWrite(app);
+  await playRequest(HOME);
+  await screen.findByTestId('child-home');
+  await click(screen.getByTestId('island-guide'));
+  await waitFor(() => expect(screen.queryByTestId('child-home')).toBeNull());
+  const jarFilled = { places: 6, shells: 6 };
+  await act(async () => handOver(CHILD_K, { ...LATE, moments: Promise.resolve({ jarFilled }) }));
+  await act(async () => write());
+  await waitFor(async () => expect(await payloads('request.completed')).toHaveLength(1));
+  await waitFor(async () => expect(await payloads('collection.unlocked')).toHaveLength(1));
+  await pass(1000);
+}
+/** The full jar's card shows; it is closed. */
+async function closeJarCard() {
+  await click(await screen.findByTestId('jar-full-moment'));
+  await waitFor(() => expect(screen.queryByTestId('jar-full-moment')).toBeNull());
+}
+
+it('a request that ends while the child chooses a guide does not use up what waits', async () => {
+  await chooseGuideMeanwhile();
+  // Her time is up there: she never saw the island again.
+  await pass(60 * 60_000);
+  await screen.findByTestId('sunset');
+  await tap('Okay!');
+  await pick('Mia');
+  await closeJarCard();
+  await waitFor(() => expect(arriving()).toEqual({ materials: 3, decor: [] }));
+});
+
+it('back from choosing a guide, what waited arrives with what the request made', async () => {
+  await chooseGuideMeanwhile();
+  await tap('Go home');
+  await screen.findByTestId('child-home');
+  await closeJarCard();
+  await waitFor(() => expect(arriving()).toEqual({ materials: 5, decor: ['telescope'] }));
+});
+
+it.each([
+  ['', false],
+  [', the request before it still being written', true],
+])(
+  'the time for decorating runs out%s: what waited arrives and is named, after the guide said so',
+  async (_, writing) => {
+    const clock = manualClock();
+    const real = buildClock.current;
+    buildClock.current = clock;
+    try {
+      const app = await open();
+      await pick('Mia');
+      const write = holdWrite(app);
+      if (!writing) write();
+      await playThenDecorate();
+      await waitFor(() => expect(arriving()).toEqual(writing ? null : BOTH));
+      await waitFor(() =>
+        expect((app.audio as unknown as { speaking: boolean }).speaking).toBe(false),
+      );
+      const say = vi.spyOn(app.audio, 'say');
+      await act(async () => handOver(CHILD_K, LATE));
+      await pass(3 * 60_000);
+      await act(async () => clock.advance(3 * 60_000));
+      expect(screen.queryByTestId('decor-tray')).toBeNull();
+      await act(async () => write());
+      await waitFor(() => expect(arriving()).toEqual({ materials: 5, decor: ['telescope'] }));
+      await waitFor(() => expect(said(say, 'ui.island.made')).toBe(1));
+      const keys = say.mock.calls.map(([key]) => key);
+      expect(said(say, 'ui.decor.closed')).toBe(1);
+      expect(keys.indexOf('ui.decor.closed')).toBeLessThan(keys.indexOf('ui.island.made'));
+      // The bubble (and its replay) says what the guide said last.
+      const bubble = () => screen.getByTestId('island-line').textContent;
+      const made = bubble();
+      expect(made).not.toContain('Decorating is open after');
+      // Asked again, decorating is still closed, and the bubble says that.
+      await tap('Decorate');
+      expect(said(say, 'ui.decor.closed')).toBe(2);
+      expect(bubble()).toContain('Decorating is open after');
+      expect(said(say, 'ui.island.made')).toBe(1);
+    } finally {
+      buildClock.current = real;
+    }
+  },
+);
+
+it('a building to place again was the greeting: what comes in later is named all the same', async () => {
+  const displaced = await import('./shared/family');
+  vi.spyOn(displaced, 'displacedFor').mockReturnValue(['home-1']);
+  vi.spyOn(displaced, 'displacedKeys').mockReturnValue(['home-1']);
+  const app = await open();
+  const say = vi.spyOn(app.audio, 'say');
+  await pick('Mia');
+  await waitFor(() => expect(said(say, 'ui.island.displaced')).toBe(1));
+  await act(async () => handOver(CHILD_K, LATE));
+  await waitFor(() => expect(arriving()).toEqual({ materials: 3, decor: [] }));
+  await waitFor(() => expect(said(say, 'ui.island.made')).toBe(1));
+  expect(said(say, 'ui.island.displaced')).toBe(1);
 });

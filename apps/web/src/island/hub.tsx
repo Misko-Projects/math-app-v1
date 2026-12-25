@@ -22,7 +22,15 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { useSession } from '@/app/session/SessionProvider';
-import { handOver, isWaiting, noteShown, onWaiting, takeWaiting, together } from './handover';
+import {
+  handOver,
+  hasMaterials,
+  isWaiting,
+  noteShown,
+  onWaiting,
+  takeWaiting,
+  together,
+} from './handover';
 
 export interface RequestResult {
   requestId: string;
@@ -106,9 +114,13 @@ export interface Hub {
    * up, so an island that could not show it now leaves it (`cover`).
    */
   late: boolean;
-  /** What came, now part of `result`; null when nothing waited. */
-  takeLate(): RequestResult | null;
-  /** The island says whether something covers it: what waits is not taken meanwhile. */
+  takeLate(): void;
+  /** How many times things for the Storehouse came in late in this stay: the guide names each. */
+  lateThings: number;
+  /**
+   * The island says whether something covers it: what waits is not taken meanwhile. No island on
+   * screen (a workshop, the guide chooser, the character's screen) counts as covered.
+   */
   cover(covered: boolean): void;
   /** True the first time the island takes a request's moments (never twice for one request). */
   takeMoments(requestId: string): boolean;
@@ -162,10 +174,17 @@ export function HubProvider({ childId, children }: { childId: ChildId; children?
   const visiting = session !== null && windDown === null;
   const visitingNow = useRef(visiting);
   visitingNow.current = visiting;
-  const covered = useRef(false);
+  const covered = useRef(true);
+  const [lateThings, setLateThings] = useState(0);
   const late = waits && visiting && picked === null;
-  const hub = useMemo<Hub>(
-    () => ({
+  const hub = useMemo<Hub>(() => {
+    /** What waited, for an island that shows it now. */
+    const take = () => {
+      const came = withItsCards(takeWaiting(childId));
+      if (came && hasMaterials(came.materials)) setLateThings((n) => n + 1);
+      return came;
+    };
+    return {
       picked,
       placement,
       result,
@@ -187,18 +206,18 @@ export function HubProvider({ childId, children }: { childId: ChildId; children?
         }
         // One arrival with what waited meanwhile, so their cards are one queue too.
         const free = visitingNow.current && !covered.current;
-        const came = free ? withItsCards(takeWaiting(childId)) : null;
+        const came = free ? take() : null;
         noteShown(childId, done);
         setPicked((now) => (now?.id === done.requestId ? null : now));
         setResult(came ? together(came, done) : done);
       },
       late,
       takeLate() {
-        const came = withItsCards(takeWaiting(childId));
+        const came = take();
         // The cards of a result already here are the island's by now: they are not queued again.
         if (came) setResult((now) => (now ? together({ ...now, moments: undefined }, came) : came));
-        return came;
       },
+      lateThings,
       cover(now) {
         covered.current = now;
       },
@@ -211,9 +230,8 @@ export function HubProvider({ childId, children }: { childId: ChildId; children?
       warmedUp,
       markWarmedUp: () => setWarmedUp(true),
       nonMath: time,
-    }),
-    [childId, picked, placement, result, late, warmedUp, time],
-  );
+    };
+  }, [childId, picked, placement, result, late, lateThings, warmedUp, time]);
   return <HubContext.Provider value={hub}>{children}</HubContext.Provider>;
 }
 

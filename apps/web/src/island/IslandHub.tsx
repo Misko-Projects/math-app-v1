@@ -373,20 +373,20 @@ export function IslandHub({
   // The island waits for a request that is still being written (the child just left it), and first
   // takes what came in while the child's island was gone (`handover.ts`): before it is painted,
   // and never while it is covered (a card covers it too), for what is taken is used up.
-  const { late, takeLate, cover } = hub;
+  const { late, takeLate, lateThings, cover } = hub;
   const covered = !clear || moments.current !== null;
   const taking = late && !covered;
   const idle = hub.picked === null && !taking;
-  /** Materials came that the guide has not named. */
-  const cameIn = useRef(false);
+  // Things that came in since the child last asked to decorate: the guide's line is about them
+  // again, no longer about decorating being closed.
+  const [lateBefore, setLateBefore] = useState(lateThings);
+  const news = lateThings > lateBefore;
   useLayoutEffect(() => {
     cover(covered);
-    return () => cover(false);
+    return () => cover(true);
   }, [cover, covered]);
   useLayoutEffect(() => {
-    if (!taking) return;
-    const came = takeLate();
-    if (came && units(came.materials).length > 0) cameIn.current = true;
+    if (taking) takeLate();
   }, [taking, takeLate]);
   const arrivals = useArrivals(island, build.broughtHere, build.writing, free && !moments.pending);
   // A newcomer joins the queue (the card shows when its turn comes).
@@ -455,7 +455,7 @@ export function IslandHub({
             : decorate.items.some((i) => i.pos === null)
               ? 'ui.decor.pick'
               : 'ui.decor.all'
-          : decorate.capped
+          : decorate.capped && !news
             ? 'ui.decor.closed'
             : island && displaced?.some((key) => displacedKeys(island, child.id).includes(key))
               ? 'ui.island.displaced'
@@ -479,6 +479,8 @@ export function IslandHub({
   // things are named, once each.
   const greeted = useRef(false);
   const counted = useRef(0);
+  /** The late things the guide has named. */
+  const named = useRef(lateThings);
   const greetings = useRef<Turn[]>([]);
   useEffect(
     () => () => {
@@ -494,9 +496,9 @@ export function IslandHub({
   useEffect(() => {
     if (!idle || bookOpen || cardShows || displaced === null || welcome === undefined) return;
     const again = greeted.current;
-    const named = cameIn.current;
+    const more = lateThings > named.current;
     greeted.current = true;
-    cameIn.current = false;
+    named.current = lateThings;
     if (laid !== undefined && laid > counted.current) {
       // Nothing was said: a placement warning or a welcome is still owed on a later visit.
       counted.current = laid;
@@ -504,8 +506,8 @@ export function IslandHub({
       return;
     }
     if (again) {
-      if (named && line === 'ui.island.made')
-        greetings.current.push(inTurn(audio, () => sayLines(audio, [{ key: line }])));
+      if (more)
+        greetings.current.push(inTurn(audio, () => sayLines(audio, [{ key: 'ui.island.made' }])));
       return;
     }
     // A sibling's first build: welcomed to the island by its name first (05 §10 step 3).
@@ -517,21 +519,34 @@ export function IslandHub({
       return sayLines(audio, lines);
     });
     greetings.current.push(greeting);
-  }, [idle, bookOpen, cardShows, displaced, welcome, line, child.id, laid, countOn, audio, target]);
+  }, [
+    idle,
+    bookOpen,
+    cardShows,
+    displaced,
+    welcome,
+    line,
+    child.id,
+    laid,
+    lateThings,
+    countOn,
+    audio,
+    target,
+  ]);
 
   // The first run's sheets open by themselves, as the guide says what they are for: the name
   // sheet (the first child), and the build sheet on the first home.
   const firstKind = firstRun?.kind ?? null;
   // A name synced from another tablet meanwhile ends the step as naming it here would.
-  const named = firstRun?.kind === 'name' ? firstRun.onNamed : null;
+  const onNamed = firstRun?.kind === 'name' ? firstRun.onNamed : null;
   const namedElsewhere = firstKind === 'name' && island !== undefined && island.name !== null;
   useEffect(() => {
     if (firstKind === 'name' && island && island.name === null)
       setNaming((n) => (n === 'closed' ? 'open' : n));
   }, [firstKind, island]);
   useEffect(() => {
-    if (namedElsewhere && naming === 'closed') named?.();
-  }, [namedElsewhere, naming, named]);
+    if (namedElsewhere && naming === 'closed') onNamed?.();
+  }, [namedElsewhere, naming, onNamed]);
   const buildOpened = useRef(false);
   const { ready: buildReady, openSheet } = build;
   useEffect(() => {
@@ -1113,7 +1128,11 @@ export function IslandHub({
             tone="cloud"
             disabled={busy || build.counting !== null}
             pressed={decorate.open}
-            onPress={decorate.open ? decorate.done : decorate.start}
+            onPress={() => {
+              if (decorate.open) return decorate.done();
+              setLateBefore(lateThings);
+              decorate.start();
+            }}
             data={{ 'data-testid': 'decor-open', 'data-capped': String(decorate.capped) }}
           />
           {/* The Collection Book: whom the family has met (05 §5). */}
