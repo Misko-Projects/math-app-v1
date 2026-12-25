@@ -1,9 +1,9 @@
 /// <reference lib="webworker" />
 // Number Island service worker (Workbox injectManifest; 02 §1, §3).
 //
-// - Precache: the built shell (HTML, JS, CSS, fonts, icons, web manifest), every content JSON file
-//   (`content/index.json` and the content-hashed files it names) and the narration manifest
-//   (`audio/manifest.json`). vite.config.ts selects the files and enforces the 02 §6 budget.
+// - Precache: the built shell (HTML, JS, CSS, fonts, icons, the felt texture, web manifest), every
+//   content JSON file (`content/index.json` and the content-hashed files it names) and the narration
+//   manifest (`audio/manifest.json`). vite.config.ts selects the files and enforces the 02 §6 budget.
 // - Narration clips (`/audio/<hash>.ogg`) are not precached: Workbox installs one entry at a time,
 //   and ~5,000 clips would outlast the browser's limit on one install event. They are served
 //   cache-first from their own cache (src/app/pwa/audioCache.ts), which the page fills after launch

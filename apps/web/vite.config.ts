@@ -76,7 +76,11 @@ export default defineConfig(({ mode }) => {
         // manifest.webmanifest itself.) Narration clips are not precached: Workbox installs one
         // entry at a time, and ~5,000 clips outlast one install event. The page warms them into
         // their own cache after launch (src/app/pwa/audioWarmup.ts; src/sw.ts serves them).
-        globPatterns: ['**/*.{html,js,css,woff2,svg,png}', 'content/*.json', 'audio/manifest.json'],
+        globPatterns: [
+          '**/*.{html,js,css,woff2,svg,png,webp}',
+          'content/*.json',
+          'audio/manifest.json',
+        ],
         maximumFileSizeToCacheInBytes: MAX_PRECACHE_FILE_BYTES,
         manifestTransforms: [checkPrecacheBudget],
         buildPlugins: { vite: [licenses.sw] },
