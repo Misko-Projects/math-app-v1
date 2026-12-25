@@ -1,7 +1,12 @@
 // What building writes (02 §4.3; #22 part 2). Each action reads the island and the Storehouse
 // as they are now and refuses a build the family cannot pay for, so the inventory never goes
 // below 0 on this device; two devices that spend the same materials while apart are clamped at 0
-// by `foldInventory`.
+// by `foldInventory`. A refusal writes nothing, so it costs nothing.
+//
+// - A new building is refused (`held`) on a plot proven to leave no place for a building still to
+//   come (05 §6; #357), checked on the island as it is now: another device's building may have
+//   come since the plot was offered. Only this family's own next placement is ever checked: what
+//   the log holds, old or incoming, always applies (02 §4.3).
 //
 // - A new building: `building.placed`, `material.spent` (purpose `build`, or `project` for a
 //   shared project, whose `ref` is the building id), then `resident.arrived` for every resident
@@ -32,7 +37,7 @@ import {
 
 type Store = Pick<DataStore, 'append' | 'island' | 'inventory'>;
 
-export type BuildRefusal = 'short' | 'taken' | 'stale';
+export type BuildRefusal = 'short' | 'taken' | 'held' | 'stale';
 export type BuildResult =
   | { ok: true; instanceId: string; level: 1 | 2 | 3; plot: Plot }
   | { ok: false; reason: BuildRefusal };
@@ -127,12 +132,17 @@ export async function placeBuilding(
   onArrived?: (residentId: string) => void,
 ): Promise<BuildResult> {
   const { building } = card;
+  // The full engine, off the shell's path (02 §6a): the app loaded it as it started.
+  const { surveySites } = await import('@number-island/engine');
   const island = await store.island();
   if (card.level !== 1 || builtInstance(island, building.id)) return { ok: false, reason: 'stale' };
   const fits = freeAnchors(gameData, island, building.footprint).some(
     (p) => p[0] === plot[0] && p[1] === plot[1],
   );
   if (!fits) return { ok: false, reason: 'taken' };
+  // Not settled (`unknown`) is no reason to refuse.
+  if (surveySites(gameData, island).after(building.id, plot) === 'impossible')
+    return { ok: false, reason: 'held' };
   if (!affordable(recipeNeeds(gameData, card.recipe, await store.inventory())))
     return { ok: false, reason: 'short' };
   const instanceId = building.id;

@@ -1,13 +1,17 @@
 // Building on the island (05 §6; #22 part 2): the state of the build sheet, of choosing a plot,
 // of the construction step and of the counting walk along the road, and the actions that write.
 //
-// - Buy a card: an upgrade is written at once; a new building first asks for a plot.
+// - Buy a card: an upgrade is written at once; a new building first asks for a plot. The plots
+//   offered are the ones that leave a place for every building still to come (#357), read from the
+//   island as it is: when another tablet's building arrives meanwhile they are worked out again,
+//   and a plot that is refused all the same costs nothing and leaves the child choosing.
 // - A build or an upgrade is in the log before the construction step starts, so leaving during it
 //   loses nothing; the step ends on the build clock or when the child skips it.
 // - A road stone: written, then the walk counts on along the last stones to the new one, aloud.
 // - Unlock rules are family-wide: the island's facts as they are now, and every child's learner
 //   state as it was when the island opened.
 
+import type * as EngineModule from '@number-island/engine';
 import { islandFacts, type UnlockFacts } from '@number-island/engine/shell';
 import type { ChildProfile, Plot } from '@number-island/shared';
 import { useSpeech } from '@number-island/ui';
@@ -22,6 +26,7 @@ import {
   type BuildCard,
   buildCards,
   countingWalk,
+  growthHint,
   nextStone,
   ROAD_MATERIAL,
   ROAD_STONE_COST,
@@ -43,7 +48,10 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void) {
   const [learners, setLearners] = useState<UnlockFacts | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetUsed, setSheetUsed] = useState(false);
-  const [placing, setPlacing] = useState<BuildCard | null>(null);
+  const [chosen, setPlacing] = useState<BuildCard | null>(null);
+  /** The plot the child tapped was refused: the guide's line asks for another one. */
+  const [refused, setRefused] = useState(false);
+  const [engine, setEngine] = useState<typeof EngineModule | null>(null);
   const [construction, setConstruction] = useState<Construction | null>(null);
   const [counting, setCounting] = useState<number | null>(null);
   const writing = useRef(false);
@@ -70,6 +78,7 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void) {
         import('@number-island/engine'),
         import('./familyFacts'),
       ]);
+      if (alive) setEngine(engine);
       const profiles = (await store.allProfiles()).filter((p) => p.deletedAt === undefined);
       const facts = familyFacts(
         engine,
@@ -97,13 +106,39 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void) {
       .catch(raise);
   }, [store, child.id, gameData, learners, raise, onBuilt]);
 
+  // Read only while it is asked for: the sheet is open, or a plot is being chosen.
+  const surveying = sheetOpen || chosen !== null;
+  const sites = useMemo(
+    () => (engine && island && surveying ? engine.surveySites(gameData, island) : null),
+    [engine, gameData, island, surveying],
+  );
+  const facts = useMemo(
+    () => (island ? { ...learners, ...islandFacts(island) } : null),
+    [island, learners],
+  );
   const cards = useMemo(
     () =>
-      island && inventory
-        ? buildCards(gameData, island, inventory, { ...learners, ...islandFacts(island) })
+      island && inventory && facts
+        ? buildCards(gameData, island, inventory, facts, sites ?? undefined)
         : [],
-    [gameData, island, inventory, learners],
+    [gameData, island, inventory, facts, sites],
   );
+  /** What makes the island bigger next: the picture on a card that waits for that. */
+  const growth = useMemo(
+    () => (island && facts ? growthHint(gameData, island, facts) : null),
+    [gameData, island, facts],
+  );
+  const placing = useMemo(
+    () => (chosen && sites ? { ...chosen, anchors: [...sites.offers(chosen.building.id)] } : null),
+    [chosen, sites],
+  );
+  // The last place went to another tablet's building while the child was choosing.
+  const noneLeft = placing?.anchors.length === 0;
+  useEffect(() => {
+    if (!noneLeft) return;
+    setPlacing(null);
+    say('ui.build.noroom');
+  }, [noneLeft, say]);
   const next = useMemo(() => (island ? nextStone(gameData, island) : null), [gameData, island]);
 
   // The residents this tablet's own build, upgrade or stone brought: the ones the settle pass after
@@ -153,6 +188,7 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void) {
       if (card.state !== 'ready') return;
       setSheetOpen(false);
       if (card.instanceId === null) {
+        setRefused(false);
         setPlacing(card);
         say('ui.build.place');
         return;
@@ -172,6 +208,12 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void) {
       if (!card) return;
       write(async () => {
         const r = await placeBuilding(store, child.id, gameData, card, plot, bring);
+        // Refused only because of the plot: nothing was written, and the child picks another one.
+        if (!r.ok && (r.reason === 'taken' || r.reason === 'held')) {
+          setRefused(true);
+          say('ui.build.other');
+          return;
+        }
         setPlacing(null);
         if (r.ok) startConstruction({ ...r, footprint: card.building.footprint });
         else say(r.reason === 'short' ? 'ui.build.short' : 'ui.build.noroom');
@@ -237,8 +279,9 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void) {
     /** True while this tablet writes a build, an upgrade or a stone (who it brings is not known yet). */
     writing: writingNow,
     /** The island and the Storehouse are read: the cards say what can be built. */
-    ready: island !== undefined && inventory !== undefined,
+    ready: island !== undefined && inventory !== undefined && engine !== null,
     cards,
+    growth,
     sheetOpen,
     /** True once the sheet was opened: its code is loaded then. */
     sheetUsed,
@@ -249,6 +292,8 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void) {
     closeSheet: () => setSheetOpen(false),
     buy,
     placing,
+    /** What the guide says while a plot is chosen (shown, and said again by its speaker). */
+    placeLine: refused ? ('ui.build.other' as const) : ('ui.build.place' as const),
     place,
     cancelPlacing: () => setPlacing(null),
     construction,

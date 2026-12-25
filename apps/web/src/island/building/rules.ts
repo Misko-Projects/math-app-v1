@@ -9,8 +9,12 @@
 //   place where its footprint fits: open land, off every plot the road will ever use, clear of
 //   what stands. A built one buys its next level (to 3) with that level's recipe; a building that
 //   stands never locks again.
+// - Buildings never move, so of the plots where one fits only those are offered that leave a place
+//   for every building still to come (05 §6; #357). The engine works that out (`surveySites`, in
+//   its full entry, so it is no part of the shell); `buildCards` takes its answer as `sites`.
 // - The road: the next stone costs `ROAD_STONE_COST` of `ROAD_MATERIAL` and must lie on open land.
 
+import type { SiteState, SiteSurvey } from '@number-island/engine';
 import { evaluateUnlock, type UnlockFacts } from '@number-island/engine/shell';
 import type {
   BuildingDef,
@@ -140,7 +144,7 @@ export type BuildCardState =
   | 'ready'
   /** Unlocked, but the Storehouse is short. */
   | 'short'
-  /** Unlocked and paid for, but nowhere fits it yet. */
+  /** Unlocked, but it has no place now (`noRoom` says why). */
   | 'no-room'
   /** Its rule does not hold yet. */
   | 'locked';
@@ -157,8 +161,13 @@ export interface BuildCard {
   needs: RecipeNeed[];
   /** Why it is locked (empty unless `locked`). */
   hints: RuleHint[];
-  /** Where a new building fits (empty for an upgrade). */
+  /**
+   * Where a new building fits: every legal plot (empty for an upgrade). The plots to offer are
+   * the survey's `offers`: the ones that also leave a place for every building still to come.
+   */
   anchors: Plot[];
+  /** Why it has no place now (null unless `no-room`). */
+  noRoom: Exclude<SiteState, 'open'> | null;
 }
 
 const ORDER: Record<BuildCardState, number> = { ready: 0, short: 1, 'no-room': 2, locked: 3 };
@@ -167,12 +176,17 @@ const ORDER: Record<BuildCardState, number> = { ready: 0, short: 1, 'no-room': 2
  * The build sheet's cards: what can be bought first, then what is short (the least missing
  * first), then what has no room, then what is locked; otherwise in GameData order. A building at
  * level 3 has nothing left to buy and is left out.
+ *
+ * With `sites` (the engine's survey of this island) a building is ready only when it has a plot
+ * to offer, and one that can never get a place says so, paid for or not: gathering more would not
+ * help. Without it a building is ready when it fits anywhere.
  */
 export function buildCards(
   gameData: Pick<GameData, 'buildings' | 'materials' | 'island'>,
   island: Pick<IslandState, 'ringsUnlocked' | 'buildings'>,
   inventory: Pick<InventoryState, 'materials'>,
   facts: UnlockFacts,
+  sites?: Pick<SiteSurvey, 'state'>,
 ): BuildCard[] {
   const cards: BuildCard[] = [];
   for (const building of gameData.buildings) {
@@ -187,6 +201,7 @@ export function buildCards(
       level: def.level,
       recipe: def.recipe,
       needs,
+      noRoom: null,
     };
     if (built) {
       cards.push({ ...base, state: affordable(needs) ? 'ready' : 'short', hints: [], anchors: [] });
@@ -198,8 +213,10 @@ export function buildCards(
       continue;
     }
     const anchors = freeAnchors(gameData, island, building.footprint);
-    const state = !affordable(needs) ? 'short' : anchors.length === 0 ? 'no-room' : 'ready';
-    cards.push({ ...base, state, hints: [], anchors });
+    const site = sites?.state(building.id) ?? (anchors.length > 0 ? 'open' : 'later');
+    if (site === 'blocked' || (site !== 'open' && affordable(needs)))
+      cards.push({ ...base, state: 'no-room', noRoom: site, hints: [], anchors });
+    else cards.push({ ...base, state: affordable(needs) ? 'ready' : 'short', hints: [], anchors });
   }
   // Among the short ones, the one closest to being paid for comes first.
   const left = (card: BuildCard) =>
@@ -211,6 +228,19 @@ export function buildCards(
         ORDER[a.card.state] - ORDER[b.card.state] || left(a.card) - left(b.card) || a.i - b.i,
     )
     .map(({ card }) => card);
+}
+
+/**
+ * What makes the island bigger next, as a picture can show it: the first thing its next ring still
+ * waits for (one step at a time); null when every ring is open.
+ */
+export function growthHint(
+  gameData: Pick<GameData, 'island'>,
+  island: Pick<IslandState, 'ringsUnlocked'>,
+  facts: UnlockFacts,
+): RuleHint | null {
+  const ring = gameData.island.rings[island.ringsUnlocked];
+  return (ring && unmetHints(ring.unlock, facts)[0]) ?? null;
 }
 
 /** The road's next stone, when it can be laid at all: the first one past the road, on open land. */
