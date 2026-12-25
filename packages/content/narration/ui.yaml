@@ -2532,7 +2532,7 @@ ui.pier.stored-one:
   voice: guide
   level: K
 ui.pier.both:
-  text: "All done! New things for the Storehouse and for your island!"
+  text: "All done! New things for the Storehouse and your island!"
   voice: guide
   level: K
 ui.pier.progress:

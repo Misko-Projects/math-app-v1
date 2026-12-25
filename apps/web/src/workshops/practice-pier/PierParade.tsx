@@ -18,8 +18,13 @@ import type { Delivery, Goods } from './delivery';
 import { Friend, type ProductLook, ProductPiece, useGoodsLabel } from './PierScene';
 
 const FIVE = 5;
-/** A piece on the summary, px. */
+/**
+ * The sizes drawn on a low screen, px. On a taller one the panel is taller and `pier.css` draws
+ * the same pictures larger (`--pier-friend`, `--pier-piece`, `--pier-decor`).
+ */
+const FRIEND = 76;
 const PIECE = 40;
+const DECOR = 68;
 
 function GoodsGroup({ goods, products }: { goods: Goods; products: readonly ProductLook[] }) {
   const fives = Array.from({ length: Math.ceil(goods.n / FIVE) }, (_, g) =>
@@ -76,7 +81,7 @@ export function PierParade({
       <div className="ni-pier-panel__boards absolute inset-x-0 bottom-0 h-[26%]" />
       <div className="relative flex h-[clamp(6rem,calc(100dvh-31.25rem),12rem)] items-end justify-center gap-4 px-6 pb-3">
         {/* The friend who asked. What they say about it belongs to them, here. */}
-        {friend ? <Friend resident={friend} size={76} pose="cheer" /> : null}
+        {friend ? <Friend resident={friend} size={FRIEND} pose="cheer" /> : null}
         {nothing ? (
           <div className="mb-3 rounded-pill bg-paper px-4 py-2">
             <Beads done={done} total={total} />
@@ -116,7 +121,7 @@ export function PierParade({
               return Piece ? (
                 // biome-ignore lint/suspicious/noArrayIndexKey: the same piece can be earned twice
                 <span key={`${art}-${i}`} className="relative leading-[0]" data-decor-piece={art}>
-                  <Piece size={68} />
+                  <Piece size={DECOR} />
                 </span>
               ) : null;
             })}

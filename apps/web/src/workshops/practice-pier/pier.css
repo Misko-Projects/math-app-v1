@@ -17,6 +17,26 @@
     #c3d3df;
   background-blend-mode: soft-light;
 }
+/* A taller screen has a taller panel: its pictures grow with it (the art keeps its shape). */
+@media (min-height: 44rem) {
+  .ni-pier-panel {
+    --pier-friend: 116px;
+    --pier-piece: 50px;
+    --pier-decor: 100px;
+  }
+  .ni-pier-panel [data-testid="pier-friend"] svg {
+    width: var(--pier-friend);
+    height: auto;
+  }
+  .ni-pier-panel [data-piece] svg {
+    width: var(--pier-piece);
+    height: auto;
+  }
+  .ni-pier-panel [data-decor-piece] svg {
+    width: var(--pier-decor);
+    height: auto;
+  }
+}
 .ni-pier-panel::before {
   content: "";
   position: absolute;
