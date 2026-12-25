@@ -37,8 +37,8 @@ import {
   zoneOffer,
 } from './model';
 
-/** Resolves once the write has worked or failed; it never rejects. */
-type Saver = (what: string, write: () => Promise<void>) => Promise<void>;
+/** Resolves with whether the write worked; it never rejects. */
+type Saver = (what: string, write: () => Promise<void>) => Promise<boolean>;
 
 /** One status line per page: "Saved: …" after a write, or what failed. */
 function useSaver(): [Saver, string | null] {
@@ -49,10 +49,12 @@ function useSaver(): [Saver, string | null] {
     return write().then(
       () => {
         if (n === seq.current) setNote(`Saved: ${what}.`);
+        return true;
       },
       (e: unknown) => {
         recordDiagnostic('settings.save', e);
         if (n === seq.current) setNote(`Couldn’t save ${what}. Try again.`);
+        return false;
       },
     );
   };
@@ -419,6 +421,18 @@ function Select<T extends number | null>({
   );
 }
 
+/**
+ * A slider in use. `from` is where it last rested: a drag let go there again sends no `change`,
+ * and there is nothing to save, so only a value away from it counts as `moved`.
+ */
+interface Hand {
+  from: number;
+  moved: boolean;
+  /** Saves on their way. */
+  saving: number;
+}
+const isHeld = (h: Hand) => h.moved || h.saving > 0;
+
 function Volume({
   label,
   value,
@@ -426,23 +440,27 @@ function Volume({
 }: {
   label: string;
   value: number;
-  /** Saves it; resolves once that has worked or failed. */
-  onChange: (v: number) => Promise<void>;
+  /** Saves it; resolves with whether that worked. */
+  onChange: (v: number) => Promise<boolean>;
 }) {
   const id = useId();
   const stored = Math.round(value * 10);
   const [shown, setShown] = useState(stored);
-  // Moved here, and the save of that move not finished: the slider stays where it was put, so an
+  // The stored value last taken into account.
+  const [known, setKnown] = useState(stored);
+  // Moved here and not saved yet, or a save on its way: the slider stays where it was put, so an
   // earlier save landing, or another device's change, does not pull it from under the finger.
   const [held, setHeld] = useState(false);
-  const moves = useRef(0);
-  // Otherwise it follows the stored value. Decided while rendering, never in an effect: an effect
-  // that ran just after the first key or press put the old value back, and the change was lost (#374).
-  const [known, setKnown] = useState(stored);
-  if (stored !== known) {
+  // Otherwise it follows the stored value, also one that came while it was held. Decided while
+  // rendering, never in an effect: an effect that ran just after the first key or press put the
+  // old value back, and the change was lost (#374).
+  if (!held && stored !== known) {
     setKnown(stored);
-    if (!held || shown === known) setShown(stored);
+    setShown(stored);
   }
+  const page = useRef(stored);
+  page.current = stored;
+  const hand = useRef<Hand>({ from: stored, moved: false, saving: 0 });
   // Saved on the native `change` event, which the browser fires when a drag is let go, on each
   // arrow key, and when VoiceOver or TalkBack adjusts the slider (React's onChange is `input`,
   // every step of a drag). Every one is saved, even back to the stored value: an earlier save may
@@ -455,9 +473,16 @@ function Volume({
     const el = input.current;
     if (!el) return;
     const save = () => {
-      const move = moves.current;
-      void latest.current(Number(el.value) / 10).then(() => {
-        if (moves.current === move) setHeld(false);
+      const h = hand.current;
+      h.from = Number(el.value);
+      h.moved = false;
+      h.saving += 1;
+      setHeld(isHeld(h));
+      void latest.current(h.from / 10).then((saved) => {
+        h.saving -= 1;
+        // What the page has now is older than this save. After a failed one it is the truth.
+        if (saved) setKnown(page.current);
+        setHeld(isHeld(h));
       });
     };
     el.addEventListener('change', save);
@@ -481,9 +506,20 @@ function Volume({
         value={shown}
         aria-valuetext={`${shown * 10} percent`}
         onChange={(e) => {
-          moves.current += 1;
-          setHeld(true);
-          setShown(Number(e.target.value));
+          const h = hand.current;
+          const to = Number(e.target.value);
+          if (!h.moved && h.saving === 0) h.from = shown;
+          h.moved = to !== h.from;
+          setHeld(isHeld(h));
+          setShown(to);
+        }}
+        // The browser took the touch away (to scroll the page, say): no `change` will come.
+        onPointerCancel={() => {
+          const h = hand.current;
+          if (!h.moved) return;
+          h.moved = false;
+          setHeld(isHeld(h));
+          setShown(h.from);
         }}
         className="ni-range w-full max-w-sm"
       />

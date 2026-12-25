@@ -292,6 +292,106 @@ describe('<ParentSettings>: a volume’s first change, and exactly one save for 
     );
     await waitFor(() => expect(music().value).toBe('2'));
   });
+
+  /** Another device's family settings arrive; the Music switch shows when the page has them. */
+  async function sync(app: AppServices, volume: number, on: boolean) {
+    const family = await app.store.familySettings();
+    const value = { ...family, music: on, volumes: { ...family.volumes, music: volume } };
+    await app.store.mergeSettings([{ key: 'family', value, updatedAt: Date.now() + 60_000 }], {
+      source: 'server',
+    });
+    await waitFor(() =>
+      expect(screen.getByRole('switch', { name: 'Music' }).getAttribute('aria-checked')).toBe(
+        String(on),
+      ),
+    );
+  }
+  /** Holds the next save until it is told to go on, or to fail. */
+  function holdNextSave(app: AppServices) {
+    const write = app.store.putSettings.bind(app.store);
+    let go = () => {};
+    let fail = () => {};
+    const gate = new Promise<void>((resolve, reject) => {
+      go = resolve;
+      fail = () => reject(new Error('disk full'));
+    });
+    const put = vi.spyOn(app.store, 'putSettings').mockImplementationOnce(async (doc) => {
+      await gate;
+      return write(doc);
+    });
+    return { put, go: () => go(), fail: () => fail() };
+  }
+
+  it('a change from another device that came during a save shows once that save has failed', async () => {
+    const app = await renderSettings();
+    const { put, fail } = holdNextSave(app);
+    fireEvent.input(music(), { target: { value: '7' } });
+    fireEvent.change(music());
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    await sync(app, 0.2, false);
+    expect(music().value).toBe('7');
+    fail();
+    await waitFor(() => expect(status()).toBe('Couldn’t save music volume. Try again.'));
+    expect(music().value).toBe('2');
+    expect(await volume(app)).toBe(0.2);
+  });
+
+  it('a drag let go where it began (no change event) leaves the slider following other devices', async () => {
+    const app = await renderSettings();
+    const put = vi.spyOn(app.store, 'putSettings');
+    fireEvent.input(music(), { target: { value: '8' } });
+    await sync(app, 0.2, false);
+    expect(music().value).toBe('8');
+    fireEvent.input(music(), { target: { value: '5' } });
+    expect(music().value).toBe('2');
+    await sync(app, 0.3, true);
+    expect(music().value).toBe('3');
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('a touch the browser takes away puts the slider back and saves nothing', async () => {
+    const app = await renderSettings();
+    const put = vi.spyOn(app.store, 'putSettings');
+    fireEvent.input(music(), { target: { value: '8' } });
+    fireEvent.pointerCancel(music());
+    expect(music().value).toBe('5');
+    await sync(app, 0.2, false);
+    expect(music().value).toBe('2');
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('the same with an earlier save still on its way: that save lands, then the slider follows', async () => {
+    const app = await renderSettings();
+    const { put, go } = holdNextSave(app);
+    fireEvent.input(music(), { target: { value: '6' } });
+    fireEvent.change(music());
+    fireEvent.input(music(), { target: { value: '8' } });
+    fireEvent.input(music(), { target: { value: '6' } });
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    go();
+    await waitFor(() => expect(status()).toBe('Saved: music volume.'));
+    expect(music().value).toBe('6');
+    await sync(app, 0.2, false);
+    expect(music().value).toBe('2');
+    expect(put).toHaveBeenCalledTimes(1);
+  });
+
+  it('quick steps never go back to an earlier one while its save lands', async () => {
+    const app = await renderSettings();
+    const seen: string[] = [];
+    new MutationObserver(() => seen.push(music().getAttribute('aria-valuetext') ?? '')).observe(
+      music(),
+      { attributes: true, attributeFilter: ['aria-valuetext'] },
+    );
+    for (const v of ['6', '7', '8']) {
+      fireEvent.input(music(), { target: { value: v } });
+      fireEvent.change(music());
+    }
+    await waitFor(async () => expect(await volume(app)).toBe(0.8));
+    await waitFor(() => expect(status()).toBe('Saved: music volume.'));
+    await sync(app, 0.8, false);
+    expect(new Set(seen)).toEqual(new Set(['80 percent']));
+  });
 });
 
 describe('<ParentSettings>: moving pieces, each child’s own (06 §7, #270)', () => {

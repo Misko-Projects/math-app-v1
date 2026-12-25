@@ -239,3 +239,36 @@ describe('a volume slider while an earlier save is still on its way', () => {
     expect(saved()).toEqual([0.6, 0.8]);
   });
 });
+
+describe('a drag let go where it began', () => {
+  it('sends no change and saves nothing; the slider follows another device again', async () => {
+    const { services, put } = await open();
+    runQueue();
+    const { store } = services;
+    /** Another tablet's change; the Music switch shows when the page has it. */
+    const sync = async (volume: number, music: boolean) => {
+      const family = await store.familySettings();
+      const value = { ...family, music, volumes: { ...family.volumes, music: volume } };
+      await store.mergeSettings([{ key: 'family', value, updatedAt: Date.now() + 60_000 }], {
+        source: 'server',
+      });
+      await expect
+        .element(page.getByRole('switch', { name: 'Music', exact: true }))
+        .toHaveAttribute('aria-checked', String(music));
+    };
+    const sent: string[] = [];
+    for (const type of ['input', 'change'])
+      slider().addEventListener(type, () => sent.push(`${type} ${slider().value}`));
+    await mouse('mousePressed', 5);
+    await mouse('mouseMoved', 8);
+    await sync(0.2, false);
+    expect(slider().value).toBe('8');
+    await mouse('mouseMoved', 5);
+    await mouse('mouseReleased', 5);
+    await vi.waitFor(() => expect(slider().value).toBe('2'));
+    expect(sent).toEqual(['input 8', 'input 5']);
+    await sync(0.3, true);
+    expect(slider().value).toBe('3');
+    expect(put).not.toHaveBeenCalled();
+  });
+});
