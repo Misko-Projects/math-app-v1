@@ -6,7 +6,7 @@
 import type { ChildId, ChildProfile, ChildSettings, FamilySettings } from '@number-island/shared';
 import { Panel } from '@number-island/ui';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useAppServices } from '@/app/AppServices';
 import { recordDiagnostic } from '@/app/diagnostics';
@@ -37,7 +37,8 @@ import {
   zoneOffer,
 } from './model';
 
-type Saver = (what: string, write: () => Promise<void>) => void;
+/** Resolves once the write has worked or failed; it never rejects. */
+type Saver = (what: string, write: () => Promise<void>) => Promise<void>;
 
 /** One status line per page: "Saved: …" after a write, or what failed. */
 function useSaver(): [Saver, string | null] {
@@ -45,7 +46,7 @@ function useSaver(): [Saver, string | null] {
   const seq = useRef(0);
   const save: Saver = (what, write) => {
     const n = ++seq.current;
-    write().then(
+    return write().then(
       () => {
         if (n === seq.current) setNote(`Saved: ${what}.`);
       },
@@ -425,12 +426,23 @@ function Volume({
 }: {
   label: string;
   value: number;
-  onChange: (v: number) => void;
+  /** Saves it; resolves once that has worked or failed. */
+  onChange: (v: number) => Promise<void>;
 }) {
   const id = useId();
   const stored = Math.round(value * 10);
   const [shown, setShown] = useState(stored);
-  useEffect(() => setShown(stored), [stored]);
+  // Moved here, and the save of that move not finished: the slider stays where it was put, so an
+  // earlier save landing, or another device's change, does not pull it from under the finger.
+  const [held, setHeld] = useState(false);
+  const moves = useRef(0);
+  // Otherwise it follows the stored value. Decided while rendering, never in an effect: an effect
+  // that ran just after the first key or press put the old value back, and the change was lost (#374).
+  const [known, setKnown] = useState(stored);
+  if (stored !== known) {
+    setKnown(stored);
+    if (!held || shown === known) setShown(stored);
+  }
   // Saved on the native `change` event, which the browser fires when a drag is let go, on each
   // arrow key, and when VoiceOver or TalkBack adjusts the slider (React's onChange is `input`,
   // every step of a drag). Every one is saved, even back to the stored value: an earlier save may
@@ -438,10 +450,16 @@ function Volume({
   const input = useRef<HTMLInputElement>(null);
   const latest = useRef(onChange);
   latest.current = onChange;
-  useEffect(() => {
+  // A layout effect, so the listener is there before the browser can send the slider any event.
+  useLayoutEffect(() => {
     const el = input.current;
     if (!el) return;
-    const save = () => latest.current(Number(el.value) / 10);
+    const save = () => {
+      const move = moves.current;
+      void latest.current(Number(el.value) / 10).then(() => {
+        if (moves.current === move) setHeld(false);
+      });
+    };
     el.addEventListener('change', save);
     return () => el.removeEventListener('change', save);
   }, []);
@@ -462,7 +480,11 @@ function Volume({
         step={1}
         value={shown}
         aria-valuetext={`${shown * 10} percent`}
-        onChange={(e) => setShown(Number(e.target.value))}
+        onChange={(e) => {
+          moves.current += 1;
+          setHeld(true);
+          setShown(Number(e.target.value));
+        }}
         className="ni-range w-full max-w-sm"
       />
     </div>
