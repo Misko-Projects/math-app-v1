@@ -1,10 +1,12 @@
 import type { ReactElement, SVGProps } from 'react';
 
 /**
- * Chunky, rounded icons in the island style (05 §11): flat fills, a 3 px darker outline and one
- * soft highlight. All original. Icons are decorative (aria-hidden); the control around them carries
- * the accessible name. Light glyphs suit dark buttons. On wood, use ink for child controls
- * (06 §7) and reserve navy for graphics.
+ * Chunky, rounded icons in the island style (05 §11). On a button an icon is a one-colour glyph;
+ * a full-colour icon has flat fills with a thin edge of the same hue (the lightbulb's gloss line
+ * predates felt; do not copy it). All original. Icons are
+ * decorative (aria-hidden); the control around them carries the accessible name. Light glyphs suit
+ * dark buttons. On wood, use ink for child controls (06 §7: 5.2:1); navy there is 3.9:1, so it is
+ * only for a disabled preset.
  */
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'children'> {
   tone?: 'color' | 'light' | 'navy' | 'ink';

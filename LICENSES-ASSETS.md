@@ -10,10 +10,10 @@ How this list was checked (2026-12-12): every image, font and audio file tracked
 
 | Asset | Used for | Source (npm) | Copyright | Licence |
 |---|---|---|---|---|
-| Andika | Body text (designed for early readers) | `@fontsource/andika` 5.3.0 | © 2004–2022 SIL International | SIL Open Font License 1.1 |
-| Baloo 2 | Display text and headings | `@fontsource/baloo-2` 5.3.0 | © 2019 The Baloo 2 Project Authors (Ek Type) | SIL Open Font License 1.1 |
+| Andika | Instructions, captions and any number inside them (designed for early readers) | `@fontsource/andika` 5.3.0 | © 2004–2022 SIL International | SIL Open Font License 1.1 |
+| Baloo 2 | Short headings, button labels and the numerals a child works with | `@fontsource/baloo-2` 5.3.0 | © 2019 The Baloo 2 Project Authors (Ek Type) | SIL Open Font License 1.1 |
 
-The full OFL text ships inside each npm package (`apps/web/node_modules/@fontsource/andika/LICENSE`, `apps/web/node_modules/@fontsource/baloo-2/LICENSE`).
+Both are self-hosted from the npm packages above, Latin files only (`apps/web/src/main.tsx`). `scripts/felt-guide.test.ts` fails when a row here and the installed version differ, or when a stylesheet asks for a remote font. The full OFL text ships inside each npm package (`apps/web/node_modules/@fontsource/andika/LICENSE`, `apps/web/node_modules/@fontsource/baloo-2/LICENSE`).
 
 ## Audio
 

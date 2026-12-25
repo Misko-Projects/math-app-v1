@@ -947,7 +947,7 @@ export function IslandHub({
                 "done" (the decorate tray, the island's name). */}
             <IconButton
               label="ui.btn.done"
-              icon={<icons.CheckIcon tone="navy" />}
+              icon={<icons.CheckIcon tone="ink" />}
               tone="wood"
               onPress={() => void goHome()}
             />

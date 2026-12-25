@@ -51,7 +51,10 @@
   --color-ink-soft: #5a4a42;
   --color-scrim: rgb(58 45 41 / 0.45);
 
-  /* Type (05 §11): Baloo 2 for titles and numbers, Andika for child-facing text. */
+  /*
+   * Type (05 §11): Baloo 2 for short headings, button labels and the numerals a child works with;
+   * Andika for text a child reads, with any number inside it.
+   */
   --font-display: "Baloo 2", ui-rounded, system-ui, sans-serif;
   --font-body: "Andika", ui-sans-serif, system-ui, sans-serif;
   --text-numeral: 3rem; /* 48 px: math numerals are ≥ 32 px everywhere (05 §11) */
