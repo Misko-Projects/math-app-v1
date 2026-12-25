@@ -10,6 +10,7 @@
 
 import { type AgeMode, MIN_TARGET_PX } from '../../tokens/tokens';
 import { overflow, type Size } from '../kit/arrange';
+import { artBox } from '../kit/artBox';
 import { ITEM_DRAW_SCALE, MIN_ITEM_PX } from '../kit/fives';
 import { padBox, panelBox, planWork, type WorkPlan } from '../kit/gridWork';
 import { type EntryLayout, entryGroups, entrySize, padParts } from '../kit/NumberEntry';
@@ -32,26 +33,6 @@ export const spriteBox = (p: number): number => Math.floor(p * SPRITE_SHARE);
 export const MIN_PITCH = Math.ceil(MIN_ITEM_PX / SPRITE_SHARE);
 /** The largest cell: a tiny array does not turn into posters. */
 export const MAX_PITCH: Readonly<Record<AgeMode, number>> = { k: 112, 'g1-up': 93 };
-type Box4 = readonly [number, number, number, number];
-/**
- * Where each drawing an array uses paints in its 64-unit square (left, top, right, bottom): the
- * kit's felt drawings, measured in the browser on their painted shapes and strokes (each stroke
- * in its own shape's units: the crab is drawn in a group scaled to 0.61), in the kit's detail
- * tiers (kit.css): `edged` for a sprite box under EDGE_UNTIL px (a 3-unit edge round the
- * silhouette), `full` from there up. The drawings are shared (kit sprites) and are not changed
- * here; some sit off their square's centre (the crab 7.5 units low, the shell 3 low, the fish 3
- * high, the leaf 2 left), and at the counters' pitch the crab's legs met the board's border under
- * the bottom row (#266 evidence).
- */
-export const ART_BOX: Readonly<Record<string, { edged: Box4; full: Box4 }>> = {
-  crab: { edged: [4.98, 14.79, 59.02, 64.36], full: [6.01, 15.71, 57.99, 63.33] },
-  shell: { edged: [4.45, 7.89, 59.55, 61.5], full: [5.15, 8.59, 58.85, 60.8] },
-  fish: { edged: [3.5, 5.12, 58.5, 52.5], full: [4.2, 5.82, 57.8, 51.8] },
-  pebble: { edged: [8.5, 6.5, 55.5, 57.5], full: [10, 8, 54, 56] },
-  leaf: { edged: [5.8, 6.5, 55.68, 58.2], full: [5.8, 8, 54.18, 58.2] },
-};
-/** The kit's felt drawings lose their edge from this sprite width up (kit.css, `min-width: 48px`). */
-export const EDGE_UNTIL = 48;
 /**
  * What a drawing leaves clear on each side of its cell, a share of the cell (#266): 1.2 px at the
  * floor's 31 px pitch, 3.7 px at a 93 px one; neighbours keep twice that between them, and the
@@ -68,9 +49,9 @@ export const ART_CLEAR = 0.04;
  * kit's ITEM_DRAW_SCALE). A drawing not measured here stays as the kit draws it.
  */
 export function artShift(sprite: string, size: number): { x: number; y: number; k: number } {
-  const tiers = ART_BOX[sprite];
-  if (!tiers) return { x: 0, y: 0, k: 1 };
-  const [l, t, r, b] = size < EDGE_UNTIL ? tiers.edged : tiers.full;
+  const box = artBox(sprite, size);
+  if (!box) return { x: 0, y: 0, k: 1 };
+  const [l, t, r, b] = box;
   // The drawn size as a share of the cell: 64 units are the sprite box, drawn ITEM_DRAW_SCALE wide.
   const drawn = (units: number) => (units / 64) * ITEM_DRAW_SCALE * SPRITE_SHARE;
   const k = Math.min(1, (1 - 2 * ART_CLEAR) / drawn(Math.max(r - l, b - t)));
