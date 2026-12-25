@@ -1,7 +1,7 @@
 // How a request ends when its screen goes away (#302): what could not be written is kept and made
 // again before this tab reloads, and a runner that never started keeps nothing back.
 import type { ChildProfile, PlannedRequest } from '@number-island/shared';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { Component, type ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { writesSettled } from '@/app/moduleReload';
@@ -163,6 +163,8 @@ describe('useRequestRunner: the end of a request whose screen is gone (#302)', (
       </Page>,
     );
     expect(await screen.findByText('error screen')).toBeTruthy();
+    // React shows the error screen before it runs the lost screen's cleanup, which writes the end.
+    await waitFor(() => expect(onFinished).toHaveBeenCalled());
     expect(await writesSettled()).toBe(true);
     expect(onFinished.mock.calls).toEqual([[null]]);
   });
