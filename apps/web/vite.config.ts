@@ -76,6 +76,8 @@ export default defineConfig(({ mode }) => {
         // manifest.webmanifest itself.) Narration clips are not precached: Workbox installs one
         // entry at a time, and ~5,000 clips outlast one install event. The page warms them into
         // their own cache after launch (src/app/pwa/audioWarmup.ts; src/sw.ts serves them).
+        // The felt texture (webp) is listed here, but src/sw.ts keeps it in a cache of its own, so
+        // a texture that cannot be fetched never stops an install (#390).
         globPatterns: [
           '**/*.{html,js,css,woff2,svg,png,webp}',
           'content/*.json',

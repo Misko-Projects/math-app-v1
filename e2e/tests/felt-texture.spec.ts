@@ -189,3 +189,41 @@ test('the felt texture is there on an offline relaunch with a cold HTTP cache', 
   await bare.context.close();
   await context.close();
 });
+
+test('a missing felt texture does not keep the app from installing for offline use', async ({
+  browser,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'only Chromium shows the service worker’s requests here');
+  test.setTimeout(120_000);
+  const context = await browser.newContext({ reducedMotion: 'reduce' });
+  const page = await context.newPage();
+  await quietNarration(page);
+  let fromWorker = 0;
+  await context.route(TEXTURE, async (route) => {
+    if (route.request().serviceWorker()) fromWorker += 1;
+    await route.fulfill({ status: 404, body: '' });
+  });
+  const welcome = page.getByRole('heading', { level: 1, name: /Number Island/ });
+  await page.goto('/');
+  await expect(welcome).toBeVisible();
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  expect(fromWorker, 'the installing worker met the failure too').toBeGreaterThan(0);
+
+  await context.setOffline(true);
+  await page.reload();
+  await expect(welcome).toBeVisible();
+
+  // The texture is back: the next launch keeps it, and the one after that has it offline.
+  await context.unroute(TEXTURE);
+  await context.setOffline(false);
+  const stored = () =>
+    page.evaluate(async () => {
+      const cache = await caches.open('ni-textures-v1');
+      return (await cache.keys()).length;
+    });
+  expect(await stored()).toBe(0);
+  await page.reload();
+  await expect.poll(stored).toBe(1);
+  await context.close();
+});

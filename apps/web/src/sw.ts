@@ -1,9 +1,12 @@
 /// <reference lib="webworker" />
 // Number Island service worker (Workbox injectManifest; 02 §1, §3).
 //
-// - Precache: the built shell (HTML, JS, CSS, fonts, icons, the felt texture, web manifest), every
-//   content JSON file (`content/index.json` and the content-hashed files it names) and the narration
-//   manifest (`audio/manifest.json`). vite.config.ts selects the files and enforces the 02 §6 budget.
+// - Precache: the built shell (HTML, JS, CSS, fonts, icons, web manifest), every content JSON file
+//   (`content/index.json` and the content-hashed files it names) and the narration manifest
+//   (`audio/manifest.json`). vite.config.ts selects the files and enforces the 02 §6 budget.
+// - The felt texture is in the same build list but not in the precache, where a file that cannot be
+//   fetched stops the whole install: it is stored on install when it can be, and otherwise the
+//   first time it loads (src/app/pwa/textureCache.ts).
 // - Narration clips (`/audio/<hash>.ogg`) are not precached: Workbox installs one entry at a time,
 //   and ~5,000 clips would outlast the browser's limit on one install event. They are served
 //   cache-first from their own cache (src/app/pwa/audioCache.ts), which the page fills after launch
@@ -19,13 +22,23 @@ import {
 } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { AUDIO_CACHE, isAudioClipPath } from './app/pwa/audioCache';
+import {
+  dropOldTextures,
+  isTexturePath,
+  keepTextures,
+  textureResponse,
+} from './app/pwa/textureCache';
 
-declare const self: ServiceWorkerGlobalScope & {
-  __WB_MANIFEST: Array<{ url: string; revision: string | null } | string>;
-};
+type BuildFile = { url: string; revision: string | null } | string;
+declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: BuildFile[] };
 
 cleanupOutdatedCaches();
-precacheAndRoute(self.__WB_MANIFEST);
+
+/** The files the build lists for offline use. */
+const files: BuildFile[] = self.__WB_MANIFEST;
+const pathOf = (file: BuildFile) => `/${typeof file === 'string' ? file : file.url}`;
+const textures = files.map(pathOf).filter(isTexturePath);
+precacheAndRoute(files.filter((file) => !isTexturePath(pathOf(file))));
 
 /**
  * Cache-first for narration clips: a hit never touches the network; a 200 is kept before it
@@ -43,6 +56,11 @@ async function audioClipResponse(request: Request): Promise<Response> {
 registerRoute(
   ({ url, sameOrigin }) => sameOrigin && isAudioClipPath(url.pathname),
   ({ request }) => audioClipResponse(request),
+);
+
+registerRoute(
+  ({ url, sameOrigin }) => sameOrigin && isTexturePath(url.pathname),
+  ({ request }) => textureResponse(request),
 );
 
 /**
@@ -68,7 +86,7 @@ async function keepPrecachedClips(): Promise<void> {
 }
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(keepPrecachedClips());
+  event.waitUntil(Promise.all([keepPrecachedClips(), keepTextures(textures)]));
 });
 
 // SPA deep links: the app shell answers every navigation except the API and the third-party
@@ -89,5 +107,5 @@ registerRoute(
 // works without a reload. On an update, activation happens only when no old-worker window exists,
 // so claiming cannot switch a running session.
 self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(Promise.all([self.clients.claim(), dropOldTextures(textures)]));
 });
