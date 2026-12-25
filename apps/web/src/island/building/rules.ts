@@ -70,22 +70,28 @@ const hintKey = (h: RuleHint) => JSON.stringify(h);
 
 /**
  * The parts of `rule` that do not hold yet. `all` lists every unmet part; `any` lists its
- * alternative with the fewest (the first of those), which is the shortest way in.
+ * alternative with the fewest (the first of those), which is the shortest way in. With `planned`,
+ * an alternative that asks for a building not among them is listed only when every one does.
  */
-export function unmetHints(rule: UnlockRule, facts: UnlockFacts): RuleHint[] {
+export function unmetHints(
+  rule: UnlockRule,
+  facts: UnlockFacts,
+  planned?: readonly BuildingId[],
+): RuleHint[] {
   if (evaluateUnlock(rule, facts)) return [];
   if ('all' in rule) {
     const seen = new Map<string, RuleHint>();
-    for (const r of rule.all) for (const h of unmetHints(r, facts)) seen.set(hintKey(h), h);
+    for (const r of rule.all)
+      for (const h of unmetHints(r, facts, planned)) seen.set(hintKey(h), h);
     return [...seen.values()];
   }
   if ('any' in rule) {
-    let best: RuleHint[] | null = null;
-    for (const r of rule.any) {
-      const hints = unmetHints(r, facts);
-      if (best === null || hints.length < best.length) best = hints;
-    }
-    return best ?? [];
+    const ways = rule.any.map((r) => unmetHints(r, facts, planned));
+    const inPlan = ways.filter((hints) =>
+      hints.every((h) => h.kind !== 'building' || !planned || planned.includes(h.buildingId)),
+    );
+    const [first = [], ...others] = inPlan.length > 0 ? inPlan : ways;
+    return others.reduce((best, hints) => (hints.length < best.length ? hints : best), first);
   }
   if ('building' in rule)
     return [{ kind: 'building', buildingId: rule.building, level: rule.level ?? 1 }];
@@ -232,15 +238,17 @@ export function buildCards(
 
 /**
  * What makes the island bigger next, as a picture can show it: the first thing its next ring still
- * waits for (one step at a time); null when every ring is open.
+ * waits for (one step at a time); null when every ring is open. Where the ring's rule offers
+ * alternatives, `sites` (the survey of this island) names the one its plan has room for.
  */
 export function growthHint(
   gameData: Pick<GameData, 'island'>,
   island: Pick<IslandState, 'ringsUnlocked'>,
   facts: UnlockFacts,
+  sites?: Pick<SiteSurvey, 'opensNext'>,
 ): RuleHint | null {
   const ring = gameData.island.rings[island.ringsUnlocked];
-  return (ring && unmetHints(ring.unlock, facts)[0]) ?? null;
+  return (ring && unmetHints(ring.unlock, facts, sites?.opensNext ?? undefined)[0]) ?? null;
 }
 
 /** The road's next stone, when it can be laid at all: the first one past the road, on open land. */

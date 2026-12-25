@@ -34,14 +34,14 @@ export type SiteIsland = Pick<
 export interface SiteBudget {
   /** The most steps of one search (one order, one layout). */
   search: number;
-  /** The most steps of all the searches of one survey (every plot of every card). */
-  total: number;
+  /** The most steps of all the searches for one building (every plot it fits on). */
+  building: number;
 }
 /**
  * What a survey may spend. In 1,200 simulated games, played to help and to harm, the longest search
- * took 2,402 steps and the longest survey 5,456; 02 §5.6 has the measured times.
+ * took 3,323 steps and the longest building 12,911; 02 §5.6 has the measured times.
  */
-export const SITE_BUDGET: SiteBudget = { search: 4_000, total: 12_000 };
+export const SITE_BUDGET: SiteBudget = { search: 6_000, building: 16_000 };
 
 /** One expansion order: building → the last ring it may stand on. The others may stand anywhere. */
 type Limits = Readonly<Record<BuildingId, number>>;
@@ -178,10 +178,15 @@ export interface SiteSurvey {
   /** One plan that places them all (building → top-left plot), when `feasible`. */
   plan: Readonly<Record<BuildingId, Plot>> | null;
   /**
+   * The buildings the plan needs on the land open now for the next ring to open; null without a
+   * plan.
+   */
+  opensNext: readonly BuildingId[] | null;
+  /**
    * What placing `buildingId` on `plot` does to the plan: `feasible` keeps it, `impossible` is
    * proven to end it, `unknown` is neither. On an island without a plan it is never `impossible`:
    * no single placement is what blocks it, so nothing that was legal is taken away.
-   * The plot must be a legal one (`legal`).
+   * The plot must be a legal one (`legal`). The answer is the same whatever else was asked.
    */
   after(buildingId: BuildingId, plot: Plot): SiteOutcome;
   /** Every plot where the building fits now (05 §6), rows from the back, west to east. */
@@ -199,8 +204,8 @@ export interface SiteSurvey {
 
 /**
  * Reads the island once and answers for every building still to come. Answers are worked out when
- * asked for and remembered; one survey spends at most `budget.total` steps, and what it had no
- * steps left for is `unknown`.
+ * asked for and remembered. The plan and each building have at most `budget.building` steps, and
+ * what they had no steps left for is `unknown`.
  */
 export function surveySites(
   data: SiteData,
@@ -215,6 +220,10 @@ export function surveySites(
   const defOf = (id: BuildingId) => data.buildings.find((b) => b.id === id);
   const cellOf = (plot: Plot) => plot[1] * width + plot[0];
   const plotOf = (cell: number): Plot => [cell % width, Math.floor(cell / width)];
+  /** Steps left to spend. Each question has its own, so no answer depends on what else was asked. */
+  interface Purse {
+    left: number;
+  }
   let spent = 0;
 
   const covered = (cell: number, [w, h]: readonly [number, number]): number[] => {
@@ -222,37 +231,48 @@ export function surveySites(
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) out.push(cell + y * width + x);
     return out;
   };
-  const search = (on: Land, buildings: typeof toCome, order: Limits, last = lastRing) => {
+  const search = (
+    purse: Purse,
+    on: Land,
+    buildings: typeof toCome,
+    order: Limits,
+    last = lastRing,
+  ) => {
     const pieces: Piece[] = buildings.map((b) => ({
       id: b.id,
       w: b.footprint[0],
       h: b.footprint[1],
       limit: Math.min(order[b.id] ?? last, last),
     }));
-    const found = packPieces(on, pieces, Math.min(budget.search, budget.total - spent));
+    const found = packPieces(on, pieces, Math.min(budget.search, purse.left));
+    purse.left -= found.steps;
     spent += found.steps;
     return found;
   };
   /** The first order with a place for everything, or what is known when there is none. */
   const firstPlan = (
+    purse: Purse,
     on: Land,
     buildings: typeof toCome,
     orders: readonly Limits[] | null,
-    last = lastRing,
   ) => {
     let outcome: SiteOutcome = orders === null ? 'unknown' : 'impossible';
     for (const order of orders ?? []) {
-      const found = search(on, buildings, order, last);
+      const found = search(purse, on, buildings, order);
       if (found.places) return { outcome: 'feasible' as const, order, places: found.places };
       if (found.outcome === 'unknown') outcome = 'unknown';
     }
     return { outcome, order: null, places: null };
   };
 
-  const main = firstPlan(land, toCome, ordersTo(data, island, data.island.rings.length));
-  /** Every plan found so far for the main order: a plot clear of one of them needs no search. */
-  const plans: ReadonlyMap<string, number>[] = main.places ? [main.places] : [];
-  const clearOf = (id: BuildingId, cells: readonly number[]) =>
+  const main = firstPlan(
+    { left: budget.building },
+    land,
+    toCome,
+    ordersTo(data, island, data.island.rings.length),
+  );
+  type Places = ReadonlyMap<string, number>;
+  const clearOf = (plans: readonly Places[], id: BuildingId, cells: readonly number[]) =>
     plans.some((plan) =>
       [...plan].every(([other, at]) => {
         const def = other === id ? undefined : defOf(other);
@@ -280,30 +300,6 @@ export function surveySites(
     return out;
   };
 
-  const settled = new Map<string, SiteOutcome>();
-  const after = (id: BuildingId, plot: Plot): SiteOutcome => {
-    const def = defOf(id);
-    if (!def || main.order === null) return 'unknown';
-    const k = `${id}@${keyOf(plot)}`;
-    const known = settled.get(k);
-    if (known) return known;
-    const cells = covered(cellOf(plot), def.footprint);
-    let outcome: SiteOutcome = 'feasible';
-    if (!clearOf(id, cells)) {
-      const ring = land.ring.slice();
-      for (const c of cells) ring[c] = TAKEN;
-      const rest = toCome.filter((b) => b.id !== id);
-      const found = firstPlan({ width, height, ring }, rest, keeping(id, main.order));
-      outcome = found.outcome;
-      // With this building where it was tried, it is a plan for the island as it is now: unless
-      // it leans on land the placement itself opens early (a shared project).
-      if (found.places && asksNoMore(main.order, { ...found.order, [id]: -1 }))
-        plans.push(new Map(found.places).set(id, cellOf(plot)));
-    }
-    settled.set(k, outcome);
-    return outcome;
-  };
-
   const legal = (id: BuildingId): readonly Plot[] => {
     const def = defOf(id);
     if (!def) return [];
@@ -315,11 +311,81 @@ export function surveySites(
     return out;
   };
 
+  /**
+   * The answers for one building, worked out plot by plot in the order of `legal` until the one
+   * asked for is there, with steps of its own. So a plot's answer depends on the island and the
+   * building only: a confirmation, which asks about one plot of a new survey, always repeats what
+   * the preview of the same island said.
+   */
+  interface Answers {
+    plots: readonly Plot[];
+    outcomes: SiteOutcome[];
+    purse: Purse;
+    /** Plans found so far for the main order: a plot clear of one of them needs no search. */
+    plans: Places[];
+  }
+  const answers = new Map<BuildingId, Answers>();
+  /**
+   * The first building still to come that is alike: the same size, and the same orders left once
+   * it stands. An order left once `id` stands never names `id`, so two buildings with the same
+   * orders are named in none of them. They can swap places in any plan, and one search does for both.
+   */
+  const firstOf = new Map<string, BuildingId>();
+  const kindOf = new Map<BuildingId, string>();
+  const alike = (id: BuildingId, order: Limits): BuildingId => {
+    if (kindOf.size === 0) {
+      for (const b of toCome) {
+        const kind = JSON.stringify([b.footprint, keeping(b.id, order)]);
+        kindOf.set(b.id, kind);
+        if (!firstOf.has(kind)) firstOf.set(kind, b.id);
+      }
+    }
+    return firstOf.get(kindOf.get(id) ?? '') ?? id;
+  };
+  const answersFor = (id: BuildingId): Answers => {
+    let known = answers.get(id);
+    if (!known) {
+      known = {
+        plots: legal(id),
+        outcomes: [],
+        purse: { left: budget.building },
+        plans: main.places ? [main.places] : [],
+      };
+      answers.set(id, known);
+    }
+    return known;
+  };
+  const settle = (id: BuildingId, order: Limits, cells: readonly number[], of: Answers) => {
+    if (clearOf(of.plans, id, cells)) return 'feasible';
+    const ring = land.ring.slice();
+    for (const c of cells) ring[c] = TAKEN;
+    const rest = toCome.filter((b) => b.id !== id);
+    const found = firstPlan(of.purse, { width, height, ring }, rest, keeping(id, order));
+    // With this building where it was tried, it is a plan for the island as it is now: unless
+    // it leans on land the placement itself opens early (a shared project).
+    if (found.places && asksNoMore(order, { ...found.order, [id]: -1 }))
+      of.plans.push(new Map(found.places).set(id, cells[0] as number));
+    return found.outcome;
+  };
+  const after = (buildingId: BuildingId, plot: Plot): SiteOutcome => {
+    if (main.order === null || !defOf(buildingId)) return 'unknown';
+    const id = alike(buildingId, main.order);
+    const def = defOf(id) as (typeof toCome)[number];
+    const of = answersFor(id);
+    const at = of.plots.findIndex((p) => p[0] === plot[0] && p[1] === plot[1]);
+    for (let i = of.outcomes.length; i <= at; i++) {
+      const cells = covered(cellOf(of.plots[i] as Plot), def.footprint);
+      of.outcomes.push(settle(id, main.order, cells, of));
+    }
+    return of.outcomes[at] ?? 'unknown';
+  };
+
   /** Whether this one building can ever stand, whatever becomes of the others. */
   const ever = (id: BuildingId): SiteOutcome => {
     const def = defOf(id);
     if (!def) return 'unknown';
     let outcome: SiteOutcome = 'impossible';
+    const purse = { left: budget.building };
     // With each number of rings: only what opens them, what it waits for, and the building.
     for (let rings = island.ringsUnlocked; rings <= data.island.rings.length; rings++) {
       const opened = ordersTo(data, island, rings);
@@ -328,7 +394,7 @@ export function surveySites(
       if (orders === null) outcome = 'unknown';
       for (const order of orders ?? []) {
         const needed = toCome.filter((b) => b.id in order);
-        const found = search(land, needed, order, rings - 1).outcome;
+        const found = search(purse, land, needed, order, rings - 1).outcome;
         if (found === 'feasible') return 'feasible';
         if (found === 'unknown') outcome = 'unknown';
       }
@@ -351,6 +417,9 @@ export function surveySites(
     outcome: main.outcome,
     plan:
       main.places && Object.fromEntries([...main.places].map(([id, cell]) => [id, plotOf(cell)])),
+    opensNext:
+      main.order &&
+      toCome.map((b) => b.id).filter((id) => (main.order?.[id] ?? lastRing) < island.ringsUnlocked),
     after,
     legal,
     state: (id) => {

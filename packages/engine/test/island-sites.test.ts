@@ -167,7 +167,7 @@ const spiteful: Play['pick'] = (f, id, offers) => {
   for (const plot of offers) {
     const stands = { buildingId: id, plot, level: 1 as const, placedBy: null, ts: 0 };
     const next = { ...f.island, buildings: { ...f.island.buildings, [id]: stands } };
-    const s = surveySites(game, next, { search: 0, total: 0 });
+    const s = surveySites(game, next, { search: 0, building: 0 });
     const left = ['lighthouse', 'east-bridge'].reduce((n, x) => n + s.legal(x).length, 0);
     if (left < least) [worst, least] = [plot, left];
   }
@@ -195,7 +195,7 @@ describe('a family that takes what it is offered builds the whole town', () => {
       expect(order, `seed ${seed}`).toHaveLength(ALL.length);
       most = Math.max(most, steps);
     }
-    expect(most).toBeLessThan(SITE_BUDGET.total);
+    expect(most).toBeLessThan(SITE_BUDGET.building);
   }, 60_000);
 
   it('Garden Terraces last of all, after every expansion', () => {
@@ -329,7 +329,7 @@ describe('what it says about a building without a place', () => {
 });
 
 describe('unknown is never impossible', () => {
-  const broke = { search: 1, total: 3 };
+  const broke = { search: 1, building: 3 };
   it('out of steps, no plot is refused and no building is called blocked', () => {
     for (const n of [0, 3, 5, 6]) {
       const f = seven(n);
@@ -342,13 +342,14 @@ describe('unknown is never impossible', () => {
         if (s.state(b.id) === 'blocked') expect(whole.state(b.id)).toBe('blocked');
         if (s.state(b.id) === 'held') expect(whole.state(b.id)).toBe('held');
       }
-      expect(s.steps()).toBeLessThanOrEqual(broke.total);
+      // The plan and each building asked about have steps of their own, and no more.
+      expect(s.steps()).toBeLessThanOrEqual(broke.building * (1 + f.unlocked().length));
     }
   });
 
   it('with no steps at all, every legal plot is offered', () => {
     const f = seven(6);
-    const s = surveySites(game, f.island, { search: 0, total: 0 });
+    const s = surveySites(game, f.island, { search: 0, building: 0 });
     expect(s.outcome).toBe('unknown');
     expect(s.state('lighthouse')).toBe('unknown');
     for (const b of f.unlocked()) expect(s.offers(b.id)).toEqual(s.legal(b.id));
@@ -381,5 +382,86 @@ describe('the same island, the same answer', () => {
       expect(new Set(b.offers(x.id).map(String))).toEqual(new Set(a.offers(x.id).map(String)));
     }
     expect(b.plan).toEqual(a.plan);
+  });
+
+  /** One row of three plots, a building of two plots and one of one: only the middle is a trap. */
+  const row = (): GameData => ({
+    ...structuredClone(game),
+    island: {
+      ...structuredClone(game.island),
+      grid: [3, 1] as unknown as GameData['island']['grid'],
+      rings: [
+        {
+          unlock: { start: true },
+          plots: [
+            [0, 0],
+            [1, 0],
+            [2, 0],
+          ],
+        },
+      ],
+      road: [],
+    },
+    buildings: [
+      {
+        ...(game.buildings[0] as GameData['buildings'][number]),
+        id: 'big',
+        footprint: [2, 1],
+        unlock: { start: true },
+      },
+      {
+        ...(game.buildings[0] as GameData['buildings'][number]),
+        id: 'small',
+        footprint: [1, 1],
+        unlock: { start: true },
+      },
+    ],
+  });
+
+  it('buildings that share a search get the answers they would get on their own', () => {
+    // Backwards, another building of each kind is the one that is searched for.
+    const backwards = { ...game, buildings: [...game.buildings].reverse() };
+    for (const count of [2, 4, 6]) {
+      const { island } = seven(count);
+      const one = surveySites(game, island);
+      const other = surveySites(backwards, island);
+      for (const b of game.buildings.filter((x) => !(x.id in island.buildings))) {
+        const legal = one.legal(b.id);
+        expect(other.legal(b.id)).toEqual(legal);
+        for (const plot of legal)
+          expect(other.after(b.id, plot), `${b.id} on ${plot}`).toBe(one.after(b.id, plot));
+      }
+    }
+  });
+
+  it('at every budget, a fresh confirmation accepts what the preview offered, and no question changes another', () => {
+    const empty = { ringsUnlocked: 1, roadLength: 0, buildings: {}, residents: {} };
+    const small = [0, 1, 2, 3, 4, 5, 6, 8, 12].map((steps) => ({
+      data: row(),
+      island: empty,
+      steps,
+    }));
+    const live = [2, 9, 30].map((steps) => ({ data: game, island: seven(5).island, steps }));
+    const seen = new Set<string>();
+    for (const { data, island, steps } of [...small, ...live]) {
+      const budget = { search: steps, building: steps };
+      const ask = () => surveySites(data, island, budget);
+      // The preview asks about every building; a confirmation asks about one plot of one.
+      const preview = ask();
+      for (const b of data.buildings) preview.state(b.id);
+      for (const b of data.buildings.filter((x) => !(x.id in island.buildings))) {
+        const offers = preview.offers(b.id);
+        for (const plot of preview.legal(b.id)) {
+          const name = `${steps} steps, ${b.id} on ${plot}`;
+          const fresh = ask().after(b.id, plot);
+          seen.add(fresh);
+          expect(preview.after(b.id, plot), name).toBe(fresh);
+          if (preview.outcome === 'feasible')
+            expect(has(offers, plot), name).toBe(fresh !== 'impossible');
+        }
+        expect(ask().state(b.id), `${steps} steps, ${b.id}`).toBe(preview.state(b.id));
+      }
+    }
+    expect([...seen].sort()).toEqual(['feasible', 'impossible', 'unknown']);
   });
 });

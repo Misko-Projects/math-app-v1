@@ -154,32 +154,37 @@ describe('the seven buildings (#357)', () => {
   });
 });
 
+/** Two plots that are fine one at a time, do not overlap, and together end the plan. */
+async function jointlyBlocking(store: DataStore) {
+  const island = await store.island();
+  const survey = surveySites(gameData, island);
+  const pair = survey.offers('road-crew').flatMap((crew) => {
+    const stands = {
+      buildingId: 'road-crew',
+      plot: [crew[0], crew[1]] as Plot,
+      level: 1 as const,
+      placedBy: null,
+      ts: 0,
+    };
+    const next = surveySites(gameData, {
+      ...island,
+      buildings: { ...island.buildings, 'road-crew': stands },
+    });
+    const fits = next.legal('puzzle-tower').map(String);
+    return survey
+      .offers('puzzle-tower')
+      .filter((p) => fits.includes(String(p)) && next.after('puzzle-tower', p) === 'impossible')
+      .map((tower) => ({ crew, tower }));
+  })[0];
+  if (!pair) throw new Error('no such pair on this island');
+  return pair;
+}
+
 describe('two tablets (#357)', () => {
   it('a placement that arrives while the child chooses is counted before theirs is written', async () => {
     const store = await family();
     await sixBuildings(store);
-    const island = await store.island();
-    const survey = surveySites(gameData, island);
-    // A pair that is fine one at a time, does not overlap, and together ends the plan.
-    const pair = survey.offers('road-crew').flatMap((crew) => {
-      const stands = {
-        buildingId: 'road-crew',
-        plot: [crew[0], crew[1]] as Plot,
-        level: 1 as const,
-        placedBy: null,
-        ts: 0,
-      };
-      const next = surveySites(gameData, {
-        ...island,
-        buildings: { ...island.buildings, 'road-crew': stands },
-      });
-      const fits = next.legal('puzzle-tower').map(String);
-      return survey
-        .offers('puzzle-tower')
-        .filter((p) => fits.includes(String(p)) && next.after('puzzle-tower', p) === 'impossible')
-        .map((tower) => ({ crew, tower }));
-    })[0];
-    if (!pair) throw new Error('no such pair on this island');
+    const pair = await jointlyBlocking(store);
     const tower = await cardOf(store, 'puzzle-tower');
     // The sibling's tablet built the Road Crew; its event arrives by sync.
     await store.append(
@@ -214,13 +219,99 @@ describe('two tablets (#357)', () => {
   });
 });
 
+describe('a sync that lands while a placement is being written (#357)', () => {
+  /** `store`, with `event` committed by another writer just before this placement writes. */
+  const overtaken = (store: DataStore, event: () => Promise<unknown>): DataStore => {
+    let due = true;
+    const first = async () => {
+      if (!due) return;
+      due = false;
+      await event();
+    };
+    return {
+      ...store,
+      inventory: async () => {
+        await first();
+        return store.inventory();
+      },
+      append: async (...args: Parameters<DataStore['append']>) => {
+        await first();
+        return store.append(...args);
+      },
+      appendBatch: async (...args: Parameters<DataStore['appendBatch']>) => {
+        await first();
+        return store.appendBatch(...args);
+      },
+    } as DataStore;
+  };
+  const crewArrives = (store: DataStore, plot: Plot) => () =>
+    store.append(
+      'building.placed',
+      { instanceId: 'road-crew', buildingId: 'road-crew', plot: [plot[0], plot[1]] },
+      { childId: CHILD_G2 },
+    );
+
+  it('is counted: a plot it makes unsafe is refused, with nothing written or spent', async () => {
+    const store = await family();
+    await sixBuildings(store);
+    const pair = await jointlyBlocking(store);
+    const tower = await cardOf(store, 'puzzle-tower');
+    const [before, had] = [await count(store), (await store.inventory()).materials];
+    const busy = overtaken(store, crewArrives(store, pair.crew));
+    expect(await placeBuilding(busy, CHILD_K, gameData, tower, pair.tower)).toEqual({
+      ok: false,
+      reason: 'held',
+    });
+    expect(await count(store)).toBe(before + 1);
+    expect(await placedBy(store, 'puzzle-tower')).toHaveLength(0);
+    expect((await store.inventory()).materials).toEqual(had);
+    expect(surveySites(gameData, await store.island()).outcome).toBe('feasible');
+  });
+
+  it('is counted: a plot it takes is refused, with nothing written or spent', async () => {
+    const store = await family();
+    await sixBuildings(store);
+    const tower = await cardOf(store, 'puzzle-tower');
+    const [plot] = surveySites(gameData, await store.island()).offers('puzzle-tower');
+    const [before, had] = [await count(store), (await store.inventory()).materials];
+    const busy = overtaken(store, crewArrives(store, plot as Plot));
+    expect(await placeBuilding(busy, CHILD_K, gameData, tower, plot as Plot)).toEqual({
+      ok: false,
+      reason: 'taken',
+    });
+    expect(await count(store)).toBe(before + 1);
+    expect((await store.inventory()).materials).toEqual(had);
+  });
+
+  it('is counted: materials it spent are not spent twice', async () => {
+    const store = await family();
+    await sixBuildings(store);
+    const tower = await cardOf(store, 'puzzle-tower');
+    const [plot] = surveySites(gameData, await store.island()).offers('puzzle-tower');
+    const { materials } = await store.inventory();
+    const before = await count(store);
+    const busy = overtaken(store, () =>
+      store.append(
+        'material.spent',
+        { materials, purpose: { kind: 'upgrade', ref: 'storehouse' } },
+        { childId: CHILD_G2 },
+      ),
+    );
+    expect(await placeBuilding(busy, CHILD_K, gameData, tower, plot as Plot)).toEqual({
+      ok: false,
+      reason: 'short',
+    });
+    expect(await count(store)).toBe(before + 1);
+  });
+});
+
 describe('the cards and the survey read one rule for what fits', () => {
   it('the legal plots are the ones `freeAnchors` gives, on every seeded layout', () => {
     const footprints = new Map(gameData.buildings.map((b) => [b.footprint.join('x'), b]));
     for (const { seed, rings, count: n } of layoutCases(gameData)) {
       const buildings = layout(gameData, seed, rings, n);
       const island = { ringsUnlocked: rings, buildings, roadLength: 0, residents: {} };
-      const survey = surveySites(gameData, island, { search: 0, total: 0 });
+      const survey = surveySites(gameData, island, { search: 0, building: 0 });
       for (const b of footprints.values())
         expect(survey.legal(b.id), `seed ${seed}, ${rings} rings, ${n} buildings`).toEqual(
           freeAnchors(gameData, island, b.footprint),
@@ -243,5 +334,47 @@ describe('the cards and the survey read one rule for what fits', () => {
     });
     const whole = { ...shore, ringsUnlocked: gameData.island.rings.length };
     expect(growthHint(gameData, whole, factsOf(whole))).toBeNull();
+  });
+
+  it('what makes the island bigger next is the shared project the plan has room for', async () => {
+    const store = await family();
+    const stands: [BuildingId, Plot][] = [
+      ['shell-cottage', [3, 4]],
+      ['storehouse', [2, 0]],
+      ['lantern-grove', [5, 0]],
+      ['brick-factory', [7, 0]],
+      ['builders-yard', [2, 2]],
+      ['rhythm-orchard', [5, 2]],
+      ['lighthouse', [8, 2]],
+      ['ten-boat-dock', [3, 7]],
+      ['bakery', [7, 7]],
+      ['road-crew', [3, 5]],
+      ['market', [0, 0]],
+    ];
+    await store.append(
+      'resident.arrived',
+      { residentId: 'hobb', homeInstanceId: null, via: 'home' },
+      { childId: CHILD_K },
+    );
+    await store.append('road.extended', { to: 100 }, { childId: CHILD_K });
+    for (const [id, plot] of stands)
+      await store.append(
+        'building.placed',
+        { instanceId: id, buildingId: id, plot },
+        { childId: CHILD_K },
+      );
+    const island = await store.island();
+    expect(Object.keys(island.buildings)).toHaveLength(stands.length);
+    const survey = surveySites(gameData, island);
+    // The Bridge has no plot before East Beach opens; the Festival Stage has, and opens it.
+    expect(survey.outcome).toBe('feasible');
+    expect(survey.state('east-bridge')).toBe('later');
+    expect(survey.state('festival-stage')).toBe('open');
+    expect(survey.state('garden-terraces')).toBe('held');
+    expect(growthHint(gameData, island, factsOf(island), survey)).toEqual({
+      kind: 'building',
+      buildingId: 'festival-stage',
+      level: 1,
+    });
   });
 });

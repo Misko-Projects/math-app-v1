@@ -1028,10 +1028,10 @@ describe('building on the island (05 §6, 06 §2 Build; #22 part 2)', () => {
       ];
       const had = (await app.store.inventory()).materials;
       // The other tablet's building reaches the log, and the child taps before the screen follows.
-      const real = app.store.island.bind(app.store);
-      const late = vi.spyOn(app.store, 'island').mockImplementationOnce(async () => {
+      const real = app.store.appendBatch.bind(app.store);
+      const late = vi.spyOn(app.store, 'appendBatch').mockImplementationOnce(async (...args) => {
         await stand(app, 'driftwood-hut', [x, y]);
-        return real();
+        return real(...args);
       });
       await act(async () => {
         fireEvent.click(first);

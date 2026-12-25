@@ -125,8 +125,8 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void) {
   );
   /** What makes the island bigger next: the picture on a card that waits for that. */
   const growth = useMemo(
-    () => (island && facts ? growthHint(gameData, island, facts) : null),
-    [gameData, island, facts],
+    () => (island && facts ? growthHint(gameData, island, facts, sites ?? undefined) : null),
+    [gameData, island, facts, sites],
   );
   const placing = useMemo(
     () => (chosen && sites ? { ...chosen, anchors: [...sites.offers(chosen.building.id)] } : null),
