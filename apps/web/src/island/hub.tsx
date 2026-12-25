@@ -102,10 +102,14 @@ export interface Hub {
   dismissResult(): void;
   /**
    * What requests earned while this child's island was gone waits for this one (`handover.ts`):
-   * the island takes it before it plans or speaks, and shows it as `result`.
+   * the island takes it before it plans or speaks, and shows it as `result`. Taken, it is used
+   * up, so an island that could not show it now leaves it (`cover`).
    */
   late: boolean;
-  takeLate(): void;
+  /** What came, now part of `result`; null when nothing waited. */
+  takeLate(): RequestResult | null;
+  /** The island says whether something covers it: what waits is not taken meanwhile. */
+  cover(covered: boolean): void;
   /** True the first time the island takes a request's moments (never twice for one request). */
   takeMoments(requestId: string): boolean;
   /** A request of this stay started with the plan's warmup (04 §6.1). */
@@ -158,6 +162,7 @@ export function HubProvider({ childId, children }: { childId: ChildId; children?
   const visiting = session !== null && windDown === null;
   const visitingNow = useRef(visiting);
   visitingNow.current = visiting;
+  const covered = useRef(false);
   const late = waits && visiting && picked === null;
   const hub = useMemo<Hub>(
     () => ({
@@ -181,7 +186,8 @@ export function HubProvider({ childId, children }: { childId: ChildId; children?
           return;
         }
         // One arrival with what waited meanwhile, so their cards are one queue too.
-        const came = visitingNow.current ? withItsCards(takeWaiting(childId)) : null;
+        const free = visitingNow.current && !covered.current;
+        const came = free ? withItsCards(takeWaiting(childId)) : null;
         noteShown(childId, done);
         setPicked((now) => (now?.id === done.requestId ? null : now));
         setResult(came ? together(came, done) : done);
@@ -191,6 +197,10 @@ export function HubProvider({ childId, children }: { childId: ChildId; children?
         const came = withItsCards(takeWaiting(childId));
         // The cards of a result already here are the island's by now: they are not queued again.
         if (came) setResult((now) => (now ? together({ ...now, moments: undefined }, came) : came));
+        return came;
+      },
+      cover(now) {
+        covered.current = now;
       },
       dismissResult: () => setResult(null),
       takeMoments(requestId) {

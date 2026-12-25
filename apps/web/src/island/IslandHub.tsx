@@ -314,13 +314,6 @@ export function IslandHub({
   const home = useRef<HTMLDivElement>(null);
   const corner = useRef<HTMLDivElement>(null);
 
-  // The island waits for a request that is still being written (the child just left it), and first
-  // takes what came in while the child's island was gone (`handover.ts`), before it is painted.
-  const { late, takeLate } = hub;
-  useLayoutEffect(() => {
-    if (late) takeLate();
-  }, [late, takeLate]);
-  const idle = hub.picked === null && !late;
   const made = [...(cargo ? units(cargo) : []), ...(hub.result ? units(hub.result.materials) : [])];
   // The first run's moment after the first build: the resident at the door, then the day's end.
   const target = firstRun?.kind === 'build' ? firstRun.target : null;
@@ -344,16 +337,11 @@ export function IslandHub({
   // The requests step aside for it, for the walk along the road, which they would cover, and
   // for decorate mode, whose tray stands in their place.
   const aside = busy || build.counting !== null || decorate.open || moment !== null;
+  // Nothing covers the island: what arrives would be seen.
+  const clear = !aside && !bookOpen && !storehouseOpen && !build.sheetOpen && naming !== 'open';
   // The arrival moment: a newcomer is shown once the home is free (never over a sheet, placing,
   // a write, construction, the stone walk or the first run's own moment at the door).
-  const free =
-    idle &&
-    !aside &&
-    target === null &&
-    !bookOpen &&
-    !storehouseOpen &&
-    !build.sheetOpen &&
-    naming !== 'open';
+  const free = hub.picked === null && clear && target === null;
   // The home's moments go through one queue (homeMoments.ts): never two at once, at most two
   // after a request. The request just finished brings its mastery and full-jar moments.
   const [returned, setReturned] = useState<{ requestId: string; moments: HomeMoment[] } | null>(
@@ -382,6 +370,24 @@ export function IslandHub({
   }, [result]);
   const cardFree = free && !build.writing;
   const moments = useHomeMoments(cardFree, returned, hub.takeMoments);
+  // The island waits for a request that is still being written (the child just left it), and first
+  // takes what came in while the child's island was gone (`handover.ts`): before it is painted,
+  // and never while it is covered (a card covers it too), for what is taken is used up.
+  const { late, takeLate, cover } = hub;
+  const covered = !clear || moments.current !== null;
+  const taking = late && !covered;
+  const idle = hub.picked === null && !taking;
+  /** Materials came that the guide has not named. */
+  const cameIn = useRef(false);
+  useLayoutEffect(() => {
+    cover(covered);
+    return () => cover(false);
+  }, [cover, covered]);
+  useLayoutEffect(() => {
+    if (!taking) return;
+    const came = takeLate();
+    if (came && units(came.materials).length > 0) cameIn.current = true;
+  }, [taking, takeLate]);
   const arrivals = useArrivals(island, build.broughtHere, build.writing, free && !moments.pending);
   // A newcomer joins the queue (the card shows when its turn comes).
   const addMoment = moments.add;
@@ -469,9 +475,17 @@ export function IslandHub({
   // the Collection Book is open both wait for it to close (the book is silent), then happen. It
   // waits for no moment card to show, and then takes its turn (inTurn.ts): it never cuts a line
   // and no card's line cuts it. Leaving the home before its turn came drops it.
+  // What came in late after that (`handover.ts`) is told too: a stone is counted on to, and the
+  // things are named, once each.
   const greeted = useRef(false);
-  const greeting = useRef<Turn | null>(null);
-  useEffect(() => () => greeting.current?.drop(), []);
+  const counted = useRef(0);
+  const greetings = useRef<Turn[]>([]);
+  useEffect(
+    () => () => {
+      for (const turn of greetings.current) turn.drop();
+    },
+    [],
+  );
   const laid = hub.result?.road;
   const { countOn } = build;
   // A card showing, or next in the queue and free to show (between two cards none shows for a
@@ -479,21 +493,30 @@ export function IslandHub({
   const cardShows = moments.current !== null || (moments.pending && cardFree);
   useEffect(() => {
     if (!idle || bookOpen || cardShows || displaced === null || welcome === undefined) return;
-    if (greeted.current) return;
+    const again = greeted.current;
+    const named = cameIn.current;
     greeted.current = true;
-    if (laid !== undefined) {
+    cameIn.current = false;
+    if (laid !== undefined && laid > counted.current) {
       // Nothing was said: a placement warning or a welcome is still owed on a later visit.
-      greeting.current = inTurn(audio, async () => countOn(laid));
+      counted.current = laid;
+      greetings.current.push(inTurn(audio, async () => countOn(laid)));
+      return;
+    }
+    if (again) {
+      if (named && line === 'ui.island.made')
+        greetings.current.push(inTurn(audio, () => sayLines(audio, [{ key: line }])));
       return;
     }
     // A sibling's first build: welcomed to the island by its name first (05 §10 step 3).
     const lines = target && welcome ? [{ key: welcome.welcome }, { key: line }] : [{ key: line }];
-    greeting.current = inTurn(audio, () => {
+    const greeting = inTurn(audio, () => {
       // Told once its turn comes: dropped before (the home left), it is still owed.
       if (welcome && (target || line === welcome.welcome)) markWelcomed(child.id, welcome);
       if (displaced.length > 0) markDisplacedTold(displaced);
       return sayLines(audio, lines);
     });
+    greetings.current.push(greeting);
   }, [idle, bookOpen, cardShows, displaced, welcome, line, child.id, laid, countOn, audio, target]);
 
   // The first run's sheets open by themselves, as the guide says what they are for: the name

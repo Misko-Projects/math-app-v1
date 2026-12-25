@@ -428,3 +428,117 @@ it('a write that ends while the island is open arrives there; during a request, 
   await tap(HOME);
   await waitFor(() => expect(arriving()).toEqual({ materials: 5, decor: ['telescope'] }));
 });
+
+/** The first of what `sayPhrases` was asked to say, call by call: a stone's number is one. */
+const counted = (phrases: { mock: { calls: unknown[][] } }) =>
+  phrases.mock.calls.flatMap(([parts]) => {
+    const first = (parts as { number?: number }[])[0];
+    return first?.number === undefined ? [] : [first.number];
+  });
+/** Whatever was asked to be said by its key, call by call. */
+const said = (say: { mock: { calls: unknown[][] } }, key: string) =>
+  say.mock.calls.filter(([id]) => id === key).length;
+
+it('what comes in after the island greeted the child is still told: the stone counted, the things named, once', async () => {
+  const app = await open();
+  const phrases = vi.spyOn(app.audio, 'sayPhrases');
+  const say = vi.spyOn(app.audio, 'say');
+  await pick('Mia');
+  await waitFor(() => expect(say).toHaveBeenCalled());
+  expect(said(say, 'ui.island.made')).toBe(0);
+  // A stone: the island counts on to it.
+  await act(async () =>
+    handOver(CHILD_K, { requestId: 'road', materials: {}, decor: [], road: 1 }),
+  );
+  await waitFor(() => expect(counted(phrases)).toEqual([1]));
+  // Then stones for the Storehouse: they are named, and the road is not counted again.
+  await waitFor(() => expect(screen.queryByTestId('home-corner')).not.toBeNull());
+  await act(async () => handOver(CHILD_K, LATE));
+  await pass(5000);
+  await waitFor(() => expect(said(say, 'ui.island.made')).toBe(1));
+  await waitFor(() => expect(arriving()).toEqual({ materials: 3, decor: [] }));
+  expect(counted(phrases)).toEqual([1]);
+  // The next visit tells none of it again.
+  await allDone();
+  await pick('Mia');
+  await pass(5000);
+  expect(counted(phrases)).toEqual([1]);
+  expect(said(say, 'ui.island.made')).toBe(1);
+});
+
+/** Into the island's request, long enough to earn time for decorating, and home again. */
+async function playThenDecorate() {
+  await click(card() as HTMLElement);
+  await screen.findByRole('button', { name: HOME });
+  await pass(4 * 60_000);
+  await tap(HOME);
+  await screen.findByTestId('child-home');
+  await tap('Decorate');
+  await screen.findByTestId('decor-tray');
+}
+
+it('a child who is decorating is not shown it behind the mode: it waits, for the next island too', async () => {
+  await open();
+  await pick('Mia');
+  await playThenDecorate();
+  await waitFor(() => expect(arriving()).toEqual(BOTH));
+  await act(async () => handOver(CHILD_K, LATE));
+  expect(arriving()).toEqual(BOTH);
+  // Closed, the mode makes room for it.
+  await tap('Decorate');
+  await waitFor(() => expect(arriving()).toEqual({ materials: 5, decor: ['telescope'] }));
+  // She leaves with the mode open: nothing of what came in meanwhile is used up.
+  await tap('Decorate');
+  await screen.findByTestId('decor-tray');
+  await act(async () =>
+    handOver(CHILD_K, { ...LATE, requestId: 'later', materials: { brick: 1 } }),
+  );
+  await allDone();
+  await pick('Mia');
+  await waitFor(() => expect(arriving()).toEqual({ materials: 1, decor: [] }));
+});
+
+it('a request that ends while the child decorates does not use up what waits', async () => {
+  const app = await open();
+  await pick('Mia');
+  // The request is still being written when its island opens.
+  const batch = vi.mocked(app.store.appendBatch);
+  const append = batch.getMockImplementation();
+  let write = () => {};
+  const held = new Promise<void>((resolve) => {
+    write = resolve;
+  });
+  batch.mockImplementation(async (events, opts) => {
+    if (events.some((e) => e.type === 'request.completed')) await held;
+    return append?.(events, opts) as never;
+  });
+  await playThenDecorate();
+  await act(async () => handOver(CHILD_K, LATE));
+  expect(arriving()).toBeNull();
+  await act(async () => write());
+  // What this request made is the open island's; what waited is not taken with it.
+  await waitFor(() => expect(arriving()).toEqual(BOTH));
+  await allDone();
+  await pick('Mia');
+  await waitFor(() => expect(arriving()).toEqual({ materials: 3, decor: [] }));
+});
+
+it('it arrives under no sheet and no card: once the home is free', async () => {
+  await open();
+  await pick('Mia');
+  await tap('Storehouse');
+  await act(async () => handOver(CHILD_K, LATE));
+  expect(arriving()).toBeNull();
+  await click(await screen.findByRole('button', { name: 'Go back' }));
+  await waitFor(() => expect(arriving()).toEqual({ materials: 3, decor: [] }));
+  // A card of its own, and more that comes in under it.
+  const jarFilled = { places: 6, shells: 6 };
+  await act(async () =>
+    handOver(CHILD_K, { ...LATE, requestId: 'jar', moments: Promise.resolve({ jarFilled }) }),
+  );
+  const jar = await screen.findByTestId('jar-full-moment');
+  await act(async () => handOver(CHILD_K, { ...LATE, requestId: 'under' }));
+  expect(arriving()).toEqual({ materials: 6, decor: [] });
+  await click(jar);
+  await waitFor(() => expect(arriving()).toEqual({ materials: 9, decor: [] }));
+});
