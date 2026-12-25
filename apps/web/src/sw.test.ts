@@ -219,6 +219,7 @@ describe('service worker (02 §1, 06 §8)', () => {
     const image = () => new Response('felt', { headers: { 'content-type': 'image/webp' } });
     // The server answers a missing file with the app's page and a 200 (single-page app).
     const page = () => new Response('<html>', { headers: { 'content-type': 'text/html' } });
+    const corrupt = () => new Response('fe', { headers: { 'content-type': 'image/webp' } });
 
     async function worker(network: () => Promise<Response>, kept: [string, Response][] = []) {
       const loaded = await loadWorker([{ url: FELT, revision: null }]);
@@ -235,6 +236,10 @@ describe('service worker (02 §1, 06 §8)', () => {
       vi.stubGlobal('caches', {
         keys: async () => [],
         open: async (name: string) => (name === 'ni-textures-v1' ? cache : other),
+      });
+      vi.stubGlobal('createImageBitmap', async (blob: Blob) => {
+        if ((await blob.text()) !== 'felt') throw new DOMException('decode', 'InvalidStateError');
+        return { close: () => {} };
       });
       const fetched = vi.fn(network);
       vi.stubGlobal('fetch', fetched);
@@ -269,6 +274,7 @@ describe('service worker (02 §1, 06 §8)', () => {
     it.each([
       ['a 404', async () => new Response('', { status: 404 })],
       ['the page for a missing file', async () => page()],
+      ['an image that cannot be decoded', async () => corrupt()],
       ['no network', async () => Promise.reject(new TypeError('Failed to fetch'))],
     ])('%s: the install still succeeds, nothing is kept, and a later load is', async (_n, fail) => {
       const w = await worker(fail);
@@ -277,6 +283,16 @@ describe('service worker (02 §1, 06 §8)', () => {
       w.fetched.mockImplementation(async () => image());
       expect(await (await w.ask()).text()).toBe('felt');
       expect([...w.store.keys()]).toEqual([`/${FELT}`]);
+      vi.unstubAllGlobals();
+    });
+
+    it('an image that cannot be decoded is passed on, never kept, so the next load asks again', async () => {
+      const w = await worker(async () => corrupt());
+      expect(await (await w.ask()).text()).toBe('fe');
+      expect(w.store.size).toBe(0);
+      w.fetched.mockImplementation(async () => image());
+      expect(await (await w.ask()).text()).toBe('felt');
+      expect(w.store.size).toBe(1);
       vi.unstubAllGlobals();
     });
 

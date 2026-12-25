@@ -13,9 +13,20 @@ export function isTexturePath(pathname: string): boolean {
   return /^\/assets\/[^/]+\.webp$/.test(pathname);
 }
 
-/** An image, and not the app's page, which the server sends with a 200 for a file it lacks. */
-const isImage = (res: Response) =>
-  res.status === 200 && (res.headers.get('content-type') ?? '').startsWith('image/');
+/**
+ * Whether the response can be drawn. Its status and type do not tell: the server sends the app's
+ * page with a 200 for a file it lacks, and a damaged file still calls itself an image. What is kept
+ * is served for as long as the build lasts, so only a file that decodes is kept.
+ */
+async function decodes(res: Response): Promise<boolean> {
+  if (res.status !== 200) return false;
+  try {
+    (await createImageBitmap(await res.clone().blob())).close();
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** On install: stores the textures it does not have yet. Never rejects; what fails is left out. */
 export async function keepTextures(paths: readonly string[]): Promise<void> {
@@ -24,7 +35,7 @@ export async function keepTextures(paths: readonly string[]): Promise<void> {
       const cache = await caches.open(TEXTURE_CACHE);
       if (await cache.match(path)) return;
       const res = await fetch(path, { signal: AbortSignal.timeout(INSTALL_WAIT_MS) });
-      if (isImage(res)) await cache.put(path, res);
+      if (await decodes(res)) await cache.put(path, res);
     }),
   );
 }
@@ -35,7 +46,7 @@ export async function textureResponse(request: Request): Promise<Response> {
   const hit = await cache?.match(request).catch(() => undefined);
   if (hit) return hit;
   const res = await fetch(request);
-  if (cache && isImage(res)) await cache.put(request, res.clone()).catch(() => {});
+  if (cache && (await decodes(res))) await cache.put(request, res.clone()).catch(() => {});
   return res;
 }
 
