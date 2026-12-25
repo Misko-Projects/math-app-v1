@@ -1,0 +1,85 @@
+/*
+ * The Practice Pier's bench and its summary panel (#364; felt & stitch, 05 §11). Plain on purpose:
+ * the pier hosts every kind of request, so nothing here belongs to one product. Literal colours:
+ * the screen is not inside a felt scene root (as in `ten-boat-dock/dock.css`).
+ */
+.ni-pier-bench {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    #fbf6ea;
+  background-blend-mode: soft-light;
+  border: 3px solid #bfa27a;
+  border-inline-end: 0;
+  border-radius: 14px 0 0 14px;
+  margin-inline-end: -1.5rem;
+}
+/* A piece is there at once; the newest settles on the bench. */
+@keyframes ni-pier-set {
+  0% {
+    transform: translateY(-8px) scale(1.15);
+  }
+  100% {
+    transform: none;
+  }
+}
+.ni-pier-piece {
+  animation: ni-pier-set 350ms ease-out 1;
+}
+
+.ni-pier-panel {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    #c3d3df;
+  background-blend-mode: soft-light;
+}
+.ni-pier-panel::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  z-index: 1;
+  border: 1.5px dashed rgb(251 246 234 / 0.85);
+  border-radius: calc(var(--radius-card) - 8px);
+  pointer-events: none;
+}
+.ni-pier-panel__boards {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    #e9ddc4;
+  background-blend-mode: soft-light;
+  border-top: 3px solid #bfa27a;
+}
+/* The island's green under a piece of decor: it goes to the island, not to the Storehouse. */
+.ni-pier-green::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 1.75rem;
+  border: 2.5px solid #6f8f4e;
+  border-radius: 50%;
+  background: #a9c07f;
+}
+/* What was made comes in from the friend's side, once, and never past where it rests. */
+@keyframes ni-pier-deliver {
+  0% {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+.ni-pier-deliver {
+  animation: ni-pier-deliver 800ms ease-out 1 backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ni-pier-piece,
+  .ni-pier-deliver {
+    animation: none;
+  }
+}
+[data-reduced-motion="true"] .ni-pier-piece,
+[data-reduced-motion="true"] .ni-pier-deliver {
+  animation: none;
+}

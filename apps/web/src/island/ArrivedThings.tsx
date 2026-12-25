@@ -1,0 +1,103 @@
+// What the request just finished brought to the island (#364; 02 §5.6 "Coming back"), out of the
+// corner's row and above its start. Each kind of thing is its own line, named for where it is:
+// goods beside the Storehouse they are in, the stone laid on the road (never counted with the
+// stored ones), and a piece of decor, drawn as itself, for the island. Nothing is drawn that the
+// request did not write, and a line with nothing in it is not there.
+//
+// The box is a room of its own (`data-room`), so the land is drawn above it and it covers nothing.
+// While the requests step aside or a moment's card shows it is hidden and its room kept, so the
+// map does not move.
+
+import type { DecorId, GameData, NarrationKey } from '@number-island/shared';
+import { decorArtFor, materialArtFor, RoadStone, useNarrationText } from '@number-island/ui';
+import { StorehouseIcon } from './building/BuildIcons';
+
+const PIECE = 40;
+
+/** What the guide says of it, in order: goods are in the Storehouse, decor is for the island. */
+export function arrivedLines(stored: number, decor: number): NarrationKey[] {
+  return [
+    ...(stored > 0 ? (['ui.island.made'] as const) : []),
+    ...(decor > 0 ? (['ui.puzzle.card'] as const) : []),
+  ];
+}
+
+export function ArrivedThings({
+  stored,
+  laid,
+  decor,
+  gameData,
+  hidden,
+}: {
+  /** What reached the Storehouse: a material's id, once per unit. */
+  stored: readonly string[];
+  /** The number of the road stone the request laid. */
+  laid: number | undefined;
+  decor: readonly DecorId[];
+  gameData: Pick<GameData, 'materials' | 'decor'>;
+  hidden: boolean;
+}) {
+  const t = useNarrationText();
+  if (stored.length === 0 && decor.length === 0 && laid === undefined) return null;
+  const counts = [...new Set(stored)].map((id) => {
+    const name = gameData.materials.find((m) => m.id === id)?.name;
+    return `${name ? t(name as NarrationKey) : id}: ${stored.filter((s) => s === id).length}`;
+  });
+  return (
+    <div
+      // Above the family's own line when it has one (styles.css, `.ni-home-family`).
+      className="absolute bottom-full left-0 mb-3 flex w-max max-w-[15rem] flex-col gap-1 rounded-[20px] bg-paper/95 px-3 py-2 shadow-soft ring-4 ring-sunshine data-[hidden=true]:invisible"
+      aria-hidden={hidden || undefined}
+      data-hidden={String(hidden)}
+      data-room="bottom"
+      data-testid="arrived"
+      data-count={stored.length}
+      data-decor={decor.join(' ')}
+      data-road={laid}
+    >
+      {stored.length > 0 ? (
+        <div
+          role="img"
+          aria-label={`${t('ui.island.made')} ${counts.join(', ')}`}
+          className="flex items-center gap-2"
+          data-arrived="stored"
+        >
+          <span className="flex-none leading-[0]" data-part="storehouse">
+            <StorehouseIcon size={PIECE} />
+          </span>
+          <span className="flex min-w-0 flex-wrap items-center gap-1">
+            {stored.map((id, i) => {
+              const Art = materialArtFor(gameData.materials.find((m) => m.id === id)?.art ?? '');
+              // biome-ignore lint/suspicious/noArrayIndexKey: units have no identity beyond their place
+              return Art ? <Art key={`${id}-${i}`} size={PIECE} /> : null;
+            })}
+          </span>
+        </div>
+      ) : null}
+      {laid !== undefined ? (
+        <div
+          role="img"
+          aria-label={t('ui.roadcrew.laid', { n: laid })}
+          className="flex items-center"
+          data-arrived="road"
+        >
+          <RoadStone n={laid} size={64} />
+        </div>
+      ) : null}
+      {decor.length > 0 ? (
+        <div
+          role="img"
+          aria-label={t('ui.puzzle.card')}
+          className="flex items-center gap-1"
+          data-arrived="decor"
+        >
+          {decor.map((id, i) => {
+            const Art = decorArtFor(gameData.decor.find((d) => d.id === id)?.art ?? '');
+            // biome-ignore lint/suspicious/noArrayIndexKey: the same decor can be earned twice
+            return Art ? <Art key={`${id}-${i}`} size={56} /> : null;
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
