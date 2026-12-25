@@ -62,14 +62,22 @@ describe('a benchmark report', () => {
         ]),
       );
       const run = fast.runs.find((r) => r.scenario === scenario);
-      for (const { counts } of rows) {
+      for (const { counts, metrics } of rows) {
         expect(counts.menus, scenario).toBeGreaterThan(0);
         // Each menu had one card picked from it, and each pick was played.
         expect(counts.requests).toBe(counts.menus);
         expect(counts.requestsPier + counts.requestsThemed).toBe(counts.requests);
         // A strand check is played on the pier.
         expect(counts.strandChecks).toBeLessThanOrEqual(counts.requestsPier);
-        if (access !== 'evolving') expect(counts.eligibleMenus).toBe(0);
+        expect(counts.buildMenus).toBe(access === 'evolving' ? counts.menus : 0);
+        // Nothing to need on a fixed island: a dash, not 0%.
+        if (access !== 'evolving')
+          expect(metrics).toMatchObject({
+            eligible: null,
+            offeredMatch: null,
+            workshopEligible: null,
+            unitsMatch: null,
+          });
       }
       if (access === 'evolving') {
         expect(run?.builds.length, scenario).toBeGreaterThan(0);
@@ -89,6 +97,8 @@ describe('a benchmark report', () => {
       expect(counts.eligibleMenusMatch).toBeLessThanOrEqual(counts.eligibleMenusAnyRecipe);
       expect(counts.picksMatch).toBeLessThanOrEqual(counts.eligibleMenusMatch);
       expect(counts.creditMatch).toBeLessThanOrEqual(counts.picksMatch);
+      expect(counts.unitsMatch).toBeLessThanOrEqual(counts.eligibleUnits);
+      expect(counts.eligibleUnits).toBeLessThanOrEqual(counts.units);
       expect(counts.menusNoStoneNoLight).toBeLessThanOrEqual(
         Math.min(counts.menusNoStone, counts.menusNoLight),
       );

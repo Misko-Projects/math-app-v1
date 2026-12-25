@@ -22,7 +22,7 @@ const MUST_MATCH: Readonly<Record<keyof ReportInputs, string>> = {
   seeds: 'the seeds',
   days: 'the days played',
   policy: 'the policy version',
-  policyDigest: "the policies' or the simulated learner's numbers",
+  policyDigest: "the policies' or the simulated learner's numbers, or the first day",
   content: 'the content hash',
   gameData: 'the game data (recipes, unlocks, residents)',
   definitions: 'the definitions (numerators and denominators)',
@@ -102,7 +102,9 @@ export interface Comparison {
   measures: Paired[];
 }
 
-/** The measures of a whole run. Null: it did not happen in the run. */
+const mean = (values: readonly number[]) => values.reduce((s, v) => s + v, 0) / values.length;
+
+/** The measures of a whole run on an evolving island. Null: it did not happen in the run. */
 export const RUN_MEASURES: Readonly<
   Record<string, { label: string; unit: Paired['unit']; of(run: RunFacts): number | null }>
 > = {
@@ -118,12 +120,12 @@ export const RUN_MEASURES: Readonly<
   },
   builds: { label: 'Buildings and levels built', unit: 'count', of: (r) => r.builds.length },
   waited: {
-    label: 'Requests from unlocked to built (built ones only)',
+    label: 'Requests from unlocked to built (built ones that cost something)',
     unit: 'count',
-    of: (r) =>
-      r.builds.length === 0
-        ? null
-        : r.builds.reduce((sum, b) => sum + b.waited, 0) / r.builds.length,
+    of: (r) => {
+      const paid = r.builds.filter((b) => b.cost > 0);
+      return paid.length === 0 ? null : mean(paid.map((b) => b.waited));
+    },
   },
   unfinished: {
     label: 'Recipes unlocked and not built at the end',
@@ -157,7 +159,7 @@ export const RUN_MEASURES: Readonly<
   },
 };
 
-/** The measures of one child over the whole run. */
+/** The measures of one child over the whole run, on an evolving island. */
 export const CHILD_MEASURES: Readonly<
   Record<
     string,
@@ -195,7 +197,6 @@ export const CHILD_MEASURES: Readonly<
   },
 };
 
-const mean = (values: readonly number[]) => values.reduce((s, v) => s + v, 0) / values.length;
 const rounded = (n: number) => Math.round(n * 1e6) / 1e6 + 0;
 
 /** Pairs two series, seed by seed; null when neither report has a value. */
@@ -259,6 +260,8 @@ export function compareReports(a: Report, b: Report, options: CompareOptions = {
     const pairs = a.runs
       .filter((r) => r.scenario === scenario)
       .map((r) => [r, other.get(runKey(r)) as RunFacts] as const);
+    // On a fixed island nothing is built or needed: only the weekly rates mean something there.
+    const evolving = pairs.some(([x]) => x.stock.length > 0);
     for (const who of ['primary', 'sibling'] as const) {
       const first = pairs[0]?.[0].children[who];
       if (!first) continue;
@@ -271,6 +274,7 @@ export function compareReports(a: Report, b: Report, options: CompareOptions = {
             pairs.map(([x, y]) => [of(x), of(y)]),
           );
         }
+      if (!evolving) continue;
       for (const [id, { label, unit, of }] of Object.entries(CHILD_MEASURES)) {
         const value = (r: RunFacts) => {
           const child = r.children[who];
@@ -282,6 +286,7 @@ export function compareReports(a: Report, b: Report, options: CompareOptions = {
         );
       }
     }
+    if (!evolving) continue;
     for (const [id, { label, unit, of }] of Object.entries(RUN_MEASURES))
       add(
         { scenario, who: 'family', week: null, measure: id, label, unit },

@@ -24,7 +24,7 @@ export const LONG_STREAK = 3;
 
 /** One child's counts in one week. */
 export const COUNTS = {
-  sessions: 'sessions played',
+  sessions: 'sessions played, one that held only the boxes included',
   activeMs: 'simulated session time',
   menus: 'menus a card was picked from',
   menusAllPier: 'menus on which every card is played on the pier, a strand check included',
@@ -33,8 +33,9 @@ export const COUNTS = {
   menusNoStoneNoLight: 'menus on which no card pays stone and none pays light',
   cards: 'cards on those menus',
   cardsPier: 'cards played on the pier, a strand check included',
+  buildMenus: 'menus on an island the family builds on (none on a fixed island)',
   eligibleMenus:
-    'menus shown while an unlocked building or level lacks materials (something to help with)',
+    'of those, menus shown while an unlocked building or level lacks materials (something to help with)',
   eligibleMenusMatch: 'eligible menus with a card that pays a material the target recipe lacks',
   eligibleMenusAnyRecipe:
     'eligible menus with a card that pays a material any unlocked recipe lacks',
@@ -52,16 +53,17 @@ export const COUNTS = {
   units:
     'materials requests brought to the Storehouse (without the stone a Road Crew request lays on the road)',
   paradeStones: 'stones Road Crew requests laid on the road',
+  eligibleUnits: 'materials brought by requests picked on eligible menus',
   unitsMatch: 'of those, the ones the target recipe lacked when the card was picked',
-  probes: 'boxes and strand-check items answered',
-  firstTries: 'items answered (first tries)',
+  probes: 'boxes and strand-check items answered, which are in none of the item counts below',
+  firstTries: 'items of requests answered (first tries)',
   firstTriesRight: 'items right on the first try',
   sameTemplate: 'items on a template the child already met in the same session',
   sameItem: 'items with a template and numbers the child already met in the run',
   lessons: 'lessons opened',
   itemMs: 'simulated time on items, from the question to the end of its feedback',
   reviewsDue: 'skills due for review when a session started',
-  reviewsDone: 'of those, the ones no longer due when it ended',
+  reviewsDone: 'of those, the ones no longer due when it ended, answered right or wrong',
 } as const;
 
 export type Count = keyof typeof COUNTS;
@@ -119,7 +121,7 @@ export const METRICS = {
   eligible: {
     label: 'Eligible menus',
     numerator: 'eligibleMenus',
-    denominator: 'menus',
+    denominator: 'buildMenus',
     unit: 'share',
   },
   offeredMatch: {
@@ -150,7 +152,7 @@ export const METRICS = {
   workshopEligible: {
     label: 'Menus while saving for a workshop',
     numerator: 'workshopMenus',
-    denominator: 'menus',
+    denominator: 'buildMenus',
     unit: 'share',
   },
   workshopOffered: {
@@ -166,9 +168,9 @@ export const METRICS = {
     unit: 'share',
   },
   unitsMatch: {
-    label: 'Credited materials that match',
+    label: 'Materials that match, on eligible menus',
     numerator: 'unitsMatch',
-    denominator: 'units',
+    denominator: 'eligibleUnits',
     unit: 'share',
   },
   playedPier: {
@@ -245,7 +247,7 @@ export const RUN_DEFINITIONS = {
     'The next workshop: the unlocked new workshop with the least missing, of those not there from the start. Counted beside the target because upgrades are nearly always the closest recipe.',
   pick: 'One card picked from one menu. Menus are planned again after every request and every build; only the menu a card was picked from counts.',
   builds:
-    'Every building and level built, with the day, the family requests and the active minutes played before it. `waited` is the requests the family played between first seeing the recipe unlocked and building it.',
+    'Every building and level built, with the day, the family requests and the active minutes played before it. `cost` is the materials it took. `waited` is the requests the family played between first seeing the recipe unlocked and building it; the mean wait leaves out what costs nothing.',
   unfinished:
     'Recipes unlocked but not built when the run ended, with the requests waited so far. They are left out of the mean wait, so read the two together.',
   relocked:
@@ -265,6 +267,8 @@ export interface BuildFact {
   buildingId: BuildingId;
   level: 1 | 2 | 3;
   kind: string;
+  /** Materials its recipe took; 0 for the two free workshops. */
+  cost: number;
   day: number;
   week: number;
   /** Family requests played before it. */
@@ -379,12 +383,15 @@ export interface Needed {
 }
 
 /** What the family lacks now (`RUN_DEFINITIONS`), or null when nothing unlocked is short. */
-export function neededNow(cards: readonly BuildCard[]): Needed | null {
+export function neededNow(
+  cards: readonly BuildCard[],
+  isNewWorkshop: (buildingId: BuildingId) => boolean,
+): Needed | null {
   // The build sheet lists the short cards by how little they lack.
   const short = cards.filter((c) => c.state === 'short');
   const [target] = short;
   if (!target) return null;
-  const workshop = short.find((c) => c.building.kind === 'workshop' && c.instanceId === null);
+  const workshop = short.find((c) => c.instanceId === null && isNewWorkshop(c.building.id));
   return {
     target: missingOf(target),
     workshop: workshop ? missingOf(workshop) : null,

@@ -67,7 +67,8 @@ in-memory log against the app's database.
 
 **What is assumed.** The child's hidden ability, answers and speed are the engine's simulated
 learner (04 §8). What the child picks and builds is `policy.ts`. Every number of both is in the
-report's policy digest.
+report's policy digest. The app stays open for the whole run, so a lesson queued at the end of one
+session opens the child's next menu; a real app that was closed in between has forgotten it.
 
 **What is left out.** Badges and their cards, decorating, gifts, milestones and the weekly event:
 no menu, price or payment reads them.
@@ -89,26 +90,31 @@ two are counted apart.
 | All-pier menus | Menus on which every card is played on the pier, as the cards show it. The short check of a new strand is played there whatever its workshop, so it counts as the pier | Menus |
 | Played on the pier | Requests played on the pier, strand checks included | Requests |
 | No stone; no light; neither | Menus on which no card pays it; three separate counts, so a menu without light may still pay stone | Menus |
-| Eligible menus | Menus shown while something unlocked lacks materials | Menus |
+| Eligible menus | Menus shown while something unlocked lacks materials | Menus on evolving islands |
 | Match (offered) | Eligible menus with a card that pays something the target lacks | Eligible menus |
 | Any recipe (**proxy**) | Eligible menus with a card that pays something *any* unlocked recipe lacks. It is always at least as high as a match, and says less | Eligible menus |
 | Picked | Picks of a matching card | Eligible menus |
 | Credit | Requests that really brought something the target lacked. A card's promise is not a credit: answers can go wrong, and Road Crew lays one stone on the road | Eligible menus |
-| Saving for a workshop; card for it; credit for it | The same three for the next workshop | Menus; the menus while saving |
-| Reviews done | Skills due for review at the start of a session and no longer due at its end. Read it with **reviews due a session**: about a week after placement, the skills placement assumed fall due together, far more than a session holds, and the share drops without fewer reviews being done | Skills due |
+| Saving for a workshop; card for it; credit for it | The same three for the next workshop | Menus on evolving islands; the menus while saving |
+| Materials that match | Materials the target lacked (in the JSON and in `compare`) | Materials brought by requests picked on eligible menus |
+| Reviews done | Skills due for review at the start of a session and no longer due at its end, answered right or wrong. Read it with **reviews due a session**: about a week after placement, the skills placement assumed fall due together, far more than a session holds, and the share drops without fewer reviews being done | Skills due |
 | Same template; same item | Items on a template already met this session; items with a template and numbers already met this run | Items |
 | First try | Items right on the first try | Items |
 | Seconds an item; minutes a session | **Modelled**, not measured | Items; sessions |
 
-Whole runs also have:
+**Items** are the items of requests. The boxes of the placement and the items of a strand check are
+counted apart (`probes`): they are chosen to find the child's level, so they are often wrong. A
+session's time holds them all, and a session with only boxes in it still counts as a session.
+
+Whole runs on evolving islands also have:
 
 - **New workshop built**: the first one that is not there from the start, with the family requests
   played before it.
 - **First card in one**: the first menu with a card played in such a workshop, for each child. A
   workshop can stand for days before it suits anything the child is learning.
 - **Requests waited** (requests to completion): the family requests between first seeing a recipe
-  unlocked and building it. Recipes not built by the end are in **unfinished** and not in the mean,
-  so read the two together.
+  unlocked and building it. The two free workshops are left out, because nobody waits for them.
+  Recipes not built by the end are in **unfinished** and not in the mean, so read the two together.
 - **Locked again**: recipes that were unlocked, were not built, and are locked when the run ends. A
   recipe can need a skill that placement assumed, and a failed review takes that skill away.
 - **Menus in a row without a match** and **requests in a row without credit**: the longest streak
@@ -168,7 +174,7 @@ When you change the benchmark itself:
 | You change | Then |
 |---|---|
 | A scenario, a seed set or a starting balance | Raise `SCENARIO_SET_VERSION` (a test fails until you do) |
-| How a simulated child picks or builds | Raise `POLICY_VERSION` |
+| How a simulated child picks, builds or answers | Raise `POLICY_VERSION` (numbers and the first day are in its digest) |
 | A counter or a definition | Nothing to raise: the definitions are compared, with each other and with the checkout's |
 | The report's shape | Raise `REPORT_SCHEMA` |
 

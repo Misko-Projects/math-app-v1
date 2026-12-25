@@ -337,6 +337,7 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
       buildingId: card.building.id,
       level: card.level,
       kind: card.building.kind,
+      cost: card.needs.reduce((sum, n) => sum + n.need, 0),
       day: day + 1,
       week: week(),
       requests,
@@ -618,7 +619,8 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
       const view = await viewNow(learners);
       const onPier = pierCards(gameData, mini);
       countMenu(counts, menu, onPier);
-      const needed = evolving ? neededNow(view.cards) : null;
+      if (evolving) counts.buildMenus += 1;
+      const needed = evolving ? neededNow(view.cards, isNewWorkshop) : null;
       if (needed) {
         counts.eligibleMenus += 1;
         if (menu.some((r) => paysAny(r, needed.any))) counts.eligibleMenusAnyRecipe += 1;
@@ -704,6 +706,7 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
       if (needed) {
         if (paysAny(picked, needed.target)) counts.picksMatch += 1;
         if (needed.workshop && matching(brought, needed.workshop) > 0) counts.workshopCredit += 1;
+        counts.eligibleUnits += units;
         const matched = matching(brought, needed.target);
         counts.unitsMatch += matched;
         if (matched > 0) {

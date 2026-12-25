@@ -110,25 +110,36 @@ describe('a strand check on a themed card', () => {
 });
 
 describe('what the family lacks', () => {
+  const isNew = (id: string) => id !== 'free';
+
   it('the target is the first short card; locked and ready ones are not short', () => {
-    const needed = neededNow([
+    const cards = [
       card('a', 'ready', {}),
       card('b', 'short', { stone: 2, light: 0 }, { instanceId: 'b' }),
       card('c', 'short', { light: 4 }, { kind: 'workshop' }),
       card('d', 'locked', { shells: 9 }),
-    ]);
+    ];
+    const needed = neededNow(cards, (id) => id === 'c');
     expect([...(needed?.target ?? [])]).toEqual([['stone', 2]]);
     expect([...(needed?.workshop ?? [])]).toEqual([['light', 4]]);
     expect([...(needed?.any ?? [])].sort()).toEqual(['light', 'stone']);
   });
 
   it('a menu is not eligible when nothing unlocked is short', () => {
-    expect(neededNow([card('a', 'ready', {}), card('d', 'locked', { shells: 9 })])).toBeNull();
+    const cards = [card('a', 'ready', {}), card('d', 'locked', { shells: 9 })];
+    expect(neededNow(cards, isNew)).toBeNull();
   });
 
   it('a workshop that stands is an upgrade, not a new workshop', () => {
     const upgrade = card('c', 'short', { light: 4 }, { kind: 'workshop', instanceId: 'c' });
-    expect(neededNow([upgrade])?.workshop).toBeNull();
+    expect(neededNow([upgrade], isNew)?.workshop).toBeNull();
+  });
+
+  it('the next workshop is never one that works from the first day, whatever it costs', () => {
+    const free = card('free', 'short', { stone: 1 }, { kind: 'workshop' });
+    const next = card('c', 'short', { light: 4 }, { kind: 'workshop' });
+    expect(neededNow([free], isNew)).toMatchObject({ workshop: null });
+    expect([...(neededNow([free, next], isNew)?.workshop ?? [])]).toEqual([['light', 4]]);
   });
 
   it('credit counts what the recipe lacked, no more', () => {
@@ -154,6 +165,9 @@ describe('the rates', () => {
   it('are null, not 0, when there was nothing to count', () => {
     expect(rate('offeredMatch', emptyCounts())).toBeNull();
     expect(rate('offeredMatch', { ...emptyCounts(), eligibleMenus: 4 })).toBe(0);
+    // A fixed island has menus, and none on which something could be needed.
+    expect(rate('eligible', { ...emptyCounts(), menus: 4 })).toBeNull();
+    expect(rate('workshopEligible', { ...emptyCounts(), menus: 4 })).toBeNull();
     expect(rate('itemTime', { ...emptyCounts(), itemMs: 30_000, firstTries: 2 })).toBe(15);
     expect(rate('sessionTime', { ...emptyCounts(), activeMs: 600_000, sessions: 1 })).toBe(10);
   });

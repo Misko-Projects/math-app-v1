@@ -131,7 +131,7 @@ export function summarize(report: Report): string {
         ['Credit for it', 'workshopCredit'],
       ]),
       '## Islands',
-      'Workshop columns: runs in which it happened, and the median family requests before it. Stock: mean stone / light at the end of the week.',
+      'Workshop columns: runs in which it happened, and the median family requests before it. Builds, waited, unfinished and locked again: the mean over the runs. The menus in a row are the primary child’s. Stock: mean stone / light at the end of the week.',
       table(
         [
           'Scenario',

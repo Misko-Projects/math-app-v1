@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto';
 import { PROFILES, TIMING } from '@number-island/engine/sim';
 import { type BenchmarkContent, bindContent } from './content';
-import { playFamily } from './family';
+import { playFamily, START } from './family';
 import { BenchmarkError } from './guard';
 import type { Intervention } from './intervention';
 import {
@@ -41,7 +41,10 @@ export interface ReportInputs {
   scenarios: string[];
   seeds: number[];
   days: number;
-  /** `POLICY_VERSION`, and a digest of the family's and the simulated learner's numbers. */
+  /**
+   * `POLICY_VERSION`, and a digest of the family's and the simulated learner's numbers and of the
+   * first day, which seeds the plans.
+   */
   policy: string;
   policyDigest: string;
   /** The hash of the learning content (03 §9.1), which seeds every plan. It leaves out game data. */
@@ -174,7 +177,7 @@ export async function runBenchmark(request: RunRequest): Promise<Report> {
       seeds,
       days,
       policy: POLICY_VERSION,
-      policyDigest: digest({ ASSUMPTIONS, PROFILES, TIMING }),
+      policyDigest: digest({ ASSUMPTIONS, PROFILES, TIMING, START }),
       content: contentVersion,
       gameData,
       definitions: DEFINITIONS_DIGEST,
