@@ -186,6 +186,9 @@ jobs:
       - run: pnpm i --frozen-lockfile
       - run: pnpm content:build
       - run: pnpm test:sim
+      # The progression benchmark's own tests (docs/BENCHMARK.md), about 25 s. The full set is a
+      # local command.
+      - run: pnpm test:benchmark
 
   # The E2E suite in ten Playwright shards (e2e/playwright.config.ts). One job ran 11 to 19 of
   # its 20 minutes (PR #171); a shard runs about a tenth of the tests. Each shard is its own

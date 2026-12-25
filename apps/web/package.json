@@ -8,6 +8,8 @@
     "dev:lan": "vite --host 0.0.0.0",
     "dev:https": "vite --host 0.0.0.0 --mode https",
     "build": "vite build",
+    "benchmark": "tsx --tsconfig tsconfig.benchmark.json --import ./benchmark/node-setup.mjs benchmark/cli.ts",
+    "test:benchmark": "vitest run -c vitest.benchmark.config.ts",
     "preview": "vite preview"
   },
   "dependencies": {
