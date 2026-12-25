@@ -427,18 +427,20 @@ export const HatShapes: StoryObj = {
         }
       }
       if (hatCovers(tag ?? null)) {
-        const shown = doll.querySelector('[data-pass="fill"] clipPath path') as SVGPathElement;
         const y = rimOf(tag ?? null);
-        for (const side of [-1, 1]) {
-          const x = 100 + side * (BRIM_HALF.tall + 6);
-          await expect(
-            shown.isPointInFill(new DOMPoint(x, y - 3)),
-            `${tag}: hair beside the hat`,
-          ).toBe(false);
-          await expect(
-            shown.isPointInFill(new DOMPoint(x, y + 12)),
-            `${tag}: hair under the hat`,
-          ).toBe(true);
+        for (const pass of ['edge', 'fill']) {
+          const shown = doll.querySelector(`[data-pass="${pass}"] clipPath path`) as SVGPathElement;
+          for (const side of [-1, 1]) {
+            const x = 100 + side * (BRIM_HALF.tall + 4);
+            await expect(
+              shown.isPointInFill(new DOMPoint(x, y - 0.5)),
+              `${tag}: hair beside the hat (${pass})`,
+            ).toBe(false);
+            await expect(
+              shown.isPointInFill(new DOMPoint(x, y + 12)),
+              `${tag}: hair under the hat (${pass})`,
+            ).toBe(true);
+          }
         }
       }
       const tile = (cell.querySelector('[data-tile]') as SVGSVGElement).getBoundingClientRect();

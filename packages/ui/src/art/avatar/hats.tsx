@@ -311,14 +311,15 @@ export function hatCovers(id: string | null): boolean {
 
 /**
  * The region where hair shows under a covering hat: it follows the hat's rim, then slopes out from
- * the rim's ends, so big hair puffs out under the hat and none shows beside it. `grow` widens it for
- * the edge pass, so the cut keeps its same-hue edge.
+ * the rim's ends, so big hair puffs out under the hat and none shows beside it. `grow` widens the
+ * slope for the edge pass, so the cut keeps its same-hue edge; neither pass starts above the rim.
  */
 export function hairUnderHat(id: string | null, hairClass: HairClass, grow = 0): string {
-  const w = BRIM_HALF[hairClass] - 3;
-  const y = rimOf(id) - 1 - grow;
-  const out = w + 27 + grow;
-  return `M${100 - w},${y}${archTo(w, y, RISE + 3)}C${100 + w + 12},${y} ${100 + out},${y + 12} ${100 + out},${y + 34}L${100 + out},320L${100 - out},320L${100 - out},${y + 34}C${100 - out},${y + 12} ${100 - w - 12},${y} ${100 - w},${y}Z`;
+  const w = BRIM_HALF[hairClass] - 1;
+  const y = rimOf(id);
+  const bend = w + 12 + grow;
+  const out = w + 25 + grow;
+  return `M${100 - w},${y}${archTo(w, y, RISE + 3)}C${100 + bend},${y} ${100 + out},${y + 12 - grow} ${100 + out},${y + 34}L${100 + out},320L${100 - out},320L${100 - out},${y + 34}C${100 - out},${y + 12 - grow} ${100 - bend},${y} ${100 - w},${y}Z`;
 }
 
 export function Hat({
