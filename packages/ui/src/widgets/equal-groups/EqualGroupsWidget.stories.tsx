@@ -211,12 +211,14 @@ function depthIn(edge: SVGRectElement, p: DOMPoint) {
 
 /**
  * What every sprite draws (its outlines, not its box) lies inside its container's stitched edge,
- * corners included. `centred`: the sprites sit in the middle of the container, within 5 px.
+ * corners included and clear of the stitches' own width; a basket's lip leaves its stitches in
+ * view. `centred`: the sprites sit in the middle of the container, within 5 px.
  */
 async function expectInsideRim(root: HTMLElement, centred = false) {
   for (const card of cards(root)) {
     const edge = card.querySelector('[data-egw-edge]') as SVGRectElement;
     const toEdge = (edge.getScreenCTM() as DOMMatrix).inverse();
+    const thread = Number.parseFloat(getComputedStyle(edge).strokeWidth) / 2;
     let depth = Number.POSITIVE_INFINITY;
     for (const el of card.querySelectorAll('.ni-egw__sprite svg.ni-sprite *')) {
       if (!(el instanceof SVGGeometryElement) || el.closest('defs')) continue;
@@ -225,13 +227,20 @@ async function expectInsideRim(root: HTMLElement, centred = false) {
       const line =
         css.stroke === 'none' ? 0 : (Number.parseFloat(css.strokeWidth) / 2) * Math.hypot(m.a, m.b);
       const length = el.getTotalLength();
-      for (let k = 0; k < 48; k += 1) {
-        const at = el.getPointAtLength((length * k) / 48).matrixTransform(m);
-        depth = Math.min(depth, depthIn(edge, at) - line);
+      for (let k = 0; k < 160; k += 1) {
+        const at = el.getPointAtLength((length * k) / 160).matrixTransform(m);
+        depth = Math.min(depth, depthIn(edge, at) - line - thread);
       }
     }
     const what = `container ${card.dataset.group}`;
     await expect(depth, `${what}: sprites inside the stitched edge`).toBeGreaterThan(0);
+    const lip = card.querySelector('[data-egw-lip]') as SVGRectElement | null;
+    if (lip) {
+      const { y, height } = lip.getBBox();
+      const under = y + height + Number.parseFloat(getComputedStyle(lip).strokeWidth) / 2;
+      const stitches = edge.getBBox().y - thread;
+      await expect(stitches - under, `${what}: stitches below the lip`).toBeGreaterThan(0);
+    }
     if (!centred) continue;
     const box = edge.getBoundingClientRect();
     const cells = [...card.querySelectorAll('[data-eg-sprite]')].map((c) =>
@@ -811,6 +820,28 @@ export const StressAtBoundBuild: Story = {
     await expectTarget(hit(root, 3), 'g1-up', 'the take-back hit area');
   },
 };
+
+/** The smallest sprites (26 px: 6 containers), ten put in one: the drawings clear the stitching. */
+const smallestFull = (container: Config['container']): Story => {
+  const demo = createDemoController({ strict: true });
+  return {
+    globals: { motion: 'reduced' },
+    args: { config: { ...sixGroups, container, sprite: 'fish' }, demo },
+    play: async ({ canvasElement }) => {
+      const root = await findWidget(canvasElement, ROOT);
+      await expectShown(root, { groups: [0, 0, 0, 0, 0, 0], pile: 18 });
+      await demo.play({ op: 'fill-group', args: { index: 0, count: 10 } });
+      await expectShown(root, { groups: [10, 0, 0, 0, 0, 0], pile: 8 });
+      const cell = q(root, '[data-eg-sprite="sprite-0-0"]').getBoundingClientRect();
+      await expect(Math.round(cell.width), 'the smallest sprite').toBe(26);
+      await expectInsideRim(root);
+    },
+  };
+};
+export const StressSmallestNests: Story = smallestFull('nest');
+export const StressSmallestBaskets: Story = smallestFull('basket');
+export const StressSmallestPlates: Story = smallestFull('plate');
+export const StressSmallestRafts: Story = smallestFull('raft');
 
 /** The most containers a build has: 6 nests and a pile of 18, in the smallest area. */
 export const StressSixGroupsBuild: Story = {

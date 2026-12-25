@@ -151,6 +151,8 @@ function Basket({ w, h, chrome }: Box) {
   const f = floor({ w, h, chrome });
   const r = Math.min(18, f.corner);
   const bodyTop = f.y - 4;
+  // The lip hangs over the floor's top edge and ends above the stitching.
+  const lip = Math.min(10, f.stitch + 5);
   const bottom = h - 8;
   const inset = Math.min(18, w * 0.06);
   const body = `M6 ${bodyTop}H${w - 6}L${w - 6 - inset} ${bottom - 10}Q${w - 8 - inset} ${bottom} ${w - 20 - inset} ${bottom}H${20 + inset}Q${8 + inset} ${bottom} ${6 + inset} ${bottom - 10}Z`;
@@ -205,11 +207,12 @@ function Basket({ w, h, chrome }: Box) {
       />
       <Stitch f={f} r={r} color="var(--color-sunshine)" />
       <rect
+        data-egw-lip=""
         x={4}
         y={bodyTop - 4}
         width={w - 8}
-        height={10}
-        rx={5}
+        height={lip}
+        rx={lip / 2}
         fill="var(--color-sun)"
         stroke="var(--color-sun-deep)"
         strokeWidth="3"
