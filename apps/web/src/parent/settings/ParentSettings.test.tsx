@@ -339,21 +339,37 @@ describe('<ParentSettings>: a volume’s first change, and exactly one save for 
   it('a drag let go where it began (no change event) leaves the slider following other devices', async () => {
     const app = await renderSettings();
     const put = vi.spyOn(app.store, 'putSettings');
+    fireEvent.pointerDown(music(), { pointerId: 1 });
     fireEvent.input(music(), { target: { value: '8' } });
     await sync(app, 0.2, false);
     expect(music().value).toBe('8');
     fireEvent.input(music(), { target: { value: '5' } });
+    // Not under the finger: only when it is let go, wherever that is.
+    expect(music().value).toBe('5');
+    fireEvent.pointerUp(document.body, { pointerId: 2 });
+    expect(music().value).toBe('5');
+    fireEvent.pointerUp(document.body, { pointerId: 1 });
     expect(music().value).toBe('2');
     await sync(app, 0.3, true);
     expect(music().value).toBe('3');
     expect(put).not.toHaveBeenCalled();
   });
 
+  it('a slider pressed but not moved stays put, and follows another device once let go', async () => {
+    const app = await renderSettings();
+    fireEvent.pointerDown(music(), { pointerId: 1 });
+    await sync(app, 0.2, false);
+    expect(music().value).toBe('5');
+    fireEvent.pointerUp(music(), { pointerId: 1 });
+    expect(music().value).toBe('2');
+  });
+
   it('a touch the browser takes away puts the slider back and saves nothing', async () => {
     const app = await renderSettings();
     const put = vi.spyOn(app.store, 'putSettings');
+    fireEvent.pointerDown(music(), { pointerId: 1 });
     fireEvent.input(music(), { target: { value: '8' } });
-    fireEvent.pointerCancel(music());
+    fireEvent.pointerCancel(music(), { pointerId: 1 });
     expect(music().value).toBe('5');
     await sync(app, 0.2, false);
     expect(music().value).toBe('2');

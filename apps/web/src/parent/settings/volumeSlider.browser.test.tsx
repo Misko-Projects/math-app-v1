@@ -146,7 +146,11 @@ const spot = (value: number) => {
 };
 
 /** A real mouse through DevTools, in the test frame's own coordinates. */
-async function mouse(type: 'mousePressed' | 'mouseMoved' | 'mouseReleased', value: number) {
+async function mouse(
+  type: 'mousePressed' | 'mouseMoved' | 'mouseReleased',
+  value: number,
+  below = 0,
+) {
   const session = cdp() as unknown as {
     send(method: string, params: Record<string, unknown>): Promise<unknown>;
   };
@@ -157,7 +161,7 @@ async function mouse(type: 'mousePressed' | 'mouseMoved' | 'mouseReleased', valu
   await session.send('Input.dispatchMouseEvent', {
     type,
     x: frame.left + (r.left + at.x) * zoom,
-    y: frame.top + (r.top + at.y) * zoom,
+    y: frame.top + (r.top + at.y + below) * zoom,
     button: 'left',
     buttons: type === 'mouseReleased' ? 0 : 1,
     clickCount: 1,
@@ -241,34 +245,43 @@ describe('a volume slider while an earlier save is still on its way', () => {
 });
 
 describe('a drag let go where it began', () => {
-  it('sends no change and saves nothing; the slider follows another device again', async () => {
-    const { services, put } = await open();
-    runQueue();
-    const { store } = services;
-    /** Another tablet's change; the Music switch shows when the page has it. */
-    const sync = async (volume: number, music: boolean) => {
-      const family = await store.familySettings();
-      const value = { ...family, music, volumes: { ...family.volumes, music: volume } };
-      await store.mergeSettings([{ key: 'family', value, updatedAt: Date.now() + 60_000 }], {
-        source: 'server',
-      });
-      await expect
-        .element(page.getByRole('switch', { name: 'Music', exact: true }))
-        .toHaveAttribute('aria-checked', String(music));
-    };
-    const sent: string[] = [];
-    for (const type of ['input', 'change'])
-      slider().addEventListener(type, () => sent.push(`${type} ${slider().value}`));
-    await mouse('mousePressed', 5);
-    await mouse('mouseMoved', 8);
-    await sync(0.2, false);
-    expect(slider().value).toBe('8');
-    await mouse('mouseMoved', 5);
-    await mouse('mouseReleased', 5);
-    await vi.waitFor(() => expect(slider().value).toBe('2'));
-    expect(sent).toEqual(['input 8', 'input 5']);
-    await sync(0.3, true);
-    expect(slider().value).toBe('3');
-    expect(put).not.toHaveBeenCalled();
-  });
+  it.each([
+    ['on the slider', 0],
+    ['away from it', 150],
+  ])(
+    'sends no change and saves nothing; then the slider follows another device: %s',
+    async (_, below) => {
+      const { services, put } = await open();
+      runQueue();
+      const { store } = services;
+      /** Another tablet's change; the Music switch shows when the page has it. */
+      const sync = async (volume: number, music: boolean) => {
+        const family = await store.familySettings();
+        const value = { ...family, music, volumes: { ...family.volumes, music: volume } };
+        await store.mergeSettings([{ key: 'family', value, updatedAt: Date.now() + 60_000 }], {
+          source: 'server',
+        });
+        await expect
+          .element(page.getByRole('switch', { name: 'Music', exact: true }))
+          .toHaveAttribute('aria-checked', String(music));
+      };
+      const sent: string[] = [];
+      for (const type of ['input', 'change'])
+        slider().addEventListener(type, () => sent.push(`${type} ${slider().value}`));
+      await mouse('mousePressed', 5);
+      await mouse('mouseMoved', 8);
+      await sync(0.2, false);
+      expect(slider().value).toBe('8');
+      await mouse('mouseMoved', 5, below);
+      await vi.waitFor(() => expect(sent).toEqual(['input 8', 'input 5']));
+      // Still under the finger.
+      expect(slider().value).toBe('5');
+      await mouse('mouseReleased', 5, below);
+      await vi.waitFor(() => expect(slider().value).toBe('2'));
+      expect(sent).toEqual(['input 8', 'input 5']);
+      await sync(0.3, true);
+      expect(slider().value).toBe('3');
+      expect(put).not.toHaveBeenCalled();
+    },
+  );
 });

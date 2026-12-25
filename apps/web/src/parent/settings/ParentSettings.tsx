@@ -428,10 +428,12 @@ function Select<T extends number | null>({
 interface Hand {
   from: number;
   moved: boolean;
+  /** The finger or mouse button that is down on it. */
+  pointer: number | null;
   /** Saves on their way. */
   saving: number;
 }
-const isHeld = (h: Hand) => h.moved || h.saving > 0;
+const isHeld = (h: Hand) => h.pointer !== null || h.moved || h.saving > 0;
 
 function Volume({
   label,
@@ -448,8 +450,8 @@ function Volume({
   const [shown, setShown] = useState(stored);
   // The stored value last taken into account.
   const [known, setKnown] = useState(stored);
-  // Moved here and not saved yet, or a save on its way: the slider stays where it was put, so an
-  // earlier save landing, or another device's change, does not pull it from under the finger.
+  // Under a finger, moved and not saved yet, or a save on its way: the slider stays where it was
+  // put, so neither an earlier save landing nor another device's change moves it.
   const [held, setHeld] = useState(false);
   // Otherwise it follows the stored value, also one that came while it was held. Decided while
   // rendering, never in an effect: an effect that ran just after the first key or press put the
@@ -460,7 +462,7 @@ function Volume({
   }
   const page = useRef(stored);
   page.current = stored;
-  const hand = useRef<Hand>({ from: stored, moved: false, saving: 0 });
+  const hand = useRef<Hand>({ from: stored, moved: false, pointer: null, saving: 0 });
   // Saved on the native `change` event, which the browser fires when a drag is let go, on each
   // arrow key, and when VoiceOver or TalkBack adjusts the slider (React's onChange is `input`,
   // every step of a drag). Every one is saved, even back to the stored value: an earlier save may
@@ -485,8 +487,27 @@ function Volume({
         setHeld(isHeld(h));
       });
     };
+    // On the window: a drag can be let go away from the slider. A `change` still to come follows
+    // `pointerup`, so a slider that was moved is held until then.
+    const letGo = (e: PointerEvent) => {
+      const h = hand.current;
+      if (h.pointer === null || e.pointerId !== h.pointer) return;
+      h.pointer = null;
+      // The browser took the touch away (to scroll the page, say): no `change` will come.
+      if (e.type === 'pointercancel' && h.moved) {
+        h.moved = false;
+        setShown(h.from);
+      }
+      setHeld(isHeld(h));
+    };
     el.addEventListener('change', save);
-    return () => el.removeEventListener('change', save);
+    window.addEventListener('pointerup', letGo);
+    window.addEventListener('pointercancel', letGo);
+    return () => {
+      el.removeEventListener('change', save);
+      window.removeEventListener('pointerup', letGo);
+      window.removeEventListener('pointercancel', letGo);
+    };
   }, []);
   return (
     <div className="flex flex-col gap-1.5">
@@ -505,6 +526,11 @@ function Volume({
         step={1}
         value={shown}
         aria-valuetext={`${shown * 10} percent`}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          hand.current.pointer = e.pointerId;
+          setHeld(true);
+        }}
         onChange={(e) => {
           const h = hand.current;
           const to = Number(e.target.value);
@@ -512,14 +538,6 @@ function Volume({
           h.moved = to !== h.from;
           setHeld(isHeld(h));
           setShown(to);
-        }}
-        // The browser took the touch away (to scroll the page, say): no `change` will come.
-        onPointerCancel={() => {
-          const h = hand.current;
-          if (!h.moved) return;
-          h.moved = false;
-          setHeld(isHeld(h));
-          setShown(h.from);
         }}
         className="ni-range w-full max-w-sm"
       />
