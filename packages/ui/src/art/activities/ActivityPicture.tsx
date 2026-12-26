@@ -379,7 +379,7 @@ function PencilLine() {
   );
 }
 
-/** Long or short: a long strip and a short one from the same edge. */
+/** Long and short: a long strip and a short one from the same edge. */
 function LongShort() {
   return (
     <>

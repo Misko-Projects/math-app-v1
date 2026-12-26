@@ -18,7 +18,7 @@ export function placeEmblemId(art: string): BuildingArtId | null {
  * A place's tag for a request card (#34): the place's emblem (#36, one thing the child sees there
  * on the island, the same at every stage), centred on a square felt tag in the bubble's own
  * outline and stitch. Nothing when the kit has no emblem for it. Decorative: the card's name
- * ends with the place's name. With `activity` (what the request has the child do, #363) the tag is
+ * ends with the place's name. With `activity` (what the request has the child do, 05 §2) the tag is
  * a ticket: that picture, a seam, then the place's emblem.
  */
 export function PlaceTag({

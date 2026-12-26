@@ -3743,13 +3743,13 @@ ui.activity.fraction-line:
   text: "Parts on a line"
   level: K
 ui.activity.clock-set:
-  text: "Set the clock"
+  text: "Show the time"
   level: K
 ui.activity.clock-read:
   text: "Tell the time"
   level: K
 ui.activity.coin-pay:
-  text: "Pay for it"
+  text: "Pick coins"
   level: K
 ui.activity.coin-count:
   text: "Count money"
@@ -3761,13 +3761,13 @@ ui.activity.measure-length:
   text: "How long is it?"
   level: K
 ui.activity.compare-length:
-  text: "Long or short"
+  text: "Long and short"
   level: K
 ui.activity.area-tiles:
   text: "Count squares"
   level: K
 ui.activity.perimeter-walk:
-  text: "Walk around"
+  text: "Walk the edge"
   level: K
 ui.activity.shape-compose:
   text: "Make a picture"
