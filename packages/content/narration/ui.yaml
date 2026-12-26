@@ -242,6 +242,15 @@ ui.build.short:
 ui.build.noroom:
   text: "There is no place for it now."
   level: K
+ui.build.held:
+  text: "We need this room for another building. Make the island bigger first!"
+  level: K
+ui.build.blocked:
+  text: "The places that are left are too small for it."
+  level: K
+ui.build.other:
+  text: "Not there! Tap a new place."
+  level: K
 ui.build.locked.building:
   text: "Build this one first."
   level: K

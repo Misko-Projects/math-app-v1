@@ -1,7 +1,13 @@
 // What building writes (02 §4.3; #22 part 2). Each action reads the island and the Storehouse
 // as they are now and refuses a build the family cannot pay for, so the inventory never goes
 // below 0 on this device; two devices that spend the same materials while apart are clamped at 0
-// by `foldInventory`.
+// by `foldInventory`. A refusal writes nothing, so it costs nothing.
+//
+// - A new building is refused (`held`) on a plot proven to leave no place for a building still to
+//   come (05 §6; #357), checked on the island as it is now: another device's building may have
+//   come since the plot was offered. The checks, the building and its cost are one transaction of
+//   the store, so nothing that arrives by sync can come between them. Only this family's own next
+//   placement is ever checked: what the log holds, old or incoming, always applies (02 §4.3).
 //
 // - A new building: `building.placed`, `material.spent` (purpose `build`, or `project` for a
 //   shared project, whose `ref` is the building id), then `resident.arrived` for every resident
@@ -13,8 +19,8 @@
 // - A road stone: `road.extended`, `material.spent` (one stone, purpose `build`, ref `road`), then
 //   the residents the longer road brings.
 //
-// The thing built is written before its cost: an interruption between the two leaves the family
-// with the building, never with materials gone for nothing.
+// An upgrade or a stone is written before its cost: an interruption between the two leaves the
+// family with the thing built, never with materials gone for nothing.
 
 import { evaluateUnlock, islandFacts, type UnlockFacts } from '@number-island/engine/shell';
 import type { ChildId, GameData, Plot, Recipe } from '@number-island/shared';
@@ -31,8 +37,10 @@ import {
 } from './rules';
 
 type Store = Pick<DataStore, 'append' | 'island' | 'inventory'>;
+/** A placement is checked and written in one transaction. */
+type PlacingStore = Store & Pick<DataStore, 'appendBatch'>;
 
-export type BuildRefusal = 'short' | 'taken' | 'stale';
+export type BuildRefusal = 'short' | 'taken' | 'held' | 'stale';
 export type BuildResult =
   | { ok: true; instanceId: string; level: 1 | 2 | 3; plot: Plot }
   | { ok: false; reason: BuildRefusal };
@@ -119,7 +127,7 @@ async function settlePass(
 
 /** Places a new building on `plot` and pays its level-1 recipe. */
 export async function placeBuilding(
-  store: Store,
+  store: PlacingStore,
   childId: ChildId,
   gameData: Pick<GameData, 'buildings' | 'materials' | 'island' | 'residents'>,
   card: BuildCard,
@@ -127,28 +135,51 @@ export async function placeBuilding(
   onArrived?: (residentId: string) => void,
 ): Promise<BuildResult> {
   const { building } = card;
-  const island = await store.island();
-  if (card.level !== 1 || builtInstance(island, building.id)) return { ok: false, reason: 'stale' };
-  const fits = freeAnchors(gameData, island, building.footprint).some(
-    (p) => p[0] === plot[0] && p[1] === plot[1],
-  );
-  if (!fits) return { ok: false, reason: 'taken' };
-  if (!affordable(recipeNeeds(gameData, card.recipe, await store.inventory())))
-    return { ok: false, reason: 'short' };
+  // The full engine, off the shell's path (02 §6a): the app loaded it as it started.
+  const { surveySites } = await import('@number-island/engine');
+  const refusal = async (): Promise<BuildRefusal | null> => {
+    const island = await store.island();
+    if (card.level !== 1 || builtInstance(island, building.id)) return 'stale';
+    const fits = freeAnchors(gameData, island, building.footprint).some(
+      (p) => p[0] === plot[0] && p[1] === plot[1],
+    );
+    if (!fits) return 'taken';
+    // Not settled (`unknown`) is no reason to refuse.
+    if (surveySites(gameData, island).after(building.id, plot) === 'impossible') return 'held';
+    const needs = recipeNeeds(gameData, card.recipe, await store.inventory());
+    return affordable(needs) ? null : 'short';
+  };
   const instanceId = building.id;
-  await store.append(
-    'building.placed',
-    { instanceId, buildingId: building.id, plot: [plot[0], plot[1]] },
-    { childId },
-  );
-  await pay(
-    store,
-    childId,
-    card.recipe,
+  const materials = amounts(card.recipe);
+  const purpose =
     building.kind === 'project'
-      ? { kind: 'project', ref: building.id }
-      : { kind: 'build', ref: instanceId },
-  );
+      ? { kind: 'project' as const, ref: building.id }
+      : { kind: 'build' as const, ref: instanceId };
+  let refused: BuildRefusal | null = null;
+  try {
+    await store.appendBatch(
+      [
+        {
+          type: 'building.placed',
+          payload: { instanceId, buildingId: building.id, plot: [plot[0], plot[1]] },
+        },
+        ...(Object.keys(materials).length > 0
+          ? [{ type: 'material.spent' as const, payload: { materials, purpose } }]
+          : []),
+      ],
+      {
+        childId,
+        // Inside the transaction that writes: throwing leaves the store as it was.
+        guard: async () => {
+          refused = await refusal();
+          if (refused) throw new Error(`placement refused: ${refused}`);
+        },
+      },
+    );
+  } catch (error) {
+    if (refused) return { ok: false, reason: refused };
+    throw error;
+  }
   await settleResidents(store, childId, gameData, {}, onArrived);
   return { ok: true, instanceId, level: 1, plot };
 }

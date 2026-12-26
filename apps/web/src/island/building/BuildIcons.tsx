@@ -72,6 +72,36 @@ export function StorehouseIcon({ size = 48, className }: { size?: number; classN
 }
 
 /**
+ * The ground a building needs, plot by plot (#357): one dashed square per plot, as the map marks
+ * the plots a building may go on. Beside a building that has no place it says "this much room".
+ */
+export function FootprintIcon({ footprint }: { footprint: readonly [number, number] }) {
+  const [w, h] = footprint;
+  const side = 26;
+  const [x0, y0] = [(84 - w * side) / 2, (64 - h * side) / 2];
+  return (
+    <svg viewBox="0 0 84 64" width={84} height={64} aria-hidden="true" data-footprint={`${w}x${h}`}>
+      {Array.from({ length: w * h }, (_, i) => (
+        <rect
+          // biome-ignore lint/suspicious/noArrayIndexKey: plots in order
+          key={i}
+          x={x0 + (i % w) * side + 2}
+          y={y0 + Math.floor(i / w) * side + 2}
+          width={side - 4}
+          height={side - 4}
+          rx={5}
+          fill={C('sand')}
+          stroke={C('sea-dark')}
+          strokeWidth={2.5}
+          strokeDasharray="5 3.5"
+          strokeLinecap="round"
+        />
+      ))}
+    </svg>
+  );
+}
+
+/**
  * A road stone still to come, with its number as a numeral a child reads (32 px): the next stone
  * on its button, and the road length a locked building waits for.
  */
