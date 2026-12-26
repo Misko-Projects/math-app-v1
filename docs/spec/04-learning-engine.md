@@ -73,7 +73,11 @@ To pick an item for skill `s` at target success `p*`: `d* = θg + θs − logit(
 
 **Grade columns:** tables in this doc give K and G2 (or G1+) columns. G1 uses the K values for item counts per request and the G2/G1+ values for everything else. G3 and above use the G2/G1+ values. `targetDifficulty(state, skill, context, child)` (02 §5.4) is called by the `TaskRunner` at presentation time.
 
-**Rolling success controller:** keep first-try accuracy over the last 20 items. If it is > 0.92, add +0.2 to an `offset` applied to `d*` (cap +1.0). If it is < 0.75, add −0.3 (floor −1.5). The offset decays 20% toward 0 each session.
+**Rolling success controller:** keep first-try accuracy over the last 20 items. If it is > 0.92, add +0.2 to an `offset` applied to `d*` (cap +1.0). If it is < 0.75, add −0.3 (floor −1.5). The offset decays 20% toward 0 each session, except for a K child, who keeps it from one session to the next (#367).
+
+*Why K differs.* A K session holds about 18 items and the window is 20, so the offset moves at most about once a session while the decay takes a fifth of it every session. It could never make up for the rating of a skill the child is still learning, which trails what the child can do.
+
+*Start date.* The K rule holds for sessions that start at or after 2027-01-04T00:00:00Z (`controller.kKeepsOffsetFromTs`), and it reads the `session.started` event's own `ts`, never the clock. The learner state is rebuilt from the whole log, so without the date a child with months of play would get an offset summed over all of it at once: in simulation up to 61 of 80 children would have started at the +1.0 cap. With it, a rebuilt log gives the offset the child really had, and it is kept from there. The app must be deployed before that instant, or the date moved. Remaining risk: play after the date on a device that still runs an older app is folded once more under the K rule when that app updates, which moves the offset only, never a rating or a status.
 
 ## 3. Mastery ladder
 
@@ -201,7 +205,7 @@ Fact-fluency skills that are `practiced` but not `fluent` are routed to the flue
 Points §2–§5 leave open, as `elo-fire-v1` implements them (all parameters in `engine/src/params.ts`):
 
 - **Expected latency:** "manipulative" means a concrete or pictorial tier (12,000 ms), and abstract is 8,000 ms, unless the template sets `expectedLatencyMs`.
-- **Rolling success controller (§2.4):** `recentFirstTry` always holds the last 20 first attempts of every context except `placement` and `lesson`. When it is full and outside [0.75, 0.92], the offset moves once, and the next adjustment waits until 20 more items have entered the window. The 20% decay applies at each `session.started`.
+- **Rolling success controller (§2.4):** `recentFirstTry` always holds the last 20 first attempts of every context except `placement` and `lesson`. When it is full and outside [0.75, 0.92], the offset moves once, and the next adjustment waits until 20 more items have entered the window. The 20% decay applies at each `session.started`, except for a K child from the §2.4 start date on.
 - **Evidence (§3):** `SkillState.recent` holds the last 10 first attempts in an evidence context (`practice`, `review`, `warmup`, `challenge`, `transfer-probe`) that are not `choice` responses. The practiced rules read "correct" as correct with no hints, over `recent`: the k-of-n rule on its last n entries, and the format/tier/representation and two-session rules on its correct entries.
 - **Fluent:** the median latency of the last 10 correct evidence first attempts, which the model keeps beyond `recent`'s window. At least 6 are needed.
 - **Mastered:** a passed explicit review counts from `practicedAt` (from `fluentAt` for fact-fluency skills): the first ≥ 1 day after, the second ≥ 6 days after the first. Any passed explicit review counts, including a `choice` response.
@@ -289,6 +293,29 @@ Points §2.4, §5 and §6 leave open, as the placement runner, the planner and `
 
 - **Accuracy band, as asserted:** the band is read on each session's *expected* first-try accuracy (the mean of the child's hidden P) over the counted first tries whose generated item reached its target (|d − d\*| ≤ 0.5), for sessions with at least 8 such items. Two things keep the raw metric from measuring the targeting on this graph. Observed accuracy over 19–39 items has a sampling-noise ceiling below 80% of sessions even for a perfect controller. The K–1 content also cannot generate items as hard as the targets for strong children. The raw per-session metric is printed and kept as an expected failure. It is re-asserted on the full K–3 graph (K02).
 - **Measured on the fixture graph:** G2 meets the band (89.0% of sessions), and so do both stationary learners (K 99.6%, G2 96.5%). K does not: 38.1% of sessions are in the band. On the raw metric 42.6% of K sessions are above the band and 15.8% below, and K's practice items have a mean hidden P of 0.892 at a mean d − d\* of +0.08. K is kept as an expected failure, and the simulated learner is not recalibrated to pass. K is re-checked on the full K–3 graph. If it still fails, young-learner adaptation is tuned there (Ks and the rolling controller, a §2.3–§2.4 change).
+- **K on the full K–3 graph (#367, 2026-12-26; content `44244054ed29483a`, 20 children × 60 sessions).** Every share below is modelled (the simulated child's hidden P) except the raw one, which is the simulated answers.
+  - *Before.* 43.0% of 834 sessions in the band, 475 outside it: 380 too easy although a harder item existed (the rating of a skill being learned trails the child by 0.7–1.1 logits, because Ks shrinks while the ability still grows), 83 too easy at the skill's hardest item, 12 too hard. Another 366 sessions have fewer than 8 reached items and are not read: 325 mostly because the skill has no item easy enough, 37 mostly because it has none hard enough, 4 too short. G2 reads 90.5% of 1,142, with 58 not read (27 and 31).
+  - *Change.* A K child keeps the success offset between sessions (§2.4). K reads 75.1% of 670 sessions. The 167 misses are 124 too easy by rating, 27 too easy at the hardest item, 2 too easy by target and 14 too hard; 530 sessions are not read (305 no easier item, 220 no harder item, 5 too short). Fewer sessions are read because the targets are harder, so read the gain on all items, where nothing is left out: 57.8% → 71.7% of 1,200 sessions. G2 is unchanged item for item.
+  - *The 80% target is still missed, so K stays an expected failure.* The options measured, each the mean ± sd over four draws of the plans with the same children:
+
+    | K rule | Band, reached items | Sessions read | Band, all items | Too hard, all items | First review after `practiced` passed |
+    |---|---|---|---|---|---|
+    | Before | 43.6 ± 1.1% | 844 | 58.5% | 11.9% | 93.2 ± 2.9% |
+    | **Offset kept between sessions (built)** | 74.3 ± 1.6% | 672 | 70.9% | 13.3% | 92.4 ± 1.2% |
+    | Offset kept, and practice p\* 0.85 | 82.2 ± 2.1% | 626 | 73.9% | 14.45% | 91.0 ± 2.3% |
+    | Ks held at 0.8 until `practiced` | 85.3 ± 1.3% | 615 | 72.5% | 24.0% | 87.4 ± 1.6% |
+
+    The last two were rejected on the same limits: at most 14% of sessions too hard, and first reviews passed at most 2 points less often. For p\* 0.85 the limits were fixed before the run, and it is the only value that was tried; the Ks rule had been explored first. They pass the band partly because the sessions they make too hard are among those not read. The K skills need easier first items, and a difficulty scale that tells a set of 1 from a set of 5, before the rating can move faster.
+  - *Both grades, every reading* (sessions below / in / above [0.78, 0.92]; G2 is the same before and after):
+
+    | Reading | K before | K after | G2 |
+    |---|---|---|---|
+    | Raw: simulated answers, all sessions | 16.9 / 47.9 / 35.2% of 1,200 | 19.8 / 48.6 / 31.6% of 1,200 | 12.1 / 66.5 / 21.4% of 1,200 |
+    | Expected, all items, all sessions | 12.2 / 57.8 / 30.1% of 1,200 | 13.0 / 71.7 / 15.3% of 1,200 | 8.2 / 90.3 / 1.5% of 1,200 |
+    | Expected, reached items (the asserted reading) | 1.4 / 43.0 / 55.5% of 834 | 2.1 / 75.1 / 22.8% of 670 | 7.8 / 90.5 / 1.8% of 1,142 |
+    | Left out of that reading: no easier item / no harder item / too short | 325 / 37 / 4 | 305 / 220 / 5 | 27 / 31 / 0 |
+
+  - *Raw, and short sessions.* With the same item counts, a learner answering exactly at 0.85 would have only 59% of K sessions (18 items each) and 76% of G2 sessions (37 items) in the band. Better targeting alone cannot bring the raw reading to 80%.
 - **Review metric:** a case is the memory segment after a mastered skill's last retrieval in a session, up to the next retrieval. It counts as re-reviewed when that next retrieval is an explicit review (`review` or `transfer-probe`) before the hidden recall falls below 0.6. A segment first ended by another retrieval (warmup, practice, challenge) tests no scheduled review and is left out. So is a segment whose crossing falls after the run with nothing observed before it. Both profiles meet the metric: 99.3% of cases for K (277 of 279) and 99.9% for G2 (1022 of 1023). The suite also requires at least 10 mastered cases per profile and 100 sessions in the band reading, outside the expected failures.
 
 ## 8. Testing requirements (engine)

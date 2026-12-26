@@ -89,8 +89,11 @@ import { type BenchmarkStore, createMemoryStore, type StoreFactory } from './sto
 
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
-/** The first simulated day: a Monday, 15:00 UTC, after school. */
-export const START = Date.UTC(2026, 0, 5, 15);
+/**
+ * The first simulated day: a Monday, 15:00 UTC, after school. It is not before the start date of the K
+ * offset rule (04 §2.4, `kKeepsOffsetFromTs`), so the benchmark plays the rule children play now.
+ */
+export const START = Date.UTC(2027, 0, 4, 15);
 
 /** The name, the boxes, the first build, and one more look at what is next. */
 const FIRST_RUN_STEPS = 4;
