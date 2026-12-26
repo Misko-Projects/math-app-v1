@@ -130,6 +130,11 @@ describe('planLine: clip stitching order (03 §8.4)', () => {
 });
 
 describe('planPhrases (07 §2 phrases mode)', () => {
+  it('uses the same thousands separators and minus sign as a filled prompt', () => {
+    expect(planPhrases(N, [{ number: 4006 }]).text).toBe('4,006');
+    expect(planPhrases(N, [{ number: -7 }]).text).toBe('−7');
+  });
+
   it('stitches phrase clips and numbers in Glim’s voice', () => {
     const plan = planPhrases(N, [{ id: 'ph.you-have' }, { number: 7 }]);
     expect(plan.voice).toBe('glim');
@@ -139,6 +144,7 @@ describe('planPhrases (07 §2 phrases mode)', () => {
       ['glim:num.7.end#0', 'glim:num.7#0', 'num.7.end#0', 'num.7#0'],
     ]);
     expect(plan.spoken).toBe('You have seven');
+    expect(plan.text).toBe('You have 7');
   });
 
   it('drops unknown phrase ids with a problem and keeps the rest', () => {
