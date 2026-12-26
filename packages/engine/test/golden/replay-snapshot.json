@@ -1106,86 +1106,6 @@
     }
   },
   "inventory": {
-    "_bills": {
-      "b1": {
-        "placed": 1,
-        "upgraded": 0,
-        "costs": 0,
-        "spared": 0,
-        "taken": []
-      },
-      "b2": {
-        "placed": 1,
-        "upgraded": 1,
-        "costs": 1,
-        "spared": 0,
-        "taken": [],
-        "price": {
-          "stone": 10
-        }
-      },
-      "b3": {
-        "placed": 1,
-        "upgraded": 0,
-        "costs": 0,
-        "spared": 0,
-        "taken": []
-      },
-      "shell-cottage": {
-        "placed": 0,
-        "upgraded": 0,
-        "costs": 1,
-        "spared": 0,
-        "taken": [],
-        "price": {
-          "stone": 5,
-          "light": 3
-        }
-      },
-      "b4": {
-        "placed": 1,
-        "upgraded": 0,
-        "costs": 0,
-        "spared": 0,
-        "taken": []
-      },
-      "ten-boat-dock": {
-        "placed": 0,
-        "upgraded": 0,
-        "costs": 1,
-        "spared": 0,
-        "taken": [],
-        "price": {
-          "stone": 6,
-          "light": 4
-        }
-      },
-      "b5": {
-        "placed": 1,
-        "upgraded": 0,
-        "costs": 0,
-        "spared": 0,
-        "taken": []
-      },
-      "lighthouse": {
-        "placed": 0,
-        "upgraded": 0,
-        "costs": 39,
-        "spared": 0,
-        "taken": [],
-        "price": {
-          "light": 3,
-          "plank": 3
-        }
-      },
-      "b6": {
-        "placed": 1,
-        "upgraded": 0,
-        "costs": 0,
-        "spared": 0,
-        "taken": []
-      }
-    },
     "materials": {
       "light": 185,
       "plank": 157,
@@ -1202,6 +1122,21 @@
         "plank": 138,
         "stone": 96
       }
+    },
+    "_paid": {
+      "b1": false,
+      "b2": false,
+      "b3": false,
+      "b4": false,
+      "b5": false,
+      "b6": false
+    },
+    "_unpaid": {
+      "b1|019a0000-0000-7000-8000-00000000d001": 1793631602001,
+      "b3|019a0000-0000-7000-8000-00000000d001": 1793631602003,
+      "b4|019a0000-0000-7000-8000-00000000d001": 1793725700934,
+      "b5|019a0000-0000-7000-8000-00000000d001": 1793804797318,
+      "b6|019a0000-0000-7000-8000-00000000d001": 1796086800001
     }
   },
   "island": {

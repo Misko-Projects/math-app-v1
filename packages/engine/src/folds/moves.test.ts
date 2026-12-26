@@ -432,134 +432,228 @@ describe('the price of a building once buildings move', () => {
     expect(stock([made, anywhere, ...project, ...named])).toBe(90);
   });
 
-  it('an upgrade whose clock put it around the placement is charged too', () => {
-    const paid = [place('a', [1, 1], 2), spend('project', 'a', 2)];
-    const bought = (price: number, mark: number, placed: number, cost: number) =>
-      stock([
-        made,
-        anywhere,
-        ...paid,
-        spend('project', 'a', price, old),
-        upgrade('a', 2, mark, old),
-        place('a', [4, 4], placed, old),
-        spend('project', 'a', cost, old),
-      ]);
-    // Two prices and an upgrade, in any order one tablet's changing clock can give them: the
-    // upgrade is always charged, and the second price at most once.
-    for (const order of [
-      [4, 5, 6, 7],
-      [5, 4, 6, 7],
-      [4, 7, 6, 5],
-      [6, 4, 5, 7],
-      [7, 4, 5, 6],
-      [6, 7, 5, 4],
-      [4, 7, 5, 6],
-    ] as [number, number, number, number][])
-      expect([85, 90], order.join()).toContain(bought(...order));
-    // One price and one upgrade are charged, and the third cost is left out.
-    expect(bought(4, 5, 6, 7)).toBe(90);
-    expect(bought(4, 7, 5, 6)).toBe(90);
-    // An upgrade on a tablet whose clock is behind the placement: its cost is not the price.
-    const behind = [upgrade('a', 2, 1, old), spend('project', 'a', 1, old, { stone: 7 })];
-    const second = [place('a', [4, 4], 5, old), spend('project', 'a', 5, old)];
-    expect(stock([made, anywhere, ...behind, ...paid, ...second])).toBe(88);
-    // Around a placement for nothing, which leaves no price to come once it is upgraded.
-    const early = [upgrade('a', 2, 4), place('a', [4, 4], 5), spend('project', 'a', 6)];
-    expect(stock([made, anywhere, ...paid, ...early])).toBe(90);
-    const next = [
-      place('a', [4, 4], 5),
-      upgrade('a', 2, 6),
-      spend('project', 'a', 6),
-      spend('project', 'a', 8),
-      upgrade('a', 3, 9),
+  /** 100 of each material, less what the log takes. */
+  const left = (log: readonly AnyEventEnvelope[]) => {
+    const all = { stone: 100, light: 100, plank: 100 };
+    const produced = ev(
+      'material.produced',
+      { sessionId: 's', requestId: 'r', workshopId: 'road-crew', materials: all },
+      0,
+    );
+    stock([produced, anywhere, ...log]);
+    return foldInventory([produced, anywhere, ...log]).materials;
+  };
+
+  it('an upgrade whose mark sorts before the first placement is not taken for the price', () => {
+    const first = { stone: 10, light: 10, plank: 10 };
+    const second = { light: 10, plank: 10 };
+    const log = [
+      upgrade('a', 2, 2, old),
+      place('a', [1, 1], 100),
+      spend('project', 'a', 101, undefined, first),
+      spend('project', 'a', 102, old, second),
+      place('a', [4, 4], 200, old),
+      spend('project', 'a', 201, old, first),
+      upgrade('a', 2, 300),
+      spend('project', 'a', 301, undefined, second),
     ];
-    expect(stock([made, anywhere, ...paid, ...next])).toBe(85);
-    const other = [place('a', [4, 4], 5), spend('project', 'a', 6, old), upgrade('a', 2, 7, old)];
-    expect(stock([made, anywhere, ...paid, ...other])).toBe(90);
-    // A placement whose price was never written (the app was closed between the two), and an
-    // upgrade whose mark comes after its cost: only the mark shows what the cost was for.
-    const unpaid = [place('a', [4, 4], 5, old), spend('project', 'a', 6, old)];
-    expect(stock([made, anywhere, ...paid, ...unpaid])).toBe(95);
-    expect(stock([made, anywhere, ...paid, ...unpaid, upgrade('a', 3, 7, old)])).toBe(90);
-    // The next upgrade's cost comes before its mark as well: both are charged in the end.
-    const more = [upgrade('a', 2, 7, old), spend('project', 'a', 8, old)];
-    expect(stock([made, anywhere, ...paid, ...unpaid, ...more])).toBe(90);
-    expect(stock([made, anywhere, ...paid, ...unpaid, ...more, upgrade('a', 3, 9, old)])).toBe(85);
-    // A cost that is for something else.
-    const decor = [place('a', [4, 4], 5), spend('decor', 'a', 6)];
-    expect(stock([made, anywhere, ...paid, ...decor])).toBe(90);
+    expect(left(log)).toEqual({ stone: 90, light: 70, plank: 70 });
   });
 
-  it('in any order a clock can give, no upgrade is free and no price but a second one is left out', () => {
-    const cost = fc.constantFrom(5, 7);
-    const time = fc.integer({ min: 2, max: 30 });
-    // Placed again: at a time, and paid at another unless the app was closed before that.
-    const retry = fc.record({ at: time, paid: fc.option(time), price: cost });
-    const bought = fc.record({ mark: time, paid: time, price: cost });
+  it('every road stone is charged, though it is a `build` too', () => {
+    const stone = (ts: number, where?: Where) => spend('build', 'road', ts, where, { stone: 1 });
+    const log = [place('a', [1, 1], 2), spend('build', 'a', 2), stone(3), stone(4, old), stone(5)];
+    expect(left([stone(1), ...log]).stone).toBe(91);
+  });
+
+  it('a second price that is left out never touches the stock, so nobody else builds for free', () => {
+    const few = ev(
+      'material.produced',
+      { sessionId: 's', requestId: 'r', workshopId: 'road-crew', materials: { stone: 12 } },
+      0,
+    );
+    const first = [few, anywhere, place('a', [1, 1], 2), spend('project', 'a', 2)];
+    const again = [place('a', [4, 4], 5, old), spend('project', 'a', 5, old)];
+    // A sibling's building between the upgrade's mark and its cost.
+    const rest = [
+      upgrade('a', 2, 6, old),
+      place('b', [6, 6], 7),
+      spend('build', 'b', 7),
+      spend('project', 'a', 8, old, { stone: 1 }),
+    ];
+    expect(stock([...first, ...again, ...rest])).toBe(1);
+    expect(stock([...first, ...rest])).toBe(1);
+  });
+
+  it('a clamped batch is known by the time its tablet wrote it', () => {
+    // All of it is stored at the time it was received (08 §4).
+    const far = (e: AnyEventEnvelope, written: number) => ({ ...e, clientTs: e.ts + written });
+    const log = [
+      ...[place('a', [1, 1], 2), spend('project', 'a', 2)],
+      ...[far(place('a', [4, 4], 50, old), 1), far(spend('project', 'a', 50, old), 1)],
+      ...[far(upgrade('a', 2, 50, old), 20_000), far(spend('project', 'a', 50, old), 20_003)],
+    ];
+    expect(left(log).stone).toBe(90);
+  });
+
+  it('whatever the clocks say, the first price and every upgrade are charged, and nothing else', () => {
+    const DAY = 86_400_000;
+    const KIND = { a: 'project', b: 'build' } as const;
+    type Price = { ts: number; id: string; cost: number };
+    // What a tablet does: it writes the mark, then the cost, with nothing of its own between them.
+    const action = fc.record({
+      by: fc.constantFrom(T1, T2, OLD),
+      what: fc.constantFrom('place', 'place', 'upgrade', 'stone'),
+      building: fc.constantFrom('a' as const, 'b' as const),
+      slot: fc.integer({ min: 1, max: 60 }),
+      gap: fc.integer({ min: 0, max: 9 }),
+      cost: fc.constantFrom(1, 5, 7),
+    });
     let spared = 0;
     fc.assert(
       fc.property(
-        fc.array(retry, { maxLength: 3 }),
-        fc.array(bought, { maxLength: 2 }),
-        (retries, upgrades) => {
-          const log = [made, anywhere, place('a', [1, 1], 2), spend('project', 'a', 2)];
-          let seconds = 0;
-          for (const { at, paid, price } of retries) {
-            log.push(place('a', [4, 4], at, old));
-            if (paid === null) continue;
-            log.push(spend('project', 'a', paid, old, { stone: price }));
-            seconds += price;
+        fc.uniqueArray(action, {
+          minLength: 1,
+          maxLength: 9,
+          selector: (a) => `${a.by} ${a.slot}`,
+        }),
+        (actions) => {
+          const log = [made, anywhere];
+          let due = 0;
+          const prices = { a: [] as Price[], b: [] as Price[] };
+          for (const { by, what, building, slot, gap, cost } of actions.sort(
+            (a, b) => a.slot - b.slot,
+          )) {
+            const [at, where] = [slot * 10, { by }];
+            // One tablet is two days ahead: the server stores all it wrote at one time.
+            const stored = (e: AnyEventEnvelope): AnyEventEnvelope =>
+              by === T2 ? { ...e, ts: T0 + 305, clientTs: e.ts + 2 * DAY } : e;
+            if (what === 'stone') {
+              log.push(stored(spend('build', 'road', at, where, { stone: cost })));
+              due += cost;
+              continue;
+            }
+            // `a` is a shared project and `b` a home, whose upgrades name themselves.
+            const kind = what === 'upgrade' && building === 'b' ? 'upgrade' : KIND[building];
+            log.push(
+              stored(
+                what === 'place'
+                  ? place(building, [1, 1], at, where)
+                  : upgrade(building, 2, at, where),
+              ),
+            );
+            const paid = stored(spend(kind, building, at + gap, where, { stone: cost }));
+            log.push(paid);
+            if (what === 'place') prices[building].push({ ts: paid.ts, id: paid.id, cost });
+            else due += cost;
           }
-          let due = 5;
-          upgrades.forEach(({ mark, paid, price }, i) => {
-            log.push(upgrade('a', i === 0 ? 2 : 3, mark, old));
-            log.push(spend('project', 'a', paid, old, { stone: price }));
-            due += price;
-          });
-          const charged = 100 - (stock(log) ?? 0);
-          expect(charged).toBeGreaterThanOrEqual(due);
-          expect(charged).toBeLessThanOrEqual(due + seconds);
-          if (charged < due + seconds) spared += 1;
+          for (const all of [prices.a, prices.b]) {
+            const [first, ...others] = all.sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1));
+            due += first?.cost ?? 0;
+            spared += others.length;
+          }
+          expect(100 - (stock(log) ?? 0)).toBe(due);
         },
       ),
       { numRuns: 3_000 },
     );
-    expect(spared).toBeGreaterThan(300);
+    expect(spared).toBeGreaterThan(3_000);
   });
 
-  it('what is charged and given back never makes materials', () => {
-    // 7 stone: the price leaves 2, and the second price is left out. The upgrade's mark charges
-    // the 2 there are, and its cost gives them back before it takes them.
-    const few = ev(
-      'material.produced',
-      { sessionId: 's', requestId: 'r', workshopId: 'road-crew', materials: { stone: 7 } },
-      0,
-    );
+  it('one placement explains one project cost, and none that was written before it', () => {
+    const paid = [place('a', [1, 1], 2), spend('project', 'a', 2)];
+    const again = [place('a', [4, 4], 5, old), spend('project', 'a', 5, old)];
+    // An upgrade right after it, whose mark got a later time than its cost.
+    const next = [spend('project', 'a', 6, old), upgrade('a', 2, 9, old)];
+    expect(stock([made, anywhere, ...paid, ...again, ...next])).toBe(90);
+    // A placement of a tablet two days ahead, never paid; then its clock was put right.
+    const ahead = { ...place('a', [4, 4], 5, old), clientTs: T0 + 2 * 86_400_000 };
+    expect(stock([made, anywhere, ...paid, ahead, ...next])).toBe(90);
+  });
+
+  it('charges a project cost it cannot be sure of, never a building’s twice', () => {
+    for (const kind of ['build', 'project'] as const) {
+      const paid = [place('a', [1, 1], 2), spend(kind, 'a', 2)];
+      // The clock was set between the placement and its price: back, or an hour on.
+      for (const at of [4, 5 + 3_600_000]) {
+        const again = [place('a', [4, 4], 5, old), spend(kind, 'a', at, old)];
+        expect(stock([made, anywhere, ...paid, ...again]), `${kind} ${at}`).toBe(
+          kind === 'build' ? 95 : 90,
+        );
+      }
+      // Another price (the recipe changed between two versions of the app).
+      const dearer = [place('a', [4, 4], 5, old), spend(kind, 'a', 6, old, { stone: 7 })];
+      expect(stock([made, anywhere, ...paid, ...dearer])).toBe(95);
+      // The app was closed before the first price was written: the next one is the price.
+      expect(stock([made, anywhere, place('a', [1, 1], 2), ...dearer])).toBe(93);
+      // Two tablets pay for two buildings: two prices.
+      const two = [place('b', [4, 4], 2, old), spend(kind, 'b', 2, old)];
+      expect(stock([made, anywhere, ...paid, ...two])).toBe(90);
+    }
+    // What is for something else is charged, by whatever name.
+    const paid = [place('a', [1, 1], 2), spend('project', 'a', 2), place('a', [4, 4], 5)];
+    for (const kind of ['decor', 'upgrade'] as const)
+      expect(stock([made, anywhere, ...paid, spend(kind, 'a', 5)])).toBe(90);
+  });
+});
+
+describe('a move the server put before the placement (08 §4: a clock more than a day ahead)', () => {
+  const HOUR = 3_600_000;
+  /** Written by T2, `written` after T0, and stored at the time it was received. */
+  const far = (e: AnyEventEnvelope, written: number, at: number): AnyEventEnvelope => ({
+    ...e,
+    ts: T0 + at,
+    clientTs: T0 + written,
+  });
+  const placed = place('a', [1, 1], 23 * HOUR);
+  const moved = (at: number, from: Plot, to: Plot) =>
+    far(move(0, T2, ['a', from, to]), 25 * HOUR + at, at);
+
+  it('waits for the building, which then stands where it was moved', () => {
+    const newcomer = far(place('b', [1, 1], 0, { by: T2 }), 25 * HOUR + 2, 2);
+    const log = [placed, moved(1, [1, 1], [4, 4]), newcomer];
+    const s = fold(log);
+    expect(plots(s)).toEqual({ a: [4, 4], b: [1, 1] });
+    expect([displaced(s), notes(s)]).toEqual([[], []]);
+    expect(s._early).toEqual({});
+    // The last of two, and a later move from another tablet.
+    const twice = [placed, moved(1, [1, 1], [4, 4]), moved(2, [4, 4], [6, 6])];
+    expect(plots(fold(twice))).toEqual({ a: [6, 6] });
+    expect(plots(fold([...twice, move(24 * HOUR, T1, ['a', [6, 6], [2, 2]])]))).toEqual({
+      a: [2, 2],
+    });
+    // It stands there by a move, so a placement on it sends it back.
+    const back = fold([...twice, place('c', [6, 6], 24 * HOUR)]);
+    expect(plots(back)).toEqual({ a: [1, 1], c: [6, 6] });
+    expect(notes(back)).toEqual(['a T2 taken']);
+  });
+
+  it('is told when another building has the plots, and the building stands where it was placed', () => {
+    const s = fold([placed, moved(1, [1, 1], [4, 4]), place('b', [4, 4], 5)]);
+    expect(plots(s)).toEqual({ a: [1, 1], b: [4, 4] });
+    expect(notes(s)).toEqual(['a T2 taken']);
+  });
+
+  it('is told too when the building has no plots at all, and is not tried again', () => {
     const log = [
-      few,
-      anywhere,
-      place('a', [1, 1], 2),
-      spend('project', 'a', 2),
-      place('a', [4, 4], 5, old),
-      spend('project', 'a', 5, old),
+      ...[placed, moved(1, [1, 1], [4, 4])],
+      ...[place('b', [4, 4], 5), place('c', [1, 1], 6)],
     ];
-    expect(stock(log)).toBe(2);
-    expect(stock([...log, upgrade('a', 2, 6, old)])).toBe(0);
-    const cost = spend('project', 'a', 7, old, { stone: 1 });
-    expect(stock([...log, upgrade('a', 2, 6, old), cost])).toBe(1);
+    const s = fold(log);
+    expect([displaced(s), notes(s)]).toEqual([['a'], ['a T2 taken']]);
+    expect(plots(fold([...log, place('a', [6, 6], 24 * HOUR)]))).toMatchObject({ a: [6, 6] });
   });
 
-  it('charges what it cannot be sure of', () => {
-    const paid = [place('a', [1, 1], 2), spend('build', 'a', 2)];
-    // A second price that sorts before its placement (a clock set back between the two).
-    const early = [spend('build', 'a', 4, old), place('a', [4, 4], 5, old)];
-    expect(stock([made, anywhere, ...paid, ...early])).toBe(90);
-    // A second price of another amount (the recipe changed between two versions of the app).
-    const dearer = [place('a', [4, 4], 5, old), spend('build', 'a', 5, old, { stone: 7 })];
-    expect(stock([made, anywhere, ...paid, ...dearer])).toBe(88);
-    // Two tablets pay for two buildings: two prices.
-    const two = [place('b', [4, 4], 2, old), spend('build', 'b', 2, old)];
-    expect(stock([made, anywhere, ...paid, ...two])).toBe(90);
+  it('does not wait for a building that was placed after it, or for a move the server kept', () => {
+    // The first `a` was a removed child's, and the log was purged.
+    const early = moved(1, [1, 1], [4, 4]);
+    expect(plots(fold([early, place('a', [1, 1], 26 * HOUR)]))).toEqual({ a: [1, 1] });
+    expect(plots(fold([move(1, T2, ['a', [1, 1], [4, 4]]), placed]))).toEqual({ a: [1, 1] });
+  });
+
+  it('in a list, the others move at once', () => {
+    const list = far(move(0, T2, ['a', [1, 1], [4, 4]], ['b', [2, 2], [3, 3]]), 25 * HOUR, 1);
+    expect(plots(fold([place('b', [2, 2], 0), list, placed]))).toEqual({ a: [4, 4], b: [3, 3] });
   });
 });
 

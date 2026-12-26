@@ -333,6 +333,36 @@ describe('the time of a placement and a move', () => {
     expect(later.ts).toBe(store.clock.now());
   });
 
+  it('one tablet 23 hours ahead, one 25: the move holds, though the server puts it first', async () => {
+    const [a, b, c, relay] = [
+      await tablet('a', 23 * HOUR),
+      await tablet('b', 25 * HOUR),
+      await tablet('c'),
+      server(),
+    ];
+    await stands(a, 'shell-cottage', [3, 4]);
+    for (const s of [a, b]) await relay.sync(s);
+    await move(b, { instanceId: 'shell-cottage', from: [3, 4], to: [3, 6] });
+    await stands(b, 'road-crew', [3, 4]);
+    const before = await b.island();
+    for (const s of [b, a, c]) await relay.sync(s);
+    const log = await b.events();
+    expect(log.map((e) => e.type)).toEqual([
+      'building.moved',
+      'building.placed',
+      'building.placed',
+    ]);
+    for (const s of [a, b, c]) {
+      const island = await s.island();
+      expect(displacedPlacements(island)).toEqual([]);
+      expect(unappliedMoves(island)).toEqual([]);
+      for (const id of ['shell-cottage', 'road-crew'])
+        expect(island.buildings[id]?.plot, id).toEqual(before.buildings[id]?.plot);
+      await expectFolded(s);
+    }
+    expect(before.buildings['shell-cottage']?.plot).toEqual([3, 6]);
+  });
+
   it('does not follow a clock that was days ahead', async () => {
     const [store, other, relay] = [await tablet('a', 3 * 24 * HOUR), await tablet('b'), server()];
     await stands(store, 'shell-cottage', [3, 4]);

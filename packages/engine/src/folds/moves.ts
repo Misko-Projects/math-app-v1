@@ -7,6 +7,8 @@
 // - A move is free and a placement is paid for, so a placement beats a move: a building that
 //   stands on its plots only because it was moved there goes back. A tablet that does not know
 //   moves (an older version) sees that building there anyway.
+// - A tablet whose clock was more than a day ahead gets the server's time (08 §4), so its move can
+//   sort before the placement it follows. Such a move waits for the placement.
 
 import {
   type AnyEventEnvelope,
@@ -17,7 +19,7 @@ import {
   type Plot,
 } from '@number-island/shared';
 import type { EngineIslandState } from './island';
-import { eventTime } from './order';
+import { eventTime, writtenAt } from './order';
 import { own } from './records';
 
 interface MoveOrigin {
@@ -33,6 +35,19 @@ export interface MovedBuilding extends MoveOrigin {
   /** Where it stood before that move. */
   last: Plot;
 }
+
+/** A clamped move whose building is not placed yet in fold order. */
+export interface EarlyMove extends MoveOrigin {
+  to: Plot;
+  /** When its tablet wrote it. */
+  written: number;
+}
+
+/** The building an early move put on its plots, from where it was placed. */
+export const movedBy = (
+  { eventId, deviceId, ts }: EarlyMove,
+  [x, y]: readonly [number, number],
+): MovedBuilding => ({ eventId, deviceId, ts, placed: [x, y], last: [x, y] });
 
 /** A move that does not hold, for the tablet that wrote it to explain. */
 export interface UnappliedMove extends MoveOrigin {
@@ -102,9 +117,16 @@ export function applyMoves(
   // left out and the others move. One that lost its plots waits for new ones: nothing moves.
   const lost = (id: string) => own(state._displaced, id) !== undefined;
   const moves = all.filter((m) => own(state.buildings, m.instanceId) || lost(m.instanceId));
+  const origin: MoveOrigin = { eventId: e.id, deviceId: e.deviceId, ts: eventTime(e) };
+  if (e.clientTs !== undefined) {
+    const _early = { ...state._early };
+    for (const m of all)
+      if (!moves.includes(m))
+        _early[m.instanceId] = { ...origin, to: [m.to[0], m.to[1]], written: writtenAt(e) };
+    if (moves.length < all.length) state = { ...state, _early };
+  }
   if (moves.length === 0) return state;
   const ids = moves.map((m) => m.instanceId);
-  const origin: MoveOrigin = { eventId: e.id, deviceId: e.deviceId, ts: eventTime(e) };
 
   const taken = takenBy(state, gameData, ids);
   let clear = true;
@@ -138,6 +160,30 @@ export function applyMoves(
     _moved = { ..._moved, [instanceId]: { ...origin, placed, last: b.plot } };
   }
   return { ...state, buildings, ...(_moved ? { _moved } : {}), _unapplied };
+}
+
+/**
+ * For a placement: the state without the move that waited for this building, and that move when it
+ * was written after the placement and its plots are free. When they are not, it is noted.
+ */
+export function takeEarlyMove(
+  state: EngineIslandState,
+  e: AnyEventEnvelope,
+  { instanceId, buildingId }: { instanceId: string; buildingId: BuildingId },
+  gameData: GameData,
+): { state: EngineIslandState; early: EarlyMove | null } {
+  const early = own(state._early, instanceId);
+  if (!early) return { state, early: null };
+  const { [instanceId]: _taken, ..._early } = state._early ?? {};
+  const rest = { ...state, _early };
+  // One of a building that was here before (its child was removed, and the log purged).
+  if (early.written < writtenAt(e)) return { state: rest, early: null };
+  const taken = takenBy(state, gameData, []);
+  if (covered(gameData, buildingId, early.to).some((p) => taken.has(p))) {
+    const _unapplied = { ...state._unapplied, ...noteOf(instanceId, early, 'taken') };
+    return { state: { ...rest, _unapplied }, early: null };
+  }
+  return { state: rest, early };
 }
 
 /**

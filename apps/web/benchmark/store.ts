@@ -4,6 +4,7 @@
 // app's real Dexie store and requires the same events and the same projections, so the two cannot
 // drift apart.
 
+import { compareEvents } from '@number-island/engine/shell';
 import {
   type AnyEventEnvelope,
   type ChildId,
@@ -115,17 +116,19 @@ export function createMemoryStore(options: StoreOptions): BenchmarkStore {
       payload,
       contentVersion: content.contentVersion,
     }) as AnyEventEnvelope;
-    const last = log.at(-1);
-    if (last && e.ts < last.ts) throw new Error('benchmark store: the clock went back');
+    const same = byType.get(type) ?? [];
+    byType.set(type, same);
     log.push(e);
-    const same = byType.get(type);
-    if (same) same.push(e);
-    else byType.set(type, [e]);
+    same.push(e);
+    // A placement or a move is timed after the last one, so what follows can sort before it. The
+    // app's store folds the rows again then, and so does this one.
+    const late = compareEvents(e, log.at(-2) ?? e) < 0;
+    if (late) for (const list of [log, same]) list.sort(compareEvents);
     if (e.childId !== null && isMeasuredInitial(e)) measured.add(e.childId);
     for (const key of keys) {
       if (!relevant(key, e)) continue;
       const row = rows.get(key) as ProjectionRow;
-      rows.set(key, refolds(key, e) ? foldRow(key, log, inputs) : applyRow(row, e, inputs));
+      rows.set(key, late || refolds(key, e) ? foldRow(key, log, inputs) : applyRow(row, e, inputs));
     }
     return e;
   };

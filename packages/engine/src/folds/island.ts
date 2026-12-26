@@ -27,9 +27,12 @@ import {
 import {
   applyMoves,
   covered,
+  type EarlyMove,
   type MovedBuilding,
   makeRoom,
+  movedBy,
   movesOf,
+  takeEarlyMove,
   type UnappliedMove,
 } from './moves';
 import { eventTime, isEvent, sameId, sortEvents } from './order';
@@ -64,6 +67,8 @@ export type EngineIslandState = IslandState & {
   _displaced?: Record<string, DisplacedPlacement>;
   /** The buildings a move put where they stand, by instance id (`moves.ts`). */
   _moved?: Record<string, MovedBuilding>;
+  /** Clamped moves that wait for their building's placement, by instance id (`moves.ts`). */
+  _early?: Record<string, EarlyMove>;
   /** The moves that do not hold, by instance and device id (`unappliedMoves`). */
   _unapplied?: Record<string, UnappliedMove>;
 };
@@ -157,7 +162,9 @@ function applyRaw(
   if (isEvent(e, 'building.placed')) {
     const { instanceId, buildingId, plot } = e.payload;
     if (own(state.buildings, instanceId)) return state; // placed once
-    const room = makeRoom(state, covered(gameData, buildingId, plot), gameData);
+    const { state: before, early } = takeEarlyMove(state, e, e.payload, gameData);
+    const stands: [number, number] = early?.to ?? [plot[0], plot[1]];
+    const room = makeRoom(before, covered(gameData, buildingId, stands), gameData);
     if (room === null) {
       // Its plots are built on: the earlier placement stands (events fold in ts, then id order).
       // A resident whose arrival sorted before this placement (another device's clock) does not
@@ -166,7 +173,7 @@ function applyRaw(
         Object.entries(state.residents).filter(([, r]) => r.homeInstanceId !== instanceId),
       );
       return {
-        ...state,
+        ...before,
         residents,
         _displaced: {
           ...state._displaced,
@@ -187,14 +194,9 @@ function applyRaw(
       ...(state._displaced ? { _displaced: displaced } : {}),
       buildings: {
         ...room.buildings,
-        [instanceId]: {
-          buildingId,
-          plot: [plot[0], plot[1]],
-          level,
-          placedBy: e.childId,
-          ts: eventTime(e),
-        },
+        [instanceId]: { buildingId, plot: stands, level, placedBy: e.childId, ts: eventTime(e) },
       },
+      ...(early ? { _moved: { ...room._moved, [instanceId]: movedBy(early, plot) } } : {}),
     };
   }
   const moves = movesOf(e);

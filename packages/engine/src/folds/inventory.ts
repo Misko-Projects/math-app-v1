@@ -3,15 +3,13 @@
 //
 // From the first `building.moved` of a log on, a building's level-1 price is charged once (#358):
 // a tablet that does not know moves can show a paid building as displaced and take its price
-// again. The log does not say which level a cost is for, but it holds a `building.upgraded` for
-// every upgrade. So a cost is a second price only while the building has more costs than its
-// first price and its upgrades explain (`secondPrices`), whatever order a clock put them in. When
-// an upgrade shows up later than its cost, the cost left out is charged after all: a price may
-// count twice, an upgrade is never free. A log without a move folds as it always did.
+// again. Only a cost that is certainly such a price is ever left out (`isPrice`), and only when
+// another was charged; every other cost is charged, an upgrade's always. A log without a move
+// folds as it always did.
 
 import type { AnyEventEnvelope, ChildId, InventoryState, Recipe } from '@number-island/shared';
 import { movesOf } from './moves';
-import { isEvent, sortEvents } from './order';
+import { isEvent, sortEvents, writtenAt } from './order';
 import { own } from './records';
 import { childKey, fromDeletedChild } from './tombstones';
 
@@ -21,21 +19,17 @@ export type EngineInventoryState = InventoryState & {
   _deleted?: string[];
   /** Set once a building was moved. */
   _moves?: true;
-  /** What was written for each building, by instance id. */
-  _bills?: Record<string, Bill>;
+  /** The buildings placed so far, by instance id: whether the level-1 price was charged. */
+  _paid?: Record<string, boolean>;
+  /** Placements whose price has not come yet: when they were written, by instance and device id. */
+  _unpaid?: Record<string, number>;
 };
 
-interface Bill {
-  placed: number;
-  upgraded: number;
-  costs: number;
-  /** The first cost no upgrade explained: the level-1 price. */
-  price?: Recipe;
-  /** Second prices found so far, each as much as `price`. */
-  spared: number;
-  /** What was charged for those that must count after all, as far as there was stock. */
-  taken: Recipe[];
-}
+/**
+ * How long after a placement its price can be written (ms). The app writes both at one time;
+ * versions before #357 wrote the price straight after the placement.
+ */
+const PRICE_WITHIN = 10_000;
 
 export function initInventory(): EngineInventoryState {
   return { materials: {}, producedByChild: {} };
@@ -46,33 +40,35 @@ const amounts = (r: Recipe): [string, number][] =>
     .filter((kv): kv is [string, number] => typeof kv[1] === 'number' && kv[1] > 0)
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 
-const billOf = (state: EngineInventoryState, building: string): Bill =>
-  own(state._bills, building) ?? { placed: 0, upgraded: 0, costs: 0, spared: 0, taken: [] };
+const unpaidKey = (building: string, e: AnyEventEnvelope) => `${building}|${e.deviceId}`;
 
-const withBill = (state: EngineInventoryState, building: string, bill: Bill) => ({
-  ...state,
-  _bills: { ...state._bills, [building]: bill },
-});
+/** The state without the device's open placement of this building. */
+function settled(state: EngineInventoryState, building: string, e: AnyEventEnvelope) {
+  const key = unpaidKey(building, e);
+  if (own(state._unpaid, key) === undefined) return state;
+  const { [key]: _done, ...rest } = state._unpaid ?? {};
+  return { ...state, _unpaid: rest };
+}
 
-/** How many of a building's costs can only be second prices: each needs a second placement too. */
-const secondPrices = ({ placed, upgraded, costs }: Bill) =>
-  Math.min(placed - 1, costs - upgraded - 1);
-/** How many are left out now. */
-const leftOut = (bill: Bill) => bill.spared - bill.taken.length;
+/**
+ * Whether a cost is certainly a building's level-1 price. A `build` is, by its kind, when its ref
+ * is a building (a road stone is a `build` too). A `project` can be an upgrade: it is a price when
+ * the same tablet placed the building just before, and has not upgraded it since.
+ */
+function isPrice(state: EngineInventoryState, e: AnyEventEnvelope): boolean {
+  if (!isEvent(e, 'material.spent')) return false;
+  const { kind, ref } = e.payload.purpose;
+  if (kind === 'build') return own(state._paid, ref) !== undefined;
+  if (kind !== 'project') return false;
+  const placed = own(state._unpaid, unpaidKey(ref, e));
+  return placed !== undefined && writtenAt(e) >= placed && writtenAt(e) - placed <= PRICE_WITHIN;
+}
 
-const sameAmounts = (a: Recipe, b: Recipe) =>
-  JSON.stringify(amounts(a)) === JSON.stringify(amounts(b));
-
-/** Charges a cost, as far as there is stock, and says what it took. */
-function charge(state: EngineInventoryState, cost: Recipe) {
+/** Charges a cost, as far as there is stock. */
+function charge(state: EngineInventoryState, cost: Recipe): EngineInventoryState {
   const materials = { ...state.materials };
-  const taken: Recipe = {};
-  for (const [m, n] of amounts(cost)) {
-    const had = own(materials, m) ?? 0;
-    materials[m] = Math.max(0, had - n);
-    taken[m] = Math.min(had, n);
-  }
-  return { state: { ...state, materials }, taken };
+  for (const [m, n] of amounts(cost)) materials[m] = Math.max(0, (own(materials, m) ?? 0) - n);
+  return { ...state, materials };
 }
 
 export function applyInventoryEvent(
@@ -96,36 +92,20 @@ export function applyInventoryEvent(
   }
   if (movesOf(e)) return state._moves ? state : { ...state, _moves: true };
   if (isEvent(e, 'building.placed')) {
-    const bill = billOf(state, e.payload.instanceId);
-    return withBill(state, e.payload.instanceId, { ...bill, placed: bill.placed + 1 });
+    const id = e.payload.instanceId;
+    return {
+      ...state,
+      _paid: { ...state._paid, [id]: own(state._paid, id) ?? false },
+      _unpaid: { ...state._unpaid, [unpaidKey(id, e)]: writtenAt(e) },
+    };
   }
-  if (isEvent(e, 'building.upgraded')) {
-    const old = billOf(state, e.payload.instanceId);
-    const bill = { ...old, upgraded: old.upgraded + 1 };
-    if (!bill.price || leftOut(bill) === 0 || leftOut(bill) <= secondPrices(bill))
-      return withBill(state, e.payload.instanceId, bill);
-    const { state: charged, taken } = charge(state, bill.price);
-    return withBill(charged, e.payload.instanceId, { ...bill, taken: [...bill.taken, taken] });
-  }
+  if (isEvent(e, 'building.upgraded')) return settled(state, e.payload.instanceId, e);
   if (isEvent(e, 'material.spent')) {
     const { materials: cost, purpose } = e.payload;
-    if (purpose.kind === 'decor') return charge(state, cost).state;
-    const old = billOf(state, purpose.ref);
-    const bill = { ...old, costs: old.costs + 1 };
-    if (!bill.price && bill.costs > bill.upgraded) bill.price = { ...cost };
-    if (state._moves && leftOut(bill) < secondPrices(bill)) {
-      const back = bill.taken.at(-1);
-      if (back) {
-        // One that had to count is explained now: what was taken for it goes back.
-        const materials = { ...state.materials };
-        for (const [m, n] of amounts(back)) materials[m] = (own(materials, m) ?? 0) + n;
-        const next = { ...bill, taken: bill.taken.slice(0, -1) };
-        return charge(withBill({ ...state, materials }, purpose.ref, next), cost).state;
-      }
-      if (purpose.kind !== 'upgrade' && bill.price && sameAmounts(bill.price, cost))
-        return withBill(state, purpose.ref, { ...bill, spared: bill.spared + 1 });
-    }
-    return charge(withBill(state, purpose.ref, bill), cost).state;
+    if (!isPrice(state, e)) return charge(state, cost);
+    const next = settled(state, purpose.ref, e);
+    if (state._moves && own(state._paid, purpose.ref)) return next;
+    return charge({ ...next, _paid: { ...next._paid, [purpose.ref]: true } }, cost);
   }
   if (isEvent(e, 'child.deleted')) {
     const key = childKey(e.payload.childId);
