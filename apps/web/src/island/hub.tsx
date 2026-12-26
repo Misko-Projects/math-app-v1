@@ -3,8 +3,34 @@
 // (shown on the island as it arrives in the Storehouse), whether the session's warmup was played,
 // and how long the child has been on the island (the non-math time, 05 §8).
 
-import type { DecorId, PlannedRequest, Recipe, SkillId, StrandId } from '@number-island/shared';
-import { createContext, type ReactNode, useContext, useMemo, useRef, useState } from 'react';
+import type {
+  ChildId,
+  DecorId,
+  PlannedRequest,
+  Recipe,
+  SkillId,
+  StrandId,
+} from '@number-island/shared';
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import { useSession } from '@/app/session/SessionProvider';
+import {
+  handOver,
+  hasMaterials,
+  isWaiting,
+  noteShown,
+  onWaiting,
+  takeWaiting,
+  together,
+} from './handover';
 
 export interface RequestResult {
   requestId: string;
@@ -76,31 +102,92 @@ export interface Hub {
   claim(requestId: string, owner: object): boolean;
   /** The last finished request, until the island has shown it. */
   result: RequestResult | null;
-  /** The picked request is over (however the child left it). */
+  /**
+   * The picked request is over (however the child left it). When this hub is gone by then, the
+   * result waits for the child's next island (`handover.ts`).
+   */
   complete(result: RequestResult): void;
   dismissResult(): void;
-  /** True the first time the island takes a request's moments (never twice for one request). */
-  takeMoments(requestId: string): boolean;
+  /**
+   * What requests earned while this child's island was gone waits for this one (`handover.ts`):
+   * the island takes it before it plans or speaks, and shows it as `result`. Taken, it is used
+   * up, so an island that could not show it now leaves it (`cover`).
+   */
+  late: boolean;
+  takeLate(): void;
+  /** How many times things for the Storehouse came in late in this stay: the guide names each. */
+  lateThings: number;
+  /**
+   * The island says whether something covers it: what waits is not taken meanwhile. No island on
+   * screen (a workshop, the guide chooser, the character's screen) counts as covered.
+   */
+  cover(covered: boolean): void;
+  /**
+   * True the first time the island takes these moments (`RequestResult.moments`), and never again.
+   * They are known by themselves, not by a request: a result can bring those of several.
+   */
+  takeMoments(moments: Promise<RequestMoments>): boolean;
   /** A request of this stay started with the plan's warmup (04 §6.1). */
   warmedUp: boolean;
   markWarmedUp(): void;
   nonMath: NonMathTime;
 }
 
+/**
+ * A late result comes to a tab that may miss parts of its version. A card whose code cannot load
+ * is left out: it would take the child's island away with it. The jar and the badges stay as they are.
+ */
+function withItsCards(came: RequestResult | null): RequestResult | null {
+  if (!came?.moments) return came;
+  const moments = came.moments.then((m) =>
+    m.mastered || m.jarFilled
+      ? import('./moments/MomentCards').then(
+          () => m,
+          () => ({}),
+        )
+      : m,
+  );
+  return { ...came, moments };
+}
+
 const HubContext = createContext<Hub | null>(null);
 
-export function HubProvider({ children }: { children?: ReactNode }) {
+/** One child's hub (`PlayLayout` keys it by the child). */
+export function HubProvider({ childId, children }: { childId: ChildId; children?: ReactNode }) {
   const [picked, setPicked] = useState<PlannedRequest | null>(null);
   const [placement, setPlacement] = useState<PickedPlacement | null>(null);
   const [result, setResult] = useState<RequestResult | null>(null);
   const [warmedUp, setWarmedUp] = useState(false);
   const owner = useRef<{ requestId: string; by: object } | null>(null);
-  const momentsTaken = useRef(new Set<string>());
+  const momentsTaken = useRef(new WeakSet<Promise<RequestMoments>>());
   const nonMath = useRef<NonMathTime | null>(null);
   nonMath.current ??= createNonMathTime();
   const time = nonMath.current;
-  const hub = useMemo<Hub>(
-    () => ({
+  const live = useRef(false);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+  // A result handed over (`handover.ts`) is the island's to take, once this child's island shows:
+  // not during a request, and not once the visit winds down or is over (it waits for the next one).
+  const waits = useSyncExternalStore(onWaiting, () => isWaiting(childId));
+  const { session, windDown } = useSession();
+  const visiting = session !== null && windDown === null;
+  const visitingNow = useRef(visiting);
+  visitingNow.current = visiting;
+  const covered = useRef(true);
+  const [lateThings, setLateThings] = useState(0);
+  const late = waits && visiting && picked === null;
+  const hub = useMemo<Hub>(() => {
+    /** What waited, for an island that shows it now. */
+    const take = () => {
+      const came = withItsCards(takeWaiting(childId));
+      if (came && hasMaterials(came.materials)) setLateThings((n) => n + 1);
+      return came;
+    };
+    return {
       picked,
       placement,
       result,
@@ -116,21 +203,48 @@ export function HubProvider({ children }: { children?: ReactNode }) {
         return owner.current.requestId === requestId && owner.current.by === by;
       },
       complete(done) {
+        if (!live.current) {
+          handOver(childId, done);
+          return;
+        }
+        // One arrival with what waited meanwhile, so their cards are one queue too.
+        const free = visitingNow.current && !covered.current;
+        const came = free ? take() : null;
+        noteShown(childId, done);
         setPicked((now) => (now?.id === done.requestId ? null : now));
-        setResult(done);
+        setResult(came ? together(came, done) : done);
+      },
+      late,
+      takeLate() {
+        const came = take();
+        if (!came) return;
+        if (!result) {
+          setResult(came);
+          return;
+        }
+        // Cards of `result` that are not in the island's queue yet join those that came, so both
+        // requests bring theirs at once; the island drops them if it still waits for them alone.
+        const { moments, ...rest } = result;
+        const queued = moments !== undefined && momentsTaken.current.has(moments);
+        const both = together(queued ? rest : result, came);
+        if (moments && both.moments !== moments) momentsTaken.current.add(moments);
+        setResult(both);
+      },
+      lateThings,
+      cover(now) {
+        covered.current = now;
       },
       dismissResult: () => setResult(null),
-      takeMoments(requestId) {
-        if (momentsTaken.current.has(requestId)) return false;
-        momentsTaken.current.add(requestId);
+      takeMoments(moments) {
+        if (momentsTaken.current.has(moments)) return false;
+        momentsTaken.current.add(moments);
         return true;
       },
       warmedUp,
       markWarmedUp: () => setWarmedUp(true),
       nonMath: time,
-    }),
-    [picked, placement, result, warmedUp, time],
-  );
+    };
+  }, [childId, picked, placement, result, late, lateThings, warmedUp, time]);
   return <HubContext.Provider value={hub}>{children}</HubContext.Provider>;
 }
 

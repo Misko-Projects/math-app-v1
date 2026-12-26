@@ -178,10 +178,17 @@ When you change the benchmark itself:
 |---|---|
 | A scenario, a seed set or a starting balance | Raise `SCENARIO_SET_VERSION` (a test fails until you do) |
 | How a simulated child picks, builds or answers | Raise `POLICY_VERSION` (numbers and the first day are in its digest) |
+| The first day (`START` in `family.ts`) | Nothing to raise: it is in the policy digest. See below for `main`'s side |
 | A counter or a definition | Nothing to raise: the definitions are compared, with each other and with the checkout's |
 | The report's shape | Raise `REPORT_SCHEMA` (a test fails until you do) |
 
 Reports from before such a change no longer compare. Run both sides again.
+
+**When the branch moves the first day**, a report of plain `main` does not compare with it, and must not: the
+plans are seeded with the time, so another day draws other plans. In a scratch checkout of `main`, set `START` to
+the branch's value, change nothing else, and run `main`'s side there. The runs then pair, and what differs is the
+change. #367 did this: the day moved from 2026-01-05 to 2027-01-04, because the K offset rule (04 §2.4) reads
+the time of a session and holds from that day on.
 
 ## When a run stops
 
