@@ -915,7 +915,9 @@ describe('requests that look alike are told apart (#363) at', () => {
               // Two alternatives at once on every tablet (one was all 960 × 600 had). 1000 × 700
               // is no tablet but the allowance's edge: there seven pictures take two rows.
               const tablet = w !== 1000;
-              if (turn === 0 && tablet && lis.length < 2) say(`${lis.length} card shows`);
+              // All three where the design viewport and the 1180 × 820 tablet have captions.
+              const least = grade !== 'K' && (h === 800 || h === 820) ? 3 : 2;
+              if (turn === 0 && tablet && lis.length < least) say(`${lis.length} of 3 cards show`);
               for (const li of lis) {
                 const pick = one('[data-request]', li) as HTMLElement;
                 const picture = one('.ni-place-tag [data-activity]', li);

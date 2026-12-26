@@ -10,9 +10,11 @@ import { ADA, BEN, sharedIslandEvents } from '../fixtures/sharedIsland';
 // For every round icon button on the home, in K mode (88 px) and with captions (72 px): the
 // picture's box is centred on the button within 1 px, what it draws (its ink) within 2 px, and the
 // picture is drawn whole (its box has its viewBox's proportions); the home's pictures are 11/18 of
-// their button. For every place tag (7/9 of the button high, its width following its building): the
-// whole building lies at least 3 px inside the tag's stitch, centred within 2 px, the Practice
-// Pier's at least 70 px wide, and the tag stays 8 px clear of the friend and the speaker.
+// their button. For every place tag (7/9 of the button high), a ticket of two pictures, the job's
+// activity and its place with a stitched seam between them (#363): each picture is drawn whole, its
+// box at least 30 px and its ink centred there within 2 px, at least 3 px inside the tag's stitch
+// and clear of the seam, the Practice Pier's emblem fills at least 70 % of its box, and the tag
+// stays 8 px clear of the friend and the speaker.
 
 interface Box {
   left: number;
@@ -29,6 +31,10 @@ interface Measured {
   ratio: [number, number] | null;
   /** A place tag's card neighbours: its friend's picture and its speaker. */
   beside?: (Box | null)[];
+  /** A place tag's pictures, in the order they stand: each one's box and ink. */
+  pictures?: { activity: boolean; box: Box; ink: Box | null }[];
+  /** A place tag's seam. */
+  seam?: Box;
 }
 
 /** Every laid-out round icon button and place disc, with its picture's box and ink. */
@@ -95,6 +101,16 @@ function measure(page: Page): Promise<{ buttons: Measured[]; discs: Measured[] }
         beside: el.matches('.ni-place-tag')
           ? [near('[data-card-row] > span:first-child > *'), near(':scope > span .ni-iconbtn')]
           : undefined,
+        pictures: el.matches('.ni-place-tag')
+          ? Array.from(el.querySelectorAll(':scope > svg'), (p) => ({
+              activity: p.hasAttribute('data-activity'),
+              box: box(p.getBoundingClientRect()),
+              ink: ink(p),
+            }))
+          : undefined,
+        seam: Array.from(el.querySelectorAll('.ni-place-tag__seam'), (s) =>
+          box(s.getBoundingClientRect()),
+        )[0],
         name,
         button,
         picture: box(s),
@@ -249,6 +265,7 @@ test.describe('island home: pictures centred in their buttons', { tag: '@smoke' 
         page,
       }) => {
         await openHome(page, child, viewport);
+        await expect(page.locator('.ni-place-tag [data-activity]:visible').first()).toBeVisible();
         const { buttons, discs } = await measure(page);
         // The pictures this guards are there: the corner's Decorate, Book and the island's sign (this
         // island has no name yet), the column's three.
@@ -283,29 +300,57 @@ test.describe('island home: pictures centred in their buttons', { tag: '@smoke' 
         let pier = 0;
         for (const d of discs) {
           const t = d.button;
-          // A square 7/9 of its card's speaker, the same for every place (#36).
+          // 7/9 of its card's speaker high, the same for every place (#36); 56 px beside a closer
+          // set card's 64 px speaker (#363).
           const speaker = d.beside?.[1];
           const band = speaker ? speaker.right - speaker.left : size;
+          const high = Math.abs(band - 64) < 0.5 ? 56 : (band * 7) / 9;
           const h = t.bottom - t.top;
           const w = t.right - t.left;
-          if (Math.abs(h - (band * 7) / 9) > 0.5 || Math.abs(w - h) > 0.5)
+          const [job, place] = d.pictures ?? [];
+          if (d.pictures?.length !== 2 || !job?.activity || !place || place.activity || !d.seam) {
+            wrong.push(`${d.name}: not an activity, a seam and a place`);
+            continue;
+          }
+          // As wide as its two pictures, the seam's 10 px and 13 px at each end.
+          const side = place.box.right - place.box.left;
+          if (Math.abs(h - high) > 0.5 || Math.abs(w - (2 * side + 36)) > 0.5)
             wrong.push(`${d.name}: tag ${w.toFixed(1)} × ${h.toFixed(1)}`);
-          // The stitch's inner edge is 10 px in (3 px rim, 5 px inset, 2 px thread); 3 px of air.
-          const air =
-            Math.min(
-              d.ink.left - t.left,
-              t.right - d.ink.right,
-              d.ink.top - t.top,
-              t.bottom - d.ink.bottom,
-            ) - 10;
-          if (air < 2.5) wrong.push(`${d.name}: drawn ${air.toFixed(1)} px inside the stitch`);
-          if (off(d.ink, t) > 2)
-            wrong.push(`${d.name}: drawing ${off(d.ink, t).toFixed(1)} px off centre`);
-          // The emblem's box lies 13 px inside the tag; its ink fills at least 70 % of it.
-          if (d.name === 'building/practice-pier')
+          if (side < 29.5) wrong.push(`${d.name}: pictures ${side.toFixed(1)} px`);
+          for (const [what, p, end] of [
+            ['activity', job, job.box.left - t.left],
+            ['place', place, t.right - place.box.right],
+          ] as const) {
+            const pw = p.box.right - p.box.left;
+            const ph = p.box.bottom - p.box.top;
+            if (Math.abs(pw - side) > 0.5 || Math.abs(ph - side) > 0.5)
+              wrong.push(`${d.name}, ${what}: picture ${pw.toFixed(1)} × ${ph.toFixed(1)}`);
+            if (Math.abs(end - 13) > 1)
+              wrong.push(`${d.name}, ${what}: ${end.toFixed(1)} px from the tag's end`);
+            if (!p.ink) {
+              wrong.push(`${d.name}, ${what}: nothing drawn`);
+              continue;
+            }
+            // The stitch's inner edge is 10 px in (3 px rim, 5 px inset, 2 px thread); 3 px of air.
+            const air = Math.min(
+              p.ink.left - t.left - 10,
+              t.right - p.ink.right - 10,
+              p.ink.top - t.top - 10,
+              t.bottom - p.ink.bottom - 10,
+              p === job ? d.seam.left - p.ink.right : p.ink.left - d.seam.right,
+            );
+            if (air < 2.5)
+              wrong.push(`${d.name}, ${what}: drawn ${air.toFixed(1)} px from the stitch`);
+            // Centred across in its own box, and up and down in the tag.
+            const from = off(p.ink, { ...p.box, top: t.top, bottom: t.bottom });
+            if (from > 2)
+              wrong.push(`${d.name}, ${what}: drawing ${from.toFixed(1)} px off centre`);
+          }
+          // The emblem's ink fills at least 70 % of its box.
+          if (d.name === 'building/practice-pier' && place.ink)
             pier = Math.max(
               pier,
-              Math.max(d.ink.right - d.ink.left, d.ink.bottom - d.ink.top) / (h - 26),
+              Math.max(place.ink.right - place.ink.left, place.ink.bottom - place.ink.top) / side,
             );
           for (const n of d.beside ?? []) {
             if (!n) continue;

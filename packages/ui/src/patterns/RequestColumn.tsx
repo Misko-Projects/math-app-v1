@@ -85,14 +85,17 @@ export const REQUEST_PICTURE_MIN = 22;
 export const PICTURE_ART_SCALE = 1.15;
 
 /** The screen heights whose column holds three dense captioned cards but not three full ones. */
-const DENSE_FROM = 810;
+const DENSE_FROM = 796;
 const DENSE_TO = 860;
+/** Under this height three dense cards fit only with the small tablet's 28 px pictures (1280 × 800). */
+const DENSE_LARGE_PICTURES = 810;
 
 /**
  * A request's picture cells, the gaps between them and the friend's size for a screen `height`
  * px tall, measured so that the cards stand whole in the column: on the 960 × 600 tablet two
  * cards and "more" (from grade 1 seven 28 px pictures in a row, 11 px apart; a kindergarten card
- * four 32 px pictures in a row, or two rows of 25 px for more), at 1280 × 800 all three, 32 px.
+ * four 32 px pictures in a row, or two rows of 25 px for more), at 1280 × 800 all three, 32 px
+ * (28 px on closer set captioned cards).
  * The drawn pictures (not their cells) are at least 22 px and 8 px apart.
  */
 export function requestSizes(height: number, kindergarten: boolean) {
@@ -106,9 +109,11 @@ export function requestSizes(height: number, kindergarten: boolean) {
     resident: large ? 96 : 88,
     /**
      * Captioned cards a little closer set (`.ni-card[data-dense]`), only where that shows one card
-     * more: two at 960 × 600 (one without it, #363) and three at 1180 × 820.
+     * more: two at 960 × 600 (one without it, #363), three at 1280 × 800 and 1180 × 820.
      */
     dense: !kindergarten && (!large || (height >= DENSE_FROM && height < DENSE_TO)),
+    /** The picture cell of a closer set card. */
+    densePicture: height < DENSE_LARGE_PICTURES ? 28 : 32,
   };
 }
 /**
@@ -142,7 +147,7 @@ export function RequestColumn({
   lead,
 }: RequestColumnProps) {
   const { ageMode, speakOnTap, textLabels } = useUiPreferences();
-  const sizes = requestSizes(screenHeight, ageMode === 'k');
+  const roomy = requestSizes(screenHeight, ageMode === 'k');
   const text = useNarrationText();
   const list = useRef<HTMLUListElement>(null);
   const ghosts = useRef<HTMLDivElement>(null);
@@ -229,7 +234,8 @@ export function RequestColumn({
   const order = Array.from({ length: shown }, (_, i) => (first + i) % all.length);
   // Every card of the column alike, so a speaker's air is as wide on the card under it.
   const dense =
-    sizes.dense && textLabels && all.some((r) => r.place && placeEmblemId(r.place.art) !== null);
+    roomy.dense && textLabels && all.some((r) => r.place && placeEmblemId(r.place.art) !== null);
+  const sizes = dense ? { ...roomy, picture: roomy.densePicture } : roomy;
   return (
     <div className="relative flex min-h-0 flex-1 flex-col" style={{ gap: GAP }}>
       {/* Unseen copies of every card, for their heights: never read, focused or pressed. */}
