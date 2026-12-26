@@ -1,6 +1,6 @@
 import { type AvatarSpec, type ResolvedAvatar, resolveAvatar } from '@number-island/shared';
 import { useId } from 'react';
-import grainUrl from '../../tokens/felt-grain.webp';
+import { GrainTile } from '../core/GrainTile';
 import { Arms, Bottom, BottomOver, Legs, Neck, Shoes, Top } from './body';
 import { BackAccessory, Glasses, HeadAccessory, NeckAccessory } from './extras';
 import { Ears, type Expression, Face, Head, NECK } from './face';
@@ -274,7 +274,7 @@ export function AvatarArt({
       <defs>
         {grain ? (
           <pattern id={grain} width={120} height={120} patternUnits="userSpaceOnUse">
-            <image href={grainUrl} width={120} height={120} />
+            <GrainTile size={120} />
           </pattern>
         ) : null}
         {puff ? <PuffDef id={puff} /> : null}

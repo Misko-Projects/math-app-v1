@@ -32,12 +32,12 @@ import { PuffDef } from '../../art/avatar/kit';
 import { CLOTH, HAIR, SKIN } from '../../art/avatar/palette';
 import { Pebbling } from '../../art/characters/Pebbling';
 import type { PebblingSpec } from '../../art/characters/pebbling';
+import { GrainTile } from '../../art/core/GrainTile';
 import { useNarrationText, useSpeech, useUiPreferences } from '../../preferences/UiProvider';
 import { BigButton } from '../../primitives/BigButton';
 import { IconButton } from '../../primitives/IconButton';
 import { CheckIcon, StarIcon } from '../../primitives/icons';
 import { HomeButton, ReplayButton } from '../../primitives/presets';
-import grainUrl from '../../tokens/felt-grain.webp';
 import { pictureUrl, prewarm } from './cropImage';
 import { type PictureKind, pictureOf, tileLook } from './crops';
 import { DiceIcon, UndoIcon } from './icons';
@@ -243,7 +243,7 @@ export function CharacterCreator({
       >
         <defs>
           <pattern id={ids.grain} width={120} height={120} patternUnits="userSpaceOnUse">
-            <image href={grainUrl} width={120} height={120} />
+            <GrainTile size={120} />
           </pattern>
           <PuffDef id={ids.puff} />
         </defs>
