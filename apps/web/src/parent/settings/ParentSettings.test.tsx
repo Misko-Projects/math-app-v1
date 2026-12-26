@@ -412,6 +412,17 @@ describe('<ParentSettings>: a volume’s first change, and exactly one save for 
     expect(put).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['the right button', { button: 2, buttons: 2 }],
+    ['Ctrl and a click', { button: 0, buttons: 1, ctrlKey: true }],
+  ])('a press that opens a menu does not hold the slider: %s', async (_, press) => {
+    const app = await renderSettings();
+    fireEvent.pointerDown(music(), { pointerId: 1, pointerType: 'mouse', ...press });
+    // The menu keeps the release: neither `pointerup` nor a move comes.
+    await sync(app, 0.2, false);
+    expect(music().value).toBe('2');
+  });
+
   it('a finger on another slider neither holds this one nor lets it go', async () => {
     const app = await renderSettings();
     const voice = screen.getByRole('slider', { name: 'Voice volume' });

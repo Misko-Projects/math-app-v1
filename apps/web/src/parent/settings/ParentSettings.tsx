@@ -530,6 +530,8 @@ function Volume({
         value={shown}
         aria-valuetext={`${shown * 10} percent`}
         onPointerDown={(e) => {
+          // A right click, or Ctrl and a click on a Mac, opens a menu that may keep the release.
+          if (e.button !== 0 || e.ctrlKey) return;
           const h = hand.current;
           if (!h.pointers.includes(e.pointerId)) h.pointers.push(e.pointerId);
           setHeld(true);
