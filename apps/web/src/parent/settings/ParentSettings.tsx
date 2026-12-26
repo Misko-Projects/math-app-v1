@@ -6,7 +6,7 @@
 import type { ChildId, ChildProfile, ChildSettings, FamilySettings } from '@number-island/shared';
 import { Panel } from '@number-island/ui';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useAppServices } from '@/app/AppServices';
 import { recordDiagnostic } from '@/app/diagnostics';
@@ -430,13 +430,14 @@ function Volume({
   const id = useId();
   const stored = Math.round(value * 10);
   const [shown, setShown] = useState(stored);
-  // It follows the stored value while rendering, never in an effect: one that ran just after the
-  // first key or press put the old value back, and the change was lost (#374).
-  const [known, setKnown] = useState(stored);
-  if (stored !== known) {
-    setKnown(stored);
+  // It follows the stored value once that changes, not when the slider appears: an effect that ran
+  // just after the first key or press put the old value back, and the change was lost (#374).
+  const known = useRef(stored);
+  useEffect(() => {
+    if (stored === known.current) return;
+    known.current = stored;
     setShown(stored);
-  }
+  }, [stored]);
   // Saved on the native `change` event, which the browser fires when a drag is let go, on each
   // arrow key, and when VoiceOver or TalkBack adjusts the slider (React's onChange is `input`,
   // every step of a drag). Every one is saved, even back to the stored value: an earlier save may
