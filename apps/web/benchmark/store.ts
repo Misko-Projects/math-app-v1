@@ -31,6 +31,7 @@ import {
   skillsKey,
 } from '@/data/projections';
 import type { AppendableEventType, DataStore } from '@/data/store';
+import { PLACES, timedByPlaces, writeTime } from '@/data/writeTime';
 
 /** What the benchmark uses of the app's store. The app's `DataStore` is one of these. */
 export type BenchmarkStore = Pick<
@@ -129,6 +130,15 @@ export function createMemoryStore(options: StoreOptions): BenchmarkStore {
     return e;
   };
 
+  /** The app's own time rule; nothing here comes from another device. */
+  const timeFor = (types: readonly AppendableEventType[]): number =>
+    timedByPlaces(types)
+      ? writeTime(
+          now(),
+          PLACES.flatMap((t) => byType.get(t) ?? []),
+        )
+      : now();
+
   const ofTypes = (types: readonly string[]) => ({
     toArray: async () =>
       types.length === 1
@@ -155,9 +165,9 @@ export function createMemoryStore(options: StoreOptions): BenchmarkStore {
       type: AppendableEventType,
       payload: unknown,
       opts: { childId: ChildId | null },
-    ) => write(type, payload, opts.childId, now())) as BenchmarkStore['append'],
+    ) => write(type, payload, opts.childId, timeFor([type]))) as BenchmarkStore['append'],
     async appendBatch(events, { childId, guard }) {
-      const ts = now();
+      const ts = timeFor(events.map((e) => e.type));
       await guard?.(ts);
       return events.map((e) => write(e.type, e.payload, childId, ts));
     },

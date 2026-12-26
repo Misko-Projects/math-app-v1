@@ -40,7 +40,6 @@ import {
   type KnownEventEnvelope,
   type LearnerState,
   MAX_EVENT_PAYLOAD_BYTES,
-  MAX_FUTURE_SKEW_MS,
   type MisconceptionId,
   parseSettingsKey,
   type SettingsDocument,
@@ -84,6 +83,7 @@ import {
   stableJson,
 } from './projections';
 import { forgetSavedSummaries } from './savedSummaries';
+import { PLACES, timedByPlaces, writeTime } from './writeTime';
 
 export type DataStoreErrorCode =
   | 'invalid_event'
@@ -118,9 +118,6 @@ export interface DataStoreOptions {
 
 /** Event types a device may append. Tombstones are created only by the server (02 §5.9 S2). */
 export type AppendableEventType = Exclude<EventType, 'child.deleted'>;
-
-/** The events that say where a building stands (`writeTime`). */
-const PLACES: readonly EventType[] = ['building.placed', 'building.moved'];
 
 export interface IngestResult {
   /** Ids stored for the first time. */
@@ -617,7 +614,7 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
     type: T,
     payload: EventPayloads[T],
     childId: ChildId | null,
-    /** `writeTime`: one time for every event of a batch. */
+    /** `timeFor`: one time for every event of a batch. */
     ts: number,
   ): Promise<KnownEventEnvelope> {
     const dev = (await db.device.get('device')) ?? record;
@@ -671,22 +668,11 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
     return e;
   }
 
-  /**
-   * The time a write gets, inside its transaction. A placement or a move, and the arrivals that
-   * follow, are timed after the newest placement or move this device knows (02 §4.3): the fold
-   * goes by time, and another tablet's clock may be ahead, so what a child does here could
-   * otherwise come before what they saw. An event too far ahead for the server is left out: it is
-   * stored there with the time it was received (08 §4), so a clock that was wrong once does not
-   * carry on in the times written after it.
-   */
-  async function writeTime(types: readonly EventType[]): Promise<number> {
+  /** The time a write gets, read inside its transaction (`writeTime`). */
+  async function timeFor(types: readonly EventType[]): Promise<number> {
     const at = now();
-    if (!types.some((t) => t === 'resident.arrived' || PLACES.includes(t))) return at;
-    const known = await db.events.where('type').anyOf(PLACES).toArray();
-    return known.reduce(
-      (ts, e) => (e.synced === 1 || e.ts <= at + MAX_FUTURE_SKEW_MS ? Math.max(ts, e.ts + 1) : ts),
-      at,
-    );
+    if (!timedByPlaces(types)) return at;
+    return writeTime(at, await db.events.where('type').anyOf(PLACES).toArray());
   }
 
   /** Tells the listeners about a committed event; a listener never fails the write. */
@@ -760,7 +746,7 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
       const { record } = await ensureDevice();
       const envelope = await db.transaction('rw', all, async () => {
         // Awaited in the async scope: Dexie keeps the transaction open for its own zone only.
-        return await writeEvent(record, type, payload, childId, await writeTime([type]));
+        return await writeEvent(record, type, payload, childId, await timeFor([type]));
       });
       notifyAppend(envelope);
       return envelope as EventEnvelope<typeof type>;
@@ -772,7 +758,7 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
       }
       const { record } = await ensureDevice();
       const written = await db.transaction('rw', all, async () => {
-        const ts = await writeTime(events.map((e) => e.type));
+        const ts = await timeFor(events.map((e) => e.type));
         await guard?.(ts);
         const out: AnyEventEnvelope[] = [];
         // Awaited one by one in the async scope: Dexie keeps the transaction open for its zone.
