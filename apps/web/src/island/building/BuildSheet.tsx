@@ -543,7 +543,7 @@ function Card({
           {/* The level this card buys: one star per level. A locked card keeps the room for
               what unlocks it. */}
           {card.state === 'locked' ? null : (
-            <span className={`flex gap-2 ${textLabels ? 'items-center' : 'flex-col'}`}>
+            <span className="flex items-center gap-2">
               <Level level={card.level} />
               {free ? null : tick(36)}
             </span>
