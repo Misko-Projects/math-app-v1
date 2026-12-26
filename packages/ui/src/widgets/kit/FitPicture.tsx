@@ -52,14 +52,13 @@ const MAX_CELL = 112;
  * NumberLineView's own geometry for a picture's line (its numerals `PICTURE_NUMERAL_PX`, #238):
  * the line's y and the band below it (numerals or none).
  */
-const LINE_Y_MARKS = marksHeadroom(PICTURE_NUMERAL_PX);
 const LINE_Y_JUMPS = 104;
 const LINE_Y_BARE = 30;
 const LINE_Y_POINTER = 46;
 const LINE_BELOW_NUMERALS = numeralsBelow(PICTURE_NUMERAL_PX);
 const LINE_BELOW_BARE = 30;
 /** Widest a number line is drawn (NumberLineView default). */
-const LINE_MAX_W = 880;
+export const LINE_MAX_W = 880;
 
 /** A ten-frame stimulus as an object layout: frames side by side, or stacked (one above the other). */
 export function tenFrameLayout(
@@ -139,15 +138,27 @@ export function countLayout(spec: StimulusSpec, stackFrames = false): ObjectLayo
 function lineHeadroom(
   spec: Extract<StimulusSpec, { kind: 'number-line' }>,
   pointerMarks = false,
+  numeralPx = PICTURE_NUMERAL_PX,
 ): number {
   const marks = spec.marks ?? [];
   if ((spec.jumps?.length ?? 0) > 0) return LINE_Y_JUMPS;
-  if (marks.some((m) => m.label !== undefined)) return LINE_Y_MARKS;
+  if (marks.some((m) => m.label !== undefined)) return marksHeadroom(numeralPx);
   if (pointerMarks && marks.length > 0) return POINTER_HEADROOM;
   return marks.some((m) => m.arrow) ? LINE_Y_POINTER : LINE_Y_BARE;
 }
 /** Below a bare line with `pointerMarks`: the tallest tick's half (18) and cap, its stroke, air. */
 const LINE_BELOW_POINTER = 22;
+
+/** Room below a fitted number line. */
+const lineBelow = (
+  spec: Extract<StimulusSpec, { kind: 'number-line' }>,
+  pointerMarks: boolean,
+): number =>
+  spec.labelsEvery !== null
+    ? LINE_BELOW_NUMERALS
+    : pointerMarks
+      ? LINE_BELOW_POINTER
+      : LINE_BELOW_BARE;
 
 /** A number line prints numerals (tick labels or mark labels). */
 const numerals = (spec: Extract<StimulusSpec, { kind: 'number-line' }>) =>
@@ -157,19 +168,14 @@ export const LINE_BARE_PAD = 30;
 
 /**
  * A fitted number line's drawn height in px, which its width does not change (`pointerMarks`:
- * drawn with NumberLineView's `pointerMarks`).
+ * drawn with NumberLineView's `pointerMarks`; `numeralPx`: its mark labels' size before scaling).
  */
 export function numberLineHeight(
   spec: Extract<StimulusSpec, { kind: 'number-line' }>,
   pointerMarks = false,
+  numeralPx = PICTURE_NUMERAL_PX,
 ): number {
-  const below =
-    spec.labelsEvery !== null
-      ? LINE_BELOW_NUMERALS
-      : pointerMarks
-        ? LINE_BELOW_POINTER
-        : LINE_BELOW_BARE;
-  return lineHeadroom(spec, pointerMarks) + below;
+  return lineHeadroom(spec, pointerMarks, numeralPx) + lineBelow(spec, pointerMarks);
 }
 
 /**
@@ -181,9 +187,10 @@ export function fittedLineNumeralPx(
   spec: Extract<StimulusSpec, { kind: 'number-line' }>,
   h: number,
   pointerMarks = false,
+  numeralPx = PICTURE_NUMERAL_PX,
 ): number | null {
   if (!numerals(spec)) return null;
-  return PICTURE_NUMERAL_PX * Math.min(1, Math.max(1, h) / numberLineHeight(spec, pointerMarks));
+  return numeralPx * Math.min(1, Math.max(1, h) / numberLineHeight(spec, pointerMarks, numeralPx));
 }
 
 /**
@@ -458,22 +465,26 @@ export function Scaled({
 }) {
   const inner = useRef<HTMLDivElement | null>(null);
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
-  useLayoutEffect(() => {
+  const measure = useCallback(() => {
     const el = inner.current;
     if (!el) return;
     // offsetWidth/Height ignore the transform: the natural size.
-    const measure = () =>
-      setNatural((n) =>
-        n && n.w === el.offsetWidth && n.h === el.offsetHeight
-          ? n
-          : { w: el.offsetWidth, h: el.offsetHeight },
-      );
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
+    setNatural((n) =>
+      n && n.w === el.offsetWidth && n.h === el.offsetHeight
+        ? n
+        : { w: el.offsetWidth, h: el.offsetHeight },
+    );
+  }, []);
+  // After every layout of ours, before it is painted: a picture drawn anew for another box would
+  // keep the old one's size until the observer's next frame (#333).
+  useLayoutEffect(measure);
+  useLayoutEffect(() => {
+    const el = inner.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [measure]);
   const fit = natural
     ? Math.min(maxScale, maxWidth / Math.max(1, natural.w), maxHeight / Math.max(1, natural.h))
     : 1;
@@ -507,6 +518,16 @@ export interface FitPictureProps {
   rhythmUnit?: number;
   /** A number line's marks are pointers clear above its ticks (NumberLineView `pointerMarks`). */
   pointerMarks?: boolean;
+  /** A labelled line's mark labels before scaling, in px (default: a picture's numerals, #333). */
+  numeralPx?: number;
+  /** A line's end room in px before scaling (NumberLineView `pad`). */
+  linePad?: number;
+  /**
+   * A line's height in px before scaling (default: its own, `numberLineHeight`). Lines compared
+   * side by side take the tallest one's: with one height and one `linePad` a set's lines are drawn
+   * at one scale, equally long, whichever of them print a number (#333).
+   */
+  lineHeight?: number;
   /** The countable picture's layout, when the widget re-arranged it (`wrapLine`). */
   layout?: ObjectLayout;
   /** Draw a double ten-frame as two rows. */
@@ -549,6 +570,9 @@ export function FitPicture({
   tickRhythm = false,
   rhythmUnit,
   pointerMarks = false,
+  numeralPx,
+  linePad,
+  lineHeight,
   stackFrames = false,
   maxScale = 1,
   label,
@@ -570,7 +594,8 @@ export function FitPicture({
   if (spec.kind === 'number-line') {
     // The line takes the box's width at the scale its fixed height allows, so it is scaled no
     // more than it must be and its numerals stay as big as the box lets them.
-    const s = Math.min(1, h / numberLineHeight(spec, pointerMarks));
+    const height = lineHeight ?? numberLineHeight(spec, pointerMarks, numeralPx);
+    const s = Math.min(1, h / height);
     // Named by its numbers, a "?" as missing (#238); a caller's label comes first.
     // Only the numerals the line prints at this width are said.
     const said = (drawn: readonly number[]) => describeNumberLine(spec, t, drawn);
@@ -585,17 +610,20 @@ export function FitPicture({
             marks={spec.marks}
             jumps={spec.jumps}
             width={Math.min(LINE_MAX_W, Math.floor(w / s))}
-            headroom={lineHeadroom(spec, pointerMarks)}
-            pad={numerals(spec) ? undefined : LINE_BARE_PAD}
+            headroom={height - lineBelow(spec, pointerMarks)}
+            pad={linePad ?? (numerals(spec) ? undefined : LINE_BARE_PAD)}
             tickRhythm={tickRhythm}
             rhythmUnit={rhythmUnit}
             pointerMarks={pointerMarks}
-            numeralPx={pictureLineNumeralPx(
-              spec.min,
-              spec.max,
-              spec.marks ?? [],
-              Math.min(LINE_MAX_W, Math.floor(w / s)),
-            )}
+            numeralPx={
+              numeralPx ??
+              pictureLineNumeralPx(
+                spec.min,
+                spec.max,
+                spec.marks ?? [],
+                Math.min(LINE_MAX_W, Math.floor(w / s)),
+              )
+            }
             describe={(drawn) => (label ? `${label}: ${said(drawn)}` : said(drawn))}
           />
         </Scaled>

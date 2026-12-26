@@ -298,3 +298,66 @@ describe('order: pictures on one scale', () => {
     expect(r.success).toBe(true);
   });
 });
+
+type LineSpec = Extract<StimulusSpec, { kind: 'number-line' }>;
+const line = (max: number, over: Partial<LineSpec> = {}): LineSpec => ({
+  kind: 'number-line',
+  min: 0,
+  max,
+  ticksEvery: max / 10,
+  labelsEvery: null,
+  ...over,
+});
+const at = (...marks: number[]) => ({ marks: marks.map((v) => ({ at: v, label: String(v) })) });
+
+describe('order: a number line on a card shows one place at most (#333)', () => {
+  it('accepts a line with no mark, a bare mark, a number or a "?"', () => {
+    expect(
+      orderPaths(
+        line(100),
+        line(100, { marks: [], jumps: [] }),
+        line(100, { marks: [{ at: 40 }] }),
+        line(100, at(80)),
+        line(100, { marks: [{ at: 90, label: '?', arrow: true }], jumps: [] }),
+      ),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ['side by side', line(1000, at(900, 906, 909))],
+    ['too wide for a card at 32 px', line(10000, at(8888, 8800, 8700))],
+    ['too close to tell apart', line(1, at(0.49, 0.5))],
+    ['on a line of 101 steps', line(101, { ticksEvery: 1, ...at(12, 88) })],
+    ['given out of order', line(100, at(88, 12))],
+    ['without numbers', line(100, { marks: [{ at: 12 }, { at: 88 }] })],
+  ])('refuses several marks: %s', (_, several) => {
+    expect(orderPaths(line(1000, at(120)), several)).toEqual(['items.1.stimulus']);
+  });
+
+  it('refuses a jump, with or without a mark where it lands', () => {
+    const jumps = [{ from: 20, to: 60 }];
+    expect(orderPaths(line(100, { jumps }), line(100, { ...at(60), jumps }))).toEqual([
+      'items.0.stimulus',
+      'items.1.stimulus',
+    ]);
+  });
+
+  it('says why, whatever the cards are labelled', () => {
+    const r = order.configSchema.safeParse({
+      format: 'order',
+      items: [
+        { id: 'a', value: 0.5, label: '1/2', stimulus: line(1, at(0.49, 0.5)) },
+        { id: 'b', value: -1, label: '−1', stimulus: line(1, at(0.5)) },
+      ],
+      direction: 'asc',
+    });
+    expect(r.error?.issues.map((i) => `${i.path.join('.')}: ${i.message}`)).toEqual([
+      'items.0.stimulus: a number line on an order card shows at most one mark and no jumps (a card has no room for more at 32 px)',
+    ]);
+  });
+
+  it('leaves the number lines of a compare side alone', () => {
+    const jumps = [{ from: 20, to: 60 }];
+    expect(comparePaths(line(100, at(12, 88)), line(100, { ...at(60), jumps }))).toEqual([]);
+  });
+});

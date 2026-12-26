@@ -1,0 +1,317 @@
+// Every kind of number-line card an order question accepts, beside every other kind (#333, review
+// round 5). The widget itself is drawn, in the rooms the pier gives it, and its lines are read off
+// the markup: one length for every line of a set, each mark at its own place, every given number
+// there and big enough, and ticks a child can tell apart.
+
+import { formatModel } from '@number-island/engine';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import { UiProvider, type UiProviderProps } from '../../preferences/UiProvider';
+import { createDemoController } from '../demo';
+import { type FitPictureProps, labelWidthPx } from '../kit';
+import type { ConfigFor } from '../types';
+import { OrderWidget } from './OrderWidget';
+
+type Items = ConfigFor<'order'>['items'];
+type Card = Items[number];
+
+/** The room the widget measures in a browser, and the boxes its pictures are given in it. */
+const seen = vi.hoisted(() => ({
+  room: { width: 0, height: 0 },
+  boxes: [] as { w: number; h: number }[],
+}));
+vi.mock('../kit/room', async (original) => ({
+  ...(await original<typeof import('../kit/room')>()),
+  useWidgetRoom: () => seen.room,
+}));
+vi.mock('../kit/FitPicture', async (original) => {
+  const kit = await original<typeof import('../kit/FitPicture')>();
+  return {
+    ...kit,
+    FitPicture: (props: FitPictureProps) => {
+      if (props.spec.kind === 'number-line') {
+        seen.boxes.push({ w: props.maxWidth, h: props.maxHeight });
+      }
+      return createElement(kit.FitPicture, props);
+    },
+  };
+});
+
+/** The pier's rooms for these cards, and the least px a number reads at on each screen. */
+const ROOMS = [
+  { at: '960 × 600, feedback', width: 858, height: 346, floor: 32 },
+  { at: '960 × 600', width: 858, height: 366, floor: 32 },
+  { at: '960 × 600, a taller room', width: 858, height: 400, floor: 32 },
+  { at: '800 × 1280', width: 698, height: 1046, floor: 32 },
+  { at: '1180 × 820', width: 1078, height: 566, floor: 40 },
+  { at: '1280 × 800, feedback', width: 1178, height: 546, floor: 40 },
+] as const;
+
+type Room = (typeof ROOMS)[number];
+/** The shortest room of each floor, and the narrow one: a set that is well here is well in all. */
+const TIGHTEST = ROOMS.filter(({ height }) => height === 346 || height === 546 || height === 1046);
+
+const OWN = ['', 'number', 'fraction'] as const;
+const MARK = ['no mark', '', 'number', 'fraction', '?'] as const;
+const TICKS = ['coarse', 'fine', 'none'] as const;
+interface Kind {
+  own: (typeof OWN)[number];
+  mark: (typeof MARK)[number];
+  ticks: (typeof TICKS)[number];
+}
+const PRINTS = OWN.flatMap((own) => MARK.map((mark) => ({ own, mark })));
+const nameOf = ({ own, mark, ticks }: Kind) =>
+  `${own || 'no label'} over ${mark || 'a bare mark'}, ${ticks} ticks`;
+
+const PLACES = [
+  [0.25, '1/4'],
+  [0.5, '1/2'],
+  [0.75, '3/4'],
+  [0.1, '1/10'],
+  [0.9, '9/10'],
+] as const;
+
+/** A set's `i`th card on a line from 0 to `max`, in steps of a tenth of it or a thousandth. */
+function cardOf(i: number, { own, mark, ticks }: Kind, max: number): Card {
+  const [part, fraction] = PLACES[i] as (typeof PLACES)[number];
+  const value = part * max;
+  const text = { '': undefined, number: String(value), fraction, '?': '?', 'no mark': undefined };
+  const label = text[mark];
+  return {
+    id: `c${i}`,
+    value,
+    ...(own ? { label: text[own] } : {}),
+    stimulus: {
+      kind: 'number-line',
+      min: 0,
+      max,
+      ticksEvery: { coarse: max / 10, fine: max / 1000, none: null }[ticks],
+      labelsEvery: null,
+      ...(mark === 'no mark'
+        ? {}
+        : { marks: [{ at: value, arrow: true, ...(label ? { label } : {}) }] }),
+    },
+  };
+}
+
+const attr = (tag: string, name: string) =>
+  Number(tag.match(new RegExp(` ${name}="([\\d.-]+)"`))?.[1] ?? Number.NaN);
+
+/** One card as drawn: its line's ends, mark and ticks in px, and the numbers it prints. */
+interface Drawn {
+  length: number;
+  tip: number | undefined;
+  ticks: { at: number; x: number }[];
+  own: { text: string; px: number } | undefined;
+  number: { text: string; px: number; over: number; out: number } | undefined;
+  /** How far its number and line, side by side or one over the other, pass the card's inside. */
+  wide: number;
+  tall: number;
+}
+
+/** The type a card's own label is drawn in, by where it stands, and its row (order.css). */
+const OWN_PX: Record<string, number> = { side: 32, tight: 32, frac: 46 };
+const TAG_ROW: Record<string, number> = { side: 0, frac: 0, tight: 26 };
+/** A card's 3 px border and 5 px padding, both sides. */
+const CARD_EDGES = 16;
+
+function draw(items: Items, room: Room, ageMode: 'k' | 'g1-up'): { cards: Drawn[]; row: number } {
+  seen.room = { width: room.width, height: room.height };
+  seen.boxes = [];
+  const html = renderToStaticMarkup(
+    createElement(
+      UiProvider,
+      // `children` is required by the props type; it is passed as the third argument instead.
+      { narrationText: (k: string) => k, ageMode } as UiProviderProps,
+      createElement(OrderWidget, {
+        config: { format: 'order', items, direction: 'asc' },
+        tier: 'pictorial',
+        disabled: false,
+        onResponse: () => {},
+        onInteract: () => {},
+        demo: createDemoController(),
+      }),
+    ),
+  );
+  const px = (name: string) => Number(html.match(new RegExp(`${name}:([\\d.]+)px`))?.[1]);
+  const cardW = px('--ord-w');
+  const boardPad = Number(html.match(/--ord-board-pad:\S+ ([\d.]+)px/)?.[1]);
+  const check = html.includes('data-check="beside"') ? px('--ord-check-gap') + 64 : 0;
+  // The row of slots in its board (a 3 px border), and Check where it stands beside.
+  const row =
+    items.length * cardW +
+    (items.length - 1) * px('--ord-gap') +
+    2 * (boardPad + 3 + px('--ord-pad-x')) +
+    check;
+  const faces = html.split('class="ni-ord__face"').slice(1);
+  const inside = { w: cardW - CARD_EDGES, h: px('--ord-h') - CARD_EDGES };
+  let box = 0;
+  const cards = faces.map((face): Drawn => {
+    const kind = face.match(/^ data-face="(\w+)"/)?.[1] ?? '';
+    const [svg = '', open = ''] = face.match(/(<svg class="ni-numberline[^>]*>).*?<\/svg>/s) ?? [];
+    const short = open.includes('ni-ord__path');
+    const room = short ? undefined : seen.boxes[box++];
+    // As `Scaled` draws it: no bigger than its box, never enlarged.
+    const s = room ? Math.min(1, room.w / attr(open, 'width'), room.h / attr(open, 'height')) : 1;
+    const [axis = ''] = svg.match(/<line class="ni-numberline__axis"[^>]*>/) ?? [];
+    // Past the first and last value the axis runs on to the arrows: 24 px, or 6 on a short path.
+    const reach = short ? 6 : 24;
+    const from = attr(axis, 'x1') + reach;
+    const to = attr(axis, 'x2') - reach;
+    const [tag = '', text = '', drawnText = ''] =
+      face.match(/class="ni-ord__tag[^>]*>(?:<span[^>]*data-n="([^"]*)"[^>]*>|([^<]*))/) ?? [];
+    const beforeLine = face.split('<svg')[0] ?? '';
+    const stacked = [...beforeLine.matchAll(/data-n="(\d+)"/g)].map(([, n]) => n);
+    const own = kind === 'frac' ? stacked.join('/') : text || drawnText;
+    const [label = '', labelText = ''] =
+      svg.match(/<text class="ni-numberline__marklabel"[^>]*>([^<]*)/) ?? [];
+    const half = labelWidthPx(labelText, attr(label, 'font-size')) / 2;
+    const tip = Number(svg.match(/ni-numberline__pointer" d="M([\d.]+) /)?.[1] ?? Number.NaN);
+    const lineW = attr(open, 'width') * s;
+    const ownPx = OWN_PX[kind] ?? 40;
+    const ownW = {
+      side: tag ? Number(face.match(/style="width:(\d+)px/)?.[1]) + 6 : 0,
+      frac: Math.max(...stacked.map((n = '') => n.length)) * 0.62 * ownPx + 10,
+    }[kind];
+    return {
+      length: (to - from) * s,
+      tip: Number.isNaN(tip) ? undefined : (tip - from) / (to - from),
+      ticks: [...svg.matchAll(/<line class="ni-numberline__tick"[^>]*>/g)].map(([t]) => ({
+        at: attr(t, 'data-at'),
+        x: (attr(t, 'x1') - from) * s,
+      })),
+      own: own ? { text: own, px: ownPx } : undefined,
+      number: label
+        ? {
+            text: labelText,
+            px: attr(label, 'font-size') * s,
+            over: (attr(label, 'x') - tip) * s,
+            out: Math.max(half - attr(label, 'x'), attr(label, 'x') + half - attr(open, 'width')),
+          }
+        : undefined,
+      wide: (ownW === undefined ? Math.max(lineW, labelWidthPx(own, 40)) : ownW + lineW) - inside.w,
+      tall: (tag ? (TAG_ROW[kind] ?? 40) : 0) + attr(open, 'height') * s - inside.h,
+    };
+  });
+  return { cards, row };
+}
+
+/** What is wrong with a set as drawn, in words; nothing when all is well. */
+function faults(items: Items, room: Room, ageMode: 'k' | 'g1-up'): string[] {
+  const { cards: drawn, row } = draw(items, room, ageMode);
+  const found = new Set<string>();
+  if (drawn.length !== items.length) found.add('a card without a picture');
+  if (row > room.width + 0.5) found.add('a row of cards wider than its room');
+  const lengths = drawn.map((d) => d.length);
+  if (Math.max(...lengths) - Math.min(...lengths) > 1) found.add('lines of different lengths');
+  if (Math.min(...lengths) < 12) found.add('a line too short to read');
+  drawn.forEach((d, i) => {
+    const { label, stimulus } = items[i] as Card;
+    if (stimulus?.kind !== 'number-line') return;
+    const mark = stimulus.marks?.[0];
+    // Given numbers, each once.
+    const given = [...new Set([label, mark?.label].filter((n) => n !== undefined))].sort();
+    const printed = [d.own?.text, d.number?.text].filter((n) => n !== undefined).sort();
+    if (given.join() !== printed.join()) found.add(`prints "${printed}" for "${given}"`);
+    for (const n of [d.own, d.number]) {
+      if (n && n.px < room.floor - 0.05) found.add(`a number under ${room.floor} px`);
+    }
+    const { min, max } = stimulus;
+    if (mark && !(Math.abs((d.tip ?? Number.NaN) - (mark.at - min) / (max - min)) < 0.005)) {
+      found.add('a mark off its place');
+    }
+    if (mark && d.tip === undefined) found.add('no pointer at the mark');
+    if (d.number && Math.abs(d.number.over) > 0.5) found.add('a number off its mark');
+    if (d.number && d.number.out > 0.5) found.add('a number past its picture');
+    if (d.wide > 0.5) found.add('a number and its line wider than their card');
+    if (d.tall > 0.5) found.add('a number and its line taller than their card');
+    const gaps = d.ticks.slice(1).map((t, k) => t.x - (d.ticks[k] as { x: number }).x);
+    if (gaps.some((g) => g < 7.5)) found.add('ticks that run together');
+    const every = stimulus.ticksEvery;
+    if (every !== null && (d.length * every) / (max - min) > 8.5) {
+      if (d.ticks.length !== Math.round((max - min) / every) + 1) found.add('a tick left out');
+    }
+    if (stimulus.ticksEvery === null ? d.ticks.length > 0 : d.ticks.length === 0) {
+      found.add(stimulus.ticksEvery === null ? 'ticks nobody asked for' : 'no tick left');
+    }
+  });
+  return [...found];
+}
+
+/** Every fault of every set, as "fault: how many, the first of them". */
+function sweep(
+  sets: { name: string; items: Items; ageMode?: 'k' | 'g1-up' }[],
+  rooms: readonly Room[] = ROOMS,
+): string[] {
+  const all = new Map<string, string[]>();
+  for (const { name, items, ageMode = 'g1-up' } of sets) {
+    const accepted = formatModel('order')?.configSchema.safeParse({
+      format: 'order',
+      items,
+      direction: 'asc',
+    });
+    if (!accepted?.success) throw new Error(`not an order question: ${name}`);
+    for (const room of rooms) {
+      for (const fault of faults(items, room, ageMode)) {
+        all.set(fault, [...(all.get(fault) ?? []), `${name}, at ${room.at}`]);
+      }
+    }
+  }
+  return [...all].map(([fault, where]) => `${fault}: ${where.length}, first ${where[0]}`);
+}
+
+describe('the lines of an order question, whatever its cards print (#333)', () => {
+  it('one length for equal ranges, with a number at one mark only (review round 5)', () => {
+    const items: Items = [
+      cardOf(2, { own: 'fraction', mark: 'fraction', ticks: 'coarse' }, 1),
+      cardOf(1, { own: 'fraction', mark: 'number', ticks: 'coarse' }, 1),
+    ];
+    expect(sweep([{ name: '3/4 given twice, 1/2 over 0.5', items }])).toEqual([]);
+  });
+
+  it('a fraction given twice on a line in thousandths reads at 40 px (review round 5)', () => {
+    const items = [0, 1, 2].map((i) =>
+      cardOf(i, { own: 'fraction', mark: 'fraction', ticks: 'fine' }, 1),
+    );
+    expect(sweep([{ name: '1/4, 1/2 and 3/4 given twice', items }])).toEqual([]);
+  });
+
+  // A bounded share of all the sets there are, about 1,000 drawings: every pair of things a card can
+  // print on lines of unlike ticks, and every kind of card among its own.
+  it('any two kinds of card side by side, one line in tenths and one in thousandths', () => {
+    const sets = PRINTS.flatMap((a) =>
+      PRINTS.map((b) => {
+        const [coarse, fine] = [
+          { ...a, ticks: 'coarse' } as const,
+          { ...b, ticks: 'fine' } as const,
+        ];
+        return {
+          name: `[${nameOf(coarse)}] beside [${nameOf(fine)}]`,
+          items: [cardOf(0, coarse, 1), cardOf(1, fine, 1), cardOf(2, coarse, 1)],
+        };
+      }),
+    );
+    expect(sets).toHaveLength(225);
+    expect(sweep(sets, [ROOMS[0], ROOMS[5]])).toEqual([]);
+  }, 60_000);
+
+  it('every kind of card among its own, three and five of them, on a longer line too', () => {
+    const sets = PRINTS.flatMap((prints) =>
+      TICKS.flatMap((ticks) =>
+        (
+          [
+            [3, 1000, 'g1-up'],
+            [5, 1, 'k'],
+          ] as const
+        ).map(([n, max, ageMode]) => ({
+          name: `${n} of [${nameOf({ ...prints, ticks })}], 0 to ${max}, ${ageMode}`,
+          items: PLACES.slice(0, n).map((_, i) => cardOf(i, { ...prints, ticks }, max)),
+          ageMode,
+        })),
+      ),
+    );
+    expect(sets).toHaveLength(90);
+    expect(sweep(sets, TIGHTEST)).toEqual([]);
+  }, 60_000);
+});

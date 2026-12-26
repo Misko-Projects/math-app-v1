@@ -1,8 +1,20 @@
 import { lineSteps } from '@number-island/engine';
+import type { StimulusSpec } from '@number-island/shared';
 import { type ReactNode, useContext, useId } from 'react';
 import { pictureProps } from './a11y';
+import { BARE_CARD_X, BARE_CARD_Y } from './areaModel';
 import './kit.css';
 import { formatNumeral, GroupThousandsContext } from '../numerals';
+import {
+  ARROW_LABEL_RISE,
+  BARE_BELOW,
+  belowBaseline,
+  type LabelLevels,
+  labelBelow,
+  labelWidthPx,
+  MARK_LABEL_RISE,
+  roomBelowLabels,
+} from './labelledLine';
 
 /**
  * A number line (03 §5.1 `number-line` stimulus): ticks, numerals (≥ 32 px, 05 §11), marks and
@@ -119,6 +131,11 @@ export interface NumberLineViewProps {
   numeralPx?: number;
   /** Space above the line, in px (default: room for whatever marks and jumps it shows). */
   headroom?: number;
+  /**
+   * 2: the given numbers' labels stand under their marks and each "?" over its own, for a line too
+   * short to hold them side by side (`fitLabelledLine`, #333). Default 1: every label over its mark.
+   */
+  labelLevels?: LabelLevels;
   /** Overlay drawn in the line's SVG coordinate space. */
   children?: (scale: NumberLineScale) => ReactNode;
   className?: string;
@@ -198,6 +215,34 @@ export function pictureLineNumeralPx(
     px = Math.min(px, (NUMERAL_PX * (dx - MARK_LABEL_AIR)) / half);
   }
   return Math.max(NUMERAL_PX, Math.floor(px));
+}
+
+/** Labels of the standard card closer than this on screen count as touching (`plainLineNumeralPx`). */
+const LABEL_CLEAR = 4;
+
+/**
+ * The px a line's mark labels are drawn at when the standard picture card (`StimulusView`, a line
+ * with no tick numerals or jumps) is scaled into `box`; 0 where two of them would touch (#333).
+ */
+export function plainLineNumeralPx(
+  spec: Extract<StimulusSpec, { kind: 'number-line' }>,
+  box: { w: number; h: number },
+): number {
+  const { min, max } = spec;
+  const width = Math.min(box.w, 880);
+  const marks = spec.marks ?? [];
+  const px = pictureLineNumeralPx(min, max, marks, width);
+  const height = marksHeadroom(px) + BARE_BELOW;
+  const scale = Math.min(1, box.w / (width + BARE_CARD_X), box.h / (height + BARE_CARD_Y));
+  const s = numberLineViewScale({ min, max, width, headroom: 0, numeralPx: px });
+  const labels = marks
+    .flatMap((m) => (m.label === undefined ? [] : [{ x: s.x(m.at), w: labelWidthPx(m.label, px) }]))
+    .sort((a, b) => a.x - b.x);
+  const touch = labels.some((b, i) => {
+    const a = labels[i - 1];
+    return a !== undefined && (b.x - a.x - (a.w + b.w) / 2) * scale < LABEL_CLEAR;
+  });
+  return touch ? 0 : px * scale;
 }
 
 /**
@@ -303,6 +348,7 @@ export function NumberLineView({
   majorEvery,
   pointerMarks = false,
   numeralPx = NUMERAL_PX,
+  labelLevels = 1,
   children,
   className,
 }: NumberLineViewProps) {
@@ -343,7 +389,16 @@ export function NumberLineView({
         ? marksHeadroom(numeralPx)
         : 30);
   // Room below the line only when numerals are drawn there.
-  const height = lineY + (labels.length > 0 ? numeralsBelow(numeralPx) : pointerMarks ? 22 : 30);
+  const below = (m: NumberLineMark) => m.label !== undefined && labelBelow(m.label, labelLevels);
+  const height =
+    lineY +
+    (labels.length > 0
+      ? numeralsBelow(numeralPx)
+      : marks.some(below)
+        ? roomBelowLabels(numeralPx)
+        : pointerMarks
+          ? 22
+          : BARE_BELOW);
   const svg = (
     // biome-ignore lint/a11y/noSvgWithoutTitle: decorative (aria-hidden) when static; a named group when a widget draws controls in it
     <svg
@@ -435,7 +490,7 @@ export function NumberLineView({
           key={`l${v}`}
           className="ni-numberline__numeral"
           x={s.x(v)}
-          y={lineY + 18 + numeralPx * 0.9}
+          y={lineY + belowBaseline(numeralPx)}
           fontSize={numeralPx}
           textAnchor="middle"
         >
@@ -460,8 +515,14 @@ export function NumberLineView({
               className="ni-numberline__marklabel"
               x={s.x(m.at)}
               y={
-                lineY -
-                (pointerMarks ? POINTER_TIP_Y + 28 : m.arrow && !jumpEnds.has(m.at) ? 44 : 20)
+                below(m)
+                  ? lineY + belowBaseline(numeralPx)
+                  : lineY -
+                    (pointerMarks
+                      ? POINTER_TIP_Y + 28
+                      : m.arrow && !jumpEnds.has(m.at)
+                        ? ARROW_LABEL_RISE
+                        : MARK_LABEL_RISE)
               }
               fontSize={numeralPx}
               textAnchor="middle"

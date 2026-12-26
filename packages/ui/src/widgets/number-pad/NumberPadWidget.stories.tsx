@@ -1,6 +1,7 @@
 import type { WidgetConfig } from '@number-island/shared';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { expectPictureNumerals, setAreaRoom } from '../../test-support/pictureNumerals';
 import {
   clearSpies,
   expectTargetGaps,
@@ -1027,5 +1028,130 @@ export const BigChartColumns: Story = {
     await expect(root.querySelector('[data-blank="x"]')?.textContent).toBe('842,344');
     await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
     await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 842344 });
+  },
+};
+
+/** CNT.18.t2 at its most crowded: 100, three missing numbers one step apart, 104. */
+const crowdedLine: ConfigFor<'number-pad'> = {
+  format: 'number-pad',
+  stimulus: {
+    kind: 'number-line',
+    min: 99,
+    max: 105,
+    ticksEvery: 1,
+    labelsEvery: null,
+    marks: ['100', '?', '?', '?', '104'].map((label, i) => ({ at: 100 + i, label })),
+  },
+  expression: {
+    tokens: [
+      { t: 'num', v: 100 },
+      { t: 'blank', id: 't1' },
+      { t: 'blank', id: 't2' },
+      { t: 'blank', id: 't3' },
+      { t: 'num', v: 104 },
+    ],
+  },
+  blanks: ['t1', 't2', 't3'].map((id) => ({ id, maxDigits: 3 })),
+  unit: null,
+};
+
+/** MUL.20.t1 at its widest: 9 × 9,999 in four parts. */
+const widestRectangle: ConfigFor<'number-pad'> = {
+  format: 'number-pad',
+  stimulus: {
+    kind: 'area-model',
+    w: 9999,
+    h: 9,
+    unknown: 'area',
+    unit: 'none',
+    split: { parts: [9000, 900, 90, 9], scale: 'schematic' },
+  },
+  expression: {
+    tokens: [
+      { t: 'num', v: 9 },
+      { t: 'op', v: '×' },
+      { t: 'num', v: 9999 },
+      { t: 'rel', v: '=' },
+      { t: 'blank', id: 'x' },
+    ],
+  },
+  blanks: [{ id: 'x', maxDigits: 5 }],
+  unit: null,
+  groupThousands: true,
+};
+
+/** The pier's room for a kindergarten item at 960 × 600. */
+const PIER_K_960 = { w: 858, h: 366 };
+const pictureOf = (root: HTMLElement) => root.querySelector('.ni-npw__stimulus') as HTMLElement;
+const boxOf = (el: Element) => {
+  const { left, top, width, height } = el.getBoundingClientRect();
+  return [left, top, width, height].map((v) => Math.round(v));
+};
+
+/**
+ * A crowded number line in kindergarten's smallest room (#333): beside the sentence its labels read
+ * at 32 px on one row, and typing moves nothing. In a narrower room the given numbers go under the
+ * line, each still on its own mark, and the picture keeps its name.
+ */
+export const CrowdedLineK: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: crowdedLine, tier: 'pictorial' },
+  render: inArea('landscapeMin'),
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const labels = ['100', '?', '?', '?', '104'];
+    const rows = () =>
+      new Set(
+        [...root.querySelectorAll('.ni-numberline__marklabel')].map((e) => e.getAttribute('y')),
+      ).size;
+    setAreaRoom(canvasElement, PIER_K_960);
+    await waitFor(() => expect(root.dataset.ask).toBe('beside'), { timeout: 4000 });
+    await expectAreaFit(canvasElement, areaFit(root, 'k', 'number-pad crowded line K'));
+    await expectPictureNumerals(pictureOf(root), labels);
+    await expect(rows()).toBe(1);
+    const name = pictureOf(root).querySelector('[aria-label]')?.getAttribute('aria-label');
+    await expect(name).toMatch(/100 and 104.*3 marks are missing/);
+    const before = boxOf(pictureOf(root));
+    for (const digit of '101102103') await userEvent.click(key(root, digit));
+    await expect(boxOf(pictureOf(root))).toEqual(before);
+    await expectPictureNumerals(pictureOf(root), labels);
+
+    setAreaRoom(canvasElement, { w: 780, h: PIER_K_960.h });
+    await waitFor(
+      () => {
+        expect(root.dataset.judging).toBeUndefined();
+        expect(rows()).toBe(2);
+      },
+      { timeout: 4000 },
+    );
+    await expectAreaFit(canvasElement, areaFit(root, 'k', 'number-pad crowded line K, narrow'));
+    await expectPictureNumerals(pictureOf(root), labels);
+    await expect(pictureOf(root).querySelector('[aria-label]')).toHaveAttribute('aria-label', name);
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith({
+      kind: 'numbers',
+      values: [101, 102, 103],
+    });
+  },
+};
+
+/** The widest split rectangle in the same room (#333): its parts read beside the sentence. */
+export const WidestRectangleK: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: widestRectangle, tier: 'pictorial' },
+  render: inArea('landscapeMin'),
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const parts = ['9', '9,000', '900', '90', '9'];
+    setAreaRoom(canvasElement, PIER_K_960);
+    await waitFor(() => expect(root.dataset.ask).toBe('beside'), { timeout: 4000 });
+    await expectAreaFit(canvasElement, areaFit(root, 'k', 'number-pad widest rectangle K'));
+    await expectPictureNumerals(pictureOf(root), parts);
+    const before = boxOf(pictureOf(root));
+    for (const digit of '89991') await userEvent.click(key(root, digit));
+    await expect(boxOf(pictureOf(root))).toEqual(before);
+    await expectPictureNumerals(pictureOf(root), parts);
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 89_991 });
   },
 };
