@@ -2,15 +2,17 @@
 // difficulty 0 unless a test overrides it).
 
 import {
+  type AnyEventEnvelope,
   type AttemptPayload,
   type LearnerState,
   learnerStateSchema,
   type SkillState,
 } from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
-import { DAY_MS, PARAMS } from '../params';
-import { createRng } from '../rng';
+import { DAY_MS, type EngineParams, PARAMS } from '../params';
+import { createRng, fnv1a32 } from '../rng';
 import { createEloFireModel, type EloFireModel } from './elo-fire';
+import { applyLearnerEvent, foldLearnerState } from './fold';
 import { logit, sigmoid } from './math';
 import { compressReviews, reviewContext } from './review';
 import { A, attempt, B, C, day, F, N, syntheticGraph, T0 } from './synthetic.test-support';
@@ -257,9 +259,139 @@ describe('§2.4 rolling success controller', () => {
   });
 
   it('the offset decays 20% toward 0 at each session start', () => {
-    const s = model.startSession(model.startSession({ ...s0, successOffset: 1 }));
+    const s = model.startSession(model.startSession({ ...s0, successOffset: 1 }, T0), day(1));
     expect(s.successOffset).toBeCloseTo(0.64, 12);
     expect(s.sessionsSeen).toBe(2);
+  });
+});
+
+describe('§2.4 a K child keeps the offset between sessions from a fixed instant (#367)', () => {
+  const FROM = PARAMS.controller.kKeepsOffsetFromTs;
+  const KID = '019a0000-0000-7000-8000-000000000001';
+  /** Main's rule before #367: the offset decays at every session start, for every child. */
+  const ALWAYS_DECAYS: EngineParams = {
+    ...PARAMS,
+    controller: { ...PARAMS.controller, kKeepsOffsetFromTs: Number.POSITIVE_INFINITY },
+  };
+  const k = mk(true);
+  const k0 = k.init(graph, null);
+  const hours = (n: number) => n * 3_600_000;
+
+  /** A named-seed log: a session a day from `start`, `perDay[i]` = the day's chance of a right answer. */
+  const log = (seed: string, start: number, perDay: readonly number[], items = 12) => {
+    const rng = createRng(fnv1a32(`k-offset:${seed}`));
+    const out: AnyEventEnvelope[] = [];
+    const push = (type: 'session.started' | 'attempt', payload: unknown, ts: number) =>
+      out.push({
+        id: `019a0000-0000-7000-8000-${out.length.toString(16).padStart(12, '0')}`,
+        familyId: '019a0000-0000-7000-8000-00000000f001',
+        childId: KID,
+        deviceId: '019a0000-0000-7000-8000-00000000d001',
+        ts,
+        type,
+        v: 1,
+        payload,
+        contentVersion: 'test',
+      } as AnyEventEnvelope);
+    perDay.forEach((p, d) => {
+      const at = start + d * DAY_MS;
+      const sessionId = `${seed}-${d}`;
+      push('session.started', { sessionId, budgetMinutes: 10, trigger: 'child' }, at);
+      for (let i = 0; i < items; i++)
+        push(
+          'attempt',
+          attempt([A, B, N][i % 3] as string, 1 + (i % 3), { sessionId, correct: rng.bool(p) }),
+          at + (i + 1) * 30_000,
+        );
+    });
+    return out;
+  };
+  const fold = (events: readonly AnyEventEnvelope[], isK = true, params: EngineParams = PARAMS) =>
+    foldLearnerState(events, graph, { childId: KID, isK, params });
+  const SEEDS = ['otter', 'puffin', 'seal'] as const;
+
+  it('is 2027-01-04 UTC: before it the offset decays 20%, from it on it stays', () => {
+    expect(FROM).toBe(Date.parse('2027-01-04T00:00:00Z'));
+    const s = { ...k0, successOffset: 0.6 };
+    expect(k.startSession(s, FROM - 1).successOffset).toBeCloseTo(0.48, 12);
+    expect(k.startSession(s, FROM).successOffset).toBe(0.6);
+    expect(k.startSession({ ...s, successOffset: -0.9 }, FROM + DAY_MS).successOffset).toBe(-0.9);
+    expect(k.startSession(s, FROM).sessionsSeen).toBe(1);
+  });
+
+  it('G1 and up: the offset decays on both sides of the instant', () => {
+    for (const ts of [FROM - 1, FROM, FROM + 100 * DAY_MS])
+      expect(model.startSession({ ...s0, successOffset: 0.6 }, ts).successOffset).toBeCloseTo(
+        0.48,
+        12,
+      );
+  });
+
+  it.each(SEEDS)('seed %s: G1 and up fold the same log to the same state as before', (seed) => {
+    const events = log(seed, FROM - 6 * DAY_MS, Array(12).fill(0.97));
+    expect(fold(events, false)).toEqual(fold(events, false, ALWAYS_DECAYS));
+  });
+
+  it.each(SEEDS)('seed %s: a K log that ends before the instant folds as before', (seed) => {
+    const events = log(seed, FROM - 12 * DAY_MS, Array(12).fill(0.97));
+    const state = fold(events);
+    expect(state.successOffset).not.toBe(0);
+    expect(state).toEqual(fold(events, true, ALWAYS_DECAYS));
+  });
+
+  it.each(SEEDS)(
+    'seed %s: a K log across the instant changes only the offset: no rating, no status',
+    (seed) => {
+      const events = log(seed, FROM - 8 * DAY_MS, Array(16).fill(0.97));
+      const now = fold(events);
+      const before = fold(events, true, ALWAYS_DECAYS);
+      expect(now.successOffset).toBeGreaterThan(before.successOffset);
+      expect({ ...now, successOffset: 0 }).toEqual({ ...before, successOffset: 0 });
+      const at = FROM + 8 * DAY_MS;
+      for (const s of graph.nodes) expect(k.status(now, s, at)).toBe(k.status(before, s, at));
+      // Up to the instant itself the offset is the one the child really had.
+      const until = events.filter((e) => e.ts < FROM);
+      const switched = applyLearnerEvent(k, fold(until), events[until.length] as AnyEventEnvelope);
+      expect(switched.successOffset).toBe(fold(until).successOffset);
+    },
+  );
+
+  it.each(SEEDS)('seed %s: events that arrive late or out of order fold the same', (seed) => {
+    const events = log(seed, FROM - 3 * DAY_MS + hours(5), Array(6).fill(0.9));
+    const late = [
+      ...events.filter((e) => e.ts >= FROM),
+      ...events.filter((e) => e.ts < FROM).reverse(),
+    ];
+    expect(fold(late)).toEqual(fold(events));
+    expect(fold(createRng(7).shuffle(events))).toEqual(fold(events));
+  });
+
+  it.each(SEEDS)('seed %s: the offset a K child earned is still there next session', (seed) => {
+    const events = log(seed, FROM, Array(6).fill(1));
+    const end = fold(events);
+    expect(end.successOffset).toBeGreaterThanOrEqual(0.4);
+    expect(k.startSession(end, FROM + 6 * DAY_MS).successOffset).toBe(end.successOffset);
+  });
+
+  it.each(SEEDS)('seed %s: a bad day lowers it, and good days bring it back', (seed) => {
+    const good = Array(8).fill(1);
+    const before = fold(log(seed, FROM, good)).successOffset;
+    const bad = fold(log(seed, FROM, [...good, 0.2, 0.2])).successOffset;
+    expect(bad).toBeLessThan(before);
+    const after = fold(log(seed, FROM, [...good, 0.2, 0.2, ...Array(10).fill(1)])).successOffset;
+    expect(after).toBeGreaterThanOrEqual(before);
+  });
+
+  it.each(SEEDS)('seed %s: it stays inside both caps, and leaves them again', (seed) => {
+    const { cap, floor } = PARAMS.controller;
+    const high = log(seed, FROM, Array(30).fill(1));
+    expect(fold(high).successOffset).toBe(cap);
+    expect(fold(log(seed, FROM, [...Array(30).fill(1), 0, 0])).successOffset).toBeLessThan(cap);
+    const low = log(seed, FROM, Array(30).fill(0));
+    expect(fold(low).successOffset).toBe(floor);
+    expect(fold(log(seed, FROM, [...Array(30).fill(0), 1, 1, 1, 1])).successOffset).toBeGreaterThan(
+      floor,
+    );
   });
 });
 

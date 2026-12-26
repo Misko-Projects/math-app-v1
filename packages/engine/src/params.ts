@@ -41,6 +41,12 @@ export interface EngineParams {
     floor: number;
     /** The offset decays this fraction toward 0 at each session start. */
     sessionDecay: number;
+    /**
+     * From this instant (UTC ms, compared with the `session.started` event's own ts, never the
+     * clock) a K child's offset no longer decays (#367, 04 §2.4). Earlier sessions keep the decay,
+     * so rebuilding an existing log does not hand the child an offset piled up over old play.
+     */
+    kKeepsOffsetFromTs: number;
   };
   /** §3 mastery ladder. */
   mastery: {
@@ -206,6 +212,7 @@ export const PARAMS: EngineParams = {
     cap: 1.0,
     floor: -1.5,
     sessionDecay: 0.2,
+    kKeepsOffsetFromTs: Date.UTC(2027, 0, 4),
   },
   mastery: {
     recentSize: 10,

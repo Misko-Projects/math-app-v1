@@ -35,7 +35,7 @@ import {
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createEloFireModel } from '../../src/learner/elo-fire';
 import { foldLearnerState } from '../../src/learner/fold';
-import { DAY_MS } from '../../src/params';
+import { DAY_MS, type EngineParams, PARAMS } from '../../src/params';
 import { createRng, fnv1a32 } from '../../src/rng';
 import { simContent } from './content';
 import { createLearner, type LearnerProfile, learnerProfile, PROFILES } from './learner';
@@ -60,6 +60,11 @@ const SIM_TIMEOUT = 180_000;
 const CHILDREN = 20;
 const SESSIONS = 60;
 const T0 = Date.UTC(2026, 10, 2, 16);
+/** The simulated days carry their own start date for the K offset rule (04 §2.4), so it holds from day one. */
+const SIM_PARAMS: EngineParams = {
+  ...PARAMS,
+  controller: { ...PARAMS.controller, kKeepsOffsetFromTs: T0 },
+};
 const BAND: [number, number] = [0.78, 0.92];
 const RECALL_FLOOR = 0.6;
 /** The contexts of a scheduled, explicit review: the learner model's review contexts (04 §4). */
@@ -259,7 +264,11 @@ function simulateChild(
   sessionCount = SESSIONS,
 ): ChildRun {
   const child = childContext(profile, seed);
-  const model = createEloFireModel(graph, { childId: child.childId, isK: child.isK });
+  const model = createEloFireModel(graph, {
+    childId: child.childId,
+    isK: child.isK,
+    params: SIM_PARAMS,
+  });
   const learner = createLearner(graph, profile, seed, T0);
   const rng = createRng(fnv1a32(`sim-session:${profile.name}:${seed}`));
   const sim = createSimChild(graph, child, model, learner, rng.fork('runner'), workshops);
@@ -294,7 +303,11 @@ function simulateChild(
         reached.length > 0 ? reached.reduce((a, t) => a + t.p, 0) / reached.length : null,
     });
     if (checkFold && (k === 0 || k === 29 || k === sessionCount - 1)) {
-      const full = foldLearnerState(sim.events, graph, { childId: child.childId, isK: child.isK });
+      const full = foldLearnerState(sim.events, graph, {
+        childId: child.childId,
+        isK: child.isK,
+        params: SIM_PARAMS,
+      });
       expect(sim.state).toEqual(full);
       foldChecks += 1;
     }
@@ -682,14 +695,14 @@ describe('session simulation (04 §8)', () => {
       // items as hard as the targets for strong children, so those items measure the content,
       // not the targeting. The raw metric is printed and kept as an expected failure below.
       //
-      // K is an expected failure on this reading too (orchestrator decision; the sim learner is
-      // not recalibrated to pass). Measured on the fixture graph: 38.1% of reachable-item
-      // sessions in the band (39.8% when the orchestrator decided; it has moved with the adaptNext
-      // review fixes); raw sessions 42.6% above the band and 15.8% below; practice items mean P
-      // 0.892, mean d − d* +0.08.
-      // Follow-up (folded into #17): re-check the K band on the full K–3 graph and, if it still
-      // fails, tune young-learner adaptation (Ks / the rolling controller, a 04 §2.3–2.4
-      // change). When it starts passing, the expected failure flips and the suite says so.
+      // K is an expected failure on this reading too, and the simulated learner is not recalibrated
+      // to pass (#367, 2026-12-26). Keeping a K child's offset between sessions (04 §2.4) took it from
+      // 43.0% to 75.1% of sessions, and to 71.9–75.2% over four draws of the plans. What is left is mostly
+      // the rating of a skill still being learned, which trails the child (Ks shrinks while the
+      // ability grows). A larger K step passes this reading (85%) but makes about one session in four
+      // too hard, because the K skills have no easier first items, and lowers the pass rate of the first
+      // review after `practiced`. 04 §7b lists the options measured. When K passes, the expected
+      // failure flips and the suite says so.
       const reachable = profile === PROFILES.K ? it.fails : it;
       reachable(
         'expected first-try accuracy within [0.78, 0.92] for ≥ 80% of sessions, on reachable items',
@@ -698,10 +711,17 @@ describe('session simulation (04 §8)', () => {
         },
       );
 
-      // Expected failure on the current content (re-asserted on the full K–3 graph: follow-up
-      // "Re-assert the raw 04 §8 accuracy band on the full K–3 graph", folded into #17). When the
-      // content can reach the targets this starts passing, the expected failure flips, and the
-      // suite tells us to promote it to a normal assertion.
+      // Not the 04 §8 target: a floor under what #367 gained, so losing it fails the suite while the
+      // target above is still an expected failure. Before the change K read 43–45% over four draws of
+      // the plans, and after it 72–75%.
+      if (profile === PROFILES.K)
+        it('K keeps the gain of #367: at least 60% of sessions on that reading', () => {
+          expect(report().reachedInBand).toBeGreaterThanOrEqual(0.6);
+        });
+
+      // Expected failure, and one that better targeting alone cannot fix: with the same item counts, a
+      // learner answering exactly at p = 0.85 would have only 59% of K sessions (18.5 items each) and
+      // 76% of G2 sessions in the band. The report prints that ceiling beside the reading.
       it.fails('raw per-session first-try accuracy within [0.78, 0.92] for ≥ 80% of sessions', () => {
         expect(report().inBand).toBeGreaterThanOrEqual(0.8);
       });
