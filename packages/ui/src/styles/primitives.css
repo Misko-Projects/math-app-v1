@@ -1870,6 +1870,13 @@ button.ni-number {
 .ni-card[data-dense] .ni-caption {
   line-height: 1.1;
 }
+/* On purpose, and only here: with larger browser text the activity's caption stops at 17 px, its
+   size at the usual text, so two growing lines never cost the column the card that setting them
+   closer won. 17 px stays readable, the place's caption still grows, page zoom enlarges both, and
+   the spoken name is the same. */
+.ni-card[data-dense] .ni-caption[data-activity-caption] {
+  font-size: min(1.0625rem, 17px);
+}
 /* A closer set card of two picture rows, where that too shows one card more: its parts a few px
    nearer, so it is no taller than it was with one caption. */
 .ni-card[data-tight] {
