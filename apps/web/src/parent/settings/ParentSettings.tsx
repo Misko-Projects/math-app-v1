@@ -6,7 +6,7 @@
 import type { ChildId, ChildProfile, ChildSettings, FamilySettings } from '@number-island/shared';
 import { Panel } from '@number-island/ui';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useAppServices } from '@/app/AppServices';
 import { recordDiagnostic } from '@/app/diagnostics';
@@ -430,7 +430,14 @@ function Volume({
   const id = useId();
   const stored = Math.round(value * 10);
   const [shown, setShown] = useState(stored);
-  useEffect(() => setShown(stored), [stored]);
+  // It follows the stored value once that changes, not when the slider appears: an effect that ran
+  // just after the first key or press put the old value back, and the change was lost (#374).
+  const known = useRef(stored);
+  useEffect(() => {
+    if (stored === known.current) return;
+    known.current = stored;
+    setShown(stored);
+  }, [stored]);
   // Saved on the native `change` event, which the browser fires when a drag is let go, on each
   // arrow key, and when VoiceOver or TalkBack adjusts the slider (React's onChange is `input`,
   // every step of a drag). Every one is saved, even back to the stored value: an earlier save may
@@ -438,7 +445,8 @@ function Volume({
   const input = useRef<HTMLInputElement>(null);
   const latest = useRef(onChange);
   latest.current = onChange;
-  useEffect(() => {
+  // A layout effect, so the listener is there before the browser can send the slider any event.
+  useLayoutEffect(() => {
     const el = input.current;
     if (!el) return;
     const save = () => latest.current(Number(el.value) / 10);
