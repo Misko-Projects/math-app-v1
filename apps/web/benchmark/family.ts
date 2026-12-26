@@ -346,21 +346,31 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
   const inventoryNow = async (): Promise<Pick<InventoryState, 'materials'>> =>
     fixed ? { materials: { ...starting } as Record<string, number> } : await store.inventory();
 
+  /** Which plots leave a place for every building (05 §6), read once per island as the app does. */
+  let surveyed: { island: IslandState; sites: engine.SiteSurvey } | null = null;
+  const sitesOf = (island: IslandState): engine.SiteSurvey => {
+    if (surveyed?.island !== island)
+      surveyed = { island, sites: engine.surveySites(gameData, island) };
+    return surveyed.sites;
+  };
+
   const viewNow = async (learners: Partial<UnlockFacts>): Promise<IslandView> => {
     const island = await islandNow();
     const inventory = await inventoryNow();
     const facts = { ...learners, ...islandFacts(island) };
     return {
-      cards: buildCards(gameData, island, inventory, facts),
+      cards: buildCards(gameData, island, inventory, facts, sitesOf(island)),
       materials: inventory.materials,
     };
   };
 
   const build = async (child: Player, card: BuildCard) => {
     const id = child.profile.id;
+    // The plots the island offers, not every plot the building fits on (`card.anchors`).
+    const offered = sitesOf(await store.island()).offers(card.building.id);
     const result =
       card.instanceId === null
-        ? await placeBuilding(store, id, gameData, card, child.rng.pick(card.anchors))
+        ? await placeBuilding(store, id, gameData, card, child.rng.pick(offered))
         : await upgradeBuilding(store, id, gameData, card);
     if (!result.ok) throw new BenchmarkError(`${keyOf(card)} was ready, but: ${result.reason}`);
     clock.advance(ASSUMPTIONS.buildMs);

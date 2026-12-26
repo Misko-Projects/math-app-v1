@@ -58,9 +58,9 @@ for a kindergarten (`k`) and a grade 2 (`g2`) child, on level and advanced:
 - **Starting balance.** Nothing, in every scenario.
 
 **What is real.** The plan, the placement, the choice of items, the judging of answers, hints,
-what a request pays, the build sheet, prices, unlocks, the road, arrivals and the first run are
-the app's own functions, called in the order of the app's screens. Nothing is copied.
-`test/app-trace.test.tsx` opens the app's real child home at chosen moments of a simulated family's
+what a request pays, the build sheet, the plots offered to build on, prices, unlocks, the road,
+arrivals and the first run are the app's own functions, called in the order of the app's screens.
+Nothing is copied. `test/app-trace.test.tsx` opens the app's real child home at chosen moments of a simulated family's
 log and requires the same menu, the same build sheet, the same request when the same card is
 tapped, and the same events from a build. `test/store-parity.test.ts` does the same for the
 in-memory log against the app's database.
