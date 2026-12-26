@@ -466,6 +466,9 @@ interface ProfileReport {
   /** Sessions with ≥ MIN_REACHED reached items, and the share of them in the band. */
   reachedSessions: number;
   reachedInBand: number;
+  /** `below x%, above y%` of the band, for the expected accuracy and its reachable-items reading. */
+  expectedTails: string;
+  reachedTails: string;
   /** Share of counted items that reached their target. */
   reachedShare: number;
   /** The in-band share at p = 0.85 for the same item counts (the sampling-noise ceiling). */
@@ -547,8 +550,12 @@ function simulateProfile(
   }
   const n = runs.length;
   const reachedRows = rows.filter((s) => s.reachedN >= MIN_REACHED);
+  const tails = (xs: readonly number[]) =>
+    `below ${pct(xs.filter((x) => x < BAND[0]).length / Math.max(1, xs.length))}, above ${pct(xs.filter((x) => x > BAND[1]).length / Math.max(1, xs.length))}`;
   return {
     reachedSessions: reachedRows.length,
+    expectedTails: tails(rows.map((s) => s.expected as number)),
+    reachedTails: tails(reachedRows.map((s) => s.reachedExpected as number)),
     reachedInBand:
       reachedRows.filter((s) => inBand(s.reachedExpected as number)).length /
       Math.max(1, reachedRows.length),
@@ -600,8 +607,8 @@ function printReport(graph: SkillGraph, r: ProfileReport) {
     [
       `session sim ${r.profile}: ${r.runs.length} children × ${SESSIONS} sessions, ${graph.nodes.length} skills (contentVersion ${graph.contentVersion}), ${fix(r.ms / 1000, 1)} s`,
       `  1. sessions with first-try accuracy in [${BAND.join(', ')}]: ${pct(r.inBand)} of ${r.sessions} (below ${pct(r.below)}, above ${pct(r.above)}); mean ${pct(r.meanAcc)}, ${fix(r.meanItems, 1)} counted items per session`,
-      `     expected accuracy (mean hidden P) in the band: ${pct(r.expectedInBand)} of sessions; sampling-noise ceiling (p = 0.85, same item counts): ${pct(r.noiseCeiling)}`,
-      `     reachable items (|d − d*| ≤ ${REACH}): ${pct(r.reachedShare)} of counted items; sessions with ≥ ${MIN_REACHED} of them: ${r.reachedSessions}, expected accuracy in the band: ${pct(r.reachedInBand)}`,
+      `     expected accuracy (mean hidden P) in the band: ${pct(r.expectedInBand)} of sessions (${r.expectedTails}); sampling-noise ceiling (p = 0.85, same item counts): ${pct(r.noiseCeiling)}`,
+      `     reachable items (|d − d*| ≤ ${REACH}): ${pct(r.reachedShare)} of counted items; sessions with ≥ ${MIN_REACHED} of them: ${r.reachedSessions} (${r.sessions - r.reachedSessions} left out), expected accuracy in the band: ${pct(r.reachedInBand)} (${r.reachedTails})`,
       `     per-child min:     ${list((c) => c.min)}`,
       `     per-child median:  ${list((c) => c.median)}`,
       `     per-child in band: ${list((c) => c.inBand)}`,

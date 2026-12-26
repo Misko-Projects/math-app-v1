@@ -306,7 +306,16 @@ Points §2.4, §5 and §6 leave open, as the placement runner, the planner and `
     | Ks held at 0.8 until `practiced` | 85.3 ± 1.3% | 615 | 72.5% | 24.0% | 87.4 ± 1.6% |
 
     The last two were rejected on the same limits: at most 14% of sessions too hard, and first reviews passed at most 2 points less often. For p\* 0.85 the limits were fixed before the run, and it is the only value that was tried; the Ks rule had been explored first. They pass the band partly because the sessions they make too hard are among those not read. The K skills need easier first items, and a difficulty scale that tells a set of 1 from a set of 5, before the rating can move faster.
-  - *Raw.* 47.9% → 48.6% of 1,200 K sessions. At K's 18 items a session a learner answering exactly at 0.85 would have 59% in the band, so this target cannot be met by better targeting.
+  - *Both grades, every reading* (sessions below / in / above [0.78, 0.92]; G2 is the same before and after):
+
+    | Reading | K before | K after | G2 |
+    |---|---|---|---|
+    | Raw: simulated answers, all sessions | 16.9 / 47.9 / 35.2% of 1,200 | 19.8 / 48.6 / 31.6% of 1,200 | 12.1 / 66.5 / 21.4% of 1,200 |
+    | Expected, all items, all sessions | 12.2 / 57.8 / 30.1% of 1,200 | 13.0 / 71.7 / 15.3% of 1,200 | 8.2 / 90.3 / 1.5% of 1,200 |
+    | Expected, reached items (the asserted reading) | 1.4 / 43.0 / 55.5% of 834 | 2.1 / 75.1 / 22.8% of 670 | 7.8 / 90.5 / 1.8% of 1,142 |
+    | Left out of that reading: no easier item / no harder item / too short | 325 / 37 / 4 | 305 / 220 / 5 | 27 / 31 / 0 |
+
+  - *Raw, and short sessions.* With the same item counts, a learner answering exactly at 0.85 would have only 59% of K sessions (18 items each) and 76% of G2 sessions (37 items) in the band. Better targeting alone cannot bring the raw reading to 80%.
 - **Review metric:** a case is the memory segment after a mastered skill's last retrieval in a session, up to the next retrieval. It counts as re-reviewed when that next retrieval is an explicit review (`review` or `transfer-probe`) before the hidden recall falls below 0.6. A segment first ended by another retrieval (warmup, practice, challenge) tests no scheduled review and is left out. So is a segment whose crossing falls after the run with nothing observed before it. Both profiles meet the metric: 99.3% of cases for K (277 of 279) and 99.9% for G2 (1022 of 1023). The suite also requires at least 10 mastered cases per profile and 100 sessions in the band reading, outside the expected failures.
 
 ## 8. Testing requirements (engine)

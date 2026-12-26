@@ -267,7 +267,8 @@ describe('projection cache rebuilds', () => {
     const db = env.db();
     const row = await db.projections.get(skillsKey(CHILD_K));
     if (!row) throw new Error('no skills row');
-    const version = row.version.replace(`p${PROJECTION_VERSION}|`, `p${PROJECTION_VERSION - 1}|`);
+    // 11 is the last version before #367, written out: without the bump to 12 this row counts as current.
+    const version = row.version.replace(/^p\d+\|/, 'p11|');
     expect(version).not.toBe(row.version);
     await db.projections.put({ ...row, version, data: old, dataHash: dataHash(old) });
     db.close();
