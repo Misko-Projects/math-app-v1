@@ -11,7 +11,8 @@
 // result is back until the queue first runs empty, the best-ranked are shown and the rest are
 // dropped silently (they are already in their place: the book, the jar, the badge). A dropped card
 // never comes back. Outside that window (a building the child places on the home) cards simply
-// wait their turn.
+// wait their turn. What another request brings late (`handover.ts`) while the window is open shares
+// it: the same two cards, and no second mastery or full-jar card.
 
 import type { ResidentId, SkillId } from '@number-island/shared';
 import { useCallback, useEffect, useState } from 'react';
@@ -58,23 +59,29 @@ export interface MomentQueueState {
   current: HomeMoment | null;
   /** Cards shown since a request's result came back; null outside that window. */
   shownAfterRequest: number | null;
+  /** The kinds of card brought in that window. */
+  brought: readonly MomentKind[];
 }
 
 export const initialMoments: MomentQueueState = {
   queue: [],
   current: null,
   shownAfterRequest: null,
+  brought: [],
 };
 
-/** A request's result is back: its window opens with the moments it brought. */
+/** A request's result is back: its window opens with the moments it brought, or it joins the open one. */
 export function requestReturned(
   s: MomentQueueState,
   brought: readonly HomeMoment[],
 ): MomentQueueState {
+  const had = s.shownAfterRequest === null ? [] : s.brought;
+  const news = brought.filter((m) => !had.includes(m.kind));
   return {
     ...s,
-    queue: brought.reduce(enqueue, s.queue),
-    shownAfterRequest: 0,
+    queue: news.reduce(enqueue, s.queue),
+    shownAfterRequest: s.shownAfterRequest ?? 0,
+    brought: [...had, ...news.map((m) => m.kind)],
   };
 }
 
@@ -97,6 +104,7 @@ export function next(s: MomentQueueState): MomentQueueState {
   const [first, ...rest] = queue;
   if (!first) return { ...s, queue: [], shownAfterRequest: null };
   return {
+    ...s,
     queue: rest,
     current: first,
     shownAfterRequest:

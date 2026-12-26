@@ -214,8 +214,18 @@ export function HubProvider({ childId, children }: { childId: ChildId; children?
       late,
       takeLate() {
         const came = take();
-        // The cards of a result already here are the island's by now: they are not queued again.
-        if (came) setResult((now) => (now ? together({ ...now, moments: undefined }, came) : came));
+        if (!came) return;
+        if (!result) {
+          setResult(came);
+          return;
+        }
+        // Cards of `result` that are not in the island's queue yet join those that came, so both
+        // requests bring theirs at once; the island drops them if it still waits for them alone.
+        const { moments, ...rest } = result;
+        const queued = momentsTaken.current.has(result.requestId);
+        if (moments && came.requestId !== result.requestId)
+          momentsTaken.current.add(result.requestId);
+        setResult(together(queued ? rest : result, came));
       },
       lateThings,
       cover(now) {

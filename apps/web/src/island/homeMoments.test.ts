@@ -65,6 +65,24 @@ describe('the home moments queue (#25)', () => {
     expect(drain(later).map((m) => (m.kind === 'arrival' ? m.ids[0] : m.kind))).toEqual(['hobb']);
   });
 
+  it('what comes in late while the window is open shares it: no kind again, two cards at most', () => {
+    // It waits beside the first one's cards, or comes in while they show.
+    const waiting = requestReturned(requestReturned(initialMoments, [mastery, jar]), [
+      jar,
+      mastery,
+    ]);
+    expect(drain(waiting).map((m) => m.kind)).toEqual(['mastery', 'jar-full']);
+    const showing = requestReturned(next(requestReturned(initialMoments, [mastery])), [
+      mastery,
+      jar,
+    ]);
+    expect(drain(closed(showing)).map((m) => m.kind)).toEqual(['jar-full']);
+    // The window over, the next arrival has its own.
+    const over = next(closed(next(requestReturned(initialMoments, [mastery]))));
+    expect(over.shownAfterRequest).toBeNull();
+    expect(drain(requestReturned(over, [mastery])).map((m) => m.kind)).toEqual(['mastery']);
+  });
+
   it('outside a request’s window, arrivals simply wait their turn', () => {
     let s = added(initialMoments, arrival('a'));
     s = added(s, arrival('b'));

@@ -7,7 +7,7 @@
 // it answers every question right and then asks for the part that is gone.
 import './island.test-support';
 import * as engine from '@number-island/engine';
-import { type GeneratedItem, weekStartOf } from '@number-island/shared';
+import { type GeneratedItem, type SkillId, weekStartOf } from '@number-island/shared';
 import {
   act,
   cleanup,
@@ -33,6 +33,8 @@ import { layParadeStone } from '@/workshops/road-crew/paradeStone';
 import type { AppWorkshopProps } from '@/workshops/types';
 import { buildClock, manualClock } from './building/clock';
 import { handOver, resetHandoverForTests } from './handover';
+import type { RequestMoments } from './hub';
+import * as brings from './requestMoments';
 
 /** Every question made, so the stand-in screen can answer it. */
 const items = vi.hoisted(() => [] as unknown[]);
@@ -551,7 +553,9 @@ it('it arrives under no sheet and no card: once the home is free', async () => {
 });
 
 /** Mia is choosing her guide, her request still being written, when an earlier one comes in. */
-async function chooseGuideMeanwhile() {
+async function chooseGuideMeanwhile(
+  late: Promise<RequestMoments> = Promise.resolve({ jarFilled: { places: 6, shells: 6 } }),
+) {
   const app = await open();
   await pick('Mia');
   const write = holdWrite(app);
@@ -559,8 +563,7 @@ async function chooseGuideMeanwhile() {
   await screen.findByTestId('child-home');
   await click(screen.getByTestId('island-guide'));
   await waitFor(() => expect(screen.queryByTestId('child-home')).toBeNull());
-  const jarFilled = { places: 6, shells: 6 };
-  await act(async () => handOver(CHILD_K, { ...LATE, moments: Promise.resolve({ jarFilled }) }));
+  await act(async () => handOver(CHILD_K, { ...LATE, moments: late }));
   await act(async () => write());
   await waitFor(async () => expect(await payloads('request.completed')).toHaveLength(1));
   await waitFor(async () => expect(await payloads('collection.unlocked')).toHaveLength(1));
@@ -648,4 +651,115 @@ it('a building to place again was the greeting: what comes in later is named all
   await waitFor(() => expect(arriving()).toEqual({ materials: 3, decor: [] }));
   await waitFor(() => expect(said(say, 'ui.island.made')).toBe(1));
   expect(said(say, 'ui.island.displaced')).toBe(1);
+});
+
+/** The cards a request with a mastery and a full jar brings. */
+const LEARNED = {
+  workshopId: 'practice-pier',
+  mastered: ['CNT.01' as SkillId],
+  jarFilled: { places: 6, shells: 6 },
+};
+/** Closes every card as it shows, for a while; the kinds of card seen, in order. */
+async function cardsSeen(meanwhile: () => void = () => {}): Promise<string[]> {
+  const seen: string[] = [];
+  for (let quiet = 0; quiet < 12; quiet += 1) {
+    const open = screen.queryByTestId('mastery-moment') ?? screen.queryByTestId('jar-full-moment');
+    if (open) {
+      seen.push(open.dataset.testid as string);
+      quiet = 0;
+      // The other request's cards are known only now.
+      await act(async () => meanwhile());
+      await click(open);
+    }
+    await act(async () => new Promise((r) => setTimeout(r, 50)));
+  }
+  return seen;
+}
+
+it('back from choosing a guide, the cards of both requests are one queue: one mastery, one full jar', async () => {
+  vi.spyOn(brings, 'requestMoments').mockResolvedValue(LEARNED);
+  let settle = (_: RequestMoments) => {};
+  const late = new Promise<RequestMoments>((resolve) => {
+    settle = resolve;
+  });
+  await chooseGuideMeanwhile(late);
+  await tap('Go home');
+  await screen.findByTestId('child-home');
+  // Whatever shows already, the earlier request's mastery is known after it, or by then.
+  const learned = () => settle({ workshopId: 'practice-pier', mastered: ['CNT.02' as SkillId] });
+  const before = await cardsSeen(learned);
+  await act(async () => learned());
+  expect([...before, ...(await cardsSeen())]).toEqual(['mastery-moment', 'jar-full-moment']);
+  // Shown once: not again after another look at the guides.
+  await click(screen.getByTestId('island-guide'));
+  await tap('Go home');
+  await screen.findByTestId('child-home');
+  expect(await cardsSeen()).toEqual([]);
+});
+
+it('cards that waited behind decorating and those that came in late are one queue too', async () => {
+  vi.spyOn(brings, 'requestMoments').mockResolvedValue(LEARNED);
+  const app = await open();
+  await pick('Mia');
+  const write = holdWrite(app);
+  await playThenDecorate();
+  // Her own cards are in, behind the mode; then an earlier request's come in.
+  await act(async () => write());
+  await waitFor(() => expect(arriving()).toEqual(BOTH));
+  await pass(1000);
+  await act(async () => handOver(CHILD_K, { ...LATE, moments: Promise.resolve(LEARNED) }));
+  expect(screen.queryByTestId('mastery-moment')).toBeNull();
+  await tap('Decorate');
+  expect(await cardsSeen()).toEqual(['mastery-moment', 'jar-full-moment']);
+  await waitFor(() => expect(arriving()).toEqual({ materials: 5, decor: ['telescope'] }));
+});
+
+it('cards not known yet when something late comes in show with it, also after a look at the guides', async () => {
+  let settle = (_: RequestMoments) => {};
+  vi.spyOn(brings, 'requestMoments').mockReturnValue(
+    new Promise<RequestMoments>((resolve) => {
+      settle = resolve;
+    }),
+  );
+  await open();
+  await pick('Mia');
+  await playRequest(HOME);
+  await waitFor(() => expect(arriving()).toEqual(BOTH));
+  const [{ requestId }] = (await payloads('request.completed')) as [{ requestId: string }];
+  // More of the same request, then things of another one; the cards are still being read.
+  await act(async () =>
+    handOver(CHILD_K, { requestId, materials: { stone: 2 }, decor: ['telescope', 'moon-lamp'] }),
+  );
+  await waitFor(() =>
+    expect(arriving()).toEqual({ materials: 2, decor: ['telescope', 'moon-lamp'] }),
+  );
+  await act(async () => handOver(CHILD_K, LATE));
+  await waitFor(() =>
+    expect(arriving()).toEqual({ materials: 5, decor: ['telescope', 'moon-lamp'] }),
+  );
+  await click(screen.getByTestId('island-guide'));
+  await act(async () => settle(LEARNED));
+  await tap('Go home');
+  await screen.findByTestId('child-home');
+  expect(await cardsSeen()).toEqual(['mastery-moment', 'jar-full-moment']);
+  expect(arriving()).toEqual({ materials: 5, decor: ['telescope', 'moon-lamp'] });
+});
+
+it('cards not known yet when something late comes in show once on the same island', async () => {
+  let settle = (_: RequestMoments) => {};
+  vi.spyOn(brings, 'requestMoments').mockReturnValue(
+    new Promise<RequestMoments>((resolve) => {
+      settle = resolve;
+    }),
+  );
+  await open();
+  await pick('Mia');
+  await playRequest(HOME);
+  await waitFor(() => expect(arriving()).toEqual(BOTH));
+  // Both requests' cards are known in the same moment.
+  await act(async () => {
+    handOver(CHILD_K, { ...LATE, moments: Promise.resolve({ jarFilled: LEARNED.jarFilled }) });
+    settle({ workshopId: LEARNED.workshopId, mastered: LEARNED.mastered });
+  });
+  expect(await cardsSeen()).toEqual(['mastery-moment', 'jar-full-moment']);
 });
