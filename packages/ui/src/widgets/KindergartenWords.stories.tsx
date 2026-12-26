@@ -329,9 +329,23 @@ const OWN_ROOM = new Set([
   'number-pad/NumberPadWidget TabletK', // hit-tests Check in the tablet area
 ]);
 
+/** The portrait screen, taller than the page the audit opens (1200 × 900). */
+const PORTRAIT = { width: '800px', height: '1280px' };
+
+/** Whether a story names the portrait screen as its own page. */
+function onPortrait(v: unknown): boolean {
+  const { parameters, globals } = v as {
+    parameters?: { viewport?: { options?: Record<string, { styles?: typeof PORTRAIT }> } };
+    globals?: { viewport?: { value?: string } };
+  };
+  const page = parameters?.viewport?.options?.[globals?.viewport?.value ?? '']?.styles;
+  return page?.width === PORTRAIT.width && page.height === PORTRAIT.height;
+}
+
 /**
  * The stories written for kindergarten that have steps (`file`, story name): their steps hold in
- * kindergarten mode, so each plays them here and what it draws after them is checked.
+ * kindergarten mode, so each plays them here and what it draws after them is checked. A story whose
+ * own page is the portrait screen (`portrait`) plays them on that: the audit's page is too short.
  */
 const withSteps = files.flatMap((file) => {
   const mod = modules[file] as Record<string, unknown>;
@@ -343,16 +357,19 @@ const withSteps = files.flatMap((file) => {
         typeof (v as { play?: unknown } | undefined)?.play === 'function' &&
         !OWN_ROOM.has(`${fileId(file)} ${name}`),
     )
-    .map(([name]) => ({ file, name }));
+    .map(([name, v]) => ({ file, name, portrait: onPortrait(v) }));
 });
 
 /** The stories with steps in `STEP_PARTS` parts, story by story (a part fits a test). */
 const STEP_PARTS = 24;
 
-function stepsStory(part: number): Story {
+const stepsStory = (part: number) =>
+  playedStory(withSteps.filter((s) => !s.portrait).filter((_, i) => i % STEP_PARTS === part));
+
+/** Plays the steps of `mine`, one story after the other, and checks the words each leaves. */
+function playedStory(mine: typeof withSteps): Story {
   return hostStory(async (host) => {
     const found: string[] = [];
-    const mine = withSteps.filter((_, i) => i % STEP_PARTS === part);
     for (const { file, name } of mine) {
       const story = inK(file)[name] as Composed;
       await drawn(host, story, async (box) => {
@@ -398,3 +415,14 @@ export const AfterStepsPart21 = stepsStory(20);
 export const AfterStepsPart22 = stepsStory(21);
 export const AfterStepsPart23 = stepsStory(22);
 export const AfterStepsPart24 = stepsStory(23);
+
+/** The same for the stories whose page is the portrait screen: each fills it, as in its own run. */
+export const AfterStepsPortrait: Story = {
+  ...playedStory(withSteps.filter((s) => s.portrait)),
+  parameters: {
+    ui: { bare: true, stage: 'flush' },
+    viewport: { options: { portrait: { name: 'Tablet 800 × 1280', styles: PORTRAIT } } },
+  },
+  globals: { viewport: { value: 'portrait', isRotated: false } },
+  render: () => <div data-testid="host" />,
+};
