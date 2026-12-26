@@ -1024,6 +1024,8 @@ describe('two alternatives stand whole at once (#363) at', () => {
     festival: boolean;
     tower?: readonly number[];
     text?: number;
+    /** A third request, of a Ten Turtle family, waiting behind "more": how many pictures it has. */
+    turtles?: number;
   }[] = [
     { w: 1024, h: 720, count: 7, festival: false },
     { w: 1000, h: 700, count: 7, festival: false },
@@ -1036,21 +1038,28 @@ describe('two alternatives stand whole at once (#363) at', () => {
     { w: 960, h: 645, count: 10, festival: false, tower: [1] },
     // Larger browser text, where a card's captions grow but what setting it closer saves does not.
     { w: 960, h: 665, count: 10, festival: false, text: 20 },
+    // A taller card behind "more" sets the column tight. In a wide column eight pictures keep their
+    // one row then (their cells only get smaller), so the first two cards still stand whole.
+    { w: 1280, h: 624, count: 8, festival: false, turtles: 10 },
   ];
-  for (const { w, h, count, festival, tower = [], text = 16 } of ROOMS)
-    it(`${w}x${h}, ${count} pictures${tower.length > 0 ? ' and a tower’s piece' : ''}${festival ? ' under an event’s sign' : ''}${text > 16 ? `, browser text ${text} px` : ''}`, async () => {
+  for (const { w, h, count, festival, tower = [], text = 16, turtles } of ROOMS)
+    it(`${w}x${h}, ${count} pictures${tower.length > 0 ? ' and a tower’s piece' : ''}${festival ? ' under an event’s sign' : ''}${text > 16 ? `, browser text ${text} px` : ''}${turtles ? `, a Ten Turtle family’s ${turtles} waiting` : ''}`, async () => {
       await page.viewport(w, h);
       const what = `${w}x${h}`;
       const failing: string[] = [];
       try {
-        COUNTS.alike = ['ADD.01.t3', 'ADD.05.t3'];
+        COUNTS.alike = ['ADD.01.t3', 'ADD.05.t3', ...(turtles ? ['ADD.08.t2'] : [])];
         COUNTS.place = 'road-crew';
         COUNTS.tower = tower;
+        if (turtles) COUNTS.who = ['marlo', 'marlo', 'tenley'];
         browserText(text);
         // The road done in the larger text's room: the next stone's button would take its height.
         const roadDone = text > 16;
-        await show('2', { ...(SCENES[0] as Scene), counts: [count, count], festival, roadDone });
+        const counts = [count, count, ...(turtles ? [turtles] : [])];
+        await show('2', { ...(SCENES[0] as Scene), counts, festival, roadDone });
         const lis = all('[data-testid="requests"] > li');
+        if (turtles && !lis.every((li) => li.hasAttribute('data-tight')))
+          failing.push(`${what}: the column is not set tight, so this shows nothing`);
         if (lis.length !== 2) failing.push(`${what}: ${lis.length} of 2 cards show`);
         // The rest of the home is checked at the usual text only: at 20 px main's own corner captions
         // already reach 4.4 px past a 665 px tall screen.
@@ -1065,6 +1074,7 @@ describe('two alternatives stand whole at once (#363) at', () => {
         browserText(null);
         COUNTS.alike = null;
         COUNTS.tower = [];
+        COUNTS.who = ['marlo'];
         root?.unmount();
         root = null;
       }
