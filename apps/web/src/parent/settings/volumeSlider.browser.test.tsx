@@ -104,7 +104,6 @@ async function open() {
   app = services;
   const { familyId } = await services.store.device();
   await services.store.putProfile({ ...ADA, familyId } as ChildProfile);
-  const write = services.store.putSettings.bind(services.store);
   const put = vi.spyOn(services.store, 'putSettings');
   const api = { health: () => Promise.reject(new Error('offline')) } as unknown as ParentApi;
   const router = createMemoryRouter([{ path: '/parent/settings', element: <ParentSettings /> }], {
@@ -134,7 +133,7 @@ async function open() {
   slider().scrollIntoView({ block: 'center' });
   const saved = () =>
     put.mock.calls.map(([doc]) => (doc.value as { volumes: { music: number } }).volumes.music);
-  return { services, put, write, saved };
+  return { saved };
 }
 
 const stored = async () => (await app?.store.familySettings())?.volumes.music;
@@ -146,11 +145,7 @@ const spot = (value: number) => {
 };
 
 /** A real mouse through DevTools, in the test frame's own coordinates. */
-async function mouse(
-  type: 'mousePressed' | 'mouseMoved' | 'mouseReleased',
-  value: number,
-  below = 0,
-) {
+async function mouse(type: 'mousePressed' | 'mouseMoved' | 'mouseReleased', value: number) {
   const session = cdp() as unknown as {
     send(method: string, params: Record<string, unknown>): Promise<unknown>;
   };
@@ -161,7 +156,7 @@ async function mouse(
   await session.send('Input.dispatchMouseEvent', {
     type,
     x: frame.left + (r.left + at.x) * zoom,
-    y: frame.top + (r.top + at.y + below) * zoom,
+    y: frame.top + (r.top + at.y) * zoom,
     button: 'left',
     buttons: type === 'mouseReleased' ? 0 : 1,
     clickCount: 1,
@@ -201,87 +196,4 @@ describe('the first change of a volume slider, before React’s effects have run
     await vi.waitFor(async () => expect(await stored()).toBe(0.9));
     expect(saved()).toEqual([0.9]);
   });
-});
-
-describe('a volume slider while an earlier save is still on its way', () => {
-  it('stays under the finger when that save lands, and saves the drag too', async () => {
-    const { services, put, write, saved } = await open();
-    runQueue();
-    const { store } = services;
-    let land = () => {};
-    const held = new Promise<void>((resolve) => {
-      land = resolve;
-    });
-    put.mockImplementationOnce(async (doc) => {
-      await held;
-      return write(doc);
-    });
-    slider().focus();
-    await userEvent.keyboard('{ArrowRight}');
-    await mouse('mousePressed', 6);
-    for (const v of [7, 8]) await mouse('mouseMoved', v);
-    land();
-    await vi.waitFor(async () => expect(await stored()).toBe(0.6));
-    // Then another tablet turns the music off. Once the switch shows that, the page has also had
-    // the volume saved before it.
-    await store.mergeSettings(
-      [
-        {
-          key: 'family',
-          value: { ...(await store.familySettings()), music: false },
-          updatedAt: Date.now() + 1000,
-        },
-      ],
-      { source: 'server' },
-    );
-    await expect
-      .element(page.getByRole('switch', { name: 'Music', exact: true }))
-      .toHaveAttribute('aria-checked', 'false');
-    expect(slider().value).toBe('8');
-    await mouse('mouseReleased', 8);
-    await vi.waitFor(async () => expect(await stored()).toBe(0.8));
-    expect(saved()).toEqual([0.6, 0.8]);
-  });
-});
-
-describe('a drag let go where it began', () => {
-  it.each([
-    ['on the slider', 0],
-    ['away from it', 150],
-  ])(
-    'sends no change and saves nothing; then the slider follows another device: %s',
-    async (_, below) => {
-      const { services, put } = await open();
-      runQueue();
-      const { store } = services;
-      /** Another tablet's change; the Music switch shows when the page has it. */
-      const sync = async (volume: number, music: boolean) => {
-        const family = await store.familySettings();
-        const value = { ...family, music, volumes: { ...family.volumes, music: volume } };
-        await store.mergeSettings([{ key: 'family', value, updatedAt: Date.now() + 60_000 }], {
-          source: 'server',
-        });
-        await expect
-          .element(page.getByRole('switch', { name: 'Music', exact: true }))
-          .toHaveAttribute('aria-checked', String(music));
-      };
-      const sent: string[] = [];
-      for (const type of ['input', 'change'])
-        slider().addEventListener(type, () => sent.push(`${type} ${slider().value}`));
-      await mouse('mousePressed', 5);
-      await mouse('mouseMoved', 8);
-      await sync(0.2, false);
-      expect(slider().value).toBe('8');
-      await mouse('mouseMoved', 5, below);
-      await vi.waitFor(() => expect(sent).toEqual(['input 8', 'input 5']));
-      // Still under the finger.
-      expect(slider().value).toBe('5');
-      await mouse('mouseReleased', 5, below);
-      await vi.waitFor(() => expect(slider().value).toBe('2'));
-      expect(sent).toEqual(['input 8', 'input 5']);
-      await sync(0.3, true);
-      expect(slider().value).toBe('3');
-      expect(put).not.toHaveBeenCalled();
-    },
-  );
 });

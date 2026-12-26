@@ -37,8 +37,7 @@ import {
   zoneOffer,
 } from './model';
 
-/** Resolves with whether the write worked; it never rejects. */
-type Saver = (what: string, write: () => Promise<void>) => Promise<boolean>;
+type Saver = (what: string, write: () => Promise<void>) => void;
 
 /** One status line per page: "Saved: …" after a write, or what failed. */
 function useSaver(): [Saver, string | null] {
@@ -46,15 +45,13 @@ function useSaver(): [Saver, string | null] {
   const seq = useRef(0);
   const save: Saver = (what, write) => {
     const n = ++seq.current;
-    return write().then(
+    write().then(
       () => {
         if (n === seq.current) setNote(`Saved: ${what}.`);
-        return true;
       },
       (e: unknown) => {
         recordDiagnostic('settings.save', e);
         if (n === seq.current) setNote(`Couldn’t save ${what}. Try again.`);
-        return false;
       },
     );
   };
@@ -421,21 +418,6 @@ function Select<T extends number | null>({
   );
 }
 
-/**
- * A slider in use. `from` is where it last rested: a drag let go there again sends no `change`,
- * and there is nothing to save, so only a value away from it counts as `moved`.
- */
-interface Hand {
-  from: number;
-  moved: boolean;
-  /** The fingers, pen or mouse pressing it: the first one drags it. */
-  pointers: number[];
-  /** Saves on their way. */
-  saving: number;
-}
-const LET_GO = ['pointerup', 'pointercancel', 'pointermove'] as const;
-const isHeld = (h: Hand) => h.pointers.length > 0 || h.moved || h.saving > 0;
-
 function Volume({
   label,
   value,
@@ -443,27 +425,18 @@ function Volume({
 }: {
   label: string;
   value: number;
-  /** Saves it; resolves with whether that worked. */
-  onChange: (v: number) => Promise<boolean>;
+  onChange: (v: number) => void;
 }) {
   const id = useId();
   const stored = Math.round(value * 10);
   const [shown, setShown] = useState(stored);
-  // The stored value last taken into account.
+  // It follows the stored value while rendering, never in an effect: one that ran just after the
+  // first key or press put the old value back, and the change was lost (#374).
   const [known, setKnown] = useState(stored);
-  // Under a finger, moved and not saved yet, or a save on its way: the slider stays where it was
-  // put, so neither an earlier save landing nor another device's change moves it.
-  const [held, setHeld] = useState(false);
-  // Otherwise it follows the stored value, also one that came while it was held. Decided while
-  // rendering, never in an effect: an effect that ran just after the first key or press put the
-  // old value back, and the change was lost (#374).
-  if (!held && stored !== known) {
+  if (stored !== known) {
     setKnown(stored);
     setShown(stored);
   }
-  const page = useRef(stored);
-  page.current = stored;
-  const hand = useRef<Hand>({ from: stored, moved: false, pointers: [], saving: 0 });
   // Saved on the native `change` event, which the browser fires when a drag is let go, on each
   // arrow key, and when VoiceOver or TalkBack adjusts the slider (React's onChange is `input`,
   // every step of a drag). Every one is saved, even back to the stored value: an earlier save may
@@ -475,42 +448,9 @@ function Volume({
   useLayoutEffect(() => {
     const el = input.current;
     if (!el) return;
-    const save = () => {
-      const h = hand.current;
-      h.from = Number(el.value);
-      h.moved = false;
-      h.saving += 1;
-      setHeld(isHeld(h));
-      void latest.current(h.from / 10).then((saved) => {
-        h.saving -= 1;
-        // What the page has now is older than this save. After a failed one it is the truth.
-        if (saved) setKnown(page.current);
-        setHeld(isHeld(h));
-      });
-    };
-    // On the window: a drag can be let go away from the slider. A finger or pen always ends with
-    // `pointerup` or `pointercancel`. A mouse can be let go unseen (over a menu, say): then its next
-    // move has no button down.
-    const letGo = (e: PointerEvent) => {
-      const h = hand.current;
-      const at = h.pointers.indexOf(e.pointerId);
-      if (at < 0) return;
-      if (e.type === 'pointermove' && (e.pointerType !== 'mouse' || e.buttons !== 0)) return;
-      h.pointers.splice(at, 1);
-      // After `pointerup` a slider that was moved sends `change`, and is held until then. Without
-      // one, as when the browser takes a touch to scroll the page, no `change` comes.
-      if (e.type !== 'pointerup' && at === 0 && h.moved) {
-        h.moved = false;
-        setShown(h.from);
-      }
-      setHeld(isHeld(h));
-    };
+    const save = () => latest.current(Number(el.value) / 10);
     el.addEventListener('change', save);
-    for (const type of LET_GO) window.addEventListener(type, letGo, true);
-    return () => {
-      el.removeEventListener('change', save);
-      for (const type of LET_GO) window.removeEventListener(type, letGo, true);
-    };
+    return () => el.removeEventListener('change', save);
   }, []);
   return (
     <div className="flex flex-col gap-1.5">
@@ -529,21 +469,7 @@ function Volume({
         step={1}
         value={shown}
         aria-valuetext={`${shown * 10} percent`}
-        onPointerDown={(e) => {
-          // A right click, or Ctrl and a click on a Mac, opens a menu that may keep the release.
-          if (e.button !== 0 || e.ctrlKey) return;
-          const h = hand.current;
-          if (!h.pointers.includes(e.pointerId)) h.pointers.push(e.pointerId);
-          setHeld(true);
-        }}
-        onChange={(e) => {
-          const h = hand.current;
-          const to = Number(e.target.value);
-          if (!h.moved && h.saving === 0) h.from = shown;
-          h.moved = to !== h.from;
-          setHeld(isHeld(h));
-          setShown(to);
-        }}
+        onChange={(e) => setShown(Number(e.target.value))}
         className="ni-range w-full max-w-sm"
       />
     </div>
