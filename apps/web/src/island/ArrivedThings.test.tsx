@@ -1,4 +1,4 @@
-// What a request brought back, on the island (#364): each kind of thing on its own line, named for
+// What a request brought back, on the island (#364): each kind of thing in its own group, named for
 // where it is. A stone on the road is never among the stored ones, and nothing is invented.
 
 import type { DecorId, GameData } from '@number-island/shared';
@@ -33,7 +33,7 @@ const show = (over: { stored?: string[]; laid?: number; decor?: string[]; hidden
       />
     </UiProvider>,
   );
-/** The accessible name of each line, in order. */
+/** The accessible name of each group, in order. */
 const named = () =>
   screen.queryAllByRole('img').flatMap((el) => el.getAttribute('aria-label') ?? []);
 
@@ -52,7 +52,7 @@ describe('what arrived, by where it is', () => {
     expect(line?.querySelectorAll('svg')).toHaveLength(4);
   });
 
-  it('a stone laid on the road has its own line and is not counted as stored', () => {
+  it('a stone laid on the road has its own group and is not counted as stored', () => {
     show({ stored: ['stone', 'stone'], laid: 7 });
     expect(screen.getByTestId('arrived').getAttribute('data-count')).toBe('2');
     expect(named()).toEqual(['ui.island.made game.material.stone: 2', 'ui.roadcrew.laid 7']);

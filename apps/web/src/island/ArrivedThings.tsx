@@ -1,10 +1,11 @@
 // What the request just finished brought to the island (#364; 02 §5.6 "Coming back"), out of the
-// corner's row and above its start. Each kind of thing is its own line, named for where it is:
+// corner's row and above its start. Each kind of thing is its own group, named for where it is:
 // goods beside the Storehouse they are in, the stone laid on the road (never counted with the
 // stored ones), and a piece of decor, drawn as itself, for the island. Nothing is drawn that the
-// request did not write, and a line with nothing in it is not there.
+// request did not write, and a group with nothing in it is not there.
 //
 // The box is a room of its own (`data-room`), so the land is drawn above it and it covers nothing.
+// Its height is taken from the land's, so it is wide and low: the groups side by side, goods in fives.
 // While the requests step aside or a moment's card shows it is hidden and its room kept, so the
 // map does not move.
 
@@ -12,7 +13,11 @@ import type { DecorId, GameData, NarrationKey } from '@number-island/shared';
 import { decorArtFor, materialArtFor, RoadStone, useNarrationText } from '@number-island/ui';
 import { StorehouseIcon } from './building/BuildIcons';
 
-const PIECE = 40;
+const PIECE = 36;
+const HOUSE = 40;
+const DECOR = 52;
+const STONE = 52;
+const FIVE = 5;
 
 /** What the guide says of it, in order: goods are in the Storehouse, decor is for the island. */
 export function arrivedLines(stored: number, decor: number): NarrationKey[] {
@@ -46,7 +51,7 @@ export function ArrivedThings({
   return (
     <div
       // Above the family's own line when it has one (styles.css, `.ni-home-family`).
-      className="absolute bottom-full left-0 mb-3 flex w-max max-w-[15rem] flex-col gap-1 rounded-[20px] bg-paper/95 px-3 py-2 shadow-soft ring-4 ring-sunshine data-[hidden=true]:invisible"
+      className="absolute bottom-full left-0 mb-3 flex w-max max-w-[22rem] flex-wrap items-center gap-x-3 gap-y-1 rounded-[20px] bg-paper/95 px-3 py-2 shadow-soft ring-4 ring-sunshine data-[hidden=true]:invisible"
       aria-hidden={hidden || undefined}
       data-hidden={String(hidden)}
       data-room="bottom"
@@ -63,9 +68,12 @@ export function ArrivedThings({
           data-arrived="stored"
         >
           <span className="flex-none leading-[0]" data-part="storehouse">
-            <StorehouseIcon size={PIECE} />
+            <StorehouseIcon size={HOUSE} />
           </span>
-          <span className="flex min-w-0 flex-wrap items-center gap-1">
+          <span
+            className="grid flex-none gap-1 leading-[0]"
+            style={{ gridTemplateColumns: `repeat(${Math.min(FIVE, stored.length)}, ${PIECE}px)` }}
+          >
             {stored.map((id, i) => {
               const Art = materialArtFor(gameData.materials.find((m) => m.id === id)?.art ?? '');
               // biome-ignore lint/suspicious/noArrayIndexKey: units have no identity beyond their place
@@ -81,7 +89,7 @@ export function ArrivedThings({
           className="flex items-center"
           data-arrived="road"
         >
-          <RoadStone n={laid} size={64} />
+          <RoadStone n={laid} size={STONE} />
         </div>
       ) : null}
       {decor.length > 0 ? (
@@ -94,7 +102,7 @@ export function ArrivedThings({
           {decor.map((id, i) => {
             const Art = decorArtFor(gameData.decor.find((d) => d.id === id)?.art ?? '');
             // biome-ignore lint/suspicious/noArrayIndexKey: the same decor can be earned twice
-            return Art ? <Art key={`${id}-${i}`} size={56} /> : null;
+            return Art ? <Art key={`${id}-${i}`} size={DECOR} /> : null;
           })}
         </div>
       ) : null}

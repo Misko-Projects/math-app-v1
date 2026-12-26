@@ -1,0 +1,80 @@
+// What a request brought back, on the island (#364), in Chromium: the box's height is taken from the
+// map's, so even the most a request makes, with a laid stone or a piece of decor, stays low, leaves
+// the request column its place, and draws every piece whole and large enough to count, in fives.
+//
+// Named "layout fit" so that `stories (fit K)` runs it (ci.yml FIT_K); a second or two.
+
+import type { DecorId } from '@number-island/shared';
+import { planLine, UiProvider } from '@number-island/ui';
+import { describe, expect, it } from 'vitest';
+import { page } from 'vitest/browser';
+import { content, frame, root, setupFitHarness } from '@/workshops/practice-pier/pierFitHarness';
+import { ArrivedThings } from './ArrivedThings';
+
+setupFitHarness();
+
+/** Two rows of goods and the box's padding, px: the map loses no more than this. */
+const HIGHEST = 100;
+/** The request column starts at 634 px on the smallest screen (960 wide). */
+const WIDEST = 352;
+
+const times = (id: string, n: number) => Array.from({ length: n }, () => id);
+const CASES: Record<string, { stored: string[]; laid?: number; decor: string[] }> = {
+  'the most, two products, and decor': {
+    stored: [...times('light', 5), ...times('beam', 5)],
+    decor: ['telescope'],
+  },
+  'the most of one product, and a laid stone': {
+    stored: times('stone', 9),
+    laid: 120,
+    decor: [],
+  },
+  'one thing': { stored: ['plank'], decor: [] },
+  'only decor': { stored: [], decor: ['telescope'] },
+};
+
+describe.each(['960x600', '800x1280'])("the arrivals' layout fit at %s", (viewport) => {
+  it.each(Object.entries(CASES))('%s', async (_, { stored, laid, decor }) => {
+    const [width, height] = viewport.split('x').map(Number) as [number, number];
+    await page.viewport(width, height);
+    root.render(
+      <UiProvider
+        ageMode="k"
+        reducedMotion
+        narrationText={(key, vars) => planLine(content.narration, key, vars)?.text}
+      >
+        <div className="absolute bottom-24 left-4">
+          <ArrivedThings
+            stored={stored}
+            laid={laid}
+            decor={decor as DecorId[]}
+            gameData={content.store.gameData}
+            hidden={false}
+          />
+        </div>
+      </UiProvider>,
+    );
+    for (let i = 0; i < 6; i += 1) await frame();
+    const chip = document.querySelector('[data-testid="arrived"]') as HTMLElement;
+    const box = chip.getBoundingClientRect();
+    expect(box.height).toBeLessThanOrEqual(HIGHEST);
+    expect(box.width).toBeLessThanOrEqual(WIDEST);
+    const pictures = [...chip.querySelectorAll('svg')].map((el) => el.getBoundingClientRect());
+    expect(pictures).toHaveLength(
+      (stored.length > 0 ? 1 : 0) + stored.length + (laid === undefined ? 0 : 1) + decor.length,
+    );
+    for (const p of pictures) {
+      expect(p.left).toBeGreaterThanOrEqual(box.left);
+      expect(p.right).toBeLessThanOrEqual(box.right);
+      expect(p.top).toBeGreaterThanOrEqual(box.top);
+      expect(p.bottom).toBeLessThanOrEqual(box.bottom);
+      expect(Math.max(p.width, p.height)).toBeGreaterThanOrEqual(22);
+    }
+    // Goods in rows of five: the sixth starts a new row under the first.
+    const goods = pictures.slice(1, 1 + stored.length);
+    if (goods.length > 5) {
+      expect(goods[5]?.left).toBeCloseTo(goods[0]?.left ?? -1, 0);
+      expect(goods[5]?.top).toBeGreaterThanOrEqual(goods[0]?.bottom ?? Number.POSITIVE_INFINITY);
+    }
+  });
+});
