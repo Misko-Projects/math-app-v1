@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vitest';
 import { fixtureGameData } from '../../test/fixture';
 import { foldInventory } from './inventory';
 import { applyIslandEvent, displacedPlacements, foldIsland, initIsland } from './island';
-import { unappliedMoves } from './moves';
+import { covered, unappliedMoves } from './moves';
 import { sortEvents } from './order';
 
 const C1 = '019a0000-0000-7000-8000-00000000c001';
@@ -450,14 +450,47 @@ describe('the price of a building once buildings move', () => {
     const log = [
       upgrade('a', 2, 2, old),
       place('a', [1, 1], 100),
-      spend('project', 'a', 101, undefined, first),
+      spend('project', 'a', 100, undefined, first),
       spend('project', 'a', 102, old, second),
       place('a', [4, 4], 200, old),
-      spend('project', 'a', 201, old, first),
+      spend('project', 'a', 200, old, first),
       upgrade('a', 2, 300),
       spend('project', 'a', 301, undefined, second),
     ];
     expect(left(log)).toEqual({ stone: 90, light: 70, plank: 70 });
+  });
+
+  it('an upgrade next to a placement whose price was never written is charged', () => {
+    // An older version was closed between the two writes, and its clock was put right after that.
+    const paid = [place('a', [1, 1], 2), spend('project', 'a', 2)];
+    const bought = [upgrade('a', 2, 4, old), spend('project', 'a', 6, old)];
+    expect(left([...paid, place('a', [4, 4], 5, old), ...bought]).stone).toBe(90);
+  });
+
+  it('a batch the server took in two parts still counts as one', () => {
+    // The placement ends one sync and is clamped. Its price comes with the next, just inside the
+    // 24 hours, and an upgrade after it is clamped again.
+    const at = (e: AnyEventEnvelope, stored: number, written: number) =>
+      ({ ...e, ts: T0 + stored, clientTs: T0 + written }) as AnyEventEnvelope;
+    const split = [
+      at(place('a', [4, 4], 0, old), 100, 86_401_000),
+      spend('project', 'a', 86_401_000, old),
+      at(upgrade('a', 2, 0, old), 2_000, 86_402_500),
+      at(spend('project', 'a', 0, old), 2_000, 86_402_501),
+    ];
+    const paid = [place('a', [1, 1], 2), spend('project', 'a', 2)];
+    expect(left([...paid, ...split]).stone).toBe(90);
+    // The first placement of a building: its price is due, though the upgrade was paid before it.
+    expect(left(split).stone).toBe(90);
+  });
+
+  it('a building an older version paid for in a second write is not paid for again', () => {
+    const paid = [place('a', [1, 1], 2), spend('project', 'a', 4)];
+    const again = [place('a', [4, 4], 9, old), spend('project', 'a', 9, old)];
+    expect(left([...paid, ...again]).stone).toBe(95);
+    // An upgrade that sorts before the first placement is no price for it.
+    const early = [upgrade('a', 2, 1, old), spend('project', 'a', 1, old)];
+    expect(left([...early, place('a', [1, 1], 2), spend('project', 'a', 2)]).stone).toBe(90);
   });
 
   it('every road stone is charged, though it is a `build` too', () => {
@@ -500,13 +533,14 @@ describe('the price of a building once buildings move', () => {
     const DAY = 86_400_000;
     const KIND = { a: 'project', b: 'build' } as const;
     type Price = { ts: number; id: string; cost: number };
-    // What a tablet does: it writes the mark, then the cost, with nothing of its own between them.
+    // What a tablet does: it writes the mark, then the cost. A version before #357 wrote a price
+    // some milliseconds after the placement.
     const action = fc.record({
       by: fc.constantFrom(T1, T2, OLD),
       what: fc.constantFrom('place', 'place', 'upgrade', 'stone'),
       building: fc.constantFrom('a' as const, 'b' as const),
       slot: fc.integer({ min: 1, max: 60 }),
-      gap: fc.integer({ min: 0, max: 9 }),
+      gap: fc.oneof({ weight: 3, arbitrary: fc.constant(0) }, fc.integer({ min: 1, max: 9 })),
       cost: fc.constantFrom(1, 5, 7),
     });
     let spared = 0;
@@ -521,6 +555,7 @@ describe('the price of a building once buildings move', () => {
           const log = [made, anywhere];
           let due = 0;
           const prices = { a: [] as Price[], b: [] as Price[] };
+          let unsure = 0;
           for (const { by, what, building, slot, gap, cost } of actions.sort(
             (a, b) => a.slot - b.slot,
           )) {
@@ -544,15 +579,19 @@ describe('the price of a building once buildings move', () => {
             );
             const paid = stored(spend(kind, building, at + gap, where, { stone: cost }));
             log.push(paid);
-            if (what === 'place') prices[building].push({ ts: paid.ts, id: paid.id, cost });
-            else due += cost;
+            if (what === 'place') {
+              prices[building].push({ ts: paid.ts, id: paid.id, cost });
+              if (building === 'a' && gap > 0) unsure += 1;
+            } else due += cost;
           }
           for (const all of [prices.a, prices.b]) {
             const [first, ...others] = all.sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1));
             due += first?.cost ?? 0;
             spared += others.length;
           }
-          expect(100 - (stock(log) ?? 0)).toBe(due);
+          const charged = 100 - (stock(log) ?? 0);
+          if (unsure === 0) expect(charged).toBe(due);
+          else expect(charged).toBeGreaterThanOrEqual(due - (prices.a[0]?.cost ?? 0) + 1);
         },
       ),
       { numRuns: 3_000 },
@@ -571,6 +610,14 @@ describe('the price of a building once buildings move', () => {
     expect(stock([made, anywhere, ...paid, ahead, ...next])).toBe(90);
   });
 
+  it('a placement explains one cost of its own tablet, even in the same millisecond', () => {
+    const paid = [place('a', [1, 1], 2), spend('project', 'a', 2)];
+    const again = place('a', [4, 4], 5, old);
+    const upgraded = (where: Where) => [upgrade('a', 2, 5, where), spend('project', 'a', 5, where)];
+    expect(left([...paid, again, spend('project', 'a', 5, old), ...upgraded(old)]).stone).toBe(90);
+    expect(left([...paid, again, ...upgraded({ by: T2 })]).stone).toBe(90);
+  });
+
   it('charges a project cost it cannot be sure of, never a building’s twice', () => {
     for (const kind of ['build', 'project'] as const) {
       const paid = [place('a', [1, 1], 2), spend(kind, 'a', 2)];
@@ -582,7 +629,7 @@ describe('the price of a building once buildings move', () => {
         );
       }
       // Another price (the recipe changed between two versions of the app).
-      const dearer = [place('a', [4, 4], 5, old), spend(kind, 'a', 6, old, { stone: 7 })];
+      const dearer = [place('a', [4, 4], 5, old), spend(kind, 'a', 5, old, { stone: 7 })];
       expect(stock([made, anywhere, ...paid, ...dearer])).toBe(95);
       // The app was closed before the first price was written: the next one is the price.
       expect(stock([made, anywhere, place('a', [1, 1], 2), ...dearer])).toBe(93);
@@ -615,16 +662,16 @@ describe('a move the server put before the placement (08 §4: a clock more than 
     const s = fold(log);
     expect(plots(s)).toEqual({ a: [4, 4], b: [1, 1] });
     expect([displaced(s), notes(s)]).toEqual([[], []]);
-    expect(s._early).toEqual({});
+    expect(s._waiting).toEqual([]);
     // The last of two, and a later move from another tablet.
     const twice = [placed, moved(1, [1, 1], [4, 4]), moved(2, [4, 4], [6, 6])];
     expect(plots(fold(twice))).toEqual({ a: [6, 6] });
     expect(plots(fold([...twice, move(24 * HOUR, T1, ['a', [6, 6], [2, 2]])]))).toEqual({
       a: [2, 2],
     });
-    // It stands there by a move, so a placement on it sends it back.
+    // It stands there by a move, so a placement on it sends it back to the plot it left last.
     const back = fold([...twice, place('c', [6, 6], 24 * HOUR)]);
-    expect(plots(back)).toEqual({ a: [1, 1], c: [6, 6] });
+    expect(plots(back)).toEqual({ a: [4, 4], c: [6, 6] });
     expect(notes(back)).toEqual(['a T2 taken']);
   });
 
@@ -644,16 +691,101 @@ describe('a move the server put before the placement (08 §4: a clock more than 
     expect(plots(fold([...log, place('a', [6, 6], 24 * HOUR)]))).toMatchObject({ a: [6, 6] });
   });
 
-  it('does not wait for a building that was placed after it, or for a move the server kept', () => {
-    // The first `a` was a removed child's, and the log was purged.
+  it('does not wait once a child was removed, nor for a move the server kept', () => {
     const early = moved(1, [1, 1], [4, 4]);
-    expect(plots(fold([early, place('a', [1, 1], 26 * HOUR)]))).toEqual({ a: [1, 1] });
+    const gone = (at: number) => ev('child.deleted', { childId: C1 }, at, { child: null });
+    // The first `a` was the removed child's, and the log was purged. A sibling builds it anew.
+    const theirs = place('a', [6, 6], 5, { child: C2 });
+    for (const at of [0, 3])
+      expect(plots(fold([early, gone(at), theirs])), `removed at ${at}`).toEqual({ a: [6, 6] });
     expect(plots(fold([move(1, T2, ['a', [1, 1], [4, 4]]), placed]))).toEqual({ a: [1, 1] });
   });
 
-  it('in a list, the others move at once', () => {
-    const list = far(move(0, T2, ['a', [1, 1], [4, 4]], ['b', [2, 2], [3, 3]]), 25 * HOUR, 1);
-    expect(plots(fold([place('b', [2, 2], 0), list, placed]))).toEqual({ a: [4, 4], b: [3, 3] });
+  it('a move onto taken plots leaves an earlier one that holds', () => {
+    const other = { ...moved(2, [1, 1], [6, 6]), deviceId: T1 };
+    const s = fold([placed, place('b', [6, 6], 0), moved(1, [1, 1], [4, 4]), other]);
+    expect(plots(s)).toEqual({ a: [4, 4], b: [6, 6] });
+    expect(notes(s)).toEqual(['a T1 taken']);
+  });
+
+  it('any id will do, `__proto__` too', () => {
+    const id = '__proto__';
+    const far1 = far(move(0, T2, [id, [1, 1], [4, 4]]), 25 * HOUR, 1);
+    const late = ev(
+      'building.placed',
+      { instanceId: id, buildingId: 'a', plot: [1, 1] },
+      23 * HOUR,
+    );
+    expect(Object.entries(fold([far1, late]).buildings).map(([k, b]) => [k, b.plot])).toEqual([
+      [id, [4, 4]],
+    ]);
+  });
+
+  it('in any order, every building stands once or waits for plots, and no two share one', () => {
+    const plot = fc.constantFrom<Plot>([1, 1], [2, 1], [3, 1], [4, 1]);
+    const id = fc.constantFrom<BuildingId>('a', 'b', 'c', 'wide');
+    const time = fc.integer({ min: 1, max: 40 });
+    const list = fc.uniqueArray(fc.tuple(id, plot, plot), {
+      minLength: 1,
+      maxLength: 3,
+      selector: ([i]) => i,
+    });
+    const deleted = fc.option(time, { freq: 4 });
+    let waited = 0;
+    fc.assert(
+      fc.property(
+        fc.array(fc.tuple(id, plot, time), { minLength: 1, maxLength: 6 }),
+        fc.array(fc.tuple(list, time, fc.boolean()), { minLength: 1, maxLength: 6 }),
+        deleted,
+        (placements, lists, gone) => {
+          const log = placements.map(([i, p, at]) => place(i, p, at, { child: C2 }));
+          for (const [moves, at, kept] of lists) {
+            const e = move(at, kept ? T1 : T2, ...moves);
+            log.push(kept ? e : { ...e, clientTs: e.ts + 25 * HOUR });
+          }
+          if (gone !== null) log.push(ev('child.deleted', { childId: C1 }, gone, { child: null }));
+          const s = fold(log);
+          if (gone !== null) expect(s._waiting ?? []).toEqual([]);
+          else waited += s._waiting ? 1 : 0;
+          const standing = Object.entries(s.buildings);
+          const all = standing.flatMap(([, b]) => covered(game, b.buildingId, b.plot));
+          expect(new Set(all).size).toBe(all.length);
+          expect([...standing.map(([i]) => i), ...displaced(s)].sort()).toEqual(
+            [...new Set(placements.map(([i]) => i))].sort(),
+          );
+          for (const w of s._waiting ?? [])
+            expect(w.moves.some((m) => !placements.some(([i]) => i === m.instanceId))).toBe(true);
+        },
+      ),
+      { numRuns: 2_000 },
+    );
+    expect(waited).toBeGreaterThan(300);
+  });
+
+  describe('of several buildings', () => {
+    const list = (at = 1) =>
+      far(move(0, T2, ['a', [1, 1], [4, 4]], ['b', [2, 2], [3, 3]]), 25 * HOUR, at);
+    const b = place('b', [2, 2], 0);
+
+    it('moves all of them when the last one is placed, or none', () => {
+      expect(plots(fold([b, list()]))).toEqual({ b: [2, 2] });
+      expect(plots(fold([b, list(), placed]))).toEqual({ a: [4, 4], b: [3, 3] });
+      const s = fold([b, place('c', [3, 3], 0), list(), placed]);
+      expect(plots(s)).toEqual({ a: [1, 1], b: [2, 2], c: [3, 3] });
+      expect(notes(s)).toEqual(['a T2 taken', 'b T2 taken']);
+    });
+
+    it('does not undo a later move of one of them', () => {
+      const s = fold([b, list(), move(5, T1, ['b', [2, 2], [6, 6]]), placed]);
+      expect(plots(s)).toEqual({ a: [1, 1], b: [6, 6] });
+      expect(notes(s)).toEqual(['a T2 moved', 'b T2 moved']);
+    });
+
+    it('moves the others when a child was removed and one never comes', () => {
+      const gone = ev('child.deleted', { childId: C2 }, 9, { child: null });
+      expect(plots(fold([b, list(), gone]))).toEqual({ b: [3, 3] });
+      expect(plots(fold([b, { ...gone, ts: T0 }, list()]))).toEqual({ b: [3, 3] });
+    });
   });
 });
 

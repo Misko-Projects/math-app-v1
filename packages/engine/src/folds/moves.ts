@@ -19,7 +19,7 @@ import {
   type Plot,
 } from '@number-island/shared';
 import type { EngineIslandState } from './island';
-import { eventTime, writtenAt } from './order';
+import { eventTime } from './order';
 import { own } from './records';
 
 interface MoveOrigin {
@@ -36,18 +36,10 @@ export interface MovedBuilding extends MoveOrigin {
   last: Plot;
 }
 
-/** A clamped move whose building is not placed yet in fold order. */
-export interface EarlyMove extends MoveOrigin {
-  to: Plot;
-  /** When its tablet wrote it. */
-  written: number;
+/** A clamped move that names a building which is not placed yet in fold order. */
+export interface WaitingMove extends MoveOrigin {
+  moves: BuildingMove[];
 }
-
-/** The building an early move put on its plots, from where it was placed. */
-export const movedBy = (
-  { eventId, deviceId, ts }: EarlyMove,
-  [x, y]: readonly [number, number],
-): MovedBuilding => ({ eventId, deviceId, ts, placed: [x, y], last: [x, y] });
 
 /** A move that does not hold, for the tablet that wrote it to explain. */
 export interface UnappliedMove extends MoveOrigin {
@@ -107,25 +99,75 @@ export function movesOf(e: AnyEventEnvelope): BuildingMove[] | null {
   return eventSchemas['building.moved'].safeParse(e.payload).data?.moves ?? null;
 }
 
-export function applyMoves(
+/** Neither standing nor displaced: the log has no placement of it so far. */
+const absent = (state: EngineIslandState, instanceId: string) =>
+  !own(state.buildings, instanceId) && !own(state._displaced, instanceId);
+
+/**
+ * A `building.moved` in the fold. One the server clamped waits for every building it names: the
+ * whole of it, so that it applies by the same rules as any other. Not once a child was removed:
+ * then the placement may be gone for good (the log is purged, 08 §4), and another child's
+ * building with the same id is not the one that was moved.
+ */
+export function foldMoves(
   state: EngineIslandState,
   e: AnyEventEnvelope,
-  all: readonly BuildingMove[],
+  moves: BuildingMove[],
+  gameData: GameData,
+): EngineIslandState {
+  const move = { eventId: e.id, deviceId: e.deviceId, ts: eventTime(e), moves };
+  if (
+    e.clientTs !== undefined &&
+    !state._deleted?.length &&
+    moves.some((m) => absent(state, m.instanceId))
+  )
+    return { ...state, _waiting: [...(state._waiting ?? []), move] };
+  return applyMoves(state, move, gameData);
+}
+
+/** Whether a move waits for this building. */
+export const awaited = (state: EngineIslandState, instanceId: string): boolean =>
+  !!state._waiting?.some((w) => w.moves.some((m) => m.instanceId === instanceId));
+
+/**
+ * Applies, in fold order, the waiting moves whose buildings are all placed now; `all` applies the
+ * others too, without the buildings that never came. One that names a building which was moved
+ * after it in the meantime is noted: the last move wins.
+ */
+export function settleWaiting(
+  start: EngineIslandState,
+  gameData: GameData,
+  all = false,
+): EngineIslandState {
+  let state = start;
+  const still: WaitingMove[] = [];
+  for (const w of start._waiting ?? []) {
+    if (!all && w.moves.some((m) => absent(state, m.instanceId))) {
+      still.push(w);
+      continue;
+    }
+    const later = w.moves.some(({ instanceId }) => {
+      const last = own(state._moved, instanceId);
+      return last && (last.ts - w.ts || byId(last.eventId, w.eventId)) > 0;
+    });
+    if (later) {
+      const notes = w.moves.map((m) => noteOf(m.instanceId, w, 'moved'));
+      state = { ...state, _unapplied: Object.assign({}, state._unapplied, ...notes) };
+    } else state = applyMoves(state, w, gameData);
+  }
+  return start._waiting ? { ...state, _waiting: still } : state;
+}
+
+function applyMoves(
+  state: EngineIslandState,
+  { moves: all, eventId, deviceId, ts }: WaitingMove,
   gameData: GameData,
 ): EngineIslandState {
   // A building without a placement so far (its child was removed, and the log purged: 08 §4) is
   // left out and the others move. One that lost its plots waits for new ones: nothing moves.
-  const lost = (id: string) => own(state._displaced, id) !== undefined;
-  const moves = all.filter((m) => own(state.buildings, m.instanceId) || lost(m.instanceId));
-  const origin: MoveOrigin = { eventId: e.id, deviceId: e.deviceId, ts: eventTime(e) };
-  if (e.clientTs !== undefined) {
-    const _early = { ...state._early };
-    for (const m of all)
-      if (!moves.includes(m))
-        _early[m.instanceId] = { ...origin, to: [m.to[0], m.to[1]], written: writtenAt(e) };
-    if (moves.length < all.length) state = { ...state, _early };
-  }
+  const moves = all.filter((m) => !absent(state, m.instanceId));
   if (moves.length === 0) return state;
+  const origin: MoveOrigin = { eventId, deviceId, ts };
   const ids = moves.map((m) => m.instanceId);
 
   const taken = takenBy(state, gameData, ids);
@@ -150,10 +192,10 @@ export function applyMoves(
   for (const { instanceId, from, to } of moves) {
     const b = own(state.buildings, instanceId);
     if (!b) continue;
-    delete _unapplied[noteKey(instanceId, e.deviceId)];
+    delete _unapplied[noteKey(instanceId, deviceId)];
     if (samePlot(b.plot, to)) continue;
     const before = own(_moved, instanceId);
-    if (before && before.deviceId !== e.deviceId && !samePlot(from, b.plot))
+    if (before && before.deviceId !== deviceId && !samePlot(from, b.plot))
       Object.assign(_unapplied, noteOf(instanceId, before, 'moved'));
     buildings = { ...buildings, [instanceId]: { ...b, plot: [to[0], to[1]] } };
     const placed = before?.placed ?? b.plot;
@@ -162,28 +204,16 @@ export function applyMoves(
   return { ...state, buildings, ...(_moved ? { _moved } : {}), _unapplied };
 }
 
-/**
- * For a placement: the state without the move that waited for this building, and that move when it
- * was written after the placement and its plots are free. When they are not, it is noted.
- */
-export function takeEarlyMove(
+/** Whether no other building stands on this one's plots. */
+export function standsClear(
   state: EngineIslandState,
-  e: AnyEventEnvelope,
-  { instanceId, buildingId }: { instanceId: string; buildingId: BuildingId },
+  instanceId: string,
   gameData: GameData,
-): { state: EngineIslandState; early: EarlyMove | null } {
-  const early = own(state._early, instanceId);
-  if (!early) return { state, early: null };
-  const { [instanceId]: _taken, ..._early } = state._early ?? {};
-  const rest = { ...state, _early };
-  // One of a building that was here before (its child was removed, and the log purged).
-  if (early.written < writtenAt(e)) return { state: rest, early: null };
-  const taken = takenBy(state, gameData, []);
-  if (covered(gameData, buildingId, early.to).some((p) => taken.has(p))) {
-    const _unapplied = { ...state._unapplied, ...noteOf(instanceId, early, 'taken') };
-    return { state: { ...rest, _unapplied }, early: null };
-  }
-  return { state: rest, early };
+): boolean {
+  const b = own(state.buildings, instanceId);
+  if (!b) return false;
+  const taken = takenBy(state, gameData, [instanceId]);
+  return !covered(gameData, b.buildingId, b.plot).some((p) => taken.has(p));
 }
 
 /**
