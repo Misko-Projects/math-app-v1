@@ -1845,6 +1845,9 @@ button.ni-number {
   max-width: none;
   margin-inline: -100px;
   white-space: nowrap;
+  /* A closer set line's letters have a taller box than the line, which would take presses past the
+     card's foot, under 12 px from "more": the press is the pick's own, whose box ends at the foot. */
+  pointer-events: none;
 }
 .ni-card__band + .ni-caption {
   margin-top: calc((56px - var(--card-band)) / 2);

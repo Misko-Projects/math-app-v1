@@ -823,6 +823,16 @@ function ticketProblems(li: HTMLElement, kindergarten: boolean): string[] {
   return out;
 }
 
+/** The px over "more" that no card's press reaches, counted up to 13 (12 is the least, 06 §4). */
+function airOverMore(more: HTMLElement): number {
+  const m = rect(more) as Box;
+  for (let up = 1; up <= 12; up += 1)
+    for (let x = m.l; x <= m.r; x += 4)
+      if (document.elementFromPoint(x, m.t - up)?.closest('[data-testid="requests"] button'))
+        return up - 1;
+  return 13;
+}
+
 /** How much the suggested bubble's pulse widens it at its largest (0.05 for scale(1.05)). */
 function pulseGrowth(bubble: HTMLElement): number {
   const anim = bubble.getAnimations().find((a) => a instanceof CSSAnimation) as
@@ -917,6 +927,8 @@ describe('requests that look alike are told apart (#363) at', () => {
               }
               const more = one('[data-testid="requests-more"] button');
               if (!more) break;
+              const air = airOverMore(more);
+              if (air < 12) say(`a card takes presses ${air} px over "more"`);
               await userEvent.click(more, { timeout: 5_000 });
               await frames(6);
               if (!document.activeElement?.matches('[data-request]'))
