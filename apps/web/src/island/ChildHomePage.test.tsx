@@ -894,6 +894,163 @@ describe('building on the island (05 §6, 06 §2 Build; #22 part 2)', () => {
       ).toBeTruthy(),
     );
   });
+
+  describe('a reachable site for every building (#357)', () => {
+    /** The issue's first six buildings, the road at 100, and what the Lighthouse and the Garden wait for. */
+    const SIX: [string, [number, number]][] = [
+      ['shell-cottage', [3, 4]],
+      ['ten-boat-dock', [4, 5]],
+      ['storehouse', [2, 1]],
+      ['lantern-grove', [4, 1]],
+      ['builders-yard', [6, 1]],
+      ['brick-factory', [8, 1]],
+    ];
+    const stand = (app: AppServices, id: string, plot: [number, number]) =>
+      app.store.append(
+        'building.placed',
+        { instanceId: id, buildingId: id, plot },
+        { childId: CHILD_G2 },
+      );
+    const island = async (app: AppServices, more: [string, [number, number]][] = []) => {
+      await produce(app, { stone: 60, light: 60, plank: 60, brick: 60, coin: 60 });
+      for (const skillId of ['CPS.03', 'MUL.02'])
+        await app.store.append(
+          'skill.override',
+          { skillId, to: 'mastered' },
+          { childId: CHILD_G2 },
+        );
+      const [cottage, ...rest] = SIX;
+      await stand(app, ...(cottage as (typeof SIX)[0]));
+      await app.store.append(
+        'resident.arrived',
+        { residentId: 'hobb', homeInstanceId: 'shell-cottage', via: 'home' },
+        { childId: CHILD_G2 },
+      );
+      await app.store.append('road.extended', { to: 100 }, { childId: CHILD_G2 });
+      for (const [id, plot] of [...rest, ...more]) await stand(app, id, plot);
+      await app.store.append('island.named', { name: 'Stone' }, { childId: CHILD_G2 });
+    };
+    const home = (more: [string, [number, number]][] = []) =>
+      renderHome({ child: CHILD_G2, grade: '2', before: async (a) => island(a, more) });
+    const offered = async () =>
+      within(await screen.findByTestId('plot-targets'))
+        .getAllByRole('button')
+        .map((b) => b.getAttribute('data-plot'));
+    const placements = async (app: AppServices) =>
+      (await types(app)).filter((t) => t === 'building.placed').length;
+
+    it('only plots that leave a place for the rest are offered, and one is a tap away', async () => {
+      clockFor();
+      const { app } = await home();
+      const sheet = await openSheet();
+      const tower = cardOf(sheet, 'puzzle-tower');
+      expect(tower.getAttribute('data-state')).toBe('ready');
+      fireEvent.click(within(tower).getByRole('button', { name: 'Build it' }));
+      const plots = await offered();
+      expect(plots.length).toBeGreaterThan(0);
+      expect(plots).not.toContain('2,3');
+      await act(async () => {
+        fireEvent.click(
+          within(screen.getByTestId('plot-targets')).getAllByRole('button')[0] as HTMLElement,
+        );
+      });
+      await screen.findByTestId('construction');
+      expect(await placements(app)).toBe(SIX.length + 1);
+    });
+
+    it('a building whose room is kept says so in pictures, in writing and aloud, without a Build key', async () => {
+      const { say } = await home();
+      const garden = cardOf(await openSheet(), 'garden-terraces');
+      expect(garden.getAttribute('data-state')).toBe('no-room');
+      const why = within(garden).getByTestId('card-why');
+      // What makes the island bigger next, one step only: the first shared project.
+      const pictures = Array.from(why.querySelectorAll('[data-building]'));
+      expect(pictures.map((p) => p.getAttribute('data-building'))).toEqual(['lighthouse']);
+      const line = 'We need this room for another building. Make the island bigger first!';
+      expect(why.querySelector('[data-why]')?.textContent).toBe(line);
+      say.mockClear();
+      const speaker = within(garden).getByRole('button', { name: 'Hear it again' });
+      speaker.focus();
+      expect(document.activeElement).toBe(speaker);
+      fireEvent.click(speaker);
+      fireEvent.click(speaker);
+      expect(say.mock.calls.map((c) => c[0])).toEqual(['ui.build.held', 'ui.build.held']);
+      expect(within(garden).queryByRole('button', { name: 'Build it' })).toBeNull();
+    });
+
+    it('on an island that is blocked already the card shows the ground that is missing; the rest is as before', async () => {
+      const { app, say } = await home([['puzzle-tower', [2, 3]]]);
+      const sheet = await openSheet();
+      const lighthouse = cardOf(sheet, 'lighthouse');
+      expect(lighthouse.getAttribute('data-state')).toBe('no-room');
+      expect(lighthouse.querySelector('[data-footprint="2x2"]')).toBeTruthy();
+      expect(lighthouse.querySelector('[data-why]')?.textContent).toBe(
+        'The places that are left are too small for it.',
+      );
+      say.mockClear();
+      fireEvent.click(within(lighthouse).getByRole('button', { name: 'Hear it again' }));
+      expect(say).toHaveBeenCalledWith('ui.build.blocked', undefined);
+      // The Lighthouse stays in the sheet, and the Road Crew can still go up.
+      fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
+      await waitFor(() => expect(screen.queryByTestId('build-sheet')).toBeNull());
+      const crew = cardOf(await openSheet(), 'road-crew');
+      fireEvent.click(within(crew).getByRole('button', { name: 'Build it' }));
+      expect((await offered()).length).toBeGreaterThan(0);
+      expect(await placements(app)).toBe(SIX.length + 1);
+    });
+
+    it('a building from another tablet while a plot is chosen: the offers follow, and nothing is spent', async () => {
+      const { app } = await home();
+      const tower = cardOf(await openSheet(), 'puzzle-tower');
+      fireEvent.click(within(tower).getByRole('button', { name: 'Build it' }));
+      const before = await offered();
+      const [x, y] = (before[0] as string).split(',').map(Number) as [number, number];
+      const spent = (await types(app)).filter((t) => t === 'material.spent').length;
+      await act(async () => {
+        await stand(app, 'driftwood-hut', [x, y]);
+      });
+      await waitFor(async () => expect(await offered()).not.toContain(`${x},${y}`));
+      expect((await types(app)).filter((t) => t === 'material.spent')).toHaveLength(spent);
+    });
+
+    it('a tap on a plot that was just lost costs nothing: the guide asks for another, and one still works', async () => {
+      clockFor();
+      const { app, say } = await home();
+      const tower = cardOf(await openSheet(), 'puzzle-tower');
+      fireEvent.click(within(tower).getByRole('button', { name: 'Build it' }));
+      await offered();
+      const first = within(screen.getByTestId('plot-targets')).getAllByRole(
+        'button',
+      )[0] as HTMLElement;
+      const [x, y] = (first.getAttribute('data-plot') as string).split(',').map(Number) as [
+        number,
+        number,
+      ];
+      const had = (await app.store.inventory()).materials;
+      // The other tablet's building reaches the log, and the child taps before the screen follows.
+      const real = app.store.appendBatch.bind(app.store);
+      const late = vi.spyOn(app.store, 'appendBatch').mockImplementationOnce(async (...args) => {
+        await stand(app, 'driftwood-hut', [x, y]);
+        return real(...args);
+      });
+      await act(async () => {
+        fireEvent.click(first);
+      });
+      await waitFor(() => expect(say).toHaveBeenCalledWith('ui.build.other', undefined));
+      late.mockRestore();
+      expect((await app.store.inventory()).materials).toEqual(had);
+      expect(screen.queryByTestId('construction')).toBeNull();
+      // In writing on the guide's line too, where it can be heard again.
+      expect(await screen.findByText('Not there! Tap a new place.')).toBeTruthy();
+      await waitFor(async () => expect(await offered()).not.toContain(`${x},${y}`));
+      await act(async () => {
+        fireEvent.click(
+          within(screen.getByTestId('plot-targets')).getAllByRole('button')[0] as HTMLElement,
+        );
+      });
+      await screen.findByTestId('construction');
+    });
+  });
 });
 
 describe('the Numbered Road (05 §3; #22 part 2)', () => {

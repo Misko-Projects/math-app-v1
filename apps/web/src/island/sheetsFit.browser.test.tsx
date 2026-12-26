@@ -7,6 +7,8 @@
 // - the Build sheet keeps one size and place on every page, its pager arrows do not move, the
 //   cards of a page are equal in height and every recipe line ends at least 12 px above its card's
 //   bottom edge;
+// - a card whose building has no place now (#357: its room is kept for another, or no spot that
+//   large is left) keeps its pictures, its line and its speaker clear of the recipe and inside it;
 // - the Storehouse is paged the same way, and no pile is cut by the sheet's edge;
 // - the milestone card's close button is a whole target (80 px K, 64 px from G1) inside the card,
 //   as far from its top as from its right edge, and the card's contents share one centre line
@@ -100,17 +102,15 @@ const near = (a: number, b: number) => Math.abs(a - b) <= SLACK;
 /** One of each of nine materials: small base-ten piles, each a loose grid five units wide. */
 const NINE = ['stone', 'light', 'plank', 'gem', 'brick', 'produce', 'bread', 'coin', 'ticket'];
 
+type Scene = 'big' | 'small' | 'late' | 'kept' | 'blocked';
 /**
  * The family: big piles; or (`small`) one unit of each of nine materials and the Bridge to East
  * Beach at level 2, whose next level asks four lines of ten; or (`late`) every building at its
  * last level but the Festival Stage at level 2, with its last level's 50 planks, light and coins:
- * the Build sheet's only card, whose lines are five ten-frames each.
+ * the Build sheet's only card, whose lines are five ten-frames each; or (`kept`, `blocked`) the
+ * six and the seven buildings of #357: the large sites kept for the shared projects, then none left.
  */
-async function show(
-  grade: ChildProfile['grade'],
-  named: boolean,
-  scene: 'big' | 'small' | 'late' = 'big',
-) {
+async function show(grade: ChildProfile['grade'], named: boolean, scene: Scene = 'big') {
   const small = scene === 'small';
   root?.unmount();
   root = null;
@@ -197,6 +197,24 @@ async function show(
           by,
         );
     }
+  }
+  if (scene === 'kept' || scene === 'blocked') {
+    for (const skillId of ['CPS.03', 'MUL.02', 'ADD.02'])
+      await services.store.append('skill.override', { skillId, to: 'mastered' }, by);
+    const placed: [BuildingId, [number, number]][] = [
+      ['shell-cottage', [3, 4]],
+      ['ten-boat-dock', [4, 5]],
+      ['storehouse', [2, 1]],
+      ['lantern-grove', [4, 1]],
+      ['builders-yard', [6, 1]],
+      ['brick-factory', [8, 1]],
+    ];
+    if (scene === 'blocked') placed.push(['puzzle-tower', [2, 3]]);
+    for (const [id, plot] of placed)
+      await services.store.append('building.placed', { instanceId: id, buildingId: id, plot }, by);
+    const hobb = { residentId: 'hobb', homeInstanceId: 'shell-cottage', via: 'home' as const };
+    await services.store.append('resident.arrived', hobb, by);
+    await services.store.append('road.extended', { to: 100 }, by);
   }
   if (small) {
     const bridge = {
@@ -343,6 +361,47 @@ function cardProblems(what: string): string[] {
       if (floor < LINE_FLOOR - SLACK)
         out.push(`${what}: a ${c.dataset.card} line ${floor.toFixed(1)} px from the bottom`);
     }
+  return out;
+}
+
+/** What is wrong with the reason on the page's cards without a place, and whose cards they are. */
+function whyProblems(what: string, seen: Set<string>): string[] {
+  const out: string[] = [];
+  for (const card of all('[data-testid="build-sheet"] > li[data-state="no-room"]')) {
+    const id = card.dataset.card ?? '';
+    seen.add(id);
+    const why = one('[data-testid="card-why"]', card);
+    if (!why) {
+      out.push(`${what}: ${id} does not say why`);
+      continue;
+    }
+    const edge = box(card);
+    const parts = (Array.from(why.children) as HTMLElement[]).map(box);
+    for (const b of parts)
+      if (
+        b.left < edge.left + LINE_FLOOR - SLACK ||
+        b.right > edge.right - LINE_FLOOR + SLACK ||
+        b.bottom > edge.bottom - LINE_FLOOR + SLACK
+      )
+        out.push(`${what}: ${id}'s reason is not inside its card`);
+    // Clear of the recipe's lines, of the building's picture, its name and its level's stars.
+    const others = all(
+      ':scope ul > li, :scope button, :scope [data-name], :scope [role="img"]',
+      card,
+    );
+    for (const other of others.filter((el) => !why.contains(el)))
+      for (const b of parts) {
+        const l = box(other);
+        const [dx, dy] = [
+          Math.max(l.left - b.right, b.left - l.right),
+          Math.max(l.top - b.bottom, b.top - l.bottom),
+        ];
+        if (Math.max(dx, dy) < 4 - SLACK)
+          out.push(
+            `${what}: ${id}'s reason ${Math.max(dx, dy).toFixed(1)} px from ${other.getAttribute('aria-label') ?? other.dataset.material ?? 'its name'}`,
+          );
+      }
+  }
   return out;
 }
 
@@ -498,6 +557,29 @@ describe('the home sheets and moment cards fit at', () => {
           failing.push(`${what}: the late scene's cards are ${only.join()}`);
         failing.push(...sheetProblems(`${what} late Build`), ...cardProblems(`${what} late Build`));
         await closeSheet();
+        // No place now (#357): the room is kept for a shared project, or no spot is large enough.
+        for (const [scene, waits] of [
+          ['kept', ['garden-terraces', 'rhythm-orchard']],
+          ['blocked', ['garden-terraces', 'lighthouse', 'rhythm-orchard']],
+        ] as const) {
+          await show(grade, true, scene);
+          for (let i = 0; i < 12 && one('dialog[open]'); i += 1) {
+            await userEvent.keyboard('{Escape}');
+            await frames(6);
+          }
+          await until(() => one('dialog[open]') === null, `the ${scene} cards to close`);
+          await open('build-open');
+          const seen = new Set<string>();
+          failing.push(
+            ...(await pages('build', `${what} ${scene} Build`, (p) => [
+              ...cardProblems(`${what} ${scene} Build page ${p + 1}`),
+              ...whyProblems(`${what} ${scene} Build page ${p + 1}`, seen),
+            ])),
+          );
+          if ([...seen].sort().join() !== waits.join())
+            failing.push(`${what}: the ${scene} scene's waiting cards are ${[...seen].join()}`);
+          await closeSheet();
+        }
       }
       root?.unmount();
       root = null;

@@ -6,7 +6,9 @@
 // bundles of ten with the ones loose and the numeral beside them (05 §3).
 //
 // The sheet pages (two cards a page) and never scrolls. A card that cannot be bought says why:
-// what is short, or the picture of what unlocks it. Nothing here writes: the island does.
+// what is short, or the picture of what unlocks it. A building without a place (#357) shows what
+// makes the island bigger, when its room is needed for others until then, or the ground it needs,
+// when no spot that large is left. Nothing here writes: the island does.
 
 import type { GameData, NarrationKey } from '@number-island/shared';
 import {
@@ -27,10 +29,16 @@ import {
 import { type ReactNode, useState } from 'react';
 import { InkFit } from '../book/InkFit';
 import type { PileMode } from '../Storehouse';
-import { HammerIcon, StoneChip } from './BuildIcons';
+import { FootprintIcon, HammerIcon, StoneChip } from './BuildIcons';
 import type { BuildCard, RecipeNeed, RuleHint } from './rules';
 
 export const CARDS_PER_PAGE = 2;
+
+/**
+ * A building whose place is the question (#357) has its reason in writing too where names show:
+ * its pictures say what is needed, not why.
+ */
+const writesWhy = (card: BuildCard) => card.noRoom === 'held' || card.noRoom === 'blocked';
 
 /**
  * The sheet's pages, in card order: two cards a page, except that with names shown (grade 1 up) a
@@ -38,9 +46,10 @@ export const CARDS_PER_PAGE = 2;
  * Make it bigger, a lock, the speaker) sits under its recipe, at the same place in every card
  * (#36); under three lines it would make the tallest page, and so the sheet, scroll at 960 × 600.
  * Alone, the card has the sheet's width, so its action sits beside the recipe and nothing grows.
+ * A card with its reason in writing (`writesWhy`) needs that room too.
  */
 export function pagesOf(cards: readonly BuildCard[], textLabels: boolean): BuildCard[][] {
-  const alone = (c: BuildCard) => textLabels && c.needs.length >= 3;
+  const alone = (c: BuildCard) => textLabels && (c.needs.length >= 3 || writesWhy(c));
   const pages: BuildCard[][] = [];
   let open: BuildCard[] = [];
   for (const card of cards) {
@@ -260,8 +269,17 @@ function Hint({ hint, gameData }: { hint: RuleHint; gameData: Pick<GameData, 'bu
   return <icons.StarIcon width={56} height={56} />;
 }
 
+/** Why a building has no place now. Not settled (`unknown`) says no more than "not now". */
+const NO_ROOM_LINE: Record<NonNullable<BuildCard['noRoom']>, NarrationKey> = {
+  later: 'ui.build.noroom',
+  unknown: 'ui.build.noroom',
+  held: 'ui.build.held',
+  blocked: 'ui.build.blocked',
+};
+
 function Card({
   card,
+  growth,
   gameData,
   mode,
   onBuy,
@@ -269,6 +287,8 @@ function Card({
   alone,
 }: {
   card: BuildCard;
+  /** What makes the island bigger next. */
+  growth: RuleHint | null;
   gameData: Pick<GameData, 'materials' | 'buildings'>;
   mode: PileMode;
   onBuy: (card: BuildCard) => void;
@@ -284,12 +304,16 @@ function Card({
   const id = artIdOf(building.art);
   const name = buildingName(building.id);
   const cell = card.needs.every((n) => n.need <= 10) ? 28 : 16;
+  // A card alone on its page (names shown, three or more lines or a written reason) has the
+  // sheet's width: its picture, name and action stand in a column beside the recipe, so four
+  // recipe lines still fit 960 × 600 (#36).
+  const side = textLabels && alone;
   const hint = card.hints[0];
   const why: NarrationKey | null =
     card.state === 'short'
       ? 'ui.build.short'
-      : card.state === 'no-room'
-        ? 'ui.build.noroom'
+      : card.noRoom
+        ? NO_ROOM_LINE[card.noRoom]
         : hint
           ? HINT_LINE[hint.kind]
           : null;
@@ -324,10 +348,27 @@ function Card({
           <Hint key={JSON.stringify(h)} hint={h} gameData={gameData} />
         ))}
       </>
+    ) : card.noRoom === 'held' && growth ? (
+      <Hint hint={growth} gameData={gameData} />
+    ) : card.noRoom === 'blocked' ? (
+      <FootprintIcon footprint={building.footprint} />
     ) : null;
   const speaker = why ? <ReplayButton caption={false} onPress={() => say(why)} /> : null;
+  // In writing over the pictures, on the column's width (such a card is alone: `pagesOf`).
+  const written = side && why && writesWhy(card);
   const whyNot = (parts: ReactNode) => (
-    <span className="flex items-center gap-2" data-testid="card-why">
+    <span
+      className={`flex items-center ${written ? 'flex-wrap gap-x-2 gap-y-3' : 'gap-2'}`}
+      data-testid="card-why"
+    >
+      {written ? (
+        <span
+          className="w-full text-balance font-body text-[1.25rem] font-bold leading-tight text-ink"
+          data-why=""
+        >
+          {text(why)}
+        </span>
+      ) : null}
       {parts}
     </span>
   );
@@ -352,10 +393,6 @@ function Card({
       ))}
     </ul>
   );
-  // A card alone on its page (names shown, three or more lines) has the sheet's width: its
-  // picture, name and action stand in a column beside the recipe, so four recipe lines still fit
-  // 960 × 600 (#36).
-  const side = textLabels && alone;
   // Without names, a card alone keeps the left card's width on a page of two (half the row, less
   // half its 16 px gap), so each tick stays as near its frames as on every other page.
   const half = !textLabels && alone ? 'max-w-[calc(50%-8px)]' : '';
@@ -386,7 +423,10 @@ function Card({
         ) : null}
       </button>
       {textLabels || card.state !== 'locked' ? (
-        <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+        // Without names the stars keep their width, so what does not fit beside them goes below.
+        <div
+          className={`flex flex-col items-start gap-2 ${textLabels ? 'min-w-0 flex-1' : 'shrink-0'}`}
+        >
           {textLabels ? (
             // The whole name, wrapped to a second line when it is long: never cut short.
             <span
@@ -454,6 +494,7 @@ export default function BuildSheet({
   open,
   onClose,
   cards,
+  growth,
   gameData,
   mode,
   onBuy,
@@ -462,6 +503,8 @@ export default function BuildSheet({
   open: boolean;
   onClose: () => void;
   cards: readonly BuildCard[];
+  /** What makes the island bigger next: shown on a card that waits for it. */
+  growth: RuleHint | null;
   gameData: Pick<GameData, 'materials' | 'buildings'>;
   mode: PileMode;
   /** The child chose a card that can be bought now. */
@@ -501,7 +544,7 @@ export default function BuildSheet({
           measureKey={`${mode} ${textLabels} ${cards
             .map(
               (c) =>
-                `${c.building.id}:${c.state}:${c.level}:${c.needs.map((n) => `${n.need}-${n.missing}`)}`,
+                `${c.building.id}:${c.state}:${c.noRoom}:${c.level}:${c.needs.map((n) => `${n.need}-${n.missing}`)}`,
             )
             .join(' ')}`}
           pages={plan.map((shown, p) => (
@@ -516,6 +559,7 @@ export default function BuildSheet({
                 <Card
                   key={card.building.id}
                   card={card}
+                  growth={growth}
                   gameData={gameData}
                   mode={mode}
                   onBuy={onBuy}

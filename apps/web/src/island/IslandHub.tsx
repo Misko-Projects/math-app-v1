@@ -440,7 +440,7 @@ export function IslandHub({
   const line = firstLine
     ? firstLine
     : build.placing
-      ? 'ui.build.place'
+      ? build.placeLine
       : build.construction
         ? 'ui.build.working'
         : decorate.open && decorate.ready
@@ -1445,6 +1445,7 @@ export function IslandHub({
             open={build.sheetOpen}
             onClose={build.closeSheet}
             cards={build.cards}
+            growth={build.growth}
             gameData={gameData}
             mode={child.grade === 'K' ? 'ten-frames' : 'base-ten'}
             onBuy={build.buy}
