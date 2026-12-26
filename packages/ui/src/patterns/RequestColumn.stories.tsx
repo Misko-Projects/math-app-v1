@@ -258,6 +258,25 @@ export const FamilyAsking: Story = {
   },
 };
 
+/**
+ * What a part draws. A caption's own box is wider than its letters and lies beside the friend
+ * (#363, it takes no press): its letters across and its lines down.
+ */
+function drawn(el: Element): { left: number; right: number; top: number; bottom: number } {
+  const box = el.getBoundingClientRect();
+  if (!el.matches('.ni-card__place > .ni-caption')) return box;
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const lines = [...range.getClientRects()].filter((r) => r.width > 0);
+  if (lines.length === 0) return box;
+  return {
+    left: Math.min(...lines.map((r) => r.left)),
+    right: Math.max(...lines.map((r) => r.right)),
+    top: box.top,
+    bottom: box.bottom,
+  };
+}
+
 /** A card's parts that must each have their own room (#34): none may lie on another. */
 async function expectPartsApart(canvasElement: HTMLElement, discs = 0) {
   const cards = canvasElement.querySelectorAll('[data-testid="requests"] > li');
@@ -271,7 +290,7 @@ async function expectPartsApart(canvasElement: HTMLElement, discs = 0) {
       ['caption', li.querySelector('[data-place-caption]')],
       ['speaker', li.querySelector('.ni-replay')],
     ].filter((p): p is [string, Element] => p[1] !== null);
-    const boxes = parts.map(([name, el]) => [name, el.getBoundingClientRect()] as const);
+    const boxes = parts.map(([name, el]) => [name, drawn(el)] as const);
     for (let i = 0; i < boxes.length; i += 1)
       for (let j = i + 1; j < boxes.length; j += 1) {
         const [an, a] = boxes[i] as (typeof boxes)[number];
