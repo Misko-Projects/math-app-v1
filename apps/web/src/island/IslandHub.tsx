@@ -446,7 +446,14 @@ export function IslandHub({
   }, [island, displaced, child.id]);
   // A friend who can help with what the Build sheet's card is short of (#284): never while a
   // moment's card shows or is about to.
-  const help = useHelp(audio, requests, cardFree && moments.current === null && !moments.pending);
+  const recommended = recommendedRequest(requests ?? []);
+  const help = useHelp(
+    audio,
+    build.cards,
+    requests,
+    recommended,
+    cardFree && moments.current === null && !moments.pending,
+  );
   const line = firstLine
     ? firstLine
     : build.placing
@@ -1364,7 +1371,7 @@ export function IslandHub({
           ) : !aside ? (
             <RequestColumn
               requests={cards}
-              recommended={recommendedRequest(requests ?? [])}
+              recommended={recommended}
               screenHeight={layout?.size.h ?? 800}
               lead={festivalLead}
               // "2 more" from recorded clips: the number, then the word.
@@ -1505,13 +1512,13 @@ export function IslandHub({
         <Suspense fallback={null}>
           <BuildSheet
             open={build.sheetOpen}
-            onClose={(helpers) => {
+            onClose={(from) => {
               build.closeSheet();
               // The first run has its own next step.
-              help.point(firstRun ? [] : helpers);
+              help.point(firstRun ? null : from);
             }}
             requests={requests}
-            recommended={recommendedRequest(requests ?? [])}
+            recommended={recommended}
             cards={build.cards}
             growth={build.growth}
             gameData={gameData}

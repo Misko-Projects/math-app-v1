@@ -59,7 +59,12 @@ export default function HelpHand({
     const list = el.querySelector('[data-testid="requests"]');
     const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
     if (list) watch?.observe(list);
+    // And they come and go in a second step: the column counts how many fit once its room is known.
+    const cards = el.querySelector('[data-testid="home-column"]');
+    const turned = new MutationObserver(place);
+    if (cards) turned.observe(cards, { childList: true, subtree: true });
     return () => {
+      turned.disconnect();
       removeEventListener('resize', place);
       watch?.disconnect();
     };

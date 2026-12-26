@@ -15,7 +15,7 @@
 // makes the island bigger, when its room is needed for others until then, or the ground it needs,
 // when no spot that large is left. A card that is short of things sends the child to a friend only
 // when a request on the island makes one of them (`helpFor.ts`), and closing the sheet tells the
-// island which ones do. Nothing here writes: the island does.
+// island which card that was. Nothing here writes: the island does.
 
 import type { GameData, NarrationKey, PlannedRequest } from '@number-island/shared';
 import {
@@ -602,10 +602,10 @@ export default function BuildSheet({
 }: {
   open: boolean;
   /**
-   * The child closed the sheet, building nothing: with the requests that make what the card they
-   * had in mind is short of (`cardInQuestion`), the one to point at first; none when none does.
+   * The child closed the sheet, building nothing: with the short card they had in mind
+   * (`cardInQuestion`), or null.
    */
-  onClose: (helpers: string[]) => void;
+  onClose: (from: BuildCard | null) => void;
   cards: readonly BuildCard[];
   /** What makes the island bigger next: shown on a card that waits for it. */
   growth: RuleHint | null;
@@ -636,7 +636,6 @@ export default function BuildSheet({
     if (open) setPage(pointed);
     setAsked(null);
   }
-  const helpers = (card: BuildCard | null) => helpersFor(card, requests, recommended);
   const pages = Math.max(1, plan.length);
   const at = Math.min(page, pages - 1);
   // The pager sits in the header row, over the cards, so the cards keep the sheet's whole height.
@@ -645,7 +644,7 @@ export default function BuildSheet({
   return (
     <Sheet
       open={open}
-      onClose={() => onClose(helpers(cardInQuestion(cards, plan[at] ?? [], asked)))}
+      onClose={() => onClose(cardInQuestion(cards, plan[at] ?? [], asked))}
       label="ui.build.open"
       placement="center"
       header={<SheetPager at={at} pages={pages} onPage={setPage} testId="build" />}
@@ -677,7 +676,7 @@ export default function BuildSheet({
                   onBuy={onBuy}
                   highlighted={card.building.id === highlight}
                   alone={shown.length === 1}
-                  helped={helpers(card).length > 0}
+                  helped={helpersFor(card, requests, recommended).length > 0}
                   onAsk={(c) => setAsked(c.building.id)}
                 />
               ))}

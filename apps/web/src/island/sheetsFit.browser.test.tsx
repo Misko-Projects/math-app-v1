@@ -697,6 +697,36 @@ describe('the home sheets and moment cards fit at', () => {
     root = null;
   });
 
+  it('the hand follows its request behind "more" when the screen turns smaller', async () => {
+    await page.viewport(1280, 800);
+    await show('2', true, 'short');
+    const ids = () => all('button[data-request]').map((c) => c.dataset.request);
+    await until(() => ids().length === 3, 'three cards');
+    const last = ids()[2] as string;
+    const home = one('[data-testid="child-home"]') as HTMLElement;
+    const at = home.appendChild(document.createElement('div'));
+    const extra = createRoot(at);
+    extra.render(<HelpHand home={{ current: home }} ids={[last]} />);
+    const pointed = () => one('[data-testid="help-hand"]')?.dataset.pointsAt;
+    await until(() => pointed() === last, 'the hand at the third card');
+    await page.viewport(960, 600);
+    await until(() => !ids().includes(last), 'the third card to go');
+    await until(() => pointed() === 'more', 'the hand to go with it');
+    await frames(3);
+    const hand = one('[data-testid="help-hand"]') as HTMLElement;
+    for (const a of hand.getAnimations()) {
+      a.pause();
+      a.currentTime = 0;
+    }
+    const [p, t] = [painted(hand), box(one('[data-testid="requests-more"] button') as HTMLElement)];
+    expect(Math.abs(t.right - p.left)).toBeLessThan(14);
+    expect(Math.abs((p.top + p.bottom) / 2 - middle(t))).toBeLessThan(24);
+    extra.unmount();
+    at.remove();
+    root?.unmount();
+    root = null;
+  });
+
   it('every size: a hand points at a friend who makes what the card misses', async () => {
     const failing: string[] = [];
     let mores = 0;

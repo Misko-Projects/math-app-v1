@@ -1,5 +1,5 @@
 import './island.test-support';
-import type { PlannedRequest } from '@number-island/shared';
+import { defaultChildSettings, type PlannedRequest, settingsKey } from '@number-island/shared';
 import {
   act,
   cleanup,
@@ -1091,6 +1091,82 @@ describe('building on the island (05 §6, 06 §2 Build; #22 part 2)', () => {
       expect(hand()).toBeNull();
     });
 
+    /** A request whose shell filled the jar comes back: its card waits (its chunk is held here). */
+    const jarFills = () =>
+      act(async () => {
+        hubNow.current?.complete({
+          requestId: 'r-jar',
+          materials: {},
+          decor: [],
+          moments: Promise.resolve({
+            workshopId: 'practice-pier',
+            jarFilled: { places: 5, shells: 5 },
+          }),
+        });
+      });
+    const POINT = 'Help a friend to make what we need!';
+
+    it('a moment that waits as the sheet closes: no hand, no line about it, nothing to replay', async () => {
+      await offering({ stone: 1 });
+      const { router, say } = await renderHome({
+        before: async (a) => void (await produce(a, { stone: 2, light: 3 })),
+      });
+      await bubbles();
+      await act(async () => router.navigate(`/play/${CHILD_K}/probe`));
+      await screen.findByText('probe');
+      await jarFills();
+      await act(async () => router.navigate(`/play/${CHILD_K}`));
+      await bubbles();
+      await settle();
+      // The jar's card is due and its chunk is still loading: the child looks at Build meanwhile.
+      const cottage = cardOf(await openSheet(), 'shell-cottage');
+      expect(cottage.getAttribute('data-state')).toBe('short');
+      close();
+      await settle();
+      expect(hand()).toBeNull();
+      expect(screen.queryByText(POINT)).toBeNull();
+      say.mockClear();
+      const line = within(screen.getByTestId('island-line'));
+      fireEvent.click(line.getByRole('button', { name: 'Hear it again' }));
+      expect(lines(say)).not.toContain('ui.build.point');
+    });
+
+    it('a moment that comes while the hand points ends the hint, hand and line', async () => {
+      await offering({ stone: 1 });
+      const { router } = await renderHome({
+        before: async (a) => void (await produce(a, { stone: 2, light: 3 })),
+      });
+      await bubbles();
+      await act(async () => router.navigate(`/play/${CHILD_K}/probe`));
+      await screen.findByText('probe');
+      const hub = hubNow.current;
+      await act(async () => router.navigate(`/play/${CHILD_K}`));
+      await openSheet();
+      close();
+      await waitFor(() => expect(hand()).toBeTruthy());
+      hubNow.current = hub;
+      await jarFills();
+      await waitFor(() => expect(hand()).toBeNull());
+      expect(screen.queryByText(POINT)).toBeNull();
+    });
+
+    it('the last missing stone comes from another tablet: the hint is over, with the request still there', async () => {
+      await offering({ stone: 1 });
+      const { app } = await renderHome({
+        before: async (a) => void (await produce(a, { stone: 4, light: 3 })),
+      });
+      const before = await requestIds();
+      await openSheet();
+      close();
+      await waitFor(() => expect(hand()).toBeTruthy());
+      expect(await screen.findByText(POINT)).toBeTruthy();
+      await act(async () => void (await produce(app, { stone: 1 })));
+      await waitFor(() => expect(hand()).toBeNull());
+      expect(screen.queryByText(POINT)).toBeNull();
+      expect(await requestIds()).toEqual(before);
+      expect(cardOf(await openSheet(), 'shell-cottage').getAttribute('data-state')).toBe('ready');
+    });
+
     it('short with no friend who makes it: it promises none, and closing points at nothing', async () => {
       await offering();
       const { say } = await renderHome({
@@ -1134,6 +1210,25 @@ describe('building on the island (05 §6, 06 §2 Build; #22 part 2)', () => {
       fireEvent.click(within(cottage).getByRole('button', { name: 'Build it' }));
       await screen.findByTestId('plot-targets');
       expect(hand()).toBeNull();
+    });
+
+    it('with spoken labels on, the arrow to the page before and the cross say their own names', async () => {
+      const { say } = await renderHome({
+        before: async (a) =>
+          void (await a.store.putSettings({
+            key: settingsKey(CHILD_K),
+            value: { ...defaultChildSettings('K'), speakOnTap: true },
+          })),
+      });
+      await openSheet();
+      const dialog = within(screen.getByRole('dialog', { name: 'Build' }));
+      fireEvent.click(dialog.getByRole('button', { name: 'Next' }));
+      say.mockClear();
+      fireEvent.click(dialog.getByRole('button', { name: 'The ones before' }));
+      expect(lines(say)).toEqual(['ui.sheet.prev']);
+      say.mockClear();
+      close();
+      expect(lines(say)[0]).toBe('ui.sheet.close');
     });
 
     it('a second page: its arrow and the cross have names of their own, and neither says "back"', async () => {
