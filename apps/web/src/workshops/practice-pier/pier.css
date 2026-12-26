@@ -10,7 +10,7 @@
   background-blend-mode: soft-light;
   border: 3px solid #bfa27a;
   border-radius: 14px;
-  /* In front of the mat, 2 px above it: the mat's soft shadow (it reaches 16 px) stays off it. */
+  /* In front of the mat's soft shadow, which reaches 16 px: the bench is 8 px below the mat. */
   position: relative;
 }
 .ni-pier-panel {

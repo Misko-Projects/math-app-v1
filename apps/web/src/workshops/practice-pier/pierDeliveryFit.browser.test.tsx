@@ -22,11 +22,20 @@ import {
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
-import { Beads, PlayFrame } from '../play/PlayScreen';
+import { Beads, PlayFrame, PlayItemScreen } from '../play/PlayScreen';
 import { type Delivery, deliveryLine } from './delivery';
 import { PierParade } from './PierParade';
 import { PierBottom } from './PierScene';
-import { content, frame, root, SHOTS, SLACK_PX, setupFitHarness } from './pierFitHarness';
+import {
+  content,
+  frame,
+  itemOf,
+  root,
+  SHOTS,
+  SLACK_PX,
+  settle,
+  setupFitHarness,
+} from './pierFitHarness';
 
 setupFitHarness();
 
@@ -127,18 +136,59 @@ const inside = (a: Edges, b: Edges) =>
   a.top >= b.top - SLACK_PX &&
   a.bottom <= b.bottom + SLACK_PX;
 
-const bench = (ageMode: AgeMode, friend: ResidentDef | undefined) =>
+const bench = (ageMode: AgeMode, friend: ResidentDef | undefined, cheer = false) =>
   render(
     ageMode,
     <PlayFrame
       top={<HomeButton onPress={() => {}} />}
       testId="pier"
       workshop="practice-pier"
-      bottom={<PierBottom done={3} total={TOTAL} friend={friend} cheer={false} />}
+      bottom={<PierBottom done={3} total={TOTAL} friend={friend} cheer={cheer} />}
     >
       <span />
     </PlayFrame>,
   );
+
+/** The look-again ring round the mat (PlayFrame's `ring-[6px]`), px. */
+const RING = 6;
+const STATES = ['work', 'wrong', 'hint', 'right'] as const;
+/** A real question on the pier's screen, in each state a try can bring. */
+async function question(ageMode: AgeMode, state: (typeof STATES)[number]) {
+  const item = itemOf({ template: 'ADD.06.t1', seed: 1 });
+  const { answer: _answer, ...presented } = item;
+  const picture = item.hints.find((h) => h.overlay && h.overlay.kind !== 'none')?.overlay;
+  if (state === 'hint' && !picture) throw new Error('no hint picture');
+  await render(
+    ageMode,
+    <PlayItemScreen
+      bottom={
+        <PierBottom done={3} total={TOTAL} friend={resident('nib')} cheer={state === 'right'} />
+      }
+      item={presented}
+      tier={item.tier}
+      itemKey={state}
+      phase={state === 'right' ? 'feedback' : 'answer'}
+      cue={
+        state === 'right'
+          ? { kind: 'right', say: 'fb.correct.1' }
+          : state === 'work'
+            ? null
+            : { kind: 'again', say: 'fb.retry' }
+      }
+      line={null}
+      picture={state === 'hint' ? (picture ?? null) : null}
+      progress={{ done: 3, total: TOTAL }}
+      onLeave={() => {}}
+      onNext={() => {}}
+      onHint={() => {}}
+      onReplayPrompt={() => {}}
+      onClosePicture={() => {}}
+      onResponse={() => {}}
+      onInteract={() => {}}
+    />,
+  );
+  await settle(item.templateId);
+}
 
 const summary = (ageMode: AgeMode, friend: ResidentDef | undefined, delivery: Delivery) =>
   render(
@@ -199,8 +249,12 @@ describe.each(VIEWPORTS)("the Pier's delivery layout fit at %s", (viewport) => {
       const mat = box('[data-testid="pier-stage"]');
       expect(mat.toJSON(), `${mode}: the mat`).toEqual(plain);
       const b = box('[data-testid="pier-bench"]');
-      expect(b.top, `${mode}: under the mat`).toBeGreaterThanOrEqual(mat.bottom - SLACK_PX);
-      expect(b.bottom, `${mode}: on screen`).toBeLessThanOrEqual(height);
+      expect(b.top - mat.bottom, `${mode}: clear of the mat`).toBeGreaterThanOrEqual(8);
+      expect(height - b.bottom, `${mode}: clear of the screen's edge`).toBeGreaterThanOrEqual(4);
+      expect(
+        box('[data-testid="pier-friend"] svg').width,
+        `${mode}: friend`,
+      ).toBeGreaterThanOrEqual(38);
       expect(inside(box('[data-testid="pier-progress"]'), b), `${mode}: the beads`).toBe(true);
       expect(Math.abs((b.left + b.right) / 2 - width / 2), `${mode}: centred`).toBeLessThanOrEqual(
         1,
@@ -208,6 +262,25 @@ describe.each(VIEWPORTS)("the Pier's delivery layout fit at %s", (viewport) => {
       expect(document.querySelectorAll('[data-piece]'), `${mode}: goods`).toHaveLength(0);
       await shot(`bench ${viewport} ${mode}`);
     }
+  });
+
+  it('the bench never meets the look-again ring round the mat: at work, wrong, hint, right', async () => {
+    await page.viewport(width, height);
+    const failing: string[] = [];
+    for (const mode of MODES)
+      for (const state of STATES) {
+        await question(mode, state);
+        const stage = find('[data-testid="pier-stage"]');
+        const ringed = getComputedStyle(stage).boxShadow.includes(`0px 0px 0px ${RING}px`);
+        if (ringed !== (state === 'wrong' || state === 'hint'))
+          failing.push(`${mode}, ${state}: ring ${ringed}`);
+        const mat = stage.getBoundingClientRect();
+        const b = box('[data-testid="pier-bench"]');
+        if (b.top < mat.bottom + RING) failing.push(`${mode}, ${state}: ${b.top - mat.bottom} px`);
+        if (height - b.bottom < 4) failing.push(`${mode}, ${state}: at the screen's edge`);
+        await shot(`state ${viewport} ${mode} ${state}`);
+      }
+    expect(failing).toEqual([]);
   });
 
   it("the mat's shadow does not fall on the bench", async () => {
@@ -314,12 +387,15 @@ describe.each(VIEWPORTS)("the Pier's delivery layout fit at %s", (viewport) => {
     const failing: string[] = [];
     const delivery = CASES['goods and decor'] as Delivery;
     for (const friend of data().residents) {
-      await bench('k', friend);
-      const b = box('[data-testid="pier-bench"]');
-      const onBench = drawn(find('[data-testid="pier-friend"]'));
-      if (!inside(onBench, b)) failing.push(`${friend.id}: past the bench`);
-      const beads = box('[data-testid="pier-progress"]');
-      if (onBench.right > beads.left + SLACK_PX) failing.push(`${friend.id}: over the beads`);
+      for (const cheer of [false, true]) {
+        await bench('k', friend, cheer);
+        const b = box('[data-testid="pier-bench"]');
+        const onBench = drawn(find('[data-testid="pier-friend"]'));
+        const what = `${friend.id}${cheer ? ', cheering' : ''}`;
+        if (!inside(onBench, b)) failing.push(`${what}: past the bench`);
+        const beads = box('[data-testid="pier-progress"]');
+        if (onBench.right > beads.left + SLACK_PX) failing.push(`${what}: over the beads`);
+      }
       await summary('k', friend, delivery);
       const panel = box('[data-testid="pier-parade"]');
       if (!inside(drawn(find('[data-testid="pier-friend"]')), panel))

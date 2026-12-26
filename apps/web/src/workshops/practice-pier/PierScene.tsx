@@ -24,7 +24,7 @@ export interface ProductLook {
   name: string;
 }
 
-const BENCH_FRIEND = 44;
+const BENCH_FRIEND = 40;
 
 /** "planks: 3, glass: 2": right for any count, one included. */
 export function useGoodsLabel(
@@ -90,7 +90,9 @@ export function PierBottom({
 }) {
   return (
     <div
-      className="ni-pier-bench -my-2.5 flex h-12 flex-none items-center gap-4 px-5"
+      // 44 px in the footer's 28, moved down: 8 px clear of the mat (its look-again ring takes 6)
+      // and 4 px clear of the screen's edge.
+      className="ni-pier-bench -mt-1 -mb-3 flex h-11 flex-none items-center gap-4 px-5"
       data-testid="pier-bench"
     >
       {friend ? (
