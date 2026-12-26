@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from '@playwright/test';
+import { type BrowserContext, test as base, expect, type Page } from '@playwright/test';
 import { type DeployedSite, serveDeployedSite } from '../fixtures/deployedSite';
 import { localEvents, seedLocalChild } from '../fixtures/localChild';
 import { quietNarration } from '../fixtures/quietNarration';
@@ -99,6 +99,9 @@ const stage = (page: Page) => page.getByTestId('pier-stage');
 const crate = (page: Page) => stage(page).locator('.ni-placeholder');
 const next = (page: Page) => page.getByRole('button', { name: 'Next', exact: true }).click();
 const errorScreen = (page: Page) => page.getByTestId('route-error');
+
+/** What the island shows arriving beside the Storehouse. */
+const arrived = (page: Page) => page.getByTestId('arrived');
 
 /** From a page that has just loaded. */
 async function openIsland(page: Page): Promise<void> {
@@ -335,6 +338,42 @@ test.describe('the guarded reload', () => {
     await openIsland(page);
     await expectPaidOnce(page);
   });
+
+  test('written by Try again with no page to load: it arrives on the next island, once', async ({
+    page,
+    site,
+    context,
+  }) => {
+    const loads = await writtenWithoutPageLoad(page, site, context);
+    await pickChild(page);
+    await expect(arrived(page)).toHaveAttribute('data-count', '2');
+    await expectPaidOnce(page);
+    expect(site.pages.slice(loads)).toHaveLength(0);
+    expect(await version(page)).toBe('old');
+
+    // Not on the next visit, and not from a page that loads.
+    await page.getByRole('button', { name: 'All done' }).click();
+    await pickChild(page);
+    await expect(arrived(page)).toHaveCount(0);
+    await context.setOffline(false);
+    await page.goto('/');
+    await openIsland(page);
+    await expect(arrived(page)).toHaveCount(0);
+    await expectPaidOnce(page);
+  });
+
+  test('a page load before the next island: nothing arrives, and it is all in its place', async ({
+    page,
+    site,
+    context,
+  }) => {
+    await writtenWithoutPageLoad(page, site, context);
+    await context.setOffline(false);
+    await page.goto('/');
+    await openIsland(page);
+    await expect(arrived(page)).toHaveCount(0);
+    await expectPaidOnce(page);
+  });
 });
 
 test('left by Back while the database fails twice: the request is still written, once', async ({
@@ -460,6 +499,33 @@ test.describe('with a service worker', () => {
     expect(await logged(relaunched)).toMatchObject({ attempt: 4, 'material.produced': 1 });
   });
 });
+
+/**
+ * A request's end could not be written, and the workshop is gone. Then it can, while the server is
+ * out of reach: Try again writes it, no page loads, and the child is back at the picker. Returns
+ * how many pages were loaded before.
+ */
+async function writtenWithoutPageLoad(
+  page: Page,
+  site: DeployedSite,
+  context: BrowserContext,
+): Promise<number> {
+  await seedLocalChild(page, CHILD);
+  await openIsland(page);
+  await card(page).click();
+  await answerRight(page, 2);
+  site.deploy();
+  await failRequestEnds(page, Number.POSITIVE_INFINITY);
+  const loads = site.pages.length;
+  await next(page);
+  await expect(errorScreen(page)).toBeVisible();
+  await page.evaluate(() => Object.assign(window, { failing: 0 }));
+  await context.setOffline(true);
+  await errorScreen(page).getByRole('button', { name: 'Try again' }).click();
+  await expect.poll(async () => (await logged(page))['request.completed'] ?? 0).toBe(1);
+  await errorScreen(page).getByRole('button', { name: 'Back to the island' }).click();
+  return loads;
+}
 
 /**
  * Two questions answered right, then the site changes (`update`) and the third question's widget is
