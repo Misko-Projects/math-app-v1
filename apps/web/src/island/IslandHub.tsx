@@ -369,7 +369,8 @@ export function IslandHub({
     });
   }, [result]);
   const cardFree = free && !build.writing;
-  const moments = useHomeMoments(cardFree, returned, hub.takeMoments);
+  const reading = result?.moments !== undefined && returned?.requestId !== result.requestId;
+  const moments = useHomeMoments(cardFree, returned, hub.takeMoments, hub.late || reading);
   // The island waits for a request that is still being written (the child just left it), and first
   // takes what came in while the child's island was gone (`handover.ts`): before it is painted,
   // and never while it is covered (a card covers it too), for what is taken is used up.

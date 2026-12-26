@@ -9,10 +9,13 @@
 //
 // After one request a child sees at most MAX_AFTER_REQUEST cards: from the moment the request's
 // result is back until the queue first runs empty, the best-ranked are shown and the rest are
-// dropped silently (they are already in their place: the book, the jar, the badge). A dropped card
+// dropped silently (they are already in their place: the book, the jar). A dropped card
 // never comes back. Outside that window (a building the child places on the home) cards simply
 // wait their turn. What another request brings late (`handover.ts`) while the window is open shares
-// it: the same two cards, and no second mastery or full-jar card.
+// it: the same two cards, and no second mastery or full-jar card. The window stays open while such
+// a result waits or its cards are being read. A mastery is never dropped: it ranks first among a
+// request's own cards, and one that comes late shows even after two others, for a child sees it
+// nowhere else (its badge is on the grown-ups' page).
 
 import type { ResidentId, SkillId } from '@number-island/shared';
 import { useCallback, useEffect, useState } from 'react';
@@ -43,8 +46,10 @@ export const MOMENT_RANK: Record<MomentKind, number> = {
   arrival: 5,
 };
 
-/** Moments never dropped nor counted by the per-request limit. */
-const KEPT = (m: HomeMoment) => m.kind === 'gift' || m.kind === 'milestone';
+/** Moments the per-request limit does not count. */
+const TREAT = (m: HomeMoment) => m.kind === 'gift' || m.kind === 'milestone';
+/** Moments it never drops. */
+const KEPT = (m: HomeMoment) => TREAT(m) || m.kind === 'mastery';
 
 export const MAX_AFTER_REQUEST = 2;
 
@@ -75,13 +80,18 @@ export function requestReturned(
   s: MomentQueueState,
   brought: readonly HomeMoment[],
 ): MomentQueueState {
-  const had = s.shownAfterRequest === null ? [] : s.brought;
-  const news = brought.filter((m) => !had.includes(m.kind));
+  const kinds = new Set(s.shownAfterRequest === null ? [] : s.brought);
+  // One card of a kind (each treat is its own).
+  const news = brought.filter((m) => {
+    const again = !TREAT(m) && kinds.has(m.kind);
+    kinds.add(m.kind);
+    return !again;
+  });
   return {
     ...s,
     queue: news.reduce(enqueue, s.queue),
     shownAfterRequest: s.shownAfterRequest ?? 0,
-    brought: [...had, ...news.map((m) => m.kind)],
+    brought: [...kinds],
   };
 }
 
@@ -95,20 +105,26 @@ export function added(s: MomentQueueState, m: HomeMoment): MomentQueueState {
   return { ...s, queue: enqueue(s.queue, m) };
 }
 
-/** The home is free and nothing shows: the next card, or the window closes. */
-export function next(s: MomentQueueState): MomentQueueState {
+/**
+ * The home is free and nothing shows: the next card, or the window closes, unless something late
+ * is still `expected` in it.
+ */
+export function next(s: MomentQueueState, expected = false): MomentQueueState {
   if (s.current !== null) return s;
   const limited = s.shownAfterRequest !== null && s.shownAfterRequest >= MAX_AFTER_REQUEST;
   // Past the limit, what the request brought is dropped: it is already in its place.
   const queue = limited ? s.queue.filter(KEPT) : s.queue;
   const [first, ...rest] = queue;
-  if (!first) return { ...s, queue: [], shownAfterRequest: null };
+  if (!first) {
+    if (!expected) return { ...s, queue: [], shownAfterRequest: null };
+    return s.queue.length === 0 ? s : { ...s, queue: [] };
+  }
   return {
     ...s,
     queue: rest,
     current: first,
     shownAfterRequest:
-      s.shownAfterRequest === null || KEPT(first) ? s.shownAfterRequest : s.shownAfterRequest + 1,
+      s.shownAfterRequest === null || TREAT(first) ? s.shownAfterRequest : s.shownAfterRequest + 1,
   };
 }
 
@@ -125,6 +141,8 @@ export function useHomeMoments(
   returned: { requestId: string; moments: HomeMoment[] } | null,
   /** True the first time a request's moments are taken (the hub remembers it across visits). */
   claim: (requestId: string) => boolean,
+  /** Another result waits, or its cards are being read: an open window stays open for them. */
+  expected = false,
 ): {
   current: HomeMoment | null;
   pending: boolean;
@@ -138,8 +156,8 @@ export function useHomeMoments(
   }, [returned, claim]);
   useEffect(() => {
     if (free && s.current === null && (s.queue.length > 0 || s.shownAfterRequest !== null))
-      setS(next);
-  }, [free, s]);
+      setS((x) => next(x, expected));
+  }, [free, s, expected]);
   return {
     current: s.current,
     pending: s.current !== null || s.queue.length > 0,

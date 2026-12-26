@@ -763,3 +763,119 @@ it('cards not known yet when something late comes in show once on the same islan
   });
   expect(await cardsSeen()).toEqual(['mastery-moment', 'jar-full-moment']);
 });
+
+/** Another request's result, written late, with cards of its own that are known `ms` later. */
+const lateLesson = (ms = 0) => ({
+  ...LATE,
+  moments: new Promise<RequestMoments>((resolve) => {
+    setTimeout(() => resolve(LEARNED), ms);
+  }),
+});
+const BOTH_CARDS = ['mastery-moment', 'jar-full-moment'];
+
+/** When the late result comes in: `card` is the card it comes in under, counted from 0. */
+interface Meets {
+  during?: true;
+  tick?: true;
+  card?: number;
+  after?: true;
+  /** How long its own cards take to be known. */
+  ms?: number;
+}
+it.each<[string, Meets]>([
+  ['during the request, so it is first', { during: true }],
+  ['in one tick with its result', { tick: true }],
+  ['under its first card', { card: 0 }],
+  ['under its last card', { card: 1 }],
+  ['under its last card, its own cards known only later', { card: 1, ms: 300 }],
+  ['when its cards are over', { after: true }],
+])('a late result comes in %s: cards, tray, guide, one grant', async (_, when) => {
+  vi.spyOn(brings, 'requestMoments').mockResolvedValue(LEARNED);
+  const app = await open();
+  await pick('Mia');
+  const say = vi.spyOn(app.audio, 'say');
+  let named = -1;
+  const come = () => {
+    named = said(say, 'ui.island.made');
+    handOver(CHILD_K, lateLesson(when.ms));
+  };
+  const write = holdWrite(app);
+  await click(card() as HTMLElement);
+  await screen.findByRole('button', { name: HOME });
+  if (when.during) await act(async () => come());
+  await tap(HOME);
+  await act(async () => {
+    write();
+    if (when.tick) come();
+  });
+  await waitFor(() => expect(arriving()).not.toBeNull());
+  let at = 0;
+  const seen = await cardsSeen(() => {
+    if (at === when.card) come();
+    at += 1;
+  });
+  // One return, one queue: no card twice, whichever result was first.
+  expect(seen).toEqual(BOTH_CARDS);
+  if (when.after) {
+    // The return is over; what comes in now is a new arrival with its own cards.
+    await waitFor(() => expect(arriving()).toEqual(BOTH));
+    await waitFor(() => expect(said(say, 'ui.island.made')).toBe(1));
+    await act(async () => come());
+    expect(await cardsSeen()).toEqual(BOTH_CARDS);
+  }
+  await waitFor(() => expect(arriving()).toEqual({ materials: 5, decor: ['telescope'] }));
+  // The guide names what came in, once more than before it did.
+  await waitFor(() => expect(said(say, 'ui.island.made')).toBe(named + 1));
+  expect(screen.getByTestId('island-line').textContent).toContain('Your new things are in');
+  await expectPaidOnce();
+  // A second trip away and back brings none of it again.
+  await allDone();
+  await pick('Mia');
+  await pass(1000);
+  expect(said(say, 'ui.island.made')).toBe(named + 1);
+  expect(await cardsSeen()).toEqual([]);
+  expect(arriving()).toBeNull();
+  await expectPaidOnce();
+});
+
+it('the time for decorating runs out over the cards of both requests: they are one queue then', async () => {
+  vi.spyOn(brings, 'requestMoments').mockResolvedValue(LEARNED);
+  const clock = manualClock();
+  const real = buildClock.current;
+  buildClock.current = clock;
+  try {
+    const app = await open();
+    await pick('Mia');
+    await playThenDecorate();
+    await waitFor(() => expect(arriving()).toEqual(BOTH));
+    const say = vi.spyOn(app.audio, 'say');
+    await act(async () => handOver(CHILD_K, lateLesson(300)));
+    expect(await cardsSeen()).toEqual([]);
+    await pass(3 * 60_000);
+    await act(async () => clock.advance(3 * 60_000));
+    expect(screen.queryByTestId('decor-tray')).toBeNull();
+    expect(await cardsSeen()).toEqual(BOTH_CARDS);
+    await waitFor(() => expect(arriving()).toEqual({ materials: 5, decor: ['telescope'] }));
+    await waitFor(() => expect(said(say, 'ui.island.made')).toBe(1));
+    expect(screen.getByTestId('island-line').textContent).toContain('Your new things are in');
+    await expectPaidOnce();
+  } finally {
+    buildClock.current = real;
+  }
+});
+
+it('the same result handed over twice, or one that made nothing, brings nothing more', async () => {
+  await open();
+  await pick('Mia');
+  const once = { ...LATE, moments: Promise.resolve(LEARNED) };
+  await act(async () => {
+    handOver(CHILD_K, once);
+    handOver(CHILD_K, once);
+  });
+  expect(await cardsSeen()).toEqual(BOTH_CARDS);
+  await act(async () => handOver(CHILD_K, once));
+  // A request that could not be written made nothing.
+  await act(async () => handOver(CHILD_K, { requestId: 'failed', materials: {}, decor: [] }));
+  expect(await cardsSeen()).toEqual([]);
+  expect(arriving()).toEqual({ materials: 3, decor: [] });
+});
