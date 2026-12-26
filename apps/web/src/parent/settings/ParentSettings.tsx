@@ -428,12 +428,12 @@ function Select<T extends number | null>({
 interface Hand {
   from: number;
   moved: boolean;
-  /** The finger or mouse button that is down on it. */
-  pointer: number | null;
+  /** The fingers, or the mouse, down on it: the first one drags it. */
+  pointers: number[];
   /** Saves on their way. */
   saving: number;
 }
-const isHeld = (h: Hand) => h.pointer !== null || h.moved || h.saving > 0;
+const isHeld = (h: Hand) => h.pointers.length > 0 || h.moved || h.saving > 0;
 
 function Volume({
   label,
@@ -462,7 +462,7 @@ function Volume({
   }
   const page = useRef(stored);
   page.current = stored;
-  const hand = useRef<Hand>({ from: stored, moved: false, pointer: null, saving: 0 });
+  const hand = useRef<Hand>({ from: stored, moved: false, pointers: [], saving: 0 });
   // Saved on the native `change` event, which the browser fires when a drag is let go, on each
   // arrow key, and when VoiceOver or TalkBack adjusts the slider (React's onChange is `input`,
   // every step of a drag). Every one is saved, even back to the stored value: an earlier save may
@@ -491,10 +491,11 @@ function Volume({
     // `pointerup`, so a slider that was moved is held until then.
     const letGo = (e: PointerEvent) => {
       const h = hand.current;
-      if (h.pointer === null || e.pointerId !== h.pointer) return;
-      h.pointer = null;
-      // The browser took the touch away (to scroll the page, say): no `change` will come.
-      if (e.type === 'pointercancel' && h.moved) {
+      const at = h.pointers.indexOf(e.pointerId);
+      if (at < 0) return;
+      h.pointers.splice(at, 1);
+      // The browser took the drag away (to scroll the page, say): no `change` will come.
+      if (e.type === 'pointercancel' && at === 0 && h.moved) {
         h.moved = false;
         setShown(h.from);
       }
@@ -528,7 +529,8 @@ function Volume({
         aria-valuetext={`${shown * 10} percent`}
         onPointerDown={(e) => {
           if (e.button !== 0) return;
-          hand.current.pointer = e.pointerId;
+          const h = hand.current;
+          if (!h.pointers.includes(e.pointerId)) h.pointers.push(e.pointerId);
           setHeld(true);
         }}
         onChange={(e) => {

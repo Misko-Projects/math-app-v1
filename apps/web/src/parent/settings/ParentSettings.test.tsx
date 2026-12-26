@@ -364,6 +364,40 @@ describe('<ParentSettings>: a volume’s first change, and exactly one save for 
     expect(music().value).toBe('2');
   });
 
+  it.each([
+    ['the second lifts first', [2, 1]],
+    ['the first lifts first', [1, 2]],
+  ])('two fingers on one slider hold it until both have let go: %s', async (_, order) => {
+    const app = await renderSettings();
+    fireEvent.pointerDown(music(), { pointerId: 1 });
+    fireEvent.input(music(), { target: { value: '8' } });
+    await sync(app, 0.2, false);
+    fireEvent.input(music(), { target: { value: '5' } });
+    fireEvent.pointerDown(music(), { pointerId: 2 });
+    fireEvent.pointerUp(music(), { pointerId: order[0] });
+    expect(music().value).toBe('5');
+    fireEvent.pointerUp(music(), { pointerId: order[1] });
+    expect(music().value).toBe('2');
+  });
+
+  it('a second finger taken away leaves the first one’s drag alone; the first one’s ends it', async () => {
+    const app = await renderSettings();
+    const put = vi.spyOn(app.store, 'putSettings');
+    fireEvent.pointerDown(music(), { pointerId: 1 });
+    fireEvent.input(music(), { target: { value: '8' } });
+    fireEvent.pointerDown(music(), { pointerId: 2 });
+    fireEvent.pointerCancel(music(), { pointerId: 2 });
+    expect(music().value).toBe('8');
+    fireEvent.pointerDown(music(), { pointerId: 3 });
+    fireEvent.pointerCancel(music(), { pointerId: 1 });
+    expect(music().value).toBe('5');
+    await sync(app, 0.2, false);
+    expect(music().value).toBe('5');
+    fireEvent.pointerUp(music(), { pointerId: 3 });
+    expect(music().value).toBe('2');
+    expect(put).not.toHaveBeenCalled();
+  });
+
   it('a touch the browser takes away puts the slider back and saves nothing', async () => {
     const app = await renderSettings();
     const put = vi.spyOn(app.store, 'putSettings');
