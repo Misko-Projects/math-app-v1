@@ -84,7 +84,7 @@ import { ArrivalCard, useArrivals } from './ArrivalCard';
 import { BookIcon } from './book/BookIcon';
 import { HammerIcon, StoneChip, StorehouseIcon } from './building/BuildIcons';
 import { offeredPlots, PlotTargets, plotRects, useSceneMap } from './building/PlotTargets';
-import { useHelp } from './building/useHelp';
+import { type Hint, useHelp } from './building/useHelp';
 import { useIslandBuild } from './building/useIslandBuild';
 import { DressUpBadge } from './DressUpBadge';
 import { useDecorate } from './decorate/useDecorate';
@@ -308,9 +308,11 @@ export function IslandHub({
   // Counts the builds of this visit: the island plans again after each (a new workshop or a new
   // resident changes what the planner may use).
   const [builds, setBuilds] = useState(0);
+  const hint = useState<Hint | null>(null);
   const build = useIslandBuild(
     child,
     useCallback(() => setBuilds((n) => n + 1), []),
+    hint[0] !== null,
   );
   const sceneBox = useRef<HTMLDivElement>(null);
   const home = useRef<HTMLDivElement>(null);
@@ -445,14 +447,16 @@ export function IslandHub({
     if (island && displaced === null) setDisplaced(displacedFor(island, child.id));
   }, [island, displaced, child.id]);
   // A friend who can help with what the Build sheet's card is short of (#284): never while a
-  // moment's card shows or is about to.
+  // moment's card shows or is on its way: in the queue, in a result that came in late or is being
+  // read, or a newcomer's.
   const recommended = recommendedRequest(requests ?? []);
   const help = useHelp(
     audio,
+    hint,
     build.cards,
     requests,
     recommended,
-    cardFree && moments.current === null && !moments.pending,
+    cardFree && moments.current === null && !moments.pending && !late && !reading && !arrivals.due,
   );
   const line = firstLine
     ? firstLine

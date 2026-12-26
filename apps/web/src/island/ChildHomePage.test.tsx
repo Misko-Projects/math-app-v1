@@ -20,9 +20,12 @@ import { CHILD_G2, CHILD_K, profile, testEnv } from '@/data/store.test-support';
 import { remediationQueue } from '@/runner/remediationQueue';
 import { WORKSHOPS } from '@/workshops/registry';
 import { WorkshopHost } from '@/workshops/WorkshopHost';
+import { settleResidents } from './building/actions';
 import { buildClock, CONSTRUCTION_MS, COUNT_STEP_MS, manualClock } from './building/clock';
+import { familyFacts, loadFamilyLearners } from './building/familyFacts';
 import { ChildHomePage } from './ChildHomePage';
 import { FIRST_PROBLEM_BUDGET_MS, firstProblem } from './firstProblem';
+import { handOver, resetHandoverForTests } from './handover';
 import { type Hub, useHub } from './hub';
 import { type IslandNameChoice, markWelcomed } from './naming/names';
 import { PlayLayout } from './PlayLayout';
@@ -895,24 +898,25 @@ describe('building on the island (05 §6, 06 §2 Build; #22 part 2)', () => {
     );
   });
 
-  describe('ready, missing and where to go next (#284)', () => {
-    /** What each offered request makes, in the planner's order; the plan is otherwise its own. */
-    const offering = async (...materials: Record<string, number>[]) => {
-      const actual = await vi.importActual<typeof import('./planRequests')>('./planRequests');
-      vi.mocked(planIslandRequests).mockImplementation((engine, input) => {
-        const plan = actual.planIslandRequests(engine, input);
-        return {
-          ...plan,
-          requests: plan.requests.map((r, i) => ({
-            ...r,
-            reward: { ...r.reward, materials: materials[i] ?? { gem: 1 } },
-          })),
-        };
-      });
-    };
-    afterEach(() => {
-      vi.mocked(planIslandRequests).mockReset();
+  /** What each offered request makes, in the planner's order; the plan is otherwise its own. */
+  const offering = async (...materials: Record<string, number>[]) => {
+    const actual = await vi.importActual<typeof import('./planRequests')>('./planRequests');
+    vi.mocked(planIslandRequests).mockImplementation((engine, input) => {
+      const plan = actual.planIslandRequests(engine, input);
+      return {
+        ...plan,
+        requests: plan.requests.map((r, i) => ({
+          ...r,
+          reward: { ...r.reward, materials: materials[i] ?? { gem: 1 } },
+        })),
+      };
     });
+  };
+  afterEach(() => {
+    vi.mocked(planIslandRequests).mockReset();
+  });
+
+  describe('ready, missing and where to go next (#284)', () => {
     const lines = (say: { mock: { calls: unknown[][] } }) => say.mock.calls.map((c) => c[0]);
     const close = () => fireEvent.click(screen.getByRole('button', { name: 'Close this' }));
     const hand = () => screen.queryByTestId('help-hand');
@@ -1131,6 +1135,36 @@ describe('building on the island (05 §6, 06 §2 Build; #22 part 2)', () => {
       expect(lines(say)).not.toContain('ui.build.point');
     });
 
+    it('a late result whose card still loads as the sheet closes: no hand, no line, no word', async () => {
+      await offering({ stone: 1 });
+      const { say } = await renderHome({
+        before: async (a) => void (await produce(a, { stone: 2, light: 3 })),
+      });
+      await bubbles();
+      expect(cardOf(await openSheet(), 'shell-cottage').getAttribute('data-state')).toBe('short');
+      say.mockClear();
+      await act(async () =>
+        handOver(CHILD_K, {
+          requestId: 'r-late',
+          materials: {},
+          decor: [],
+          moments: Promise.resolve({
+            workshopId: 'practice-pier',
+            jarFilled: { places: 5, shells: 5 },
+          }),
+        }),
+      );
+      close();
+      expect(screen.queryByText(POINT)).toBeNull();
+      await settle();
+      expect(hand()).toBeNull();
+      expect(screen.queryByText(POINT)).toBeNull();
+      const line = within(screen.getByTestId('island-line'));
+      fireEvent.click(line.getByRole('button', { name: 'Hear it again' }));
+      expect(lines(say)).not.toContain('ui.build.point');
+      resetHandoverForTests();
+    });
+
     it('a moment that comes while the hand points ends the hint, hand and line', async () => {
       await offering({ stone: 1 });
       const { router } = await renderHome({
@@ -1263,8 +1297,12 @@ describe('building on the island (05 §6, 06 §2 Build; #22 part 2)', () => {
         { instanceId: id, buildingId: id, plot },
         { childId: CHILD_G2 },
       );
-    const island = async (app: AppServices, more: [string, [number, number]][] = []) => {
-      await produce(app, { stone: 60, light: 60, plank: 60, brick: 60, coin: 60 });
+    const island = async (
+      app: AppServices,
+      more: [string, [number, number]][] = [],
+      plank = 60,
+    ) => {
+      await produce(app, { stone: 60, light: 60, plank, brick: 60, coin: 60 });
       for (const skillId of ['CPS.03', 'MUL.02'])
         await app.store.append(
           'skill.override',
@@ -1349,6 +1387,39 @@ describe('building on the island (05 §6, 06 §2 Build; #22 part 2)', () => {
       fireEvent.click(within(crew).getByRole('button', { name: 'Build it' }));
       expect((await offered()).length).toBeGreaterThan(0);
       expect(await placements(app)).toBe(SIX.length + 1);
+    });
+
+    it('the last place goes to another tablet while a hand points: no more gathering for it (#284)', async () => {
+      await offering({ plank: 1 }, { plank: 1 }, { plank: 1 });
+      const { app } = await renderHome({
+        child: CHILD_G2,
+        grade: '2',
+        before: async (a) => {
+          await island(a, [], 1);
+          // Everyone who may live here does already: no newcomer's card is due over the hint.
+          const { gameData, graph } = a.content.store;
+          const profiles = await a.store.allProfiles();
+          const learners = familyFacts(
+            await import('@number-island/engine'),
+            graph,
+            await a.store.island(),
+            await loadFamilyLearners(a.store, profiles),
+            a.store.now(),
+          );
+          await settleResidents(a.store, CHILD_G2, gameData, learners);
+        },
+      });
+      const asked = (await bubbles()).map((b) => b.getAttribute('data-request'));
+      const lighthouse = cardOf(await openSheet(), 'lighthouse');
+      expect(lighthouse.getAttribute('data-state')).toBe('short');
+      fireEvent.click(within(lighthouse).getByRole('button', { name: 'Hear it again' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Close this' }));
+      await waitFor(() => expect(screen.getByTestId('help-hand')).toBeTruthy());
+      await act(async () => void (await stand(app, 'puzzle-tower', [2, 3])));
+      await waitFor(() => expect(screen.queryByTestId('help-hand')).toBeNull());
+      expect(screen.queryByText('Help a friend to make what we need!')).toBeNull();
+      expect((await bubbles()).map((b) => b.getAttribute('data-request'))).toEqual(asked);
+      expect(cardOf(await openSheet(), 'lighthouse').getAttribute('data-state')).toBe('no-room');
     });
 
     it('a building from another tablet while a plot is chosen: the offers follow, and nothing is spent', async () => {

@@ -27,7 +27,12 @@ export function useArrivals(
   broughtHere: (id: string) => boolean,
   writing: boolean,
   free: boolean,
-): { ids: ResidentId[] | null; close: () => void } {
+): {
+  ids: ResidentId[] | null;
+  /** A newcomer's card shows, or waits for the home to be free. */
+  due: boolean;
+  close: () => void;
+} {
   const seen = useRef<Set<string> | null>(null);
   /** Newcomers seen during a write of this tablet's: decided when it ends. */
   const undecided = useRef<string[]>([]);
@@ -77,7 +82,11 @@ export function useArrivals(
     setPending([]);
   }, [free, writing, pending, ids]);
 
-  return { ids, close: useCallback(() => setIds(null), []) };
+  return {
+    ids,
+    due: ids !== null || pending.length > 0,
+    close: useCallback(() => setIds(null), []),
+  };
 }
 
 export function ArrivalCard({
