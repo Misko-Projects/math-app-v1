@@ -110,6 +110,43 @@ describe('activityCues: look-alikes told apart, honestly', () => {
       c: { format: 'number-bond', same: false },
     });
   });
+  it('two really the same and one other: the two share a cue, never the other one', () => {
+    const mixed = ['ADD.01.t1', 'ADD.01.t1', 'ADD.01.t2'];
+    expect(cues([request('a', mixed), request('b', mixed), request('c', ['ADD.01.t1'])])).toEqual({
+      a: { format: 'number-bond', same: true },
+      b: { format: 'number-bond', same: true },
+      c: { format: 'tenframe-fill', same: false },
+    });
+  });
+  it('three cards of any formats: different offers say the same only where nothing else is left', () => {
+    const items = ['ADD.01.t1', 'ADD.01.t2', 'ADD.01.t3'];
+    const offers = [1, 2, 3, 4, 5, 6, 7].map((bits) => items.filter((_, i) => bits & (1 << i)));
+    /** Pairs of different offers that say the same. */
+    const wrong = (held: string[][], said: (string | undefined)[]) =>
+      [
+        [0, 1],
+        [0, 2],
+        [1, 2],
+      ].filter(
+        ([i, j]) =>
+          said[i as number] === said[j as number] &&
+          String(held[i as number]) !== String(held[j as number]),
+      ).length;
+    for (const a of offers)
+      for (const b of offers)
+        for (const c of offers) {
+          const held = [a, b, c];
+          const said = cues(held.map((h, i) => request(`r${i}`, h)));
+          const least = Math.min(
+            ...a.flatMap((x) => b.flatMap((y) => c.map((z) => wrong(held, [x, y, z])))),
+          );
+          const got = wrong(
+            held,
+            held.map((_, i) => said[`r${i}`]?.format),
+          );
+          expect(got, held.map(String).join(' | ')).toBe(least);
+        }
+  });
   it('more look-alikes than formats: only the ones that say the same are marked', () => {
     const all = Object.values(
       cues([

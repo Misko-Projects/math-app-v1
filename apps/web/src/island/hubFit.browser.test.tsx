@@ -217,6 +217,8 @@ function profile(id: string, familyId: string, grade: ChildProfile['grade'], i: 
 
 let root: Root | null = null;
 let app: AppServices | null = null;
+/** Where the app is: its memory router keeps the address to itself. */
+let path = () => '';
 let host: HTMLElement;
 
 beforeAll(async () => {
@@ -303,6 +305,7 @@ async function show(grade: ChildProfile['grade'], scene: Scene) {
     ],
     { initialEntries: [`/play/${me.id}`] },
   );
+  path = () => router.state.location.pathname;
   root = createRoot(host);
   root.render(
     <AppProviders services={services}>
@@ -909,6 +912,8 @@ describe('requests that look alike are told apart (#363) at', () => {
   const ITEMS = ['ADD.01.t3', 'ADD.05.t3', 'ADD.01.t3'];
   // The widest place names, and the one that wrapped at 960 × 600.
   const PLACES = ['ten-boat-dock', 'weigh-station'];
+  /** The end of the name of a card that has a twin. */
+  const TWIN = / Another card is the same\.$/;
   for (const [w, h] of VIEWPORTS)
     it(`${w}x${h}, both modes: by picture, caption and name, paged and heard without a start`, async () => {
       await page.viewport(w, h);
@@ -922,6 +927,8 @@ describe('requests that look alike are told apart (#363) at', () => {
             await show(grade, SCENES[0] as Scene);
             const say = (m: string) => failing.push(`${what}: ${m}`);
             failing.push(...problems(what, grade === 'K'));
+            const spoken = vi.spyOn((app as AppServices).audio, 'sayPhrases');
+            const home = path();
             const seen = new Map<string, { name: string; picture: string }>();
             for (let turn = 0; turn < 3 && seen.size < 3; turn += 1) {
               const lis = all('[data-testid="requests"] > li');
@@ -933,11 +940,25 @@ describe('requests that look alike are told apart (#363) at', () => {
               if (turn === 0 && tablet && lis.length < least) say(`${lis.length} of 3 cards show`);
               for (const li of lis) {
                 const pick = one('[data-request]', li) as HTMLElement;
-                const picture = one('.ni-place-tag [data-activity]', li);
-                seen.set(pick.dataset.request ?? '', {
-                  name: pick.getAttribute('aria-label') ?? '',
-                  picture: picture?.dataset.activity ?? '',
-                });
+                const id = pick.dataset.request ?? '';
+                const name = pick.getAttribute('aria-label') ?? '';
+                const picture =
+                  one('.ni-place-tag [data-activity]', li)?.dataset.activity ?? 'no picture';
+                // Heard where it is first shown, never started: its own work, place and twin.
+                if (!seen.has(id)) {
+                  spoken.mockClear();
+                  await userEvent.click(one('.ni-replay', li) as HTMLElement);
+                  await frames(4);
+                  const said = spoken.mock.calls.flatMap(([parts]) =>
+                    parts.flatMap((part) => ('id' in part ? [part.id] : [])),
+                  );
+                  for (const key of [`ui.activity.${picture}`, `game.building.${place}`])
+                    if (!said.includes(key)) say(`${id} is heard without ${key}`);
+                  if (said.includes('ui.activity.same-card') !== TWIN.test(name))
+                    say(`${id} is named "${name}" but heard as ${said.join(', ')}`);
+                  if (path() !== home || !li.isConnected) say(`hearing ${id} left the island`);
+                }
+                seen.set(id, { name, picture });
                 failing.push(...ticketProblems(li, grade === 'K').map((m) => `${what}: ${m}`));
               }
               const more = one('[data-testid="requests-more"] button');
@@ -954,18 +975,10 @@ describe('requests that look alike are told apart (#363) at', () => {
             else {
               if (a.picture === b.picture) say(`both pictures are ${a.picture}`);
               if (a.name === b.name) say(`both are named "${a.name}"`);
-              const twin = / Another card is the same\.$/;
-              if (!twin.test(a.name) || !twin.test(c.name) || a.name !== c.name)
+              if (!TWIN.test(a.name) || !TWIN.test(c.name) || a.name !== c.name)
                 say(`the same offers are named "${a.name}" and "${c.name}"`);
-              if (twin.test(b.name)) say(`other work is named "${b.name}"`);
+              if (TWIN.test(b.name)) say(`other work is named "${b.name}"`);
             }
-            // Heard, never started.
-            const before = location.href;
-            for (const speaker of all('[data-testid="requests"] .ni-replay'))
-              await userEvent.click(speaker);
-            await frames(4);
-            if (location.href !== before || !one('[data-testid="requests"] > li'))
-              say('hearing a card left the island');
           }
       } finally {
         COUNTS.alike = null;
@@ -983,6 +996,10 @@ describe('two alternatives stand whole at once (#363) at', () => {
     { w: 1024, h: 720, count: 7, festival: false },
     { w: 1000, h: 700, count: 7, festival: false },
     { w: 1133, h: 744, count: 3, festival: true },
+    // Eight and ten pictures take two rows at every width but the widest.
+    { w: 960, h: 650, count: 8, festival: false },
+    { w: 960, h: 650, count: 10, festival: false },
+    { w: 1180, h: 790, count: 10, festival: true },
   ];
   for (const { w, h, count, festival } of ROOMS)
     it(`${w}x${h}, ${count} pictures${festival ? ' under an event’s sign' : ''}`, async () => {
@@ -1008,40 +1025,58 @@ describe('two alternatives stand whole at once (#363) at', () => {
 });
 
 /**
- * As many whole cards as before the activity's caption, at every size (#363): the heights from 700
- * to 900 px at four landscape widths, short, tall and Ten Turtle cards, with and without an event's
- * sign. `BEFORE` is what the column showed without the caption (main at 7bad6cd2), measured by this
- * same sweep in steps of 4 px: each `height:cards` from which the count was another, at 1024 to
- * 1180 px wide and, where it differed, at 1280. Kindergarten has no captions and showed the same
- * before and after: larger steps.
+ * As many whole cards as before the activity's caption, at every size (#363): the heights from 600
+ * to 900 px in landscape, with cards of three, seven and ten pictures (two rows) and of Ten Turtle
+ * families, with and without an event's sign. A card is whole when its own box ends in the column:
+ * on a short screen under the sign, a family's card alone can be too tall. (The list's scroll
+ * height would not tell: it also counts a caption's unseen letter box, about 4 px under a card.)
+ * `BEFORE` is what the column showed without the caption (main at 7bad6cd2), measured by this same
+ * sweep in steps of 4 px: each `height:cards` from which the count was another, at 960 px wide, at
+ * 1024 (1133 and 1180 were the same) and at 1280. Kindergarten has no captions and showed the same
+ * before and after: larger steps, as at the widths between.
  * Evidence only: `VITE_HUBFIT_COUNTS=1` saves the counts under node_modules.
  */
-const SWEEP_WIDTHS = [1024, 1133, 1180, 1280];
+const SWEEP_WIDTHS = [960, 1024, 1133, 1180, 1280];
 const SWEEP_CARDS = {
   three: { who: ['marlo'], count: 3 },
   seven: { who: ['marlo'], count: 7 },
+  ten: { who: ['marlo'], count: 10 },
   turtles: { who: ['fenno', 'horo', 'tenley'], count: 7 },
+  'ten turtles': { who: ['fenno', 'horo', 'tenley'], count: 10 },
 };
-const BEFORE: Record<string, [narrow: string, wide?: string]> = {
-  'text three': ['700:2 800:3'],
-  'text three sign': ['700:1 720:2 896:3'],
-  'text seven': ['700:2', '700:2 800:3'],
-  'text seven sign': ['700:1 788:2', '700:1 720:2 896:3'],
-  'text turtles': ['700:1 776:2', '700:1 708:2'],
-  'text turtles sign': ['700:1 872:2', '700:1 804:2'],
-  'kindergarten three': ['700:2 796:3'],
-  'kindergarten three sign': ['700:1 708:2 900:3'],
-  'kindergarten seven': ['700:2 852:3', '700:2 796:3'],
-  'kindergarten seven sign': ['700:1 744:2', '700:1 708:2 900:3'],
-  'kindergarten turtles': ['700:1 740:2', '700:1 704:2'],
-  'kindergarten turtles sign': ['700:1 844:2', '700:1 808:2'],
+const BEFORE: Record<string, readonly [at960: string, at1024: string, at1280: string]> = {
+  'text three': ['600:2 800:3', '600:1 624:2 800:3', '600:1 624:2 800:3'],
+  'text three sign': ['600:1 692:2 700:1 720:2 896:3', '600:1 720:2 896:3', '600:1 720:2 896:3'],
+  'text seven': ['600:2', '600:1 624:2', '600:1 624:2 800:3'],
+  'text seven sign': ['600:1 692:2 700:1 788:2', '600:1 788:2', '600:1 720:2 896:3'],
+  'text ten': ['600:1 648:2', '600:1 676:2', '600:1 676:2'],
+  'text ten sign': ['600:1 788:2', '600:1 788:2', '600:1 788:2'],
+  'text turtles': ['600:1 680:2 700:1 776:2', '600:1 776:2', '600:1 708:2'],
+  'text turtles sign': ['600:1 872:2', '600:0 628:1 872:2', '600:0 628:1 804:2'],
+  'text ten turtles': ['600:1 776:2', '600:1 776:2', '600:1 776:2'],
+  'text ten turtles sign': ['600:0 624:1 872:2', '600:0 652:1 872:2', '600:0 652:1 872:2'],
+  'kindergarten three': ['600:2 796:3', '600:2 796:3', '600:2 796:3'],
+  'kindergarten three sign': ['600:1 708:2 900:3', '600:1 708:2 900:3', '600:1 708:2 900:3'],
+  'kindergarten seven': ['600:2 852:3', '600:2 852:3', '600:2 796:3'],
+  'kindergarten seven sign': ['600:1 744:2', '600:1 744:2', '600:1 708:2 900:3'],
+  'kindergarten ten': ['600:1 604:2 852:3', '600:1 604:2 852:3', '600:1 604:2 852:3'],
+  'kindergarten ten sign': ['600:1 744:2', '600:1 744:2', '600:1 744:2'],
+  'kindergarten turtles': [
+    '600:1 692:2 700:1 740:2',
+    '600:1 692:2 700:1 740:2',
+    '600:1 692:2 700:1 704:2',
+  ],
+  'kindergarten turtles sign': ['600:0 608:1 844:2', '600:0 608:1 844:2', '600:0 608:1 808:2'],
+  'kindergarten ten turtles': ['600:1 740:2', '600:1 740:2', '600:1 740:2'],
+  'kindergarten ten turtles sign': ['600:0 612:1 844:2', '600:0 612:1 844:2', '600:0 612:1 844:2'],
 };
-const cardsBefore = (key: string, w: number, h: number) => {
-  const [narrow, wide = narrow] = BEFORE[key] as [string, string?];
-  const steps = (w < 1280 ? narrow : wide).split(' ').map((step) => step.split(':').map(Number));
-  return steps.findLast(([from]) => h >= (from as number))?.[1] as number;
-};
+const cardsBefore = (key: string, w: number, h: number) =>
+  (BEFORE[key]?.[w < 1024 ? 0 : w < 1280 ? 1 : 2] ?? '')
+    .split(' ')
+    .map((step) => step.split(':').map(Number))
+    .findLast(([from]) => h >= (from as number))?.[1] as number;
 describe('no height shows fewer whole cards than before (#363):', () => {
+  const COUNT = import.meta.env.VITE_HUBFIT_COUNTS === '1';
   for (const [grade, mode] of MODES)
     for (const [cards, { who, count }] of Object.entries(SWEEP_CARDS))
       it(`${mode}, ${cards}`, async () => {
@@ -1061,21 +1096,21 @@ describe('no height shows fewer whole cards than before (#363):', () => {
             });
             for (const w of SWEEP_WIDTHS) {
               const steps: [height: number, cards: number][] = [];
-              for (let h = 700; h <= 900; h += grade === 'K' ? 20 : 4) {
+              const fine = COUNT || (grade !== 'K' && (w === 1024 || w === 1280));
+              for (let h = 600; h <= 900; h += fine ? 4 : 20) {
                 await page.viewport(w, h);
                 await frames(3);
                 const list = one('[data-testid="requests"]') as HTMLElement;
-                const n = list.children.length;
-                if (n !== steps.at(-1)?.[1]) steps.push([h, n]);
-                const before = cardsBefore(key, w, h);
-                if (n < before)
-                  failing.push(`${key} ${w}x${h}: ${n} whole cards, ${before} before`);
-                // The card's own box: the list's scroll height also counts the caption's unseen
-                // letter box, about 4 px under a card that ends well inside the column.
                 const past =
                   (list.lastElementChild as HTMLElement).getBoundingClientRect().bottom -
                   list.getBoundingClientRect().bottom;
-                if (past > 0.05)
+                const n = list.children.length - (past > 0.05 ? 1 : 0);
+                if (n !== steps.at(-1)?.[1]) steps.push([h, n]);
+                if (COUNT) continue;
+                const before = cardsBefore(key, w, h);
+                if (!(n >= before))
+                  failing.push(`${key} ${w}x${h}: ${n} whole cards, ${before} before`);
+                if (past > 0.05 && n > 0)
                   failing.push(`${key} ${w}x${h}: the last card ends ${past.toFixed(2)} px low`);
               }
               seen[key] = { ...seen[key], [w]: steps };
@@ -1087,7 +1122,7 @@ describe('no height shows fewer whole cards than before (#363):', () => {
           root?.unmount();
           root = null;
         }
-        if (import.meta.env.VITE_HUBFIT_COUNTS === '1')
+        if (COUNT)
           await commands.writeFile(
             `../../node_modules/.hubfit/counts-${mode}-${cards}.json`,
             JSON.stringify(seen),

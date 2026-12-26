@@ -7,7 +7,8 @@
 //   item: it is passed over after a passed test-out, so a card never promises it.
 // - Cards that look alike and would say the same thing each take a format only they hold, when
 //   they have one: still an item of that request, so still true. Where that leaves two different
-//   offers saying the same, their formats are shared out so that as few as possible do.
+//   offers saying the same, their formats are shared out so that as few as possible do; two that
+//   really are the same share one first.
 // - Look-alikes that still say the same can't be told apart by what they hold. Both stay (the
 //   practice is needed), and each says that another card is the same.
 //
@@ -61,10 +62,15 @@ export function requestFormats(
   return [...own, ...[...others].filter((format) => !uses.has(format))];
 }
 
+/** What an offer holds, whatever the order: two that hold the same are the same offer to a child. */
+const holding = (formats: readonly ItemFormat[]) => [...formats].sort().join(' ');
+
 /**
  * One format for each of a group of look-alikes, given their formats (main first): the choice with
- * the fewest pairs alike, and of those the one nearest to every card's main format. The planner
- * offers a handful of cards of a few formats each, so every choice is looked at.
+ * the fewest pairs of different offers that say the same, then the fewest pairs alike at all, then
+ * the one nearest to every card's main format. So two offers that really are the same share a cue
+ * before either shares one with other work. The planner offers a handful of cards of a few formats
+ * each, so every choice is looked at.
  */
 function shareOut(group: readonly (readonly ItemFormat[])[]): ItemFormat[] {
   let least = Number.POSITIVE_INFINITY;
@@ -78,8 +84,9 @@ function shareOut(group: readonly (readonly ItemFormat[])[]): ItemFormat[] {
       return;
     }
     formats.forEach((format, rank) => {
-      const alike = choice.filter((f) => f === format).length;
-      look([...choice, format], cost + alike * 1000 + rank);
+      const alike = group.filter((_, i) => choice[i] === format);
+      const wrong = alike.filter((other) => holding(other) !== holding(formats)).length;
+      look([...choice, format], cost + wrong * 1e6 + alike.length * 1000 + rank);
     });
   };
   look([], 0);
@@ -121,10 +128,14 @@ export function activityCues(
     }),
   );
   // Different offers still saying the same: no format was one card's alone, so share them out.
-  const holds = (card: Card) => [...card.formats].sort().join(' ');
   for (const card of cards) {
     const twins = twinsOf(card);
-    if (!twins.some((t) => cue.get(t) === cue.get(card) && holds(t) !== holds(card))) continue;
+    if (
+      !twins.some(
+        (t) => cue.get(t) === cue.get(card) && holding(t.formats) !== holding(card.formats),
+      )
+    )
+      continue;
     const group = cards.filter((c) => c === card || twins.includes(c));
     shareOut(group.map((c) => c.formats)).forEach((format, i) => {
       cue.set(group[i] as Card, format);

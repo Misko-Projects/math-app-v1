@@ -87,6 +87,25 @@ export const PICTURE_ART_SCALE = 1.15;
 
 /** A closer set card's pictures: the 960 × 600 tablet's, seven of them in one row of any column. */
 const DENSE_PICTURES = { picture: 28, gap: 11 };
+/**
+ * A card of more pictures than that takes two rows, and with two captions it is taller than it was
+ * with one. Set tight (`.ni-card[data-tight]`), it is not: kindergarten's 25 px for many pictures,
+ * their rows 8 px apart. Every other card stays as the closer setting has it.
+ */
+const TIGHT_PICTURES = { ...DENSE_PICTURES, oneRow: 7, rowGap: 8 };
+
+/** How close a captioned column's cards are set, the loosest first. */
+type Setting = 'roomy' | 'dense' | 'tight';
+/**
+ * The materials that need another scale than `PICTURE_ART_SCALE` in a closer set card's smaller
+ * cells. A coin and a fruit leave the most of their box empty and would be drawn under 22 px;
+ * produce fills its box, and its two rows would come within 8 px. `TwoRowsSetTight` measures all.
+ */
+const CLOSE_ART_SCALE: Record<string, { [at in Setting]?: number }> = {
+  'material/coin': { dense: 1.35, tight: 1.35 },
+  'material/fruit': { tight: 1.25 },
+  'material/produce': { tight: 1 },
+};
 
 /**
  * A request's picture cells, the gaps between them and the friend's size for a screen `height`
@@ -151,16 +170,19 @@ export function RequestColumn({
   const list = useRef<HTMLUListElement>(null);
   const ghosts = useRef<HTMLDivElement>(null);
   const all = requests ?? [];
-  // Captions make a card taller; set closer, one more of them may stand whole (#363). From 700 px
-  // tall both settings are measured, and the closer one is used only where it shows a card more.
+  // Captions make a card taller; set closer, one more of them may stand whole (#363). Every setting
+  // the cards may take is measured, and a closer one is used only where it shows a card more.
   const captions =
     ageMode !== 'k' &&
     textLabels &&
     all.some((r) => r.place && placeEmblemId(r.place.art) !== null);
-  const settings = !captions ? 'roomy' : roomy.dense ? 'dense' : 'both';
-  const [view, setView] = useState({ fits: all.length, dense: false });
+  const settings: Setting[] = !captions ? ['roomy'] : roomy.dense ? ['dense'] : ['roomy', 'dense'];
+  if (captions && all.some((r) => r.pictures.length > TIGHT_PICTURES.oneRow))
+    settings.push('tight');
+  const loosest = settings[0] as Setting;
+  const [view, setView] = useState({ fits: all.length, setting: loosest });
   const { fits } = view;
-  const dense = settings === 'both' ? view.dense : settings === 'dense';
+  const setting = settings.includes(view.setting) ? view.setting : loosest;
   const [first, setFirst] = useState(0);
   // After "more", the first card it shows takes the focus, so it is read out and Tab goes on
   // through the cards it revealed.
@@ -191,22 +213,26 @@ export function RequestColumn({
       if (all.length === 0) return;
       // Not laid out (no layout engine, or not yet): every card shows.
       if (room === 0) {
-        setView({ fits: all.length, dense: false });
+        setView({ fits: all.length, setting: loosest });
         return;
       }
-      const height = { roomy: new Map<string, number>(), dense: new Map<string, number>() };
+      const height = new Map<string, number>();
       const captioned = new Set<string>();
       for (const c of copies.children) {
         const id = c.getAttribute('data-ghost') as string;
-        if (c.hasAttribute('data-dense')) height.dense.set(id, exactHeight(c));
-        else height.roomy.set(id, (c as HTMLElement).offsetHeight);
+        const at = (c.getAttribute('data-setting') ?? 'roomy') as Setting;
+        height.set(
+          `${at} ${id}`,
+          at === 'roomy' ? (c as HTMLElement).offsetHeight : exactHeight(c),
+        );
         if (c.querySelector('[data-place-caption]')) captioned.add(id);
       }
-      // The closer setting is there to gain a card, so that card must really end in the column:
+      // A closer setting is there to gain a card, so that card must really end in the column:
       // whole px would round each card down and let the last one past the foot.
-      const limit = { roomy: room + 0.5, dense: exactHeight(el) };
-      /** The whole cards from the one at `from`, in one setting. */
-      const whole = (setting: 'roomy' | 'dense', from: number) => {
+      const exact = exactHeight(el);
+      /** The whole cards from the one at `from`, in one setting (none, if even that is too tall). */
+      const whole = (setting: Setting, from: number) => {
+        const limit = setting === 'roomy' ? room + 0.5 : exact;
         let used = 0;
         let n = 0;
         let above: string | null = null;
@@ -215,8 +241,8 @@ export function RequestColumn({
           const id = (all[at] as RequestCardInfo).id;
           const glow = at === pulse && above !== null && captioned.has(above);
           const gap = n > 0 ? GAP + (glow ? GLOW_ROOM : 0) : 0;
-          const next = used + gap + (height[setting].get(id) ?? 0);
-          if (n > 0 && next > limit[setting]) break;
+          const next = used + gap + (height.get(`${setting} ${id}`) ?? 0);
+          if (next > limit) break;
           used = next;
           n += 1;
           above = id;
@@ -224,12 +250,14 @@ export function RequestColumn({
         return n;
       };
       // Whichever card a page starts with, so the cards keep one setting as "more" turns them.
-      const closer =
-        settings === 'both'
-          ? all.some((_, from) => whole('dense', from) > whole('roomy', from))
-          : settings === 'dense';
-      const next = { fits: whole(closer ? 'dense' : 'roomy', first), dense: closer };
-      setView((v) => (v.fits === next.fits && v.dense === next.dense ? v : next));
+      // A card taller than the column shows all the same (one always does): as close as it can be.
+      const best = settings.reduce((held, closer) =>
+        all.some((_, from) => whole(closer, from) > whole(held, from) || whole(held, from) === 0)
+          ? closer
+          : held,
+      );
+      const next = { fits: whole(best, first), setting: best };
+      setView((v) => (v.fits === next.fits && v.setting === next.setting ? v : next));
     };
     measure();
     if (typeof ResizeObserver === 'undefined') return;
@@ -239,7 +267,7 @@ export function RequestColumn({
     observer.observe(el);
     for (const c of copies.children) observer.observe(c);
     return () => observer.disconnect();
-  }, [first, ids, pulse, settings]);
+  }, [first, ids, pulse, settings.join()]);
 
   if (all.length === 0)
     return (
@@ -254,8 +282,8 @@ export function RequestColumn({
     );
   const order = Array.from({ length: shown }, (_, i) => (first + i) % all.length);
   // Every card of the column alike, so a speaker's air is as wide on the card under it.
-  const sizesOf = (closer: boolean) => (closer ? { ...roomy, ...DENSE_PICTURES } : roomy);
-  const sizes = sizesOf(dense);
+  const sizesOf = (at: Setting) =>
+    at === 'roomy' ? roomy : { ...roomy, ...(at === 'dense' ? DENSE_PICTURES : TIGHT_PICTURES) };
   return (
     <div className="relative flex min-h-0 flex-1 flex-col" style={{ gap: GAP }}>
       {/* Unseen copies of every card, for their heights: never read, focused or pressed. */}
@@ -265,14 +293,14 @@ export function RequestColumn({
         aria-hidden="true"
         inert
       >
-        {(settings === 'both' ? [false, true] : [dense]).flatMap((closer) =>
+        {settings.flatMap((at) =>
           all.map((request, i) => (
             <RequestCard
-              key={`${request.id} ${closer}`}
+              key={`${request.id} ${at}`}
               request={request}
               recommended={i === pulse}
-              sizes={sizesOf(closer)}
-              dense={closer}
+              sizes={sizesOf(at)}
+              setting={at}
               ghost
             />
           )),
@@ -295,8 +323,8 @@ export function RequestColumn({
               key={request.id}
               request={request}
               recommended={i === pulse}
-              sizes={sizes}
-              dense={dense}
+              sizes={sizesOf(setting)}
+              setting={setting}
               onPick={() => onPick(request.id)}
               onHear={() => onHear(request.id)}
             />
@@ -337,10 +365,10 @@ export function RequestColumn({
   );
 }
 
-function Picture({ art, size }: { art: string; size: number }) {
+function Picture({ art, size, setting }: { art: string; size: number; setting: Setting }) {
   const Icon = materialArtFor(art) ?? decorArtFor(art);
   // The art is drawn larger than its cell and centred on it, so what is drawn fills the cell.
-  const drawn = Math.round(size * PICTURE_ART_SCALE);
+  const drawn = Math.round(size * (CLOSE_ART_SCALE[art]?.[setting] ?? PICTURE_ART_SCALE));
   return (
     <span
       className="flex shrink-0 items-center justify-center"
@@ -416,16 +444,17 @@ function RequestCard({
   request,
   recommended,
   sizes,
-  dense,
+  setting,
   onPick,
   onHear,
   ghost = false,
 }: {
   request: RequestCardInfo;
   recommended: boolean;
-  sizes: ReturnType<typeof requestSizes>;
-  /** Set closer, as every card of its column. */
-  dense: boolean;
+  /** `rowGap`: between two rows of pictures, where it is not `gap`. */
+  sizes: ReturnType<typeof requestSizes> & { rowGap?: number };
+  /** How close it is set, as every card of its column. */
+  setting: Setting;
   onPick?: () => void;
   onHear?: () => void;
   /** An unseen copy for measuring: no name, no data, no presses. */
@@ -440,6 +469,8 @@ function RequestCard({
     : request.pictures.length > sizes.oneRow
       ? sizes.many
       : sizes.picture;
+  const tight = setting === 'tight' && request.pictures.length > sizes.oneRow;
+  const drawnAs = setting === 'tight' && !tight ? 'dense' : setting;
   const { ageMode, textLabels } = useUiPreferences();
   const beside = ageMode === 'k';
   const say = useNarrationText();
@@ -455,7 +486,7 @@ function RequestCard({
   ) : request.pictures.length > 0 ? (
     request.pictures.map((art, n) => (
       // biome-ignore lint/suspicious/noArrayIndexKey: the same material is made many times
-      <Picture key={n} art={art} size={size} />
+      <Picture key={n} art={art} size={size} setting={drawnAs} />
     ))
   ) : (
     <CrateIcon width={48} height={48} />
@@ -464,7 +495,7 @@ function RequestCard({
     <SpeechBubble recommended={recommended} tail="bottom-left" className="ni-bubble--card">
       <span
         className="flex flex-wrap items-center justify-center"
-        style={{ gap: sizes.gap, minHeight: size }}
+        style={{ gap: `${sizes.rowGap ?? sizes.gap}px ${sizes.gap}px`, minHeight: size }}
       >
         {pictures}
       </span>
@@ -534,9 +565,11 @@ function RequestCard({
       className="ni-card pointer-events-auto relative shrink-0"
       data-beside={beside || undefined}
       data-turtles={family ?? undefined}
-      data-dense={dense || undefined}
+      data-dense={setting !== 'roomy' || undefined}
+      data-tight={tight || undefined}
       style={{ '--friend': `${sizes.resident}px` } as CSSProperties}
       data-ghost={ghost ? request.id : undefined}
+      data-setting={ghost && setting !== 'roomy' ? setting : undefined}
     >
       <button
         type="button"

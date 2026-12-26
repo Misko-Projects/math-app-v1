@@ -5,6 +5,7 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 import { ActivityPicture } from '../art/activities/ActivityPicture';
 import type { PebblingSpec } from '../art/characters/pebbling';
 import { inkBox } from '../art/core/inkBox';
+import { MATERIAL_IDS } from '../art/materials';
 import { expectTargetSize } from '../test-support/storyHelpers';
 import type { AgeMode } from '../tokens/tokens';
 import { LONE_PIECE_CLEAR, type RequestCardInfo, RequestColumn } from './RequestColumn';
@@ -83,6 +84,7 @@ function drawnBox(cell: Element) {
     left,
     top,
     right: left + b.width * k,
+    bottom: top + b.height * k,
     long: Math.max(b.width, b.height) * k,
     row: cell.getBoundingClientRect().top,
   };
@@ -559,6 +561,71 @@ export const LookAlikesToldApart: Story = {
       'Weigh Station and Lookout',
     ]);
     await expectColumnFits(canvasElement, 'g1-up');
+  },
+};
+const TWO_JOBS: [ItemFormat, string][] = [
+  ['tenframe-fill', 'Ten frames'],
+  ['number-bond', 'Number bonds'],
+];
+/**
+ * Ten pictures take two rows, which with two captions would cost the second card its place in the
+ * 395 px a 960 × 650 screen gives (#363): set tight, both stand whole. Every material, since each
+ * fills its cell differently: 22 px or more, and 8 px or more from the next, below it too. With
+ * room for both cards as every closer set card stands, they are: there too 22 px or more.
+ */
+export const TwoRowsSetTight: Story = {
+  render: () => (
+    <div className="flex flex-wrap">
+      {MATERIAL_IDS.map((art) => (
+        <div key={art} data-asks={art}>
+          <InColumn
+            requests={TWO_JOBS.map(([format, words]) => ({
+              ...doing(`${art} ${format}`, format, words, 'road-crew'),
+              pictures: Array.from({ length: 10 }, () => `material/${art}`),
+            }))}
+            at="960"
+            mode="g"
+          />
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const columns = [...canvasElement.querySelectorAll<HTMLElement>('[data-asks]')];
+    await expect(columns).toHaveLength(MATERIAL_IDS.length);
+    const list = (el: HTMLElement) => el.querySelector('[data-testid="requests"]') as HTMLElement;
+    const setRoom = async (px: number) => {
+      for (const el of columns) {
+        const area = el.querySelector('[data-testid="column-area"]') as HTMLElement;
+        area.style.height = `${area.offsetHeight + px - list(el).clientHeight}px`;
+      }
+      await frames(3);
+    };
+    await setRoom(395);
+    for (const el of columns) {
+      const what = el.dataset.asks as string;
+      await expect(list(el).children, what).toHaveLength(2);
+      await expect(list(el).querySelectorAll('[data-tight]'), what).toHaveLength(2);
+      await expectColumnFits(el, 'g1-up');
+      await expectPartsApart(el);
+      for (const card of list(el).querySelectorAll('[data-request]')) {
+        const pics = [...card.querySelectorAll('[data-picture]')].map(drawnBox);
+        const top = pics[0]?.row;
+        const above = Math.max(...pics.filter((p) => p.row === top).map((p) => p.bottom));
+        const under = pics.filter((p) => p.row !== top);
+        await expect(under, what).toHaveLength(3);
+        await expect(
+          Math.round(Math.min(...under.map((p) => p.top)) - above),
+          `${what}: drawn gap between the rows`,
+        ).toBeGreaterThanOrEqual(8);
+      }
+    }
+    await setRoom(440);
+    for (const el of columns) {
+      await expect(list(el).children, el.dataset.asks).toHaveLength(2);
+      await expect(list(el).querySelectorAll('[data-tight]'), el.dataset.asks).toHaveLength(0);
+      await expectColumnFits(el, 'g1-up');
+    }
   },
 };
 export const LookAlikesToldApartK: Story = {

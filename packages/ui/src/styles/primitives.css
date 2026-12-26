@@ -1870,6 +1870,11 @@ button.ni-number {
 .ni-card[data-dense] .ni-caption {
   line-height: 1.1;
 }
+/* A closer set card of two picture rows, where that too shows one card more: its parts a few px
+   nearer, so it is no taller than it was with one caption. */
+.ni-card[data-tight] {
+  row-gap: 7px;
+}
 .ni-card__speaker {
   grid-row: 2;
   grid-column: 1;
