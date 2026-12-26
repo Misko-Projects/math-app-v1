@@ -153,8 +153,8 @@ function Beads() {
 function LineMark() {
   return (
     <>
-      <path d="M2.8 23H27.2M5.4 19.4V26.6M15 19.4V26.6M24.6 19.4V26.6" {...outline(E)} />
-      <path d="M15 17L9.4 9.4A6 6 0 1 1 20.6 9.4Z" {...felt('coral', E)} />
+      <path d="M2.8 23.4H27.2M5.4 19.6V27.2M15 19.6V27.2M24.6 19.6V27.2" {...outline(E)} />
+      <path d="M15 18.1L9.4 10.5A6 6 0 1 1 20.6 10.5Z" {...felt('coral', E)} />
     </>
   );
 }
@@ -165,7 +165,7 @@ function Hops() {
     <>
       <path d="M2.8 23.4H27.2" {...outline(E)} />
       <path
-        d="M4.4 18.6Q9.4 2.6 14.4 18.6Q19 2.6 24 17"
+        d="M4.4 18.6Q9.4 -4 14.4 18.6Q19 -4 24 17"
         fill="none"
         {...edge('coral-deep')}
         strokeWidth={3}
@@ -310,10 +310,10 @@ function PartLine() {
 function SetClock() {
   return (
     <>
-      <path d="M5.4 23.4A12.2 12.2 0 1 1 25.6 21.4" fill="none" {...edge('coral-deep')} />
-      <path d="M21 22L26 22.4L27.2 17.4" fill="none" {...edge('coral-deep')} />
-      <circle cx={15} cy={16} r={7.4} {...felt('cloud', E)} />
-      <path d="M15 12.4V16L17.6 17.4" {...outline(E)} />
+      <path d="M13.1 25.8A11 11 0 1 1 22.8 22.8" fill="none" {...edge('leaf-dark')} />
+      <path d="M23.6 18.3L22.8 22.8L27.2 22" fill="none" {...edge('leaf-dark')} />
+      <circle cx={15} cy={15} r={6.4} {...felt('cloud', E)} />
+      <path d="M15 11.8V15L17.4 16.2" {...outline(E)} />
     </>
   );
 }
