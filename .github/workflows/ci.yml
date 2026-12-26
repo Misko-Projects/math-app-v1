@@ -33,9 +33,10 @@ env:
   # FIT_K also names the Rhythm Orchard's and the Puzzle Tower's sweeps (their own items, seeds
   # unused): fit A and fit B take 10 to 13 of their 15 minutes, fit K about 8 (measured 2026-12;
   # the Puzzle Tower adds about 1). Since #260 the kindergarten sweep plays two viewports, not
-  # three: its 800 x 1280 pass moved to the portrait sweep (FIT_PORTRAIT).
+  # three: its 800 x 1280 pass moved to the portrait sweep (FIT_PORTRAIT). The home sheets (seedless,
+  # about 3.5 minutes) are here since #357: fit B had reached 19m51s of its 20 minutes on main.
   FIT_SPLIT: "every template fits the pier at|the feedback flow fits the pier at|Road Crew fits its formats at|Lantern Grove fits its formats at|Ten-Boat Dock fits its formats at|Treasure Beach fits its formats at|Brick Factory fits its formats at|Garden Terraces fits its formats at|the Bakery fits its formats at|the Market fits its formats at|the Clock Tower fits its formats at|the Builder.s Yard fits its formats at|the Weigh Station fits its formats at"
-  FIT_K: "in kindergarten mode, every grade 1 to 3 template fits the pier at|the Rhythm Orchard fits its formats at|the Puzzle Tower fits its formats at|the Collection Book fits at|layout fit at"
+  FIT_K: "in kindergarten mode, every grade 1 to 3 template fits the pier at|the Rhythm Orchard fits its formats at|the Puzzle Tower fits its formats at|the Collection Book fits at|layout fit at|the home sheets and moment cards fit at"
   # The portrait fit tests (#260, pierPortraitFit.browser.test.tsx): the sweep (every template at
   # 800 x 1280 in its own mode and every grade 1 to 3 template in kindergarten mode), its scenario
   # checks and the style-conflict check. The `stories (portrait …)` entries run them, three seeds
