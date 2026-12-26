@@ -15,8 +15,8 @@ setupFitHarness();
 
 /** Two rows of goods and the box's padding, px: the map loses no more than this. */
 const HIGHEST = 100;
-/** The request column starts at 634 px on the smallest screen (960 wide). */
-const WIDEST = 352;
+/** The request column starts at 634 px on the smallest screen, 473 px upright (800 wide). */
+const WIDEST = 416;
 
 const times = (id: string, n: number) => Array.from({ length: n }, () => id);
 const CASES: Record<string, { stored: string[]; laid?: number; decor: string[] }> = {
@@ -29,6 +29,7 @@ const CASES: Record<string, { stored: string[]; laid?: number; decor: string[] }
     laid: 120,
     decor: [],
   },
+  'the first stone': { stored: ['stone', 'stone'], laid: 1, decor: [] },
   'one thing': { stored: ['plank'], decor: [] },
   'only decor': { stored: [], decor: ['telescope'] },
 };
@@ -69,6 +70,13 @@ describe.each(['960x600', '800x1280'])("the arrivals' layout fit at %s", (viewpo
       expect(p.top).toBeGreaterThanOrEqual(box.top);
       expect(p.bottom).toBeLessThanOrEqual(box.bottom);
       expect(Math.max(p.width, p.height)).toBeGreaterThanOrEqual(22);
+    }
+    // The stone's number is read by the child: at least 20 px, however long it is.
+    const numeral = chip.querySelector('[data-arrived="road"] text');
+    expect(numeral === null).toBe(laid === undefined);
+    if (numeral) {
+      const scale = (numeral as SVGTextElement).getScreenCTM()?.a ?? 0;
+      expect(Number.parseFloat(getComputedStyle(numeral).fontSize) * scale).toBeGreaterThan(20);
     }
     // Goods in rows of five: the sixth starts a new row under the first.
     const goods = pictures.slice(1, 1 + stored.length);

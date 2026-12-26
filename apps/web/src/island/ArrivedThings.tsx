@@ -10,14 +10,33 @@
 // map does not move.
 
 import type { DecorId, GameData, NarrationKey } from '@number-island/shared';
-import { decorArtFor, materialArtFor, RoadStone, useNarrationText } from '@number-island/ui';
+import {
+  ArtSvg,
+  decorArtFor,
+  materialArtFor,
+  RoadStoneMark,
+  stoneExtent,
+  useNarrationText,
+} from '@number-island/ui';
 import { StorehouseIcon } from './building/BuildIcons';
 
 const PIECE = 36;
 const HOUSE = 40;
 const DECOR = 52;
-const STONE = 52;
+/** The laid stone's scale: its numeral is 23 px whatever its number (a long one widens the stone). */
+const STONE = 0.85;
 const FIVE = 5;
+
+/** The stone laid, cropped to what it draws (`RoadStone` keeps room for a ring this one never has). */
+function LaidStone({ n }: { n: number }) {
+  const { left, right, top, bottom } = stoneExtent(n, 'laid');
+  const width = right - left;
+  return (
+    <ArtSvg width={width} height={bottom - top} originX={left} originY={top} size={width * STONE}>
+      <RoadStoneMark n={n} />
+    </ArtSvg>
+  );
+}
 
 /** What the guide says of it, in order: goods are in the Storehouse, decor is for the island. */
 export function arrivedLines(stored: number, decor: number): NarrationKey[] {
@@ -51,7 +70,7 @@ export function ArrivedThings({
   return (
     <div
       // Above the family's own line when it has one (styles.css, `.ni-home-family`).
-      className="absolute bottom-full left-0 mb-3 flex w-max max-w-[22rem] flex-wrap items-center gap-x-3 gap-y-1 rounded-[20px] bg-paper/95 px-3 py-2 shadow-soft ring-4 ring-sunshine data-[hidden=true]:invisible"
+      className="absolute bottom-full left-0 mb-3 flex w-max max-w-[26rem] flex-wrap items-center gap-x-3 gap-y-1 rounded-[20px] bg-paper/95 px-3 py-2 shadow-soft ring-4 ring-sunshine data-[hidden=true]:invisible"
       aria-hidden={hidden || undefined}
       data-hidden={String(hidden)}
       data-room="bottom"
@@ -89,7 +108,7 @@ export function ArrivedThings({
           className="flex items-center"
           data-arrived="road"
         >
-          <RoadStone n={laid} size={STONE} />
+          <LaidStone n={laid} />
         </div>
       ) : null}
       {decor.length > 0 ? (
