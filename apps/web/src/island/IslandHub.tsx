@@ -447,8 +447,8 @@ export function IslandHub({
     if (island && displaced === null) setDisplaced(displacedFor(island, child.id));
   }, [island, displaced, child.id]);
   // A friend who can help with what the Build sheet's card is short of (#284): never while a
-  // moment's card shows or is on its way: in the queue, in a result that came in late or is being
-  // read, or a newcomer's.
+  // moment's card shows, and not before it is known that none is on its way: in the queue, in a
+  // result that came in late or is being read, or a newcomer's.
   const recommended = recommendedRequest(requests ?? []);
   const help = useHelp(
     audio,
@@ -456,7 +456,8 @@ export function IslandHub({
     build.cards,
     requests,
     recommended,
-    cardFree && moments.current === null && !moments.pending && !late && !reading && !arrivals.due,
+    !cardFree || moments.current !== null,
+    moments.due || arrivals.due,
   );
   const line = firstLine
     ? firstLine

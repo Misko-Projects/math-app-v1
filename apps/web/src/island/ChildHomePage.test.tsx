@@ -914,6 +914,7 @@ describe('building on the island (05 §6, 06 §2 Build; #22 part 2)', () => {
   };
   afterEach(() => {
     vi.mocked(planIslandRequests).mockReset();
+    resetHandoverForTests();
   });
 
   describe('ready, missing and where to go next (#284)', () => {
@@ -1162,7 +1163,59 @@ describe('building on the island (05 §6, 06 §2 Build; #22 part 2)', () => {
       const line = within(screen.getByTestId('island-line'));
       fireEvent.click(line.getByRole('button', { name: 'Hear it again' }));
       expect(lines(say)).not.toContain('ui.build.point');
-      resetHandoverForTests();
+    });
+
+    /** A late result with no card of its own; `read` lets its moments be known. */
+    const cardless = async () => {
+      let read = () => {};
+      const moments = new Promise<{ workshopId: string }>((resolve) => {
+        read = () => resolve({ workshopId: 'practice-pier' });
+      });
+      await act(async () =>
+        handOver(CHILD_K, { requestId: 'r-late', materials: { light: 1 }, decor: [], moments }),
+      );
+      return () => act(async () => read());
+    };
+
+    it('a late result that brings no card only holds the hint up: then the hand points, and it is said once', async () => {
+      await offering({ stone: 1 });
+      const { say } = await renderHome({
+        before: async (a) => void (await produce(a, { stone: 2, light: 3 })),
+      });
+      const [first] = await requestIds();
+      await openSheet();
+      const read = await cardless();
+      close();
+      await settle();
+      expect(hand()).toBeNull();
+      expect(screen.queryByText(POINT)).toBeNull();
+      await read();
+      await waitFor(() => expect(hand()?.getAttribute('data-points-at')).toBe(first));
+      expect(await screen.findByText(POINT)).toBeTruthy();
+      await waitFor(() => expect(lines(say)).toContain('ui.build.point'));
+      // Another one while the hand points: it stays, and the line is not said again.
+      await (await cardless())();
+      await settle();
+      expect(hand()).toBeTruthy();
+      expect(lines(say).filter((k) => k === 'ui.build.point')).toHaveLength(1);
+    });
+
+    it('a touch while the hint is held up: it does not come after that', async () => {
+      await offering({ stone: 1 });
+      const { say } = await renderHome({
+        before: async (a) => void (await produce(a, { stone: 2, light: 3 })),
+      });
+      await bubbles();
+      await openSheet();
+      const read = await cardless();
+      close();
+      await settle();
+      fireEvent.pointerDown(document.body);
+      await read();
+      await settle();
+      expect(hand()).toBeNull();
+      expect(screen.queryByText(POINT)).toBeNull();
+      expect(lines(say)).not.toContain('ui.build.point');
     });
 
     it('a moment that comes while the hand points ends the hint, hand and line', async () => {
