@@ -267,9 +267,9 @@ export function SunsetScreen({ child, session }: { child: ChildProfile; session:
   const [recap, setRecap] = useState<Recap | null | undefined>(undefined);
   useEffect(() => {
     let alive = true;
-    store.events().then(
-      (events) => {
-        const found = sessionRecap(events, gameData, child.id, session);
+    Promise.all([store.events(), store.device()]).then(
+      ([events, { deviceId }]) => {
+        const found = sessionRecap(events, gameData, child.id, session, deviceId);
         if (alive) setRecap(emptyRecap(found) ? null : found);
       },
       (e) => {

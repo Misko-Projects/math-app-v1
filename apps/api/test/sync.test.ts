@@ -1,5 +1,11 @@
 import { env } from 'cloudflare:workers';
-import { newId, settingsKey, syncResponseSchema, withSettingDefaults } from '@number-island/shared';
+import {
+  type AnyEventEnvelope,
+  newId,
+  settingsKey,
+  syncResponseSchema,
+  withSettingDefaults,
+} from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
 import {
   api,
@@ -263,6 +269,51 @@ describe('POST /api/sync: clock skew (08 §4)', () => {
     expect(gotFar?.ts).toBeGreaterThanOrEqual(before);
     expect(gotFar?.ts).toBeLessThanOrEqual(after);
     expect(gotNear).toEqual(near); // within the bound: untouched, no clientTs
+  });
+
+  it('stores the building events 24 h ahead at most, in the order they were written', async () => {
+    const { family, a, b } = await twoDevices();
+    const child = profileFor(family.familyId);
+    await syncOk(a.token, { profiles: [child] });
+    const HOUR = 3600_000;
+    const first = Date.now() + 30 * HOUR;
+    const id = 'shell-cottage';
+    const write = (n: number, type: string, payload: unknown, childId: string | null = child.id) =>
+      ({
+        ...roadEvent(family.familyId, a.id, { ts: first + n * HOUR }),
+        childId,
+        type,
+        payload,
+      }) as AnyEventEnvelope;
+    const recipe = { materials: { stone: 5 }, purpose: { kind: 'build', ref: id } };
+    const sent = [
+      write(0, 'building.placed', { instanceId: id, buildingId: id, plot: [3, 4] }),
+      write(0, 'material.spent', recipe),
+      write(1, 'resident.arrived', { residentId: 'hobb', homeInstanceId: id, via: 'home' }),
+      write(2, 'building.moved', { moves: [{ instanceId: id, from: [3, 4], to: [3, 5] }] }, null),
+      write(3, 'building.upgraded', { instanceId: id, level: 2 }),
+    ];
+    // Split over two calls: the second one's limit is later, so it never comes before the first.
+    const from = Date.now() + 24 * HOUR;
+    await syncOk(a.token, { events: sent.slice(0, 3) });
+    await syncOk(a.token, { events: [...sent.slice(3), write(0, 'road.extended', { to: 1 })] });
+    const to = Date.now() + 24 * HOUR;
+    const got = (await syncOk(b.token)).events;
+    expect(got.map((e) => e.clientTs)).toEqual([...sent.map((e) => e.ts), first]);
+    const [road, ...times] = got.map((e) => e.ts).reverse();
+    expect(road, 'any other event gets the time it was received').toBeLessThan(from);
+    times.reverse();
+    expect(times).toEqual([...times].sort((x, y) => x - y));
+    expect(times[0]).toBeGreaterThanOrEqual(from);
+    expect(times.at(-1)).toBeLessThanOrEqual(to);
+    // Up to the limit nothing changes.
+    const near = {
+      ...sent[4],
+      id: roadEvent(family.familyId, a.id).id,
+      ts: Date.now() + 23 * HOUR,
+    };
+    const res = await syncOk(a.token, { events: [near as AnyEventEnvelope] });
+    expect(res.clamped).toEqual([]);
   });
 
   it('keeps the original clientTs when a relayed event is clamped again', async () => {

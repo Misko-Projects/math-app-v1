@@ -25,16 +25,12 @@ import {
   stepFestival,
 } from './festival';
 import {
-  awaited,
+  applyMoves,
   covered,
-  foldMoves,
   type MovedBuilding,
   makeRoom,
   movesOf,
-  settleWaiting,
-  standsClear,
   type UnappliedMove,
-  type WaitingMove,
 } from './moves';
 import { eventTime, isEvent, sameId, sortEvents } from './order';
 import { own } from './records';
@@ -68,8 +64,6 @@ export type EngineIslandState = IslandState & {
   _displaced?: Record<string, DisplacedPlacement>;
   /** The buildings a move put where they stand, by instance id (`moves.ts`). */
   _moved?: Record<string, MovedBuilding>;
-  /** Clamped moves that wait for a building's placement, in fold order (`moves.ts`). */
-  _waiting?: WaitingMove[];
   /** The moves that do not hold, by instance and device id (`unappliedMoves`). */
   _unapplied?: Record<string, UnappliedMove>;
 };
@@ -166,26 +160,6 @@ function applyRaw(
     const level = own(state._upgrades, instanceId) ?? 1;
     // Placed again on free plots (the app's instance id is the building's): no longer displaced.
     const { [instanceId]: _stood, ...displaced } = state._displaced ?? {};
-    const standing = (on: EngineIslandState): EngineIslandState => ({
-      ...on,
-      ...(state._displaced ? { _displaced: displaced } : {}),
-      buildings: {
-        ...on.buildings,
-        [instanceId]: {
-          buildingId,
-          plot: [plot[0], plot[1]],
-          level,
-          placedBy: e.childId,
-          ts: eventTime(e),
-        },
-      },
-    });
-    if (awaited(state, instanceId)) {
-      // A move the server put before this placement may take it to free plots at once: then it
-      // does not matter what was built on these since.
-      const moved = settleWaiting(standing(state), gameData);
-      if (standsClear(moved, instanceId, gameData)) return moved;
-    }
     const room = makeRoom(state, covered(gameData, buildingId, plot), gameData);
     if (room === null) {
       // Its plots are built on: the earlier placement stands (events fold in ts, then id order).
@@ -194,7 +168,7 @@ function applyRaw(
       const residents = Object.fromEntries(
         Object.entries(state.residents).filter(([, r]) => r.homeInstanceId !== instanceId),
       );
-      const lost: EngineIslandState = {
+      return {
         ...state,
         residents,
         _displaced: {
@@ -207,12 +181,24 @@ function applyRaw(
           },
         },
       };
-      return settleWaiting(lost, gameData);
     }
-    return settleWaiting(standing(room), gameData);
+    return {
+      ...room,
+      ...(state._displaced ? { _displaced: displaced } : {}),
+      buildings: {
+        ...room.buildings,
+        [instanceId]: {
+          buildingId,
+          plot: [plot[0], plot[1]],
+          level,
+          placedBy: e.childId,
+          ts: eventTime(e),
+        },
+      },
+    };
   }
   const moves = movesOf(e);
-  if (moves) return foldMoves(state, e, moves, gameData);
+  if (moves) return applyMoves(state, e, moves, gameData);
   if (isEvent(e, 'building.upgraded')) {
     const { instanceId, level } = e.payload;
     const b = own(state.buildings, instanceId);
@@ -465,8 +451,7 @@ function applyRaw(
     if (seen !== undefined && seen <= ts) return next;
     return { ...next, _reached: { ...next._reached, [id]: ts } };
   }
-  if (isEvent(e, 'child.deleted'))
-    return settleWaiting(forgetChild(state, e.payload.childId), gameData, true);
+  if (isEvent(e, 'child.deleted')) return forgetChild(state, e.payload.childId);
   return state;
 }
 

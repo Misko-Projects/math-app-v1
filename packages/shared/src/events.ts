@@ -134,11 +134,30 @@ export function isKnownEventType(type: string): type is EventType {
 /** Server-side cap per event payload (08 §4); not enforced by the schemas. */
 export const MAX_EVENT_PAYLOAD_BYTES = 8192;
 
-/**
- * How far ahead of the server's clock an event's `ts` may be (08 §4): the server stores a later one
- * with the time it was received.
- */
+/** How far ahead of the server's clock an event's `ts` may be (08 §4, `storedTime`). */
 export const MAX_FUTURE_SKEW_MS = 24 * 60 * 60 * 1000;
+
+/** The events that say where the buildings stand, at which level, and what was paid (02 §4.3). */
+const BUILDING_TYPES: ReadonlySet<string> = new Set<EventType>([
+  'building.placed',
+  'building.moved',
+  'building.upgraded',
+  'material.spent',
+  'resident.arrived',
+]);
+export const isBuildingType = (type: string): boolean => BUILDING_TYPES.has(type);
+
+/**
+ * The `ts` the server stores for an event it receives (08 §4). One more than 24 h ahead gets the
+ * time it was received; one of `isBuildingType` gets the limit itself, `receivedAt` + 24 h. The
+ * order of these is what counts, and the limit never swaps two of them. The time received can: a
+ * move would come before the placement it follows.
+ */
+export function storedTime(e: { type: string; ts: number }, receivedAt: number): number {
+  const limit = receivedAt + MAX_FUTURE_SKEW_MS;
+  if (e.ts <= limit) return e.ts;
+  return isBuildingType(e.type) ? limit : receivedAt;
+}
 
 // ---------- attempt ----------
 
@@ -557,7 +576,7 @@ export interface EventEnvelope<T extends EventType = EventType> {
   childId: ChildId | null; // null for family-level events (island shared actions by parent, settings)
   deviceId: DeviceId;
   ts: number; // ms epoch, device clock (server may clamp, 08 §4)
-  clientTs?: number; // set by the server only when it clamped ts; original device time
+  clientTs?: number; // set by the server only when it lowered ts; original device time
   type: T;
   v: 1; // payload schema version
   payload: EventPayloads[T];

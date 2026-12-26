@@ -32,7 +32,7 @@ import {
   skillsKey,
 } from '@/data/projections';
 import type { AppendableEventType, DataStore } from '@/data/store';
-import { PLACES, timedByPlaces, writeTime } from '@/data/writeTime';
+import { FOLLOWED, followsBuildings, writeTime } from '@/data/writeTime';
 
 /** What the benchmark uses of the app's store. The app's `DataStore` is one of these. */
 export type BenchmarkStore = Pick<
@@ -120,7 +120,7 @@ export function createMemoryStore(options: StoreOptions): BenchmarkStore {
     byType.set(type, same);
     log.push(e);
     same.push(e);
-    // A placement or a move is timed after the last one, so what follows can sort before it. The
+    // A building's event is timed after the last one, so what follows can sort before it. The
     // app's store folds the rows again then, and so does this one.
     const late = compareEvents(e, log.at(-2) ?? e) < 0;
     if (late) for (const list of [log, same]) list.sort(compareEvents);
@@ -135,10 +135,10 @@ export function createMemoryStore(options: StoreOptions): BenchmarkStore {
 
   /** The app's own time rule; nothing here comes from another device. */
   const timeFor = (types: readonly AppendableEventType[]): number =>
-    timedByPlaces(types)
+    followsBuildings(types)
       ? writeTime(
           now(),
-          PLACES.flatMap((t) => byType.get(t) ?? []),
+          FOLLOWED.flatMap((t) => byType.get(t) ?? []),
         )
       : now();
 

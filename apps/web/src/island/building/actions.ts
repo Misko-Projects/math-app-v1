@@ -51,17 +51,6 @@ export const ROAD_REF = 'road';
 const amounts = (recipe: Recipe): Recipe =>
   Object.fromEntries(Object.entries(recipe).filter(([, n]) => typeof n === 'number' && n > 0));
 
-async function pay(
-  store: Store,
-  childId: ChildId,
-  recipe: Recipe,
-  purpose: { kind: 'build' | 'upgrade' | 'project'; ref: string },
-) {
-  const materials = amounts(recipe);
-  if (Object.keys(materials).length === 0) return;
-  await store.append('material.spent', { materials, purpose }, { childId });
-}
-
 /**
  * Writes `resident.arrived` for every resident whose own arrival rule holds (`arrival.unlock`:
  * a building at a level, a road length, a skill) and who is not on the island; the starter
@@ -184,9 +173,9 @@ export async function placeBuilding(
   return { ok: true, instanceId, level: 1, plot };
 }
 
-/** Buys the next level of a building that stands. */
+/** Buys the next level of a building that stands: the level and its cost in one write. */
 export async function upgradeBuilding(
-  store: Store,
+  store: PlacingStore,
   childId: ChildId,
   gameData: Pick<GameData, 'materials' | 'residents'>,
   card: BuildCard,
@@ -197,14 +186,19 @@ export async function upgradeBuilding(
   if (level === 1 || !built || built.level !== level - 1) return { ok: false, reason: 'stale' };
   if (!affordable(recipeNeeds(gameData, card.recipe, await store.inventory())))
     return { ok: false, reason: 'short' };
-  await store.append('building.upgraded', { instanceId: built.instanceId, level }, { childId });
-  await pay(
-    store,
-    childId,
-    card.recipe,
+  const materials = amounts(card.recipe);
+  const purpose =
     building.kind === 'project'
-      ? { kind: 'project', ref: building.id }
-      : { kind: 'upgrade', ref: built.instanceId },
+      ? { kind: 'project' as const, ref: building.id }
+      : { kind: 'upgrade' as const, ref: built.instanceId };
+  await store.appendBatch(
+    [
+      { type: 'building.upgraded', payload: { instanceId: built.instanceId, level } },
+      ...(Object.keys(materials).length > 0
+        ? [{ type: 'material.spent' as const, payload: { materials, purpose } }]
+        : []),
+    ],
+    { childId },
   );
   await settleResidents(store, childId, gameData, {}, onArrived);
   return { ok: true, instanceId: built.instanceId, level, plot: built.plot };

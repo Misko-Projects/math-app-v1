@@ -2,10 +2,10 @@ import {
   type AnyEventEnvelope,
   type ChildProfile,
   childProfileSchema,
-  MAX_FUTURE_SKEW_MS,
   type SettingsDocument,
   settingsDocumentSchema,
   settingsKey,
+  storedTime,
   utf8ByteLength,
 } from '@number-island/shared';
 import { and, asc, eq, type SQL, sql } from 'drizzle-orm';
@@ -46,19 +46,19 @@ export interface StoredEvent {
 }
 
 /**
- * Applies the clock-skew clamp (08 §4): a future `ts` beyond 24 h becomes `receivedAt` and the
- * device's original time is kept in `clientTs`. An event that already carries `clientTs` (relayed
+ * Applies the clock-skew clamp (08 §4, `storedTime`): the `ts` of an event more than 24 h ahead is
+ * lowered and the device's original time is kept in `clientTs`. An event that already carries `clientTs` (relayed
  * after an earlier clamp) keeps that original time, even when it is clamped again.
  */
 export function toStoredEvent(e: AnyEventEnvelope, receivedAt: number): StoredEvent {
-  const clamp = e.ts > receivedAt + MAX_FUTURE_SKEW_MS;
+  const ts = storedTime(e, receivedAt);
   return {
     id: e.id,
     familyId: e.familyId,
     childId: e.childId,
     deviceId: e.deviceId,
-    ts: clamp ? receivedAt : e.ts,
-    clientTs: e.clientTs ?? (clamp ? e.ts : null),
+    ts,
+    clientTs: e.clientTs ?? (ts === e.ts ? null : e.ts),
     type: e.type,
     payloadJson: JSON.stringify(e.payload),
     contentVersion: e.contentVersion,

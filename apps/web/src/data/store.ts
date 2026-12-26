@@ -83,7 +83,7 @@ import {
   stableJson,
 } from './projections';
 import { forgetSavedSummaries } from './savedSummaries';
-import { PLACES, timedByPlaces, writeTime } from './writeTime';
+import { FOLLOWED, followsBuildings, writeTime } from './writeTime';
 
 export type DataStoreErrorCode =
   | 'invalid_event'
@@ -470,7 +470,7 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
    * from the full log when it is missing, its version is stale, a fresh event sorts before its
    * position, or its data fails the integrity hash. The hash is checked before a row takes events,
    * and for every row when `verifyAll` is set (on open). Otherwise the fresh events are applied in
-   * ts/id order.
+   * order (`compareEvents`).
    */
   async function reconcile(
     fresh: readonly AnyEventEnvelope[],
@@ -671,8 +671,8 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
   /** The time a write gets, read inside its transaction (`writeTime`). */
   async function timeFor(types: readonly EventType[]): Promise<number> {
     const at = now();
-    if (!timedByPlaces(types)) return at;
-    return writeTime(at, await db.events.where('type').anyOf(PLACES).toArray());
+    if (!followsBuildings(types)) return at;
+    return writeTime(at, await db.events.where('type').anyOf(FOLLOWED).toArray());
   }
 
   /** Tells the listeners about a committed event; a listener never fails the write. */

@@ -17,10 +17,11 @@ import {
   type BuildingMove,
   MAX_FUTURE_SKEW_MS,
   type Plot,
+  storedTime,
 } from '@number-island/shared';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createDb, toEnvelope } from '@/data/db';
+import { createDb } from '@/data/db';
 import { createDataStore, type DataStore } from '@/data/store';
 import {
   CHILD_G2,
@@ -34,7 +35,7 @@ import {
 } from '@/data/store.test-support';
 import { placeDecor } from '../decorate/actions';
 import { decorAnchors, decorItems } from '../decorate/rules';
-import { layNextStone, placeBuilding } from './actions';
+import { layNextStone, placeBuilding, upgradeBuilding } from './actions';
 import { buildCards } from './rules';
 
 const { gameData } = fixtureContent();
@@ -48,13 +49,13 @@ afterEach(() => {
 type Tablet = DataStore & { clock: ReturnType<typeof testClock> };
 
 /** A tablet of the family, its clock `ahead` of the server's. */
-async function tablet(name: string, ahead = 0): Promise<Tablet> {
+async function tablet(name: string, ahead = 0, newId = testIds(name)): Promise<Tablet> {
   const clock = testClock(NOW + ahead);
   const store = await createDataStore({
     db: createDb({ name, indexedDB: new IDBFactory(), IDBKeyRange }),
     content: fixtureContent(),
     now: clock.now,
-    newId: testIds(name),
+    newId,
   });
   open.push(store);
   const { deviceId } = await store.device();
@@ -64,15 +65,15 @@ async function tablet(name: string, ahead = 0): Promise<Tablet> {
   return Object.assign(store, { clock });
 }
 
-/** The server's log: one copy of every event, times more than 24 h ahead clamped (08 §4). */
+/** The server's log: one copy of every event, no time too far ahead (08 §4, `storedTime`). */
 function server() {
   const log = new Map<string, AnyEventEnvelope>();
   return {
-    async sync(store: DataStore, receivedAt = NOW) {
-      for (const row of await store.db.events.where('synced').equals(0).toArray()) {
-        const e = toEnvelope(row);
-        const far = e.ts > receivedAt + MAX_FUTURE_SKEW_MS;
-        log.set(e.id, far ? { ...e, ts: receivedAt, clientTs: e.ts } : e);
+    /** One request: `most` events at most, oldest first, as the app pushes them. */
+    async sync(store: DataStore, receivedAt = NOW, most = 500) {
+      for (const e of await store.unsynced(most)) {
+        const ts = storedTime(e, receivedAt);
+        log.set(e.id, ts === e.ts ? e : { ...e, ts, clientTs: e.ts });
       }
       await store.ingest([...log.values()], { source: 'server' });
     },
@@ -333,7 +334,7 @@ describe('the time of a placement and a move', () => {
     expect(later.ts).toBe(store.clock.now());
   });
 
-  it('one tablet 23 hours ahead, one 25: the move holds, though the server puts it first', async () => {
+  it('one tablet 23 hours ahead, one 25: the move stays after the placement it follows', async () => {
     const [a, b, c, relay] = [
       await tablet('a', 23 * HOUR),
       await tablet('b', 25 * HOUR),
@@ -347,10 +348,10 @@ describe('the time of a placement and a move', () => {
     const before = await b.island();
     for (const s of [b, a, c]) await relay.sync(s);
     const log = await b.events();
-    expect(log.map((e) => e.type)).toEqual([
-      'building.moved',
-      'building.placed',
-      'building.placed',
+    expect(log.map((e) => [e.type, e.ts - NOW])).toEqual([
+      ['building.placed', 23 * HOUR],
+      ['building.moved', 24 * HOUR],
+      ['building.placed', 24 * HOUR],
     ]);
     for (const s of [a, b, c]) {
       const island = await s.island();
@@ -363,22 +364,88 @@ describe('the time of a placement and a move', () => {
     expect(before.buildings['shell-cottage']?.plot).toEqual([3, 6]);
   });
 
-  it('does not follow a clock that was days ahead', async () => {
-    const [store, other, relay] = [await tablet('a', 3 * 24 * HOUR), await tablet('b'), server()];
-    await stands(store, 'shell-cottage', [3, 4]);
-    // The clock is put right before the first sync.
-    store.clock.set(NOW);
-    expect((await stands(store, 'road-crew', [5, 4])).ts).toBe(NOW);
-    await relay.sync(store, NOW + 10);
-    // The server stored the first one with the time it came in; what follows goes by that.
-    const [clamped] = (await store.events()).filter((e) => e.clientTs !== undefined);
-    expect(clamped).toMatchObject({ ts: NOW + 10, clientTs: NOW + 3 * 24 * HOUR });
-    await relay.sync(other);
-    for (const s of [store, other]) {
-      const e = await move(s, { instanceId: 'shell-cottage', from: [3, 4], to: [3, 5] });
-      expect(e.ts).toBe(NOW + 11);
-      expect(await plotOf(s, 'shell-cottage')).toEqual([3, 5]);
+  it('an upgrade on a tablet with a right clock follows a placement from one days ahead', async () => {
+    const [far, near, relay] = [await tablet('a', 60 * HOUR), await tablet('b'), server()];
+    await gather(near);
+    for (const s of [near, far]) await relay.sync(s);
+    const id = 'shell-cottage';
+    expect(await placeBuilding(far, CHILD_K, gameData, await card(far, id), [3, 4])).toMatchObject({
+      ok: true,
+    });
+    await relay.sync(far);
+    near.clock.advance(HOUR);
+    await relay.sync(near, NOW + HOUR);
+    const stock = (await near.inventory()).materials;
+    const next = await card(near, id);
+    expect(await upgradeBuilding(near, CHILD_G2, gameData, next)).toMatchObject({ level: 2 });
+    const written = (await near.events()).slice(-3);
+    // The upgrade and its cost at one time, the arrival it brings after them.
+    expect(written.map((e) => [e.type, e.ts - NOW - 24 * HOUR])).toEqual([
+      ['building.upgraded', 1],
+      ['material.spent', 1],
+      ['resident.arrived', 2],
+    ]);
+    for (const s of [near, far]) await relay.sync(s, NOW + HOUR);
+    for (const s of [near, far]) {
+      expect((await s.island()).buildings[id]).toMatchObject({ plot: [3, 4], level: 2 });
+      for (const [m, n] of Object.entries(next.recipe))
+        expect((await s.inventory()).materials[m], m).toBe((stock[m] ?? 0) - (n ?? 0));
+      await expectFolded(s);
     }
+    expect(await far.island()).toEqual(await near.island());
+  });
+
+  it('a clock three days ahead, put right before the first sync: all it wrote keeps its order', async () => {
+    // Each id comes before the last one, so only the times can keep the order.
+    let n = 0xffff;
+    const falling = () => `019b0000-0000-7000-8000-${(n--).toString(16).padStart(12, '0')}`;
+    const [store, other, relay] = [
+      await tablet('a', 72 * HOUR, falling),
+      await tablet('b'),
+      server(),
+    ];
+    const id = 'shell-cottage';
+    await gather(other);
+    await relay.sync(other);
+    await stands(store, id, [3, 4]);
+    store.clock.set(NOW);
+    await move(store, { instanceId: id, from: [3, 4], to: [3, 5] });
+    await store.append('building.upgraded', { instanceId: id, level: 2 }, { childId: CHILD_K });
+    await move(store, { instanceId: id, from: [3, 5], to: [2, 6] });
+    const before = await store.island();
+    expect(before.buildings[id]).toMatchObject({ plot: [2, 6], level: 2 });
+    // Two requests, a second apart; what is written between them goes last too.
+    await relay.sync(store, NOW, 2);
+    await stands(store, 'road-crew', [5, 4]);
+    await relay.sync(store, NOW + 1_000);
+    await relay.sync(other, NOW + 1_000);
+    const log = (await other.events()).filter((e) => e.type !== 'material.produced');
+    expect(log.map((e) => [e.type, e.ts - NOW - 24 * HOUR])).toEqual([
+      ['building.placed', 0],
+      ['building.moved', 0],
+      ['building.upgraded', 1_000],
+      ['building.moved', 1_000],
+      ['building.placed', 1_000],
+    ]);
+    for (const s of [store, other]) {
+      expect((await s.island()).buildings).toMatchObject({
+        [id]: { plot: [2, 6], level: 2 },
+        'road-crew': { plot: [5, 4] },
+      });
+      expect(unappliedMoves(await s.island())).toEqual([]);
+      await expectFolded(s);
+    }
+    expect(await store.island()).toEqual(await other.island());
+    expect(await store.inventory()).toEqual(await other.inventory());
+    // From now on the clock leads by a day at most, and is right again after that.
+    for (const s of [store, other]) {
+      const e = await move(s, { instanceId: id, from: [2, 6], to: [3, 5] });
+      expect(e.ts).toBe(NOW + 24 * HOUR + 1_001);
+    }
+    store.clock.set(NOW + 25 * HOUR);
+    expect((await move(store, { instanceId: id, from: [3, 5], to: [3, 4] })).ts).toBe(
+      NOW + 25 * HOUR,
+    );
   });
 });
 

@@ -30,7 +30,15 @@ export {
   islandFacts,
 } from './island';
 export { type UnappliedMove, unappliedMoves } from './moves';
-export { compareEvents, eventTime, isEvent, sameId, sortEvents } from './order';
+export {
+  compareEvents,
+  comparePositions,
+  eventTime,
+  isEvent,
+  positionOf,
+  sameId,
+  sortEvents,
+} from './order';
 export {
   actorOf,
   childKey,
