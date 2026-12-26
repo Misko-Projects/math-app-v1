@@ -21,11 +21,11 @@ vi.mock('workbox-routing', () => ({
 type Listener = (event: { waitUntil: (p: Promise<unknown>) => void }) => void;
 
 /** Evaluates src/sw.ts against a fake ServiceWorkerGlobalScope. */
-async function loadWorker() {
+async function loadWorker(extra: { url: string; revision: null }[] = []) {
   const listeners = new Map<string, Listener[]>();
   const manifest = [{ url: 'index.html', revision: '1' }];
   const scope = {
-    __WB_MANIFEST: manifest,
+    __WB_MANIFEST: [...manifest, ...extra],
     addEventListener: (type: string, listener: Listener) => {
       listeners.set(type, [...(listeners.get(type) ?? []), listener]);
     },
@@ -33,6 +33,7 @@ async function loadWorker() {
     clients: { claim: vi.fn(async () => {}), matchAll: vi.fn(async () => []) },
   };
   vi.stubGlobal('self', scope);
+  vi.clearAllMocks();
   vi.resetModules();
   await import('./sw');
   const precaching = await import('workbox-precaching');
@@ -210,6 +211,111 @@ describe('service worker (02 §1, 06 §8)', () => {
     await expect(failing.mock.calls[0]?.[0]).rejects.toThrow('quota');
     expect(oldPrecache.size).toBe(2);
     vi.unstubAllGlobals();
+  });
+
+  describe('the felt texture (#390): decoration, so it never decides whether the app installs', () => {
+    const FELT = 'assets/felt-grain-abc.webp';
+    const OLD = '/assets/felt-grain-old.webp';
+    const image = () => new Response('felt', { headers: { 'content-type': 'image/webp' } });
+    // The server answers a missing file with the app's page and a 200 (single-page app).
+    const page = () => new Response('<html>', { headers: { 'content-type': 'text/html' } });
+    const corrupt = () => new Response('fe', { headers: { 'content-type': 'image/webp' } });
+
+    async function worker(network: () => Promise<Response>, kept: [string, Response][] = []) {
+      const loaded = await loadWorker([{ url: FELT, revision: null }]);
+      const store = new Map(kept);
+      const path = (r: Request | string) =>
+        new URL(typeof r === 'string' ? r : r.url, 'https://island.test').pathname;
+      const cache = {
+        keys: async () => [...store.keys()].map((p) => new Request(`https://island.test${p}`)),
+        match: async (r: Request | string) => store.get(path(r))?.clone(),
+        put: vi.fn(async (r: Request | string, res: Response) => void store.set(path(r), res)),
+        delete: async (r: Request | string) => store.delete(path(r)),
+      };
+      const other = { keys: async () => [], match: async () => undefined };
+      vi.stubGlobal('caches', {
+        keys: async () => [],
+        open: async (name: string) => (name === 'ni-textures-v1' ? cache : other),
+      });
+      vi.stubGlobal('createImageBitmap', async (blob: Blob) => {
+        if ((await blob.text()) !== 'felt') throw new DOMException('decode', 'InvalidStateError');
+        return { close: () => {} };
+      });
+      const fetched = vi.fn(network);
+      vi.stubGlobal('fetch', fetched);
+      const fire = async (type: string) => {
+        const waits: Promise<unknown>[] = [];
+        for (const listener of loaded.listeners.get(type) ?? [])
+          listener({ waitUntil: (p) => void waits.push(p) });
+        await Promise.all(waits);
+      };
+      const url = new URL(`/${FELT}`, 'https://island.test');
+      const handler = (
+        vi.mocked(loaded.routing.registerRoute).mock.calls as unknown as [
+          unknown,
+          (o: { request: Request }) => Promise<Response>,
+        ][]
+      ).find(([m]) => typeof m === 'function' && m({ url, sameOrigin: true }))?.[1];
+      if (!handler) throw new Error('no route serves the texture');
+      const ask = () => handler({ request: new Request(url) });
+      return { ...loaded, store, cache, fetched, fire, ask };
+    }
+
+    it('is stored on install outside the all-or-nothing precache, then served from there', async () => {
+      const w = await worker(async () => image());
+      expect(w.precaching.precacheAndRoute).toHaveBeenCalledExactlyOnceWith(w.manifest);
+      await w.fire('install');
+      expect([...w.store.keys()]).toEqual([`/${FELT}`]);
+      expect(await (await w.ask()).text()).toBe('felt');
+      expect(w.fetched).toHaveBeenCalledOnce();
+      vi.unstubAllGlobals();
+    });
+
+    it.each([
+      ['a 404', async () => new Response('', { status: 404 })],
+      ['the page for a missing file', async () => page()],
+      ['an image that cannot be decoded', async () => corrupt()],
+      ['no network', async () => Promise.reject(new TypeError('Failed to fetch'))],
+    ])('%s: the install still succeeds, nothing is kept, and a later load is', async (_n, fail) => {
+      const w = await worker(fail);
+      await expect(w.fire('install')).resolves.toBeUndefined();
+      expect(w.store.size).toBe(0);
+      w.fetched.mockImplementation(async () => image());
+      expect(await (await w.ask()).text()).toBe('felt');
+      expect([...w.store.keys()]).toEqual([`/${FELT}`]);
+      vi.unstubAllGlobals();
+    });
+
+    it('an image that cannot be decoded is passed on, never kept, so the next load asks again', async () => {
+      const w = await worker(async () => corrupt());
+      expect(await (await w.ask()).text()).toBe('fe');
+      expect(w.store.size).toBe(0);
+      w.fetched.mockImplementation(async () => image());
+      expect(await (await w.ask()).text()).toBe('felt');
+      expect(w.store.size).toBe(1);
+      vi.unstubAllGlobals();
+    });
+
+    it('storage full: the install still succeeds and the drawing still gets the file', async () => {
+      const w = await worker(async () => image());
+      w.cache.put.mockRejectedValue(new DOMException('quota', 'QuotaExceededError'));
+      await expect(w.fire('install')).resolves.toBeUndefined();
+      expect(await (await w.ask()).text()).toBe('felt');
+      vi.unstubAllGlobals();
+    });
+
+    it('on activate, drops the texture of an older build and keeps this one', async () => {
+      const w = await worker(
+        async () => image(),
+        [
+          [OLD, image()],
+          [`/${FELT}`, image()],
+        ],
+      );
+      await w.fire('activate');
+      expect([...w.store.keys()]).toEqual([`/${FELT}`]);
+      vi.unstubAllGlobals();
+    });
   });
 
   it('claims open pages on activate', async () => {

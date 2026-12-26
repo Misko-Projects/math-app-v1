@@ -1,6 +1,6 @@
 import type { SpriteId } from '@number-island/shared';
 import { type ReactElement, useId } from 'react';
-import grainUrl from '../../tokens/felt-grain.webp';
+import { GrainTile } from '../../art/core/GrainTile';
 import { ObjectSprite } from '../kit';
 import { CHROME, type ChromeEdges, floorAt } from './layout';
 
@@ -382,7 +382,7 @@ export function ContainerArt({
         <>
           <defs>
             <pattern id={grain} width={192} height={192} patternUnits="userSpaceOnUse">
-              <image href={grainUrl} width={192} height={192} />
+              <GrainTile size={192} />
             </pattern>
           </defs>
           <Draw w={w} h={h} chrome={chrome} grain={grain} />

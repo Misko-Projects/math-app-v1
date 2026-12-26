@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { createContext, useContext, useId } from 'react';
-import grainUrl from '../../tokens/felt-grain.webp';
+import { GrainTile } from '../core/GrainTile';
 
 /*
  * The felt kit the guides are sewn from (05 §11, Felt & Stitch): cut felt pieces with the baked
@@ -139,7 +139,7 @@ export function FeltDefs({ children }: { children: ReactNode }) {
           </feMerge>
         </filter>
         <pattern id={`${scope}-grain`} width={120} height={120} patternUnits="userSpaceOnUse">
-          <image href={grainUrl} width={120} height={120} />
+          <GrainTile size={120} />
         </pattern>
         <radialGradient id={`${scope}-puff`} cx={0.36} cy={0.28} r={0.8}>
           <stop offset={0} stopColor="#fff" stopOpacity={0.24} />
