@@ -13,7 +13,12 @@
 // - the milestone card's close button is a whole target (80 px K, 64 px from G1) inside the card,
 //   as far from its top as from its right edge, and the card's contents share one centre line
 //   with equal air on both sides;
-// - opened and closed by a finger, no focus ring shows; from the keyboard, it does.
+// - opened and closed by a finger, no focus ring shows; from the keyboard, it does;
+// - turning the Build sheet's pages by finger, mouse and keyboard in turn keeps the page and the
+//   focus, and every way of closing it gives the focus back to Build (#284);
+// - closed from a card that is short of things, a hand points at the edge of a card on screen whose
+//   request makes one of them, or at "more", 4 px clear of every picture and control, and moves
+//   nothing (#284).
 //
 // Allowances: 1 px for centres, edges and sizes. Runs with the other fit checks (`web-fit`).
 
@@ -30,6 +35,7 @@ import '@fontsource/andika/latin-700.css';
 import '@fontsource/baloo-2/latin-700.css';
 import '@fontsource/baloo-2/latin-800.css';
 import '@/styles.css';
+import HelpHand from './building/HelpHand';
 import { freeAnchors } from './building/rules';
 import { ChildHomePage } from './ChildHomePage';
 import { PlayLayout } from './PlayLayout';
@@ -102,13 +108,14 @@ const near = (a: number, b: number) => Math.abs(a - b) <= SLACK;
 /** One of each of nine materials: small base-ten piles, each a loose grid five units wide. */
 const NINE = ['stone', 'light', 'plank', 'gem', 'brick', 'produce', 'bread', 'coin', 'ticket'];
 
-type Scene = 'big' | 'small' | 'late' | 'kept' | 'blocked';
+type Scene = 'big' | 'small' | 'late' | 'kept' | 'blocked' | 'short';
 /**
  * The family: big piles; or (`small`) one unit of each of nine materials and the Bridge to East
  * Beach at level 2, whose next level asks four lines of ten; or (`late`) every building at its
  * last level but the Festival Stage at level 2, with its last level's 50 planks, light and coins:
  * the Build sheet's only card, whose lines are five ten-frames each; or (`kept`, `blocked`) the
- * six and the seven buildings of #357: the large sites kept for the shared projects, then none left.
+ * six and the seven buildings of #357: the large sites kept for the shared projects, then none left;
+ * or (`short`) a new island whose first home still misses two stones and two lights.
  */
 async function show(grade: ChildProfile['grade'], named: boolean, scene: Scene = 'big') {
   const small = scene === 'small';
@@ -162,7 +169,12 @@ async function show(grade: ChildProfile['grade'], named: boolean, scene: Scene =
     createdAt: 1,
     updatedAt: 1,
   };
-  await services.store.putProfiles([me]);
+  // Pointing (#284) is checked in a family: the row of pictures ends near the column.
+  const siblings = scene === 'short' ? ['011', '012'] : [];
+  await services.store.putProfiles([
+    me,
+    ...siblings.map((n) => ({ ...me, id: `019c0000-0000-7000-8000-0000000fb${n}`, name: `R${n}` })),
+  ]);
   const by = { childId: me.id };
   // Piles too big for one page in kindergarten's ten-frames (36 frames of stone).
   const materials =
@@ -170,7 +182,9 @@ async function show(grade: ChildProfile['grade'], named: boolean, scene: Scene =
       ? Object.fromEntries(NINE.map((m) => [m, 1]))
       : scene === 'late'
         ? { plank: 50, light: 50, coin: 50 }
-        : { stone: 363, light: 279, plank: 160, gem: 40, brick: 6, coin: 18 };
+        : scene === 'short'
+          ? { stone: 3, light: 1 }
+          : { stone: 363, light: 279, plank: 160, gem: 40, brick: 6, coin: 18 };
   const made = { sessionId: 'seed', requestId: 'seed', workshopId: 'practice-pier' as const };
   await services.store.append('material.produced', { ...made, materials }, by);
   if (scene === 'late') {
@@ -230,9 +244,11 @@ async function show(grade: ChildProfile['grade'], named: boolean, scene: Scene =
     for (const level of [2, 3] as const)
       await services.store.append('building.upgraded', { instanceId: 'cottage', level }, by);
   }
-  const milestone = { milestoneId: 'm1', label: 'Pancake breakfast', trigger: { building: 'x' } };
-  await services.store.append('milestone.defined', milestone, { childId: null });
-  await services.store.append('milestone.reached', { milestoneId: 'm1' }, by);
+  if (scene !== 'short') {
+    const milestone = { milestoneId: 'm1', label: 'Pancake breakfast', trigger: { building: 'x' } };
+    await services.store.append('milestone.defined', milestone, { childId: null });
+    await services.store.append('milestone.reached', { milestoneId: 'm1' }, by);
+  }
   const name = services.content.store.gameData.island.names?.[0]?.name;
   if (named && name) await services.store.append('island.named', { name }, by);
   const started = await services.session.start(me.id);
@@ -410,6 +426,34 @@ async function open(testId: string) {
   await until(() => one('dialog[open] .ni-sheet__card') !== null, `${testId}'s sheet`);
   await settled();
 }
+/** A finger's press on an element, as the browser reports one. */
+function finger(el: HTMLElement) {
+  const b = box(el);
+  const press = {
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+    pointerType: 'touch',
+    pointerId: 7,
+    isPrimary: true,
+    clientX: b.left + b.width / 2,
+    clientY: b.top + b.height / 2,
+  };
+  el.dispatchEvent(new PointerEvent('pointerdown', press));
+  el.dispatchEvent(new PointerEvent('pointerup', press));
+  el.dispatchEvent(new PointerEvent('click', press));
+}
+const middle = (b: DOMRect) => (b.top + b.bottom) / 2;
+/** The box of what a picture draws (its shapes), not of its element. */
+function painted(el: Element): { left: number; right: number; top: number; bottom: number } {
+  const b = Array.from(el.querySelectorAll('path')).map(box);
+  return {
+    left: Math.min(...b.map((x) => x.left)),
+    right: Math.max(...b.map((x) => x.right)),
+    top: Math.min(...b.map((x) => x.top)),
+    bottom: Math.max(...b.map((x) => x.bottom)),
+  };
+}
 async function closeSheet() {
   await userEvent.click(
     one('dialog[open] .ni-sheet__header > .ni-iconbtn-wrap button') as HTMLElement,
@@ -460,10 +504,10 @@ describe('the home sheets and moment cards fit at', () => {
         // Build, opened by a finger: no ring; every page the same size.
         await open('build-open');
         if (ringed()) failing.push(`${what}: a focus ring as Build opened by a tap`);
-        // The arrows: named, without a caption; the close button alone, "Go back" with names.
+        // The arrows: named, without a caption; the close button alone, "Close this" with names.
         // By role and exact accessible name, as assistive technology reads them.
         for (const [id, name] of [
-          ['build-prev', 'Back'],
+          ['build-prev', 'The ones before'],
           ['build-next', 'Next'],
         ] as const) {
           const arrow = page.getByRole('button', { name, exact: true });
@@ -475,7 +519,7 @@ describe('the home sheets and moment cards fit at', () => {
         const captions = all('dialog[open] .ni-sheet__header > .ni-iconbtn-wrap .ni-caption').map(
           (c) => c.textContent ?? '',
         );
-        const want = grade === 'K' ? [] : ['Go back'];
+        const want = grade === 'K' ? [] : ['Close this'];
         if (captions.join('|') !== want.join('|'))
           failing.push(`${what}: the close button's captions are "${captions.join('|')}"`);
         tickGaps.alone = 0;
@@ -585,4 +629,177 @@ describe('the home sheets and moment cards fit at', () => {
       root = null;
       expect(failing).toEqual([]);
     });
+
+  it('960x600: the Build sheet keeps its page and the focus as the child changes hands', async () => {
+    await page.viewport(960, 600);
+    for (const [grade] of MODES) {
+      await show(grade, true, 'short');
+      const build = one('[data-testid="build-open"]') as HTMLElement;
+      const at = () => one('[data-testid="build-sheet"]')?.dataset.page;
+      const arrow = (id: string) => one(`[data-testid="build-${id}"]`) as HTMLButtonElement;
+      const closed = async (how: string) => {
+        await until(() => one('dialog[open]') === null, `the sheet to close by ${how}`);
+        await frames(3);
+        expect(document.activeElement, `${grade}: after closing by ${how}`).toBe(build);
+      };
+      // A finger, then the keyboard: Tab shows where the focus is, on the page the finger chose.
+      await open('build-open');
+      finger(arrow('next'));
+      await settled();
+      expect(at()).toBe('1');
+      expect(ringed()).toBe(false);
+      await userEvent.keyboard('{Tab}');
+      expect(ringed()).toBe(true);
+      expect(one('dialog[open]')?.contains(document.activeElement)).toBe(true);
+      expect(at()).toBe('1');
+      // The mouse, then the keyboard on the arrow it pressed.
+      await userEvent.click(arrow('next'));
+      await settled();
+      expect(at()).toBe('2');
+      expect(document.activeElement).toBe(arrow('next'));
+      await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+      expect(document.activeElement).toBe(arrow('prev'));
+      expect(ringed()).toBe(true);
+      await userEvent.keyboard('{Enter}');
+      await settled();
+      expect(at()).toBe('1');
+      expect(document.activeElement).toBe(arrow('prev'));
+      // At an end the arrow that is spent hands the focus to the other one.
+      await userEvent.keyboard('{Enter}');
+      await settled();
+      expect(at()).toBe('0');
+      expect(arrow('prev').disabled).toBe(true);
+      expect(document.activeElement).toBe(arrow('next'));
+      expect(ringed()).toBe(true);
+      // Every way out leads back to Build.
+      await userEvent.keyboard('{Escape}');
+      await closed('Escape');
+      expect(ringed()).toBe(true);
+      const cross = () =>
+        one('dialog[open] .ni-sheet__header > .ni-iconbtn-wrap button') as HTMLElement;
+      await open('build-open');
+      await userEvent.click(cross());
+      await closed('the cross');
+      await open('build-open');
+      cross().focus();
+      await userEvent.keyboard('{Enter}');
+      await closed('a key on the cross');
+      await open('build-open');
+      const dialog = one('dialog[open]') as HTMLElement;
+      dialog.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await closed('the backdrop');
+      // A new opening starts on the first page again.
+      await open('build-open');
+      expect(at()).toBe('0');
+      await closeSheet();
+    }
+    root?.unmount();
+    root = null;
+  });
+
+  it('every size: a hand points at a friend who makes what the card misses', async () => {
+    const failing: string[] = [];
+    let mores = 0;
+    /** The hand against what it points at and all it must stay clear of, at both ends of its tap. */
+    const placed = (
+      what: string,
+      hand: HTMLElement,
+      target: HTMLElement,
+      side: 'left' | 'right',
+    ) => {
+      const [tap] = hand.getAnimations();
+      const half = Number(tap?.effect?.getComputedTiming().duration ?? 0) / 2;
+      tap?.pause();
+      for (const time of tap ? [0, half] : [0]) {
+        if (tap) tap.currentTime = time;
+        const [p, t] = [painted(hand), box(target)];
+        const past = side === 'left' ? p.right - t.left : t.right - p.left;
+        const off = (p.top + p.bottom) / 2 - middle(t);
+        if (Math.abs(past) > 14 || Math.abs(off) > 24)
+          failing.push(
+            `${what}: the hand ends ${past.toFixed(1)} px past the edge, ${off.toFixed(1)} px off the middle`,
+          );
+        if (p.left < 0 || p.right > innerWidth) failing.push(`${what}: the hand leaves the screen`);
+        // Clear of every other control, counted picture, caption and family picture.
+        for (const el of all(
+          'button, [data-picture], .ni-bubble__text, .ni-caption, [data-island-avatar]',
+        )) {
+          if (el === target || el.contains(target) || hand.contains(el)) continue;
+          const b = box(el);
+          const gap = Math.max(
+            b.left - p.right,
+            p.left - b.right,
+            b.top - p.bottom,
+            p.top - b.bottom,
+          );
+          if (gap < 4)
+            failing.push(
+              `${what}: the hand is ${gap.toFixed(1)} px from ${el.getAttribute('aria-label') ?? el.dataset.picture ?? el.dataset.islandAvatar ?? el.textContent}`,
+            );
+        }
+        const under = document.elementFromPoint((p.left + p.right) / 2, (p.top + p.bottom) / 2);
+        if (under && hand.contains(under)) failing.push(`${what}: the hand takes presses`);
+      }
+      tap?.play();
+    };
+    for (const [w, h] of [...VIEWPORTS, [800, 1280]] as const) {
+      await page.viewport(w, h);
+      for (const [grade, mode] of MODES) {
+        const what = `${w}x${h} ${mode}`;
+        await show(grade, true, 'short');
+        // Whatever this plan holds behind "more": the hand of a match that waits there.
+        const more = one('[data-testid="requests-more"] button');
+        if (more) {
+          mores += 1;
+          const home = one('[data-testid="child-home"]') as HTMLElement;
+          const at = home.appendChild(document.createElement('div'));
+          const extra = createRoot(at);
+          extra.render(<HelpHand home={{ current: home }} ids={['behind']} />);
+          await until(() => one('[data-points-at="more"]') !== null, `${what}: the hand at "more"`);
+          placed(`${what}, more`, one('[data-testid="help-hand"]') as HTMLElement, more, 'right');
+          extra.unmount();
+          at.remove();
+        }
+        const places = () =>
+          all('[data-testid="requests"] > li, [data-testid="home-column"] button')
+            .map((el) => `${Math.round(box(el).left)},${Math.round(box(el).top)}`)
+            .join(' ');
+        const before = places();
+        await open('build-open');
+        await closeSheet();
+        await until(() => one('[data-testid="help-hand"]') !== null, `${what}: the hand`);
+        await settled();
+        const hand = one('[data-testid="help-hand"]') as HTMLElement;
+        const at = hand.dataset.pointsAt ?? '';
+        const target =
+          at === 'more'
+            ? one('[data-testid="requests-more"] button')
+            : one(`button[data-request="${at}"] .ni-bubble`);
+        if (!target) {
+          failing.push(`${what}: the hand points at ${at}, which is not on screen`);
+          continue;
+        }
+        if (at !== 'more') {
+          const made = all('[data-picture]', target).map((p) => p.dataset.picture ?? '');
+          if (!made.some((m) => /stone|light/.test(m)))
+            failing.push(`${what}: that friend makes ${made.join()}`);
+        }
+        placed(what, hand, target, at === 'more' ? 'right' : 'left');
+        // One invitation: no card glows meanwhile, and nothing in the column moved.
+        const glow = one('.ni-bubble[data-recommended]');
+        if (glow && getComputedStyle(glow).animationName !== 'none')
+          failing.push(`${what}: a card glows while the hand points`);
+        if (places() !== before) failing.push(`${what}: the column moved: ${before} | ${places()}`);
+        finger(one('[data-testid="island-line"] .ni-bubble') as HTMLElement);
+        await frames(3);
+        if (one('[data-testid="help-hand"]')) failing.push(`${what}: a touch left the hand up`);
+        if (places() !== before) failing.push(`${what}: the column moved after the touch`);
+      }
+    }
+    root?.unmount();
+    root = null;
+    expect(failing).toEqual([]);
+    // Captions leave room for two cards at 960 × 600: "more" was there to be pointed at.
+    expect(mores).toBeGreaterThan(0);
+  });
 });

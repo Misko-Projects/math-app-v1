@@ -56,17 +56,17 @@ export const Bottom: Story = {
     const doc = within(canvasElement.ownerDocument.body);
     const dialog = await doc.findByRole('dialog', { name: 'Your treasure chest' });
     await waitFor(() => expect(dialog).toBeVisible());
-    const close = within(dialog).getByRole('button', { name: 'Go back' });
+    const close = within(dialog).getByRole('button', { name: 'Close this' });
     await expectTargetSize(close, 'g1-up');
     // G1+ shows the close button's caption as visible text (06 §5); K shows only the icon.
-    const caption = within(dialog).getByText('Go back', { selector: '.ni-caption' });
+    const caption = within(dialog).getByText('Close this', { selector: '.ni-caption' });
     await expect(caption).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(doc.queryByRole('dialog')).toBeNull());
     // Reopen, then close with the close button.
     await userEvent.click(doc.getByRole('button', { name: 'Next' }));
     const again = await doc.findByRole('dialog', { name: 'Your treasure chest' });
-    await userEvent.click(within(again).getByRole('button', { name: 'Go back' }));
+    await userEvent.click(within(again).getByRole('button', { name: 'Close this' }));
     await waitFor(() => expect(doc.queryByRole('dialog')).toBeNull());
     await userEvent.click(doc.getByRole('button', { name: 'Next' }));
     await doc.findByRole('dialog', { name: 'Your treasure chest' });
@@ -80,7 +80,7 @@ export const Center: Story = {
   play: async ({ canvasElement }) => {
     const doc = within(canvasElement.ownerDocument.body);
     const dialog = await doc.findByRole('dialog', { name: 'Your treasure chest' });
-    await expectTargetSize(within(dialog).getByRole('button', { name: 'Go back' }), 'k');
+    await expectTargetSize(within(dialog).getByRole('button', { name: 'Close this' }), 'k');
     // K mode: no required reading, so the close button has no visible caption (06 §5).
     await expect(dialog.querySelector('.ni-caption')).toBeNull();
   },

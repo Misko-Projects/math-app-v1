@@ -172,7 +172,7 @@ test('Home and a reload at each step pick the first run up where it stopped', as
 
   // The name sheet: closed, the island as usual; the next visit offers it again.
   await expect(page.getByTestId('name-sheet')).toBeVisible();
-  await page.getByRole('dialog').getByRole('button', { name: 'Go back' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close this' }).click();
   await expect(page.getByTestId('name-open')).toBeVisible();
   await page.reload();
   await openChild(page, child.name);

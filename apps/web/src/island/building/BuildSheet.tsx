@@ -5,12 +5,19 @@
 // itself light math"). Kindergarten sees ten-frames, one per ten; from grade 1 the units stand in
 // bundles of ten with the ones loose and the numeral beside them (05 §3).
 //
-// The sheet pages (two cards a page) and never scrolls. A card that cannot be bought says why:
+// A unit still missing is a dashed place with a faint picture in it; a level not reached yet is an
+// empty star with a whole outline, on the building's own strip (#284): the two never look alike.
+//
+// The sheet pages (two cards a page) and never scrolls. A card that can be bought says why too
+// (#284): a tick, and that what it asks for is there, or that it asks for nothing (in the recipe's
+// place, else blank). A card that cannot be bought says why:
 // what is short, or the picture of what unlocks it. A building without a place (#357) shows what
 // makes the island bigger, when its room is needed for others until then, or the ground it needs,
-// when no spot that large is left. Nothing here writes: the island does.
+// when no spot that large is left. A card that is short of things sends the child to a friend only
+// when a request on the island makes one of them (`helpFor.ts`), and closing the sheet tells the
+// island which ones do. Nothing here writes: the island does.
 
-import type { GameData, NarrationKey } from '@number-island/shared';
+import type { GameData, NarrationKey, PlannedRequest } from '@number-island/shared';
 import {
   BigButton,
   BuildingArtView,
@@ -27,9 +34,11 @@ import {
   useUiPreferences,
 } from '@number-island/ui';
 import { type ReactNode, useState } from 'react';
+import { useAppServices } from '@/app/AppServices';
 import { InkFit } from '../book/InkFit';
 import type { PileMode } from '../Storehouse';
 import { FootprintIcon, HammerIcon, StoneChip } from './BuildIcons';
+import { cardInQuestion, helpersFor } from './helpFor';
 import type { BuildCard, RecipeNeed, RuleHint } from './rules';
 
 export const CARDS_PER_PAGE = 2;
@@ -115,6 +124,39 @@ function LockIcon({ size = 44 }: { size?: number }) {
       />
       <circle cx={24} cy={32} r={4} fill="var(--color-sea-dark)" />
     </svg>
+  );
+}
+
+/**
+ * The level a card buys, on a strip of the building's own sand (#284): a star per level, whole up
+ * to it and an empty star after it. An empty star is a whole outline with nothing in it, never a
+ * faint picture in a dashed place: that is a thing the recipe still misses.
+ */
+function Level({ level }: { level: number }) {
+  return (
+    <span
+      className="flex gap-1 rounded-[12px] bg-sand/60 px-2 py-1"
+      role="img"
+      aria-label={`${level} / 3`}
+      data-levels={level}
+    >
+      {[1, 2, 3].map((l) =>
+        l <= level ? (
+          <icons.StarIcon key={l} width={24} height={24} />
+        ) : (
+          <svg key={l} viewBox="0 -1.64 48 48" width={24} height={24} aria-hidden="true">
+            <path
+              d="m24 6 5.3 11 12 1.6-8.8 8.3 2.2 11.9L24 33.1l-10.7 5.7 2.2-11.9-8.8-8.3 12-1.6L24 6Z"
+              fill="none"
+              stroke="var(--color-sunshine-deep)"
+              strokeWidth={4}
+              strokeLinejoin="round"
+              data-level-empty=""
+            />
+          </svg>
+        ),
+      )}
+    </span>
   );
 }
 
@@ -285,6 +327,8 @@ function Card({
   onBuy,
   highlighted = false,
   alone,
+  helped,
+  onAsk,
 }: {
   card: BuildCard;
   /** What makes the island bigger next. */
@@ -294,11 +338,16 @@ function Card({
   onBuy: (card: BuildCard) => void;
   /** The card has its page to itself (the sheet's width): its action stands beside the recipe. */
   alone: boolean;
+  /** A request on the island makes something this card is short of. */
+  helped: boolean;
+  /** The child asked about this card: its picture or its speaker. */
+  onAsk: (card: BuildCard) => void;
   /** The first run points here: a sunshine ring around the card's build key (still under reduced motion). */
   highlighted?: boolean;
 }) {
   const text = useNarrationText();
   const { say } = useSpeech();
+  const { audio } = useAppServices();
   const { textLabels } = useUiPreferences();
   const { building } = card;
   const id = artIdOf(building.art);
@@ -309,14 +358,22 @@ function Card({
   // recipe lines still fit 960 × 600 (#36).
   const side = textLabels && alone;
   const hint = card.hints[0];
+  // Ready with nothing to pay (#284): the reason stands in the recipe's place, else blank.
+  const free = card.state === 'ready' && card.needs.length === 0;
   const why: NarrationKey | null =
-    card.state === 'short'
-      ? 'ui.build.short'
-      : card.noRoom
-        ? NO_ROOM_LINE[card.noRoom]
-        : hint
-          ? HINT_LINE[hint.kind]
-          : null;
+    card.state === 'ready'
+      ? free
+        ? 'ui.build.ready.free'
+        : 'ui.build.ready'
+      : card.state === 'short'
+        ? helped
+          ? 'ui.build.short'
+          : 'ui.build.short.wait'
+        : card.noRoom
+          ? NO_ROOM_LINE[card.noRoom]
+          : hint
+            ? HINT_LINE[hint.kind]
+            : null;
   // The card's action: Build / Make it bigger, or why not yet (what unlocks it, and the speaker
   // that says why).
   const key =
@@ -353,7 +410,15 @@ function Card({
     ) : card.noRoom === 'blocked' ? (
       <FootprintIcon footprint={building.footprint} />
     ) : null;
-  const speaker = why ? <ReplayButton caption={false} onPress={() => say(why)} /> : null;
+  const speaker = why ? (
+    <ReplayButton
+      caption={false}
+      onPress={() => {
+        onAsk(card);
+        say(why);
+      }}
+    />
+  ) : null;
   // In writing over the pictures, on the column's width (such a card is alone: `pagesOf`).
   const written = side && why && writesWhy(card);
   const whyNot = (parts: ReactNode) => (
@@ -376,17 +441,49 @@ function Card({
   // that says why. Without names (kindergarten) it stands beside the picture. With names (grade 1
   // up) it is wide, so it stands at the card's bottom right (beside the recipe on a card alone),
   // and the name keeps the row: in both cards of a page at the same place (#36).
-  const action =
-    buy ??
-    (unlocks || speaker
-      ? whyNot(
-          <>
-            {unlocks}
-            {speaker}
-          </>,
-        )
-      : null);
-  const recipe = (
+  //
+  // A card that can be built has its speaker beside the key where names show; kindergarten's row
+  // has no room for it, so there the picture says the reason after the name (below).
+  const action = buy ? (
+    textLabels ? (
+      <span className="flex flex-wrap items-center gap-3">
+        {speaker}
+        {buy}
+      </span>
+    ) : (
+      buy
+    )
+  ) : unlocks || speaker ? (
+    whyNot(
+      <>
+        {unlocks}
+        {speaker}
+      </>,
+    )
+  ) : null;
+  const tick = (size: number) =>
+    card.state === 'ready' && why ? (
+      <span className="flex shrink-0" role="img" aria-label={text(why)} data-testid="card-ready">
+        <icons.CheckIcon width={size} height={size} />
+      </span>
+    ) : null;
+  const recipe = free ? (
+    // Nothing to gather: one tick for the whole card where the lines and their ticks would be.
+    <div className="flex h-full min-h-[112px] items-center justify-center gap-4 rounded-[16px] bg-sand/60 p-3">
+      {tick(64)}
+      {textLabels ? (
+        <span
+          className="max-w-[18rem] text-balance font-body text-[1.25rem] font-bold leading-tight text-ink"
+          aria-hidden="true"
+          data-why=""
+        >
+          {why ? text(why) : null}
+        </span>
+      ) : (
+        speaker
+      )}
+    </div>
+  ) : (
     <ul className={RECIPE_GRID}>
       {card.needs.map((need) => (
         <RecipeLine key={need.materialId} need={need} gameData={gameData} mode={mode} cell={cell} />
@@ -406,7 +503,14 @@ function Card({
         className="flex shrink-0 cursor-pointer items-center justify-center rounded-[16px] bg-sand/60 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink"
         style={{ width: ART_BOX, height: ART_BOX }}
         aria-label={text(name)}
-        onClick={() => say(name)}
+        onClick={() => {
+          onAsk(card);
+          if (card.state === 'ready' && why && !textLabels) {
+            // One line, said now, as a request's speaker does.
+            audio.cancelSpeech();
+            void audio.sayPhrases([{ id: name }, { id: why }]).catch(() => {});
+          } else say(name);
+        }}
       >
         {/* Every building in the same box, whatever its shape: the drawing is cropped to what it
             draws and scaled to fill the box, centred (#36). */}
@@ -439,15 +543,9 @@ function Card({
           {/* The level this card buys: one star per level. A locked card keeps the room for
               what unlocks it. */}
           {card.state === 'locked' ? null : (
-            <span className="flex gap-1" role="img" aria-label={`${card.level} / 3`}>
-              {[1, 2, 3].map((l) => (
-                <icons.StarIcon
-                  key={l}
-                  width={24}
-                  height={24}
-                  style={{ opacity: l <= card.level ? 1 : 0.25 }}
-                />
-              ))}
+            <span className="flex items-center gap-2">
+              <Level level={card.level} />
+              {free ? null : tick(36)}
             </span>
           )}
         </div>
@@ -478,11 +576,11 @@ function Card({
           {nameRow}
           {textLabels && action ? (
             <div className="flex flex-1 flex-col justify-between gap-3" data-testid="card-body">
-              {recipe}
+              <div className="flex-1">{recipe}</div>
               <span className="self-end">{action}</span>
             </div>
           ) : (
-            recipe
+            <div className="flex-1">{recipe}</div>
           )}
         </>
       )}
@@ -499,9 +597,15 @@ export default function BuildSheet({
   mode,
   onBuy,
   highlight,
+  requests,
+  recommended,
 }: {
   open: boolean;
-  onClose: () => void;
+  /**
+   * The child closed the sheet, building nothing: with the requests that make what the card they
+   * had in mind is short of (`cardInQuestion`), the one to point at first; none when none does.
+   */
+  onClose: (helpers: string[]) => void;
   cards: readonly BuildCard[];
   /** What makes the island bigger next: shown on a card that waits for it. */
   growth: RuleHint | null;
@@ -511,6 +615,10 @@ export default function BuildSheet({
   onBuy: (card: BuildCard) => void;
   /** The building the first run points at (05 §10 step 5): the sheet opens on its page. */
   highlight?: string;
+  /** The requests the island offers now, in the planner's order. */
+  requests: readonly PlannedRequest[] | null;
+  /** The index of the recommended one. */
+  recommended: number;
 }) {
   const { textLabels } = useUiPreferences();
   const plan = pagesOf(cards, textLabels);
@@ -519,12 +627,16 @@ export default function BuildSheet({
     plan.findIndex((p) => p.some((c) => c.building.id === highlight)),
   );
   const [page, setPage] = useState(pointed);
+  /** The building the child last asked about in this opening. */
+  const [asked, setAsked] = useState<string | null>(null);
   // Every opening starts on the first page (what can be bought now), or on the pointed card's.
   const [wasOpen, setWasOpen] = useState(open);
   if (wasOpen !== open) {
     setWasOpen(open);
     if (open) setPage(pointed);
+    setAsked(null);
   }
+  const helpers = (card: BuildCard | null) => helpersFor(card, requests, recommended);
   const pages = Math.max(1, plan.length);
   const at = Math.min(page, pages - 1);
   // The pager sits in the header row, over the cards, so the cards keep the sheet's whole height.
@@ -533,7 +645,7 @@ export default function BuildSheet({
   return (
     <Sheet
       open={open}
-      onClose={onClose}
+      onClose={() => onClose(helpers(cardInQuestion(cards, plan[at] ?? [], asked)))}
       label="ui.build.open"
       placement="center"
       header={<SheetPager at={at} pages={pages} onPage={setPage} testId="build" />}
@@ -565,6 +677,8 @@ export default function BuildSheet({
                   onBuy={onBuy}
                   highlighted={card.building.id === highlight}
                   alone={shown.length === 1}
+                  helped={helpers(card).length > 0}
+                  onAsk={(c) => setAsked(c.building.id)}
                 />
               ))}
             </ul>

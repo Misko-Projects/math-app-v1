@@ -76,7 +76,7 @@ async function chooseGuide(page: Page): Promise<void> {
   const asksName = page.getByTestId('island-line').getByText('What is the name of our island?');
   if ((await asksName.count()) > 0) {
     await expect(naming).toBeVisible();
-    await naming.getByRole('button', { name: 'Go back' }).click();
+    await naming.getByRole('button', { name: 'Close this' }).click();
   }
   await expect(naming).toHaveCount(0);
   await expect(

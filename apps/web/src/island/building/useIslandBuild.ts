@@ -196,7 +196,7 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void) {
       write(async () => {
         const r = await upgradeBuilding(store, child.id, gameData, card, bring);
         if (r.ok) startConstruction({ ...r, footprint: card.building.footprint });
-        else say('ui.build.short');
+        else say('ui.build.short.wait');
       });
     },
     [store, child.id, gameData, say, write, startConstruction, bring],
@@ -216,7 +216,7 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void) {
         }
         setPlacing(null);
         if (r.ok) startConstruction({ ...r, footprint: card.building.footprint });
-        else say(r.reason === 'short' ? 'ui.build.short' : 'ui.build.noroom');
+        else say(r.reason === 'short' ? 'ui.build.short.wait' : 'ui.build.noroom');
       });
     },
     [placing, store, child.id, gameData, say, write, startConstruction, bring],

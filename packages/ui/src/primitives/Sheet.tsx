@@ -89,8 +89,9 @@ export function Sheet({
             <div className="ni-sheet__header">
               <div className="ni-sheet__header-mid">{header}</div>
               {closeButton ? (
-                // A cross (#36): unlike the pager's back arrow in the same row.
-                <IconButton label="ui.btn.close" icon={<CloseIcon />} onPress={onClose} />
+                // A cross (#36) named "Close this" (#284): neither its picture nor its name is
+                // like the arrow's to the page before, in the same row.
+                <IconButton label="ui.sheet.close" icon={<CloseIcon />} onPress={onClose} />
               ) : null}
             </div>
           ) : null}
@@ -118,11 +119,20 @@ export function SheetPager({
   /** The arrows' test ids: `<testId>-prev`, `<testId>-next`. */
   testId: string;
 }) {
+  const pager = useRef<HTMLDivElement>(null);
+  // An arrow with nowhere left to go is disabled, which would drop the focus out of the sheet:
+  // the other arrow takes it, so the keyboard goes on from the pager (#284).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the page turns
+  useLayoutEffect(() => {
+    const on = document.activeElement;
+    if (on?.matches(':disabled') && pager.current?.contains(on))
+      pager.current.querySelector<HTMLElement>('button:enabled')?.focus();
+  }, [at]);
   if (pages < 2) return null;
   return (
-    <div className="ni-sheet__pager">
+    <div className="ni-sheet__pager" ref={pager}>
       <IconButton
-        label="ui.build.prev"
+        label="ui.sheet.prev"
         icon={<BackIcon />}
         caption={false}
         disabled={at === 0}
