@@ -160,6 +160,8 @@ interface Scene {
   noJar?: boolean;
   /** Three times the plan's requests, more than any column holds: "more" shows at every size. */
   many?: boolean;
+  /** A weekly event is on: its sign stands above the cards (#25). */
+  festival?: boolean;
 }
 const SCENES: Scene[] = [
   { name: 'three children, next stone', family: 3, named: true, roadDone: false },
@@ -279,6 +281,13 @@ async function show(grade: ChildProfile['grade'], scene: Scene) {
   const name = island.names?.[0]?.name;
   if (scene.named && name)
     await services.store.append('island.named', { name }, { childId: me.id });
+  const [festival] = services.content.store.gameData.festivals;
+  if (scene.festival && festival)
+    await services.store.append(
+      'festival.started',
+      { festivalId: festival.id, kind: festival.kind, occurrence: 1 },
+      { childId: null },
+    );
   const started = await services.session.start(me.id);
   if (!started.ok) throw new Error(`session: ${started.reason}`);
   const router = createMemoryRouter(
@@ -303,6 +312,8 @@ async function show(grade: ChildProfile['grade'], scene: Scene) {
     () => (document.querySelector('[data-testid="road-next"]') !== null) !== scene.roadDone,
     'the road button',
   );
+  if (scene.festival)
+    await until(() => document.querySelector('[data-testid="festival-sign"]') !== null, 'the sign');
   await frames(8);
   if ((document.querySelector('[data-testid="weekly-jar"]') === null) !== JAR.absent)
     throw new Error(`the jar is ${JAR.absent ? 'shown' : 'missing'}`);
@@ -954,6 +965,37 @@ describe('requests that look alike are told apart (#363) at', () => {
             if (location.href !== before || !one('[data-testid="requests"] > li'))
               say('hearing a card left the island');
           }
+      } finally {
+        COUNTS.alike = null;
+        root?.unmount();
+        root = null;
+      }
+      expect(failing).toEqual([]);
+    });
+});
+
+describe('two alternatives stand whole at once (#363) at', () => {
+  // Rooms where the activity's caption cost a card its place: seven pictures take two rows, or a
+  // weekly event's sign takes some of the column.
+  const ROOMS = [
+    { w: 1024, h: 720, count: 7, festival: false },
+    { w: 1000, h: 700, count: 7, festival: false },
+    { w: 1133, h: 744, count: 3, festival: true },
+  ];
+  for (const { w, h, count, festival } of ROOMS)
+    it(`${w}x${h}, ${count} pictures${festival ? ' under an event’s sign' : ''}`, async () => {
+      await page.viewport(w, h);
+      const what = `${w}x${h}`;
+      const failing: string[] = [];
+      try {
+        COUNTS.alike = ['ADD.01.t3', 'ADD.05.t3'];
+        COUNTS.place = 'road-crew';
+        await show('2', { ...(SCENES[0] as Scene), counts: [count, count], festival });
+        const lis = all('[data-testid="requests"] > li');
+        if (lis.length !== 2) failing.push(`${what}: ${lis.length} of 2 cards show`);
+        failing.push(...problems(what, false));
+        for (const li of lis)
+          failing.push(...ticketProblems(li, false).map((m) => `${what}: ${m}`));
       } finally {
         COUNTS.alike = null;
         root?.unmount();
