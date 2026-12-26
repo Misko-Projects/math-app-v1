@@ -87,8 +87,8 @@ export const PICTURE_ART_SCALE = 1.15;
 /** The screen heights whose column holds three dense captioned cards but not three full ones. */
 const DENSE_FROM = 796;
 const DENSE_TO = 860;
-/** Under this height three dense cards fit only with the small tablet's 28 px pictures (1280 × 800). */
-const DENSE_LARGE_PICTURES = 810;
+/** A dense card's pictures: the 960 × 600 tablet's, seven of them in one row of any column. */
+const DENSE_PICTURES = { picture: 28, gap: 11 };
 
 /**
  * A request's picture cells, the gaps between them and the friend's size for a screen `height`
@@ -112,8 +112,6 @@ export function requestSizes(height: number, kindergarten: boolean) {
      * more: two at 960 × 600 (one without it, #363), three at 1280 × 800 and 1180 × 820.
      */
     dense: !kindergarten && (!large || (height >= DENSE_FROM && height < DENSE_TO)),
-    /** The picture cell of a closer set card. */
-    densePicture: height < DENSE_LARGE_PICTURES ? 28 : 32,
   };
 }
 /**
@@ -235,7 +233,7 @@ export function RequestColumn({
   // Every card of the column alike, so a speaker's air is as wide on the card under it.
   const dense =
     roomy.dense && textLabels && all.some((r) => r.place && placeEmblemId(r.place.art) !== null);
-  const sizes = dense ? { ...roomy, picture: roomy.densePicture } : roomy;
+  const sizes = dense ? { ...roomy, ...DENSE_PICTURES } : roomy;
   return (
     <div className="relative flex min-h-0 flex-1 flex-col" style={{ gap: GAP }}>
       {/* Unseen copies of every card, for their heights: never read, focused or pressed. */}
