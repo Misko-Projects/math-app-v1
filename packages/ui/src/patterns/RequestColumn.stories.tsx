@@ -375,15 +375,9 @@ export const PlacesNeverOverlap: Story = {
   },
 };
 
-/** Resolves once the next frame has been painted: a task posted from inside that frame. */
-const painted = () =>
-  new Promise<void>((done) => {
-    requestAnimationFrame(() => {
-      const { port1, port2 } = new MessageChannel();
-      port1.onmessage = () => done();
-      port2.postMessage(null);
-    });
-  });
+const frames = async (n: number) => {
+  for (let i = 0; i < n; i += 1) await new Promise((r) => requestAnimationFrame(r));
+};
 
 function UnderASign() {
   const [sign, setSign] = useState(false);
@@ -409,8 +403,9 @@ function UnderASign() {
 
 /**
  * The room changes under the cards (#363: the week's event sign comes in, then goes). The cards are
- * set closer because that keeps the second one whole, and roomy again after; the frame that first
- * shows the change shows the new setting, and none after it another.
+ * set closer because that keeps the second one whole, and roomy again after. The frame that first
+ * has the new room is already drawn for it: this story's observer runs in that frame after the
+ * column's own and before the paint. No frame after it shows another setting.
  */
 export const EventSignComesIn: Story = {
   render: () => <UnderASign />,
@@ -424,13 +419,21 @@ export const EventSignComesIn: Story = {
     });
     const roomy = { cards: 2, closer: false, cut: false };
     await expect(now()).toEqual(roomy);
+    const resized: ReturnType<typeof now>[] = [];
+    const observer = new ResizeObserver(() => resized.push(now()));
+    observer.observe(list);
+    await frames(2);
     for (const next of [{ cards: 2, closer: true, cut: false }, roomy]) {
+      resized.length = 0;
       toggle.click();
+      await frames(2);
+      await expect(resized, 'before the paint').toEqual([next]);
       for (let frame = 1; frame <= 6; frame += 1) {
-        await painted();
-        await expect(now(), `frame ${frame}`).toEqual(next);
+        await frames(1);
+        await expect(now(), `${frame} frames later`).toEqual(next);
       }
     }
+    observer.disconnect();
   },
 };
 

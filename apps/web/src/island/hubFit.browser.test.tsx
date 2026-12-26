@@ -1010,8 +1010,10 @@ describe('two alternatives stand whole at once (#363) at', () => {
 /**
  * As many whole cards as before the activity's caption, at every size (#363): the heights from 700
  * to 900 px at four landscape widths, short, tall and Ten Turtle cards, with and without an event's
- * sign. `BEFORE` is what the column showed at the commit before the caption (65bba093), measured by
- * this same sweep: the count at 700 px, then each height from which it was another.
+ * sign. `BEFORE` is what the column showed without the caption (main at 7bad6cd2), measured by this
+ * same sweep in steps of 4 px: each `height:cards` from which the count was another, at 1024 to
+ * 1180 px wide and, where it differed, at 1280. Kindergarten has no captions and showed the same
+ * before and after: larger steps.
  * Evidence only: `VITE_HUBFIT_COUNTS=1` saves the counts under node_modules.
  */
 const SWEEP_WIDTHS = [1024, 1133, 1180, 1280];
@@ -1020,19 +1022,31 @@ const SWEEP_CARDS = {
   seven: { who: ['marlo'], count: 7 },
   turtles: { who: ['fenno', 'horo', 'tenley'], count: 7 },
 };
-type Steps = [height: number, cards: number][];
-const BEFORE: Record<string, Steps | Record<number, Steps>> = {};
+const BEFORE: Record<string, [narrow: string, wide?: string]> = {
+  'text three': ['700:2 800:3'],
+  'text three sign': ['700:1 720:2 896:3'],
+  'text seven': ['700:2', '700:2 800:3'],
+  'text seven sign': ['700:1 788:2', '700:1 720:2 896:3'],
+  'text turtles': ['700:1 776:2', '700:1 708:2'],
+  'text turtles sign': ['700:1 872:2', '700:1 804:2'],
+  'kindergarten three': ['700:2 796:3'],
+  'kindergarten three sign': ['700:1 708:2 900:3'],
+  'kindergarten seven': ['700:2 852:3', '700:2 796:3'],
+  'kindergarten seven sign': ['700:1 744:2', '700:1 708:2 900:3'],
+  'kindergarten turtles': ['700:1 740:2', '700:1 704:2'],
+  'kindergarten turtles sign': ['700:1 844:2', '700:1 808:2'],
+};
 const cardsBefore = (key: string, w: number, h: number) => {
-  const at = BEFORE[key];
-  const steps = at && (Array.isArray(at) ? at : at[w]);
-  return steps?.findLast(([from]) => h >= from)?.[1] ?? null;
+  const [narrow, wide = narrow] = BEFORE[key] as [string, string?];
+  const steps = (w < 1280 ? narrow : wide).split(' ').map((step) => step.split(':').map(Number));
+  return steps.findLast(([from]) => h >= (from as number))?.[1] as number;
 };
 describe('no height shows fewer whole cards than before (#363):', () => {
   for (const [grade, mode] of MODES)
     for (const [cards, { who, count }] of Object.entries(SWEEP_CARDS))
       it(`${mode}, ${cards}`, async () => {
         const failing: string[] = [];
-        const seen: Record<string, Record<number, Steps>> = {};
+        const seen: Record<string, Record<number, [height: number, cards: number][]>> = {};
         try {
           for (const festival of [false, true]) {
             const key = `${mode} ${cards}${festival ? ' sign' : ''}`;
@@ -1046,15 +1060,15 @@ describe('no height shows fewer whole cards than before (#363):', () => {
               festival,
             });
             for (const w of SWEEP_WIDTHS) {
-              const steps: Steps = [];
-              for (let h = 700; h <= 900; h += 4) {
+              const steps: [height: number, cards: number][] = [];
+              for (let h = 700; h <= 900; h += grade === 'K' ? 20 : 4) {
                 await page.viewport(w, h);
                 await frames(3);
                 const list = one('[data-testid="requests"]') as HTMLElement;
                 const n = list.children.length;
                 if (n !== steps.at(-1)?.[1]) steps.push([h, n]);
                 const before = cardsBefore(key, w, h);
-                if (before === null || n < before)
+                if (n < before)
                   failing.push(`${key} ${w}x${h}: ${n} whole cards, ${before} before`);
                 if (list.scrollHeight > list.clientHeight + 1)
                   failing.push(`${key} ${w}x${h}: the cards leave the column`);
