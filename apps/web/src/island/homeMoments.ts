@@ -132,15 +132,21 @@ export function closed(s: MomentQueueState): MomentQueueState {
   return { ...s, current: null };
 }
 
+/** What a request's result brought, and what it was read `from`: it joins the queue once. */
+export interface Returned<From> {
+  from: From;
+  moments: HomeMoment[];
+}
+
 /**
  * The queue on the home. `free` says whether a card may show now; `returned` is the result of the
- * request the child just finished (its moments, once per request id), or null.
+ * request the child just finished (its moments, once for what they were read from), or null.
  */
-export function useHomeMoments(
+export function useHomeMoments<From>(
   free: boolean,
-  returned: { requestId: string; moments: HomeMoment[] } | null,
-  /** True the first time a request's moments are taken (the hub remembers it across visits). */
-  claim: (requestId: string) => boolean,
+  returned: Returned<From> | null,
+  /** True the first time these moments are taken (the hub remembers it across visits). */
+  claim: (from: From) => boolean,
   /** Another result waits, or its cards are being read: an open window stays open for them. */
   expected = false,
 ): {
@@ -151,7 +157,7 @@ export function useHomeMoments(
 } {
   const [s, setS] = useState<MomentQueueState>(initialMoments);
   useEffect(() => {
-    if (!returned || !claim(returned.requestId)) return;
+    if (!returned || !claim(returned.from)) return;
     setS((x) => requestReturned(x, returned.moments));
   }, [returned, claim]);
   useEffect(() => {

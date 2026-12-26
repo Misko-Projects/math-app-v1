@@ -864,6 +864,49 @@ it('the time for decorating runs out over the cards of both requests: they are o
   }
 });
 
+it.each([
+  ['', false],
+  [', then another result with cards', true],
+])(
+  'more of an earlier request while the cards of the one just played are being read%s: they show, once',
+  async (_, another) => {
+    await open();
+    await pick('Mia');
+    // The earlier request: its card shows and is closed; its decor is still owed.
+    const jarFilled = { places: 6, shells: 6 };
+    const earlier = { ...LATE, moments: Promise.resolve({ jarFilled }) };
+    await act(async () => handOver(CHILD_K, earlier));
+    expect(await cardsSeen()).toEqual(['jar-full-moment']);
+    let settle = (_: RequestMoments) => {};
+    vi.spyOn(brings, 'requestMoments').mockReturnValue(
+      new Promise<RequestMoments>((resolve) => {
+        settle = resolve;
+      }),
+    );
+    await playRequest(HOME);
+    await waitFor(() => expect(arriving()).toEqual(BOTH));
+    // Try again has granted the decor.
+    await act(async () => handOver(CHILD_K, { ...earlier, decor: ['moon-lamp'] }));
+    const decor = ['telescope', 'moon-lamp'];
+    await waitFor(() => expect(arriving()).toEqual({ materials: 2, decor }));
+    if (another) {
+      await act(async () =>
+        handOver(CHILD_K, { ...lateLesson(), requestId: 'another', materials: { brick: 1 } }),
+      );
+      await waitFor(() => expect(arriving()).toEqual({ materials: 3, decor }));
+    }
+    expect(await cardsSeen()).toEqual([]);
+    await act(async () => settle({ workshopId: LEARNED.workshopId, mastered: LEARNED.mastered }));
+    expect(await cardsSeen()).toEqual(another ? BOTH_CARDS : ['mastery-moment']);
+    await expectPaidOnce();
+    // Not again after a look at the guides.
+    await click(screen.getByTestId('island-guide'));
+    await tap('Go home');
+    await screen.findByTestId('child-home');
+    expect(await cardsSeen()).toEqual([]);
+  },
+);
+
 it('the same result handed over twice, or one that made nothing, brings nothing more', async () => {
   await open();
   await pick('Mia');

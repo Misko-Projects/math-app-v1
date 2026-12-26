@@ -122,8 +122,11 @@ export interface Hub {
    * screen (a workshop, the guide chooser, the character's screen) counts as covered.
    */
   cover(covered: boolean): void;
-  /** True the first time the island takes a request's moments (never twice for one request). */
-  takeMoments(requestId: string): boolean;
+  /**
+   * True the first time the island takes these moments (`RequestResult.moments`), and never again.
+   * They are known by themselves, not by a request: a result can bring those of several.
+   */
+  takeMoments(moments: Promise<RequestMoments>): boolean;
   /** A request of this stay started with the plan's warmup (04 §6.1). */
   warmedUp: boolean;
   markWarmedUp(): void;
@@ -156,7 +159,7 @@ export function HubProvider({ childId, children }: { childId: ChildId; children?
   const [result, setResult] = useState<RequestResult | null>(null);
   const [warmedUp, setWarmedUp] = useState(false);
   const owner = useRef<{ requestId: string; by: object } | null>(null);
-  const momentsTaken = useRef(new Set<string>());
+  const momentsTaken = useRef(new WeakSet<Promise<RequestMoments>>());
   const nonMath = useRef<NonMathTime | null>(null);
   nonMath.current ??= createNonMathTime();
   const time = nonMath.current;
@@ -222,19 +225,19 @@ export function HubProvider({ childId, children }: { childId: ChildId; children?
         // Cards of `result` that are not in the island's queue yet join those that came, so both
         // requests bring theirs at once; the island drops them if it still waits for them alone.
         const { moments, ...rest } = result;
-        const queued = momentsTaken.current.has(result.requestId);
-        if (moments && came.requestId !== result.requestId)
-          momentsTaken.current.add(result.requestId);
-        setResult(together(queued ? rest : result, came));
+        const queued = moments !== undefined && momentsTaken.current.has(moments);
+        const both = together(queued ? rest : result, came);
+        if (moments && both.moments !== moments) momentsTaken.current.add(moments);
+        setResult(both);
       },
       lateThings,
       cover(now) {
         covered.current = now;
       },
       dismissResult: () => setResult(null),
-      takeMoments(requestId) {
-        if (momentsTaken.current.has(requestId)) return false;
-        momentsTaken.current.add(requestId);
+      takeMoments(moments) {
+        if (momentsTaken.current.has(moments)) return false;
+        momentsTaken.current.add(moments);
         return true;
       },
       warmedUp,

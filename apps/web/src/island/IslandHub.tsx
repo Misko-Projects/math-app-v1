@@ -90,8 +90,8 @@ import { useDecorate } from './decorate/useDecorate';
 import { firstProblem } from './firstProblem';
 import type { FirstBuildTarget } from './firstRun';
 import { MovedInCard, ResidentAtDoor, useMovedIn, whenQuiet } from './firstRunMoments';
-import { type HomeMoment, useHomeMoments } from './homeMoments';
-import { type PickedPlacement, useHub } from './hub';
+import { type HomeMoment, type Returned, useHomeMoments } from './homeMoments';
+import { type PickedPlacement, type RequestMoments, useHub } from './hub';
 import { inTurn, type Turn } from './inTurn';
 import { landBox, roomCrop, useIslandRoom } from './layout';
 import {
@@ -344,9 +344,7 @@ export function IslandHub({
   const free = hub.picked === null && clear && target === null;
   // The home's moments go through one queue (homeMoments.ts): never two at once, at most two
   // after a request. The request just finished brings its mastery and full-jar moments.
-  const [returned, setReturned] = useState<{ requestId: string; moments: HomeMoment[] } | null>(
-    null,
-  );
+  const [returned, setReturned] = useState<Returned<Promise<RequestMoments>> | null>(null);
   const result = hub.result;
   const live = useRef(true);
   useEffect(() => {
@@ -356,20 +354,20 @@ export function IslandHub({
     };
   }, []);
   useEffect(() => {
-    if (!result?.moments) return;
-    const { requestId } = result;
+    const from = result?.moments;
+    if (!from) return;
     // Not cancelled when the hub clears its result: only when the home itself goes.
-    void result.moments.then((r) => {
+    void from.then((r) => {
       if (!live.current) return;
       const brought: HomeMoment[] = [];
       if (r.mastered && r.mastered.length > 0 && r.workshopId)
         brought.push({ kind: 'mastery', skills: r.mastered, workshopId: r.workshopId });
       if (r.jarFilled) brought.push({ kind: 'jar-full', ...r.jarFilled });
-      setReturned({ requestId, moments: brought });
+      setReturned({ from, moments: brought });
     });
   }, [result]);
   const cardFree = free && !build.writing;
-  const reading = result?.moments !== undefined && returned?.requestId !== result.requestId;
+  const reading = result?.moments !== undefined && returned?.from !== result.moments;
   const moments = useHomeMoments(cardFree, returned, hub.takeMoments, hub.late || reading);
   // The island waits for a request that is still being written (the child just left it), and first
   // takes what came in while the child's island was gone (`handover.ts`): before it is painted,
