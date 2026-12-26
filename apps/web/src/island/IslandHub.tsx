@@ -1462,7 +1462,7 @@ export function IslandHub({
             onClose={(helpers) => {
               build.closeSheet();
               // The first run has its own next step.
-              help.point(target ? [] : helpers);
+              help.point(firstRun ? [] : helpers);
             }}
             requests={requests}
             recommended={recommendedRequest(requests ?? [])}
