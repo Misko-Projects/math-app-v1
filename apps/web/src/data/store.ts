@@ -719,7 +719,7 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
         throw new DataStoreError('invalid_ids', 'adoptFamily needs a UUIDv7 family and device id');
       }
       const { record: before } = await ensureDevice();
-      return db.transaction('rw', [db.device, db.events, db.profiles], async () => {
+      return db.transaction('rw', all, async () => {
         const old = (await db.device.get('device')) ?? before;
         // Before the first pairing, the local family never existed on the server, so every event
         // under it moves (whatever its sync flag). After that, only never-synced events move: they
@@ -747,6 +747,8 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
           });
         const record: DeviceRecord = { ...old, familyId, deviceId, deviceToken, pairedAt: now() };
         await db.device.put(record);
+        // The cached rows name devices too (whose move it was, who paid).
+        await reconcile([], { rebuild: true });
         return record;
       });
     },

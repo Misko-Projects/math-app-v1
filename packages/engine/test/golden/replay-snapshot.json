@@ -1107,41 +1107,83 @@
   },
   "inventory": {
     "_bills": {
-      "019a0000-0000-7000-8000-00000000d001|b1": {
-        "price": 1,
-        "upgrades": 0
+      "b1": {
+        "placed": 1,
+        "upgraded": 0,
+        "costs": 0,
+        "spared": 0,
+        "taken": []
       },
-      "019a0000-0000-7000-8000-00000000d001|b2": {
-        "price": 0,
-        "upgrades": 1
+      "b2": {
+        "placed": 1,
+        "upgraded": 1,
+        "costs": 1,
+        "spared": 0,
+        "taken": [],
+        "price": {
+          "stone": 10
+        }
       },
-      "019a0000-0000-7000-8000-00000000d001|b3": {
-        "price": 1,
-        "upgrades": 0
+      "b3": {
+        "placed": 1,
+        "upgraded": 0,
+        "costs": 0,
+        "spared": 0,
+        "taken": []
       },
-      "019a0000-0000-7000-8000-00000000d001|b4": {
-        "price": 1,
-        "upgrades": 0
+      "shell-cottage": {
+        "placed": 0,
+        "upgraded": 0,
+        "costs": 1,
+        "spared": 0,
+        "taken": [],
+        "price": {
+          "stone": 5,
+          "light": 3
+        }
       },
-      "019a0000-0000-7000-8000-00000000d001|b5": {
-        "price": 1,
-        "upgrades": 0
+      "b4": {
+        "placed": 1,
+        "upgraded": 0,
+        "costs": 0,
+        "spared": 0,
+        "taken": []
       },
-      "019a0000-0000-7000-8000-00000000d001|b6": {
-        "price": 1,
-        "upgrades": 0
+      "ten-boat-dock": {
+        "placed": 0,
+        "upgraded": 0,
+        "costs": 1,
+        "spared": 0,
+        "taken": [],
+        "price": {
+          "stone": 6,
+          "light": 4
+        }
       },
-      "019a0000-0000-7000-8000-00000000d001|lighthouse": {
-        "price": -39,
-        "upgrades": 0
+      "b5": {
+        "placed": 1,
+        "upgraded": 0,
+        "costs": 0,
+        "spared": 0,
+        "taken": []
       },
-      "019a0000-0000-7000-8000-00000000d001|shell-cottage": {
-        "price": -1,
-        "upgrades": 0
+      "lighthouse": {
+        "placed": 0,
+        "upgraded": 0,
+        "costs": 39,
+        "spared": 0,
+        "taken": [],
+        "price": {
+          "light": 3,
+          "plank": 3
+        }
       },
-      "019a0000-0000-7000-8000-00000000d001|ten-boat-dock": {
-        "price": -1,
-        "upgrades": 0
+      "b6": {
+        "placed": 1,
+        "upgraded": 0,
+        "costs": 0,
+        "spared": 0,
+        "taken": []
       }
     },
     "materials": {

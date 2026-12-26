@@ -3,11 +3,11 @@
 //
 // From the first `building.moved` of a log on, a building's level-1 price is charged once (#358):
 // a tablet that does not know moves can show a paid building as displaced and take its price
-// again. The log does not say which level a price is for, so it is read from what that device
-// still owes for the building (`Bill`). A price is left out only when the device placed the
-// building, owes no upgrade of it, and the building was paid for already with the same materials.
-// Every other one is charged: a price may count twice, an upgrade is never free. A log without a
-// move folds as it always did.
+// again. The log does not say which level a cost is for, but it holds a `building.upgraded` for
+// every upgrade. So a cost is a second price only while the building has more costs than its
+// first price and its upgrades explain (`secondPrices`), whatever order a clock put them in. When
+// an upgrade shows up later than its cost, the cost left out is charged after all: a price may
+// count twice, an upgrade is never free. A log without a move folds as it always did.
 
 import type { AnyEventEnvelope, ChildId, InventoryState, Recipe } from '@number-island/shared';
 import { movesOf } from './moves';
@@ -21,18 +21,20 @@ export type EngineInventoryState = InventoryState & {
   _deleted?: string[];
   /** Set once a building was moved. */
   _moves?: true;
-  /** The level-1 price paid first for each building. */
-  _prices?: Record<string, Recipe>;
-  /** What each device still owes, by `<device id>|<building>`; settled bills are dropped. */
+  /** What was written for each building, by instance id. */
   _bills?: Record<string, Bill>;
 };
 
-/** The costs to come for the events seen, in whatever order a clock put the two. */
 interface Bill {
-  /** 1: placed, its price is to come. Below 0: costs that came before what they are for. */
-  price: number;
-  /** Upgrades whose cost is to come. */
-  upgrades: number;
+  placed: number;
+  upgraded: number;
+  costs: number;
+  /** The first cost no upgrade explained: the level-1 price. */
+  price?: Recipe;
+  /** Second prices found so far, each as much as `price`. */
+  spared: number;
+  /** What was charged for those that must count after all, as far as there was stock. */
+  taken: Recipe[];
 }
 
 export function initInventory(): EngineInventoryState {
@@ -44,21 +46,34 @@ const amounts = (r: Recipe): [string, number][] =>
     .filter((kv): kv is [string, number] => typeof kv[1] === 'number' && kv[1] > 0)
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 
-const billKey = (e: AnyEventEnvelope, building: string) => `${e.deviceId}|${building}`;
-const billOf = (state: EngineInventoryState, key: string): Bill =>
-  own(state._bills, key) ?? { price: 0, upgrades: 0 };
+const billOf = (state: EngineInventoryState, building: string): Bill =>
+  own(state._bills, building) ?? { placed: 0, upgraded: 0, costs: 0, spared: 0, taken: [] };
 
-function withBill(state: EngineInventoryState, key: string, bill: Bill): EngineInventoryState {
-  const { [key]: _old, ...others } = state._bills ?? {};
-  const open = bill.price !== 0 || bill.upgrades !== 0;
-  return { ...state, _bills: open ? { ...others, [key]: bill } : others };
-}
+const withBill = (state: EngineInventoryState, building: string, bill: Bill) => ({
+  ...state,
+  _bills: { ...state._bills, [building]: bill },
+});
 
-/** The `ref` of a road stone's cost, which is for no building. */
-const ROAD = 'road';
+/** How many of a building's costs can only be second prices: each needs a second placement too. */
+const secondPrices = ({ placed, upgraded, costs }: Bill) =>
+  Math.min(placed - 1, costs - upgraded - 1);
+/** How many are left out now. */
+const leftOut = (bill: Bill) => bill.spared - bill.taken.length;
 
 const sameAmounts = (a: Recipe, b: Recipe) =>
   JSON.stringify(amounts(a)) === JSON.stringify(amounts(b));
+
+/** Charges a cost, as far as there is stock, and says what it took. */
+function charge(state: EngineInventoryState, cost: Recipe) {
+  const materials = { ...state.materials };
+  const taken: Recipe = {};
+  for (const [m, n] of amounts(cost)) {
+    const had = own(materials, m) ?? 0;
+    materials[m] = Math.max(0, had - n);
+    taken[m] = Math.min(had, n);
+  }
+  return { state: { ...state, materials }, taken };
+}
 
 export function applyInventoryEvent(
   state: EngineInventoryState,
@@ -81,34 +96,36 @@ export function applyInventoryEvent(
   }
   if (movesOf(e)) return state._moves ? state : { ...state, _moves: true };
   if (isEvent(e, 'building.placed')) {
-    const key = billKey(e, e.payload.instanceId);
-    const { price, upgrades } = billOf(state, key);
-    return withBill(state, key, { price: Math.min(price + 1, 1), upgrades });
+    const bill = billOf(state, e.payload.instanceId);
+    return withBill(state, e.payload.instanceId, { ...bill, placed: bill.placed + 1 });
   }
   if (isEvent(e, 'building.upgraded')) {
-    // No price of a placement comes after an upgrade: a building placed again for nothing has none.
-    const key = billKey(e, e.payload.instanceId);
-    const { price, upgrades } = billOf(state, key);
-    return withBill(state, key, { price: Math.min(price, 0), upgrades: upgrades + 1 });
+    const old = billOf(state, e.payload.instanceId);
+    const bill = { ...old, upgraded: old.upgraded + 1 };
+    if (!bill.price || leftOut(bill) === 0 || leftOut(bill) <= secondPrices(bill))
+      return withBill(state, e.payload.instanceId, bill);
+    const { state: charged, taken } = charge(state, bill.price);
+    return withBill(charged, e.payload.instanceId, { ...bill, taken: [...bill.taken, taken] });
   }
   if (isEvent(e, 'material.spent')) {
     const { materials: cost, purpose } = e.payload;
-    let next = state;
-    if (purpose.kind !== 'decor' && purpose.ref !== ROAD) {
-      const key = billKey(e, purpose.ref);
-      const { price, upgrades } = billOf(state, key);
-      if (upgrades > 0) next = withBill(state, key, { price, upgrades: upgrades - 1 });
-      else if (purpose.kind !== 'upgrade') {
-        next = withBill(state, key, { price: price - 1, upgrades });
-        const first = own(state._prices, purpose.ref);
-        if (price === 1 && first && state._moves && sameAmounts(first, cost)) return next;
-        if (price === 1 && !first)
-          next = { ...next, _prices: { ...state._prices, [purpose.ref]: { ...cost } } };
+    if (purpose.kind === 'decor') return charge(state, cost).state;
+    const old = billOf(state, purpose.ref);
+    const bill = { ...old, costs: old.costs + 1 };
+    if (!bill.price && bill.costs > bill.upgraded) bill.price = { ...cost };
+    if (state._moves && leftOut(bill) < secondPrices(bill)) {
+      const back = bill.taken.at(-1);
+      if (back) {
+        // One that had to count is explained now: what was taken for it goes back.
+        const materials = { ...state.materials };
+        for (const [m, n] of amounts(back)) materials[m] = (own(materials, m) ?? 0) + n;
+        const next = { ...bill, taken: bill.taken.slice(0, -1) };
+        return charge(withBill({ ...state, materials }, purpose.ref, next), cost).state;
       }
+      if (purpose.kind !== 'upgrade' && bill.price && sameAmounts(bill.price, cost))
+        return withBill(state, purpose.ref, { ...bill, spared: bill.spared + 1 });
     }
-    const materials = { ...state.materials };
-    for (const [m, n] of amounts(cost)) materials[m] = Math.max(0, (own(materials, m) ?? 0) - n);
-    return { ...next, materials };
+    return charge(withBill(state, purpose.ref, bill), cost).state;
   }
   if (isEvent(e, 'child.deleted')) {
     const key = childKey(e.payload.childId);

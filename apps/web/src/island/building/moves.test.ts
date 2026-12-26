@@ -158,6 +158,28 @@ describe('tablets that move buildings apart', () => {
     await expectFolded(again);
   });
 
+  it('a move made before the tablet was paired is its own afterwards', async () => {
+    const store = await testEnv().open();
+    open.push(store);
+    await gather(store);
+    await stands(store, 'shell-cottage', [3, 4]);
+    await move(store, { instanceId: 'shell-cottage', from: [3, 4], to: [2, 6] });
+    const deviceId = '019a0000-0000-7000-8000-0000000000d9';
+    await store.adoptFamily({ familyId: FAMILY, deviceId, deviceToken: 'token' });
+    await expectFolded(store);
+    // Another tablet builds where the cottage was moved to.
+    const other = await tablet('b');
+    other.clock.set(Date.UTC(2026, 11, 21));
+    await stands(other, 'storehouse', [2, 6]);
+    await store.ingest(await other.events(), { source: 'server' });
+    const island = await store.island();
+    expect(island.buildings['shell-cottage']?.plot).toEqual([3, 4]);
+    expect(unappliedMoves(island)).toMatchObject([
+      { instanceId: 'shell-cottage', deviceId, why: 'taken' },
+    ]);
+    await expectFolded(store);
+  });
+
   it('a removed child takes their building along; the others in the list still move', async () => {
     for (const first of ['tombstone', 'move'] as const) {
       const store = await tablet('a');

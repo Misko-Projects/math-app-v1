@@ -11,6 +11,7 @@ import type {
   Plot,
   Recipe,
 } from '@number-island/shared';
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { fixtureGameData } from '../../test/fixture';
 import { foldInventory } from './inventory';
@@ -455,9 +456,13 @@ describe('the price of a building once buildings move', () => {
       [4, 7, 5, 6],
     ] as [number, number, number, number][])
       expect([85, 90], order.join()).toContain(bought(...order));
-    // The second price came before its placement, so the cost after it is the upgrade's.
-    expect(bought(4, 5, 6, 7)).toBe(85);
-    expect(bought(4, 7, 5, 6)).toBe(85);
+    // One price and one upgrade are charged, and the third cost is left out.
+    expect(bought(4, 5, 6, 7)).toBe(90);
+    expect(bought(4, 7, 5, 6)).toBe(90);
+    // An upgrade on a tablet whose clock is behind the placement: its cost is not the price.
+    const behind = [upgrade('a', 2, 1, old), spend('project', 'a', 1, old, { stone: 7 })];
+    const second = [place('a', [4, 4], 5, old), spend('project', 'a', 5, old)];
+    expect(stock([made, anywhere, ...behind, ...paid, ...second])).toBe(88);
     // Around a placement for nothing, which leaves no price to come once it is upgraded.
     const early = [upgrade('a', 2, 4), place('a', [4, 4], 5), spend('project', 'a', 6)];
     expect(stock([made, anywhere, ...paid, ...early])).toBe(90);
@@ -471,9 +476,77 @@ describe('the price of a building once buildings move', () => {
     expect(stock([made, anywhere, ...paid, ...next])).toBe(85);
     const other = [place('a', [4, 4], 5), spend('project', 'a', 6, old), upgrade('a', 2, 7, old)];
     expect(stock([made, anywhere, ...paid, ...other])).toBe(90);
+    // A placement whose price was never written (the app was closed between the two), and an
+    // upgrade whose mark comes after its cost: only the mark shows what the cost was for.
+    const unpaid = [place('a', [4, 4], 5, old), spend('project', 'a', 6, old)];
+    expect(stock([made, anywhere, ...paid, ...unpaid])).toBe(95);
+    expect(stock([made, anywhere, ...paid, ...unpaid, upgrade('a', 3, 7, old)])).toBe(90);
+    // The next upgrade's cost comes before its mark as well: both are charged in the end.
+    const more = [upgrade('a', 2, 7, old), spend('project', 'a', 8, old)];
+    expect(stock([made, anywhere, ...paid, ...unpaid, ...more])).toBe(90);
+    expect(stock([made, anywhere, ...paid, ...unpaid, ...more, upgrade('a', 3, 9, old)])).toBe(85);
     // A cost that is for something else.
     const decor = [place('a', [4, 4], 5), spend('decor', 'a', 6)];
     expect(stock([made, anywhere, ...paid, ...decor])).toBe(90);
+  });
+
+  it('in any order a clock can give, no upgrade is free and no price but a second one is left out', () => {
+    const cost = fc.constantFrom(5, 7);
+    const time = fc.integer({ min: 2, max: 30 });
+    // Placed again: at a time, and paid at another unless the app was closed before that.
+    const retry = fc.record({ at: time, paid: fc.option(time), price: cost });
+    const bought = fc.record({ mark: time, paid: time, price: cost });
+    let spared = 0;
+    fc.assert(
+      fc.property(
+        fc.array(retry, { maxLength: 3 }),
+        fc.array(bought, { maxLength: 2 }),
+        (retries, upgrades) => {
+          const log = [made, anywhere, place('a', [1, 1], 2), spend('project', 'a', 2)];
+          let seconds = 0;
+          for (const { at, paid, price } of retries) {
+            log.push(place('a', [4, 4], at, old));
+            if (paid === null) continue;
+            log.push(spend('project', 'a', paid, old, { stone: price }));
+            seconds += price;
+          }
+          let due = 5;
+          upgrades.forEach(({ mark, paid, price }, i) => {
+            log.push(upgrade('a', i === 0 ? 2 : 3, mark, old));
+            log.push(spend('project', 'a', paid, old, { stone: price }));
+            due += price;
+          });
+          const charged = 100 - (stock(log) ?? 0);
+          expect(charged).toBeGreaterThanOrEqual(due);
+          expect(charged).toBeLessThanOrEqual(due + seconds);
+          if (charged < due + seconds) spared += 1;
+        },
+      ),
+      { numRuns: 3_000 },
+    );
+    expect(spared).toBeGreaterThan(300);
+  });
+
+  it('what is charged and given back never makes materials', () => {
+    // 7 stone: the price leaves 2, and the second price is left out. The upgrade's mark charges
+    // the 2 there are, and its cost gives them back before it takes them.
+    const few = ev(
+      'material.produced',
+      { sessionId: 's', requestId: 'r', workshopId: 'road-crew', materials: { stone: 7 } },
+      0,
+    );
+    const log = [
+      few,
+      anywhere,
+      place('a', [1, 1], 2),
+      spend('project', 'a', 2),
+      place('a', [4, 4], 5, old),
+      spend('project', 'a', 5, old),
+    ];
+    expect(stock(log)).toBe(2);
+    expect(stock([...log, upgrade('a', 2, 6, old)])).toBe(0);
+    const cost = spend('project', 'a', 7, old, { stone: 1 });
+    expect(stock([...log, upgrade('a', 2, 6, old), cost])).toBe(1);
   });
 
   it('charges what it cannot be sure of', () => {
