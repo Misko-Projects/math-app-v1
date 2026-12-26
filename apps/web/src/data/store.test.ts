@@ -10,6 +10,7 @@ import {
   foldIsland,
   foldLearnerState,
   type GoalSettings,
+  PARAMS,
   sortEvents,
 } from '@number-island/engine';
 import {
@@ -20,7 +21,7 @@ import {
   withSettingDefaults,
 } from '@number-island/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { dataHash, PROJECTION_VERSION } from './projections';
+import { dataHash, PROJECTION_VERSION, skillsKey } from './projections';
 import { savedSummaryKey } from './savedSummaries';
 import type { DataStore } from './store';
 import { DataStoreError } from './store';
@@ -238,6 +239,45 @@ describe('projection cache rebuilds', () => {
     const c = await track(env.open('test', { contentVersion: 'content-b' }));
     await expectCacheEqualsFold(c);
     for (const r of await c.db.projections.toArray()) expect(r.version).toContain('|content-b');
+  });
+
+  it('a K row the rule before #367 wrote is rebuilt: the new offset, the same ratings and statuses', async () => {
+    const { graph } = fixtureContent();
+    const from = PARAMS.controller.kKeepsOffsetFromTs;
+    // The golden log's K child, moved so that half of the sessions start after the K rule does.
+    const mine = sortEvents(replayEvents().filter((e) => e.childId === CHILD_K));
+    const starts = mine.filter((e) => e.type === 'session.started');
+    const shift = from - (starts[Math.floor(starts.length / 2)]?.ts ?? 0);
+    const log = mine.map((e) => ({ ...e, ts: e.ts + shift }));
+    const env = testEnv();
+    env.clock.set((log[log.length - 1]?.ts ?? 0) + HOUR);
+    const a = await track(env.open());
+    await a.putProfile(profile(CHILD_K, 'K'));
+    await a.ingest(log, { source: 'server' });
+    a.close();
+
+    const opts = { childId: CHILD_K, isK: true };
+    const old = foldLearnerState(log, graph, {
+      ...opts,
+      params: {
+        ...PARAMS,
+        controller: { ...PARAMS.controller, kKeepsOffsetFromTs: Number.POSITIVE_INFINITY },
+      },
+    });
+    const db = env.db();
+    const row = await db.projections.get(skillsKey(CHILD_K));
+    if (!row) throw new Error('no skills row');
+    const version = row.version.replace(`p${PROJECTION_VERSION}|`, `p${PROJECTION_VERSION - 1}|`);
+    expect(version).not.toBe(row.version);
+    await db.projections.put({ ...row, version, data: old, dataHash: dataHash(old) });
+    db.close();
+
+    const b = await track(env.open());
+    const now = await b.skillStates(CHILD_K);
+    expect(now).toEqual(foldLearnerState(log, graph, opts));
+    expect(now?.successOffset).not.toBe(old.successOffset);
+    expect({ ...now, successOffset: 0 }).toEqual({ ...old, successOffset: 0 });
+    expect((await b.db.projections.get(skillsKey(CHILD_K)))?.version).toBe(row.version);
   });
 
   it('out-of-order ingest rebuilds and equals the full fold', async () => {
