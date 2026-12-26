@@ -7,6 +7,8 @@ import {
   eventEnvelopeSchema,
   eventSchemas,
   isKnownEventType,
+  MAX_BUILDING_MOVES,
+  MAX_EVENT_PAYLOAD_BYTES,
   opaqueEventEnvelopeSchema,
   parseEventEnvelope,
   safeParseEventEnvelope,
@@ -129,6 +131,12 @@ const samples: { [T in EventType]: EventPayloads[T] } = {
   },
   'building.placed': { instanceId: 'b-1', buildingId: 'bakery', plot: [3, 4] },
   'building.upgraded': { instanceId: 'b-1', level: 2 },
+  'building.moved': {
+    moves: [
+      { instanceId: 'b-1', from: [3, 4], to: [3, 3] },
+      { instanceId: 'b-2', from: [3, 3], to: [3, 4] },
+    ],
+  },
   'decor.placed': { instanceId: 'd-1', decorId: 'shell-lamp', pos: [5, 2] },
   'decor.moved': { instanceId: 'd-1', pos: [6, 2] },
   'decor.removed': { instanceId: 'd-1' },
@@ -183,7 +191,7 @@ function envelope<T extends EventType>(type: T, payload: EventPayloads[T]): Even
   return {
     id: newId(),
     familyId,
-    childId: type === 'child.deleted' ? null : childId,
+    childId: type === 'child.deleted' || type === 'building.moved' ? null : childId,
     deviceId,
     ts: 1_763_452_800_000,
     type,
@@ -219,6 +227,33 @@ describe('event contracts', () => {
     const event = envelope('road.extended', { to: 12 });
     const parsed = parseEventEnvelope({ ...event, payload: { to: 12, paintedBy: 'future-field' } });
     expect(parsed).toEqual({ known: true, event });
+  });
+
+  it('a building.moved names each building once, 1 to 40 of them', () => {
+    const move = (i: number) => ({
+      instanceId: `b-${i}`,
+      from: [i, 0] as [number, number],
+      to: [i, 1] as [number, number],
+    });
+    const list = (n: number) => ({ moves: Array.from({ length: n }, (_, i) => move(i)) });
+    const ok = (payload: unknown) => eventSchemas['building.moved'].safeParse(payload).success;
+    expect(ok(list(1))).toBe(true);
+    expect(ok(list(MAX_BUILDING_MOVES))).toBe(true);
+    expect(ok(list(0))).toBe(false);
+    expect(ok(list(MAX_BUILDING_MOVES + 1))).toBe(false);
+    expect(ok({ moves: [move(1), { ...move(2), instanceId: 'b-1' }] })).toBe(false);
+    expect(ok({ moves: [{ instanceId: 'b-1', to: [1, 1] }] })).toBe(false);
+    // It is the family's: a child's deletion must not take it along.
+    const event = envelope('building.moved', list(1));
+    expect(anyEventEnvelopeSchema.safeParse(event).success).toBe(true);
+    expect(anyEventEnvelopeSchema.safeParse({ ...event, childId }).success).toBe(false);
+    // The longest list, with ids far longer than a building's, fits in one event's payload.
+    const longest = Array.from({ length: MAX_BUILDING_MOVES }, (_, i) => ({
+      instanceId: `${i}`.padEnd(100, 'x'),
+      from: [10, 10],
+      to: [11, 11],
+    }));
+    expect(JSON.stringify({ moves: longest }).length).toBeLessThan(MAX_EVENT_PAYLOAD_BYTES);
   });
 
   it('accepts an unknown event type opaquely and unchanged', () => {

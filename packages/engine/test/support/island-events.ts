@@ -10,6 +10,26 @@ const instance = (rng: Rng) => `i${rng.int(1, 6)}`;
 const decorInstance = (rng: Rng) => `d${rng.int(1, 6)}`;
 const plot = (rng: Rng): [number, number] => [rng.int(0, 11), rng.int(0, 7)];
 
+const TABLETS = [
+  DEVICE,
+  '019a0000-0000-7000-8000-00000000d002',
+  '019a0000-0000-7000-8000-00000000d003',
+];
+
+/** The same log written on three tablets, with moves of up to three buildings among its events. */
+export function withMoves(events: readonly AnyEventEnvelope[], rng: Rng): AnyEventEnvelope[] {
+  return events.flatMap((e) => {
+    const mine = { ...e, deviceId: rng.pick(TABLETS) };
+    if (!rng.bool(0.3)) return [mine];
+    const ids = rng.shuffle(['i1', 'i2', 'i3', 'i4', 'i5', 'i6']).slice(0, rng.pick([1, 1, 2, 3]));
+    const moves = ids.map((instanceId) => ({ instanceId, from: plot(rng), to: plot(rng) }));
+    // Its own id: a log numbers its events from a multiple of 1,000, and has at most 120.
+    const id = Number.parseInt(e.id.slice(-12), 16) + 500;
+    const move = envelope(id, 'building.moved', { moves }, e.ts, null) as AnyEventEnvelope;
+    return [mine, { ...move, deviceId: rng.pick(TABLETS) }];
+  });
+}
+
 export function randomIslandEvent(
   gameData: GameData,
   rng: Rng,

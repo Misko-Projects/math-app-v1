@@ -1,10 +1,11 @@
 // foldIsland (02 §4.3): the shared island. A standing building is never un-built and its level
-// never goes down. Two buildings never share a plot: a `building.placed` whose footprint overlaps
-// a standing building does not apply, so of two placements made offline on the same plots the
-// first by ts then id stands and the other is kept as displaced (`displacedPlacements`) for the
-// app to tell its child, until that instance is placed again on free plots. Nobody lives in a
-// displaced home: its residents leave, and none arrives, until it is built again. Decor positions are last-writer-wins by ts then id; the road keeps its
-// maximum; rings unlock as their rules hold and never re-lock. Readings fixed by E02 are listed
+// never goes down; it moves for free (`moves.ts`). Two buildings never share a plot: a
+// `building.placed` whose footprint overlaps a standing building does not apply, unless that one
+// stands there only because it was moved and can go back. So of two placements made offline on the
+// same plots the first by ts then id stands and the other is kept as displaced
+// (`displacedPlacements`) for the app to tell its child, until that instance is placed again on
+// free plots. Nobody lives in a displaced home: its residents leave, and none arrives, until it is
+// built again. Decor positions are last-writer-wins by ts then id; the road keeps its maximum; rings unlock as their rules hold and never re-lock. Readings fixed by E02 are listed
 // in 02 §4.3.
 
 import type {
@@ -23,6 +24,18 @@ import {
   festivalStartStep,
   stepFestival,
 } from './festival';
+import {
+  awaited,
+  covered,
+  foldMoves,
+  type MovedBuilding,
+  makeRoom,
+  movesOf,
+  settleWaiting,
+  standsClear,
+  type UnappliedMove,
+  type WaitingMove,
+} from './moves';
 import { eventTime, isEvent, sameId, sortEvents } from './order';
 import { own } from './records';
 import { childKey, fromDeletedChild } from './tombstones';
@@ -53,6 +66,12 @@ export type EngineIslandState = IslandState & {
   _deleted?: string[];
   /** Placements that lost their plots to an earlier one, by instance id. */
   _displaced?: Record<string, DisplacedPlacement>;
+  /** The buildings a move put where they stand, by instance id (`moves.ts`). */
+  _moved?: Record<string, MovedBuilding>;
+  /** Clamped moves that wait for a building's placement, in fold order (`moves.ts`). */
+  _waiting?: WaitingMove[];
+  /** The moves that do not hold, by instance and device id (`unappliedMoves`). */
+  _unapplied?: Record<string, UnappliedMove>;
 };
 
 /** A `building.placed` that did not apply because its plots were already built on. */
@@ -70,15 +89,6 @@ export function displacedPlacements(
   return Object.entries(state._displaced ?? {})
     .map(([instanceId, d]) => ({ instanceId, ...d }))
     .sort((a, b) => a.ts - b.ts || (a.instanceId < b.instanceId ? -1 : 1));
-}
-
-/** Every plot a building covers from its top-left plot; a building the data lacks covers one. */
-function covered(gameData: GameData, buildingId: BuildingId, plot: readonly number[]): string[] {
-  const [w, h] = gameData.buildings.find((b) => b.id === buildingId)?.footprint ?? [1, 1];
-  const [x = 0, y = 0] = plot;
-  const out: string[] = [];
-  for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) out.push(`${x + dx},${y + dy}`);
-  return out;
 }
 
 export function initIsland(gameData: GameData): EngineIslandState {
@@ -152,18 +162,39 @@ function applyRaw(
   }
   if (isEvent(e, 'building.placed')) {
     const { instanceId, buildingId, plot } = e.payload;
-    if (own(state.buildings, instanceId)) return state; // placed once; never moved or rebuilt
-    const taken = new Set(
-      Object.values(state.buildings).flatMap((b) => covered(gameData, b.buildingId, b.plot)),
-    );
-    if (covered(gameData, buildingId, plot).some((k) => taken.has(k))) {
+    if (own(state.buildings, instanceId)) return state; // placed once
+    const level = own(state._upgrades, instanceId) ?? 1;
+    // Placed again on free plots (the app's instance id is the building's): no longer displaced.
+    const { [instanceId]: _stood, ...displaced } = state._displaced ?? {};
+    const standing = (on: EngineIslandState): EngineIslandState => ({
+      ...on,
+      ...(state._displaced ? { _displaced: displaced } : {}),
+      buildings: {
+        ...on.buildings,
+        [instanceId]: {
+          buildingId,
+          plot: [plot[0], plot[1]],
+          level,
+          placedBy: e.childId,
+          ts: eventTime(e),
+        },
+      },
+    });
+    if (awaited(state, instanceId)) {
+      // A move the server put before this placement may take it to free plots at once: then it
+      // does not matter what was built on these since.
+      const moved = settleWaiting(standing(state), gameData);
+      if (standsClear(moved, instanceId, gameData)) return moved;
+    }
+    const room = makeRoom(state, covered(gameData, buildingId, plot), gameData);
+    if (room === null) {
       // Its plots are built on: the earlier placement stands (events fold in ts, then id order).
       // A resident whose arrival sorted before this placement (another device's clock) does not
       // stay in a home that does not stand.
       const residents = Object.fromEntries(
         Object.entries(state.residents).filter(([, r]) => r.homeInstanceId !== instanceId),
       );
-      return {
+      const lost: EngineIslandState = {
         ...state,
         residents,
         _displaced: {
@@ -176,25 +207,12 @@ function applyRaw(
           },
         },
       };
+      return settleWaiting(lost, gameData);
     }
-    const level = own(state._upgrades, instanceId) ?? 1;
-    // Placed again on free plots (the app's instance id is the building's): no longer displaced.
-    const { [instanceId]: _stood, ...displaced } = state._displaced ?? {};
-    return {
-      ...state,
-      ...(state._displaced ? { _displaced: displaced } : {}),
-      buildings: {
-        ...state.buildings,
-        [instanceId]: {
-          buildingId,
-          plot: [plot[0], plot[1]],
-          level,
-          placedBy: e.childId,
-          ts: eventTime(e),
-        },
-      },
-    };
+    return settleWaiting(standing(room), gameData);
   }
+  const moves = movesOf(e);
+  if (moves) return foldMoves(state, e, moves, gameData);
   if (isEvent(e, 'building.upgraded')) {
     const { instanceId, level } = e.payload;
     const b = own(state.buildings, instanceId);
@@ -447,7 +465,8 @@ function applyRaw(
     if (seen !== undefined && seen <= ts) return next;
     return { ...next, _reached: { ...next._reached, [id]: ts } };
   }
-  if (isEvent(e, 'child.deleted')) return forgetChild(state, e.payload.childId);
+  if (isEvent(e, 'child.deleted'))
+    return settleWaiting(forgetChild(state, e.payload.childId), gameData, true);
   return state;
 }
 

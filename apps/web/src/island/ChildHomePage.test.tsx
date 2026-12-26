@@ -864,7 +864,7 @@ describe('building on the island (05 §6, 06 §2 Build; #22 part 2)', () => {
 
   it('an upgrade is bought from the sheet and the building stands a level higher', async () => {
     clockFor();
-    const { app } = await renderHome({
+    const { app, tick } = await renderHome({
       before: async (a) => {
         await produce(a, { stone: 8, light: 5 });
         await a.store.append(
@@ -876,6 +876,7 @@ describe('building on the island (05 §6, 06 §2 Build; #22 part 2)', () => {
     });
     const sheet = await openSheet();
     const cottage = cardOf(sheet, 'shell-cottage');
+    tick(1_000);
     expect(cottage.getAttribute('data-level')).toBe('2');
     await act(async () => {
       fireEvent.click(within(cottage).getByRole('button', { name: 'Make it bigger' }));

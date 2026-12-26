@@ -62,6 +62,7 @@ export type EventType =
   | 'material.spent'
   | 'building.placed'
   | 'building.upgraded'
+  | 'building.moved' // free: one building, or several at once (#358)
   | 'decor.placed'
   | 'decor.moved'
   | 'decor.removed'
@@ -100,6 +101,7 @@ export const EVENT_TYPES = [
   'material.spent',
   'building.placed',
   'building.upgraded',
+  'building.moved',
   'decor.placed',
   'decor.moved',
   'decor.removed',
@@ -131,6 +133,12 @@ export function isKnownEventType(type: string): type is EventType {
 
 /** Server-side cap per event payload (08 §4); not enforced by the schemas. */
 export const MAX_EVENT_PAYLOAD_BYTES = 8192;
+
+/**
+ * How far ahead of the server's clock an event's `ts` may be (08 §4): the server stores a later one
+ * with the time it was received.
+ */
+export const MAX_FUTURE_SKEW_MS = 24 * 60 * 60 * 1000;
 
 // ---------- attempt ----------
 
@@ -202,6 +210,22 @@ export const attemptPayloadSchema = z.object({
 assertType<Equals<z.infer<typeof attemptPayloadSchema>, AttemptPayload>>(true);
 
 // ---------- payloads ----------
+
+/** One building's part of a `building.moved`; the plots are its top-left ones. */
+export interface BuildingMove {
+  instanceId: string;
+  /** Where the writer saw it stand: tells a move made without knowing of another tablet's. */
+  from: Plot;
+  to: Plot;
+}
+/** The most buildings one event moves. */
+export const MAX_BUILDING_MOVES = 40;
+const buildingMoveSchema = z.object({
+  instanceId: idStringSchema,
+  from: plotSchema,
+  to: plotSchema,
+});
+assertType<Equals<z.infer<typeof buildingMoveSchema>, BuildingMove>>(true);
 
 export interface EventPayloads {
   'session.started': { sessionId: string; budgetMinutes: number; trigger: 'child' | 'parent' };
@@ -279,6 +303,7 @@ export interface EventPayloads {
   };
   'building.placed': { instanceId: string; buildingId: BuildingId; plot: Plot };
   'building.upgraded': { instanceId: string; level: 2 | 3 };
+  'building.moved': { moves: BuildingMove[] }; // all of them or none; free (02 §4.3, #358)
   'decor.placed': { instanceId: string; decorId: DecorId; pos: Plot };
   'decor.moved': { instanceId: string; pos: Plot };
   'decor.removed': { instanceId: string };
@@ -427,6 +452,15 @@ export const eventSchemas = {
     plot: plotSchema,
   }),
   'building.upgraded': z.object({ instanceId: idStringSchema, level: z.literal([2, 3]) }),
+  'building.moved': z.object({
+    moves: z
+      .array(buildingMoveSchema)
+      .min(1)
+      .max(MAX_BUILDING_MOVES)
+      .refine((moves) => new Set(moves.map((m) => m.instanceId)).size === moves.length, {
+        message: 'a building moves once in one event',
+      }),
+  }),
   'decor.placed': z.object({ instanceId: idStringSchema, decorId: decorIdSchema, pos: plotSchema }),
   'decor.moved': z.object({ instanceId: idStringSchema, pos: plotSchema }),
   'decor.removed': z.object({ instanceId: idStringSchema }),
@@ -565,10 +599,17 @@ const envelopeShape = {
   contentVersion: z.string().min(1),
 };
 
+/**
+ * A move belongs to no child: other children build on the plots it frees, so it must never go when
+ * one child's events are purged (02 §4.3 "Moving a building").
+ */
+const familyOnly = (type: EventType) => type === 'building.moved';
+
 /** Envelope schema for one known type. Strict: unknown envelope keys are rejected. */
 export function eventEnvelopeSchemaFor<T extends EventType>(type: T) {
   return z.strictObject({
     ...envelopeShape,
+    childId: (familyOnly(type) ? z.null() : envelopeShape.childId) as typeof envelopeShape.childId,
     type: z.literal(type),
     // The indexed schema loses its per-T inference under a generic T; the mapped check above proves it.
     payload: eventSchemas[type] as unknown as z.ZodType<EventPayloads[T]>,

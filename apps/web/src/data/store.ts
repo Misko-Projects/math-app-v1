@@ -83,6 +83,7 @@ import {
   stableJson,
 } from './projections';
 import { forgetSavedSummaries } from './savedSummaries';
+import { PLACES, timedByPlaces, writeTime } from './writeTime';
 
 export type DataStoreErrorCode =
   | 'invalid_event'
@@ -613,8 +614,8 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
     type: T,
     payload: EventPayloads[T],
     childId: ChildId | null,
-    /** One timestamp for every event of a batch; otherwise now. */
-    at?: number,
+    /** `timeFor`: one time for every event of a batch. */
+    ts: number,
   ): Promise<KnownEventEnvelope> {
     const dev = (await db.device.get('device')) ?? record;
     const parsed = eventEnvelopeSchema.safeParse({
@@ -622,7 +623,7 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
       familyId: dev.familyId,
       childId,
       deviceId: dev.deviceId,
-      ts: at ?? now(),
+      ts,
       type,
       v: 1,
       payload,
@@ -667,6 +668,13 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
     return e;
   }
 
+  /** The time a write gets, read inside its transaction (`writeTime`). */
+  async function timeFor(types: readonly EventType[]): Promise<number> {
+    const at = now();
+    if (!timedByPlaces(types)) return at;
+    return writeTime(at, await db.events.where('type').anyOf(PLACES).toArray());
+  }
+
   /** Tells the listeners about a committed event; a listener never fails the write. */
   function notifyAppend(envelope: AnyEventEnvelope) {
     for (const listener of listeners) {
@@ -697,7 +705,7 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
         throw new DataStoreError('invalid_ids', 'adoptFamily needs a UUIDv7 family and device id');
       }
       const { record: before } = await ensureDevice();
-      return db.transaction('rw', [db.device, db.events, db.profiles], async () => {
+      return db.transaction('rw', all, async () => {
         const old = (await db.device.get('device')) ?? before;
         // Before the first pairing, the local family never existed on the server, so every event
         // under it moves (whatever its sync flag). After that, only never-synced events move: they
@@ -725,6 +733,8 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
           });
         const record: DeviceRecord = { ...old, familyId, deviceId, deviceToken, pairedAt: now() };
         await db.device.put(record);
+        // The cached rows name devices too (whose move it was, who paid).
+        await reconcile([], { rebuild: true });
         return record;
       });
     },
@@ -736,7 +746,7 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
       const { record } = await ensureDevice();
       const envelope = await db.transaction('rw', all, async () => {
         // Awaited in the async scope: Dexie keeps the transaction open for its own zone only.
-        return await writeEvent(record, type, payload, childId);
+        return await writeEvent(record, type, payload, childId, await timeFor([type]));
       });
       notifyAppend(envelope);
       return envelope as EventEnvelope<typeof type>;
@@ -748,7 +758,7 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
       }
       const { record } = await ensureDevice();
       const written = await db.transaction('rw', all, async () => {
-        const ts = now();
+        const ts = await timeFor(events.map((e) => e.type));
         await guard?.(ts);
         const out: AnyEventEnvelope[] = [];
         // Awaited one by one in the async scope: Dexie keeps the transaction open for its zone.
@@ -997,6 +1007,7 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
             'avatar.updated',
             { avatar, source: opts.event },
             childId,
+            now(),
           );
         }
         return parsed.data;

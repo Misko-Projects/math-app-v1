@@ -117,6 +117,22 @@ describe('POST /api/sync: push and pull', () => {
     expect(pulled.events).toEqual([future]);
   });
 
+  it('relays a move of buildings, and refuses one that names a building twice or a child (#358)', async () => {
+    const { family, a, b } = await twoDevices();
+    const move = { instanceId: 'lantern-grove', from: [4, 1], to: [4, 0] };
+    const moved = {
+      ...roadEvent(family.familyId, a.id),
+      type: 'building.moved',
+      payload: { moves: [move, { instanceId: 'storehouse', from: [2, 1], to: [4, 1] }] },
+    };
+    const twice = { ...moved, id: newId(), payload: { moves: [move, move] } };
+    const childs = { ...moved, id: newId(), childId: newId() };
+    const res = await syncOk(a.token, { events: [moved, twice, childs] });
+    expect(res.accepted).toEqual([moved.id]);
+    expect(res.rejected.map((r) => r.id)).toEqual([twice.id, childs.id]);
+    expect((await syncOk(b.token)).events).toEqual([moved]);
+  });
+
   it('strips unknown payload fields of known types', async () => {
     const { family, a, b } = await twoDevices();
     const e = roadEvent(family.familyId, a.id);

@@ -10,6 +10,13 @@ import type { AnyEventEnvelope, EventEnvelope, EventType } from '@number-island/
  */
 export const eventTime = (e: Pick<AnyEventEnvelope, 'ts'>): number => e.ts;
 
+/**
+ * When the device wrote an event, by its own clock: the server keeps that time beside one it
+ * clamped. Only for comparing what one tablet did or saw, never for the order of a fold.
+ */
+export const writtenAt = (e: Pick<AnyEventEnvelope, 'ts' | 'clientTs'>): number =>
+  e.clientTs ?? e.ts;
+
 export function compareEvents(
   a: Pick<AnyEventEnvelope, 'ts' | 'id'>,
   b: Pick<AnyEventEnvelope, 'ts' | 'id'>,

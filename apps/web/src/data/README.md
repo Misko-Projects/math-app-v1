@@ -26,7 +26,7 @@ All durable state lives in one Dexie 4 database (02 §4.4). Its tables:
 
 What each method does:
 
-- **`append(type, payload, { childId })`** validates the event with the shared envelope schema, stamps it, stores it with `synced: 0`, updates the cache and notifies `onAppend` listeners. It refuses anything the server would refuse, and events for a deleted child:
+- **`append(type, payload, { childId })`** validates the event with the shared envelope schema, stamps it (a placement, a move or an arrival is timed after every placement and move the device knows: 02 §4.3 "Moving a building"), stores it with `synced: 0`, updates the cache and notifies `onAppend` listeners. It refuses anything the server would refuse, and events for a deleted child:
   - `child.deleted`, because only the server creates tombstones;
   - a stored payload over 8 KB (08 §4), measured on the parsed event that is written;
   - a `type` plus `contentVersion` over 1,024 UTF-8 bytes (08 §3, `MAX_EVENT_ENVELOPE_STRING_BYTES`).
