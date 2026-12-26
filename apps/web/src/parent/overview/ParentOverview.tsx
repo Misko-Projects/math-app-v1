@@ -29,8 +29,10 @@ import {
   datedAtStart,
   learnedRuleText,
   markedLead,
-  noAlertsText,
+  type NextStep,
+  NO_ALERTS,
   noPlayText,
+  noStepText,
   type OverviewModel,
   overviewModel,
   PART_FAILED,
@@ -247,7 +249,7 @@ function ChildOverview({
   name: string;
   model: OverviewModel | null;
   failed: boolean;
-  /** The weekly summary card, under "Things to know". */
+  /** The weekly summary card, under the next step. */
   summary: ReactNode;
 }) {
   if (failed) {
@@ -266,12 +268,14 @@ function ChildOverview({
   }
   return (
     <div className="flex flex-col gap-6 short:gap-4">
-      <Section title="Things to know">
-        <PartView part={model.alerts}>
-          {(alerts) =>
-            alerts.length === 0 ? (
-              <p>{noAlertsText(name)}</p>
-            ) : (
+      {model.alerts.ok && model.alerts.value.length === 0 ? (
+        <p className="-mt-3 text-base text-ink-soft short:-mt-1" data-testid="no-alerts">
+          {NO_ALERTS}
+        </p>
+      ) : (
+        <Section title="Things to know">
+          <PartView part={model.alerts}>
+            {(alerts) => (
               <>
                 <p>
                   Patterns like these are a normal part of learning, and the game gives extra
@@ -285,9 +289,19 @@ function ChildOverview({
                   ))}
                 </ul>
               </>
-            )
-          }
-        </PartView>
+            )}
+          </PartView>
+        </Section>
+      )}
+
+      <Section title="Next step">
+        {model.noPlay ? (
+          <p>{noStepText(name)}</p>
+        ) : (
+          <PartView part={model.next}>
+            {({ step }) => (step ? <Step step={step} /> : <p>{NOTHING_QUEUED}</p>)}
+          </PartView>
+        )}
       </Section>
 
       {summary}
@@ -355,7 +369,7 @@ function ChildOverview({
             <PartView part={model.next}>
               {(next) =>
                 next.working.length === 0 && next.ready.length === 0 ? (
-                  <p>Nothing queued yet.</p>
+                  <p>{NOTHING_QUEUED}</p>
                 ) : (
                   <>
                     {next.working.length > 0 ? (
@@ -381,13 +395,44 @@ function ChildOverview({
   );
 }
 
-/** A skill's name as a link to its page in the Skills section (plain text without a strand). */
-function SkillLink({ skill }: { skill: SkillName }) {
+const NOTHING_QUEUED = 'Nothing queued yet.';
+
+const STEP_WORDS: Readonly<Record<NextStep['kind'], string>> = {
+  working: 'Working on:',
+  practised: 'Practised last:',
+  ready: 'Ready to start:',
+};
+
+/** The skill to look at now, and the strand's idea to do together. */
+function Step({ step }: { step: NextStep }) {
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-x-2">
+        <h3 className="font-bold">{STEP_WORDS[step.kind]}</h3>
+        <SkillLink skill={step.skill} />
+      </div>
+      {step.idea ? (
+        <p>
+          <span className="font-bold">Try this together, away from the tablet:</span> {step.idea}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * A skill's name as a link to its page in the Skills section (plain text without a strand). On its
+ * own it is a 44 px target (06 §3); `inSentence` keeps it part of the line of text around it.
+ */
+function SkillLink({ skill, inSentence = false }: { skill: SkillName; inSentence?: boolean }) {
   if (!skill.strand) return <>{skill.name}</>;
   return (
     <Link
       to={skillPath(skill.strand, skill.id)}
-      className="rounded underline decoration-2 underline-offset-4 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink"
+      className={[
+        'rounded underline decoration-2 underline-offset-4 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink',
+        inSentence ? '' : 'inline-flex min-h-11 min-w-11 items-center',
+      ].join(' ')}
     >
       {skill.name}
     </Link>
@@ -403,7 +448,7 @@ function MarkedLine({ marked }: { marked: readonly SkillName[] }) {
       {marked.map((s, i) => (
         <span key={s.id}>
           {i > 0 ? (i === marked.length - 1 ? ' and ' : ', ') : null}
-          <SkillLink skill={s} />
+          <SkillLink skill={s} inSentence />
         </span>
       ))}
       .
@@ -413,9 +458,9 @@ function MarkedLine({ marked }: { marked: readonly SkillName[] }) {
 
 function SkillList({ skills }: { skills: readonly SkillName[] }) {
   return (
-    <ul className="mt-1 list-disc pl-6">
+    <ul className="flex list-disc flex-col gap-1 pl-6">
       {skills.map((s) => (
-        <li key={s.id} className="py-1">
+        <li key={s.id}>
           <SkillLink skill={s} />
         </li>
       ))}
@@ -429,13 +474,14 @@ function Alert({ alert }: { alert: AlertView }) {
   return (
     <article className="rounded-2xl bg-sand/50 p-4 ring-2 ring-sand-deep short:py-3 max-[480px]:px-3">
       <h3 className="font-display text-xl font-extrabold">{alert.heading}</h3>
-      <p className="mt-1">
-        On:{' '}
+      {/* The link's box reaches 4 px into the space of the plain lines around it: the card stays short. */}
+      <div className="-my-1 flex flex-wrap items-center gap-x-1.5">
+        On:
         <span className="font-bold">
           <SkillLink skill={alert.skill} />
         </span>
-      </p>
-      <p className="mt-1">
+      </div>
+      <p>
         {alert.howOften} {alert.lastSeen}
       </p>
       {alert.rightAnswers ? <p className="mt-1">{alert.rightAnswers}</p> : null}

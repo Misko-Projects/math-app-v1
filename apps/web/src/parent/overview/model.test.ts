@@ -4,7 +4,7 @@
 
 import { compileContent } from '@number-island/content';
 import { readContentFiles } from '@number-island/content/node';
-import { learnerModelFor, PARAMS } from '@number-island/engine/shell';
+import { foldLearnerState, learnerModelFor, PARAMS } from '@number-island/engine/shell';
 import type {
   AnyEventEnvelope,
   AttemptPayload,
@@ -16,11 +16,13 @@ import type {
 } from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
 import { fixtureContent } from '@/data/store.test-support';
+import { STRAND_IDEAS } from '../summary/ideas';
 import {
   GROUP_ABOVE,
   inWeekOf,
   learnedRuleText,
   markedLead,
+  NEXT_LIMIT,
   noPlayText,
   type OverviewInput,
   overviewModel,
@@ -498,6 +500,76 @@ describe('learned this week', () => {
     expect(learnedRuleText('Ada')).toBe(
       'A skill counts as learned when Ada gets it right again on two later days, the last at least a week after first practising it.',
     );
+  });
+});
+
+describe('the next step (#295)', () => {
+  const monday = Date.parse('2026-11-02T15:00:00Z');
+  /** Skills without prerequisites, in the curriculum's order: open to a child from the start. */
+  const open = graph.nodes.filter((id) => graph.skills[id]?.prerequisites.length === 0);
+
+  /** One miss on each skill, a minute apart: tried, and still being learned. */
+  function played(ids: readonly SkillId[], from: number) {
+    const events = ids.map((skillId, i) =>
+      attempt(from + i * MIN, { skillId, templateId: `${skillId}.t1`, correct: false }),
+    );
+    return { events, state: foldLearnerState(events, graph, { childId: ADA, isK: true }) };
+  }
+  function next(over: Partial<OverviewInput>) {
+    const m = overviewModel(input(over));
+    if (!m.next.ok) throw new Error('next failed');
+    return m.next.value;
+  }
+
+  it('is the skill being learned that was practised last, with its strand’s idea', () => {
+    const [first, second] = open.slice(0, 2) as [SkillId, SkillId];
+    const step = (...ids: SkillId[]) => next(played(ids, monday)).step;
+    expect(step(first, second)?.skill.id).toBe(second);
+    expect(step(second, first)?.skill.id).toBe(first);
+    expect(step(second, first)?.kind).toBe('working');
+    const strand = graph.skills[first]?.strand;
+    expect(strand && STRAND_IDEAS[strand]).toBeTruthy();
+    expect(step(second, first)?.idea).toBe(
+      strand && STRAND_IDEAS[strand]?.replace(/your child/g, 'Ada'),
+    );
+  });
+
+  it(`is found beyond the ${NEXT_LIMIT} skills that Coming next lists`, () => {
+    // More skills under way than the list shows; the last in the curriculum's order was played last.
+    const many = open.slice(0, NEXT_LIMIT + 1);
+    expect(many).toHaveLength(NEXT_LIMIT + 1);
+    const last = many.at(-1) as SkillId;
+    const n = next(played(many, monday));
+    expect(n.working.map((s) => s.id)).not.toContain(last);
+    expect(n.step?.skill.id).toBe(last);
+  });
+
+  it('with nothing being learned, is the first skill that is ready to start', () => {
+    const n = next({ state: freshState(), events: [attempt(monday)] });
+    expect(n.step?.kind).toBe('ready');
+    expect(n.step?.skill).toEqual(n.ready[0]);
+  });
+
+  it('with nothing being learned, a skill practised but not learned yet comes before a new one', () => {
+    const [first, second, third] = open.slice(0, 3) as [SkillId, SkillId, SkillId];
+    const { events, state } = played([second, first, third], monday);
+    const set = (id: SkillId, over: object) => {
+      state.skills[id] = { ...state.skills[id], ...over } as LearnerState['skills'][SkillId];
+    };
+    for (const id of [first, second, third]) set(id, { practicedAt: monday });
+    // The last one tried was only taken as known by placement; the one before it is under way.
+    set(third, { assumed: true });
+    const n = next({ events, state });
+    expect(n.ready.length).toBeGreaterThan(0);
+    expect(n.step?.skill.id).toBe(first);
+    expect(n.step?.kind).toBe('practised');
+    // Learned skills are never the next step: only the new ones are left.
+    for (const id of [first, second]) set(id, { masteredAt: monday });
+    expect(next({ events, state }).step?.kind).toBe('ready');
+  });
+
+  it('with no skill at all, there is none: nothing is invented', () => {
+    expect(next({ state: null, events: [attempt(monday)] }).step).toBeNull();
   });
 });
 

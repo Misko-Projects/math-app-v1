@@ -9,8 +9,8 @@ import { savedSummaryKey } from '@/data/savedSummaries';
 import { CHILD_K, profile } from '@/data/store.test-support';
 import type { ParentApi } from '../api';
 import { ParentContextForTests } from '../ParentContext';
-import { NO_PLAY_SOURCE, TEMPLATE_SOURCE } from '../summary/WeeklySummary';
-import { noPlayText } from './model';
+import { NO_PLAY_SOURCE, SUMMARY_TITLE, TEMPLATE_SOURCE } from '../summary/WeeklySummary';
+import { NO_ALERTS, noPlayText, noStepText } from './model';
 import { ParentOverview } from './ParentOverview';
 
 // The Overview with a real store, for a child who has not played yet.
@@ -49,6 +49,13 @@ describe('<ParentOverview> before the first session', () => {
     const marked = await screen.findByTestId('marked-this-week');
     expect(marked.textContent).toMatch(/^You marked 1 skill as learned this week: .+\.$/);
     expect(marked.querySelector('a[href="/parent/skills/CNT/CNT.01"]')).toBeTruthy();
+    // Nothing is known about a next skill yet: one plain line, and no skill or idea (#295).
+    expect(screen.getByText(NO_ALERTS)).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Things to know' })).toBeNull();
+    const step = screen.getByRole('heading', { name: 'Next step' }).closest('section');
+    expect(step?.textContent).toBe(`Next step${noStepText('Mia')}`);
+    const titles = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(titles.slice(0, 2)).toEqual(['Next step', SUMMARY_TITLE]);
   });
 
   it('with the weekly summary switched off (here or on another tablet), forgets the saved AI wording', async () => {

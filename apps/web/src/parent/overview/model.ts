@@ -30,6 +30,8 @@ import type {
 } from '@number-island/shared';
 import { localDateOf, weekStartOf } from '@number-island/shared';
 import { skillName, strandTitle } from '../curriculumNames';
+import { STRAND_IDEAS } from '../summary/ideas';
+import { withName } from '../summary/template';
 import { exampleText, type Rebuild } from './examples';
 
 export interface OverviewChild {
@@ -123,9 +125,23 @@ export interface LearnedView {
   marked: SkillName[];
 }
 
+/** The one skill named above the weekly summary, with something to do about it. */
+export interface NextStep {
+  skill: SkillName;
+  /**
+   * `working`: being learned now; `practised`: nothing is, and this was practised last but is not
+   * learned yet; `ready`: nothing is under way, and it can start.
+   */
+  kind: 'working' | 'practised' | 'ready';
+  /** The idea to try at home for the skill's strand (07 §5), when there is one. */
+  idea: string | null;
+}
+
 export interface NextView {
   working: SkillName[];
   ready: SkillName[];
+  /** null: no skill is under way or ready to start. */
+  step: NextStep | null;
 }
 
 export interface OverviewModel {
@@ -391,7 +407,7 @@ export function markedLead(n: number): string {
 function nextPart(input: OverviewInput): NextView {
   const { child, state, graph, now } = input;
   if (input.stateFailed) throw new Error('skill states not read');
-  if (!state) return { working: [], ready: [] };
+  if (!state) return { working: [], ready: [], step: null };
   const model = learnerModelFor(graph, { childId: child.id, isK: child.grade === 'K' });
   const entries = skillMap(model, state, now);
   const names = (status: string): SkillName[] =>
@@ -399,7 +415,41 @@ function nextPart(input: OverviewInput): NextView {
       .filter((e) => e.status === status)
       .slice(0, NEXT_LIMIT)
       .map((e) => nameOf(graph, e.skillId as SkillId));
-  return { working: names('learning'), ready: names('ready') };
+  return { working: names('learning'), ready: names('ready'), step: nextStep(input, entries) };
+}
+
+/** Practised but not learned yet, or due for another look (04 §7a). */
+const KEEP_GOING: ReadonlySet<string> = new Set(['practiced', 'fluent', 'needs-review']);
+
+/**
+ * The skill being learned that was tried last; with none, the one practised last that is not
+ * learned yet; else the first that is ready to start. A skill placement took as known is none of
+ * these: the child was only asked about it.
+ */
+function nextStep(
+  { child, events, graph }: OverviewInput,
+  entries: ReturnType<typeof skillMap>,
+): NextStep | null {
+  const last = new Map<string, number>();
+  for (const e of events)
+    if (isEvent(e, 'attempt') && e.ts >= (last.get(e.payload.skillId) ?? 0))
+      last.set(e.payload.skillId, e.ts);
+  const latest = (fits: (e: (typeof entries)[number]) => boolean) =>
+    entries
+      .filter((e) => last.has(e.skillId) && fits(e))
+      // The sort is stable: with equal times the curriculum's order stays.
+      .sort((a, b) => (last.get(b.skillId) ?? 0) - (last.get(a.skillId) ?? 0))[0];
+  const working = latest((e) => e.status === 'learning');
+  const practised = working ?? latest((e) => KEEP_GOING.has(e.status) && !e.assumed);
+  const entry = practised ?? entries.find((e) => e.status === 'ready');
+  if (!entry) return null;
+  const skill = nameOf(graph, entry.skillId as SkillId);
+  const idea = skill.strand ? STRAND_IDEAS[skill.strand] : undefined;
+  return {
+    skill,
+    kind: working ? 'working' : practised ? 'practised' : 'ready',
+    idea: idea ? withName(idea, child.name) : null,
+  };
 }
 
 /**
@@ -441,9 +491,13 @@ export function noPlayText(name: string): string {
   return `${name} has no play on this device yet. After the first session, or the first sync from another tablet, this page fills in.`;
 }
 
-/** The sentence when there is nothing to flag. */
-export function noAlertsText(name: string): string {
-  return `Nothing to flag. If ${name} keeps making the same kind of mistake on a skill, it shows here with something to try together.`;
+/** The one quiet line when there is nothing to flag: true with and without play. */
+export const NO_ALERTS =
+  'Nothing to flag. Repeated mistakes would show here, with something to try together.';
+
+/** The next step's line for a child with no play at all on this device. */
+export function noStepText(name: string): string {
+  return `${name}’s next skill shows here after the first session.`;
 }
 
 /**

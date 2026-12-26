@@ -133,7 +133,7 @@ export function ParentLayout() {
           <NavLink
             to="/parent"
             end
-            className="flex items-center gap-3 rounded-xl focus-visible:outline-4 focus-visible:outline-ink"
+            className="-my-1 flex min-h-11 items-center gap-3 rounded-xl focus-visible:outline-4 focus-visible:outline-ink"
           >
             <GateIcon className="size-9" />
             <span className="font-display text-2xl font-extrabold">Grown-ups</span>
