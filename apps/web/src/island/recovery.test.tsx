@@ -538,7 +538,7 @@ it('it arrives under no sheet and no card: once the home is free', async () => {
   await tap('Storehouse');
   await act(async () => handOver(CHILD_K, LATE));
   expect(arriving()).toBeNull();
-  await click(await screen.findByRole('button', { name: 'Go back' }));
+  await click(await screen.findByRole('button', { name: 'Close this' }));
   await waitFor(() => expect(arriving()).toEqual({ materials: 3, decor: [] }));
   // A card of its own, and more that comes in under it.
   const jarFilled = { places: 6, shells: 6 };

@@ -17,7 +17,8 @@
 // - turning the Build sheet's pages by finger, mouse and keyboard in turn keeps the page and the
 //   focus, and every way of closing it gives the focus back to Build (#284);
 // - closed from a card that is short of things, a hand points at the edge of a card on screen whose
-//   request makes one of them, over no picture and no control, and moves nothing (#284).
+//   request makes one of them, or at "more", 4 px clear of every picture and control, and moves
+//   nothing (#284).
 //
 // Allowances: 1 px for centres, edges and sizes. Runs with the other fit checks (`web-fit`).
 
@@ -34,6 +35,7 @@ import '@fontsource/andika/latin-700.css';
 import '@fontsource/baloo-2/latin-700.css';
 import '@fontsource/baloo-2/latin-800.css';
 import '@/styles.css';
+import HelpHand from './building/HelpHand';
 import { freeAnchors } from './building/rules';
 import { ChildHomePage } from './ChildHomePage';
 import { PlayLayout } from './PlayLayout';
@@ -167,7 +169,12 @@ async function show(grade: ChildProfile['grade'], named: boolean, scene: Scene =
     createdAt: 1,
     updatedAt: 1,
   };
-  await services.store.putProfiles([me]);
+  // Pointing (#284) is checked in a family: the row of pictures ends near the column.
+  const siblings = scene === 'short' ? ['011', '012'] : [];
+  await services.store.putProfiles([
+    me,
+    ...siblings.map((n) => ({ ...me, id: `019c0000-0000-7000-8000-0000000fb${n}`, name: `R${n}` })),
+  ]);
   const by = { childId: me.id };
   // Piles too big for one page in kindergarten's ten-frames (36 frames of stone).
   const materials =
@@ -692,11 +699,67 @@ describe('the home sheets and moment cards fit at', () => {
 
   it('every size: a hand points at a friend who makes what the card misses', async () => {
     const failing: string[] = [];
+    let mores = 0;
+    /** The hand against what it points at and all it must stay clear of, at both ends of its tap. */
+    const placed = (
+      what: string,
+      hand: HTMLElement,
+      target: HTMLElement,
+      side: 'left' | 'right',
+    ) => {
+      const [tap] = hand.getAnimations();
+      const half = Number(tap?.effect?.getComputedTiming().duration ?? 0) / 2;
+      tap?.pause();
+      for (const time of tap ? [0, half] : [0]) {
+        if (tap) tap.currentTime = time;
+        const [p, t] = [painted(hand), box(target)];
+        const past = side === 'left' ? p.right - t.left : t.right - p.left;
+        const off = (p.top + p.bottom) / 2 - middle(t);
+        if (Math.abs(past) > 14 || Math.abs(off) > 24)
+          failing.push(
+            `${what}: the hand ends ${past.toFixed(1)} px past the edge, ${off.toFixed(1)} px off the middle`,
+          );
+        if (p.left < 0 || p.right > innerWidth) failing.push(`${what}: the hand leaves the screen`);
+        // Clear of every other control, counted picture, caption and family picture.
+        for (const el of all(
+          'button, [data-picture], .ni-bubble__text, .ni-caption, [data-island-avatar]',
+        )) {
+          if (el === target || el.contains(target) || hand.contains(el)) continue;
+          const b = box(el);
+          const gap = Math.max(
+            b.left - p.right,
+            p.left - b.right,
+            b.top - p.bottom,
+            p.top - b.bottom,
+          );
+          if (gap < 4)
+            failing.push(
+              `${what}: the hand is ${gap.toFixed(1)} px from ${el.getAttribute('aria-label') ?? el.dataset.picture ?? el.dataset.islandAvatar ?? el.textContent}`,
+            );
+        }
+        const under = document.elementFromPoint((p.left + p.right) / 2, (p.top + p.bottom) / 2);
+        if (under && hand.contains(under)) failing.push(`${what}: the hand takes presses`);
+      }
+      tap?.play();
+    };
     for (const [w, h] of [...VIEWPORTS, [800, 1280]] as const) {
       await page.viewport(w, h);
       for (const [grade, mode] of MODES) {
         const what = `${w}x${h} ${mode}`;
         await show(grade, true, 'short');
+        // Whatever this plan holds behind "more": the hand of a match that waits there.
+        const more = one('[data-testid="requests-more"] button');
+        if (more) {
+          mores += 1;
+          const home = one('[data-testid="child-home"]') as HTMLElement;
+          const at = home.appendChild(document.createElement('div'));
+          const extra = createRoot(at);
+          extra.render(<HelpHand home={{ current: home }} ids={['behind']} />);
+          await until(() => one('[data-points-at="more"]') !== null, `${what}: the hand at "more"`);
+          placed(`${what}, more`, one('[data-testid="help-hand"]') as HTMLElement, more, 'right');
+          extra.unmount();
+          at.remove();
+        }
         const places = () =>
           all('[data-testid="requests"] > li, [data-testid="home-column"] button')
             .map((el) => `${Math.round(box(el).left)},${Math.round(box(el).top)}`)
@@ -721,23 +784,7 @@ describe('the home sheets and moment cards fit at', () => {
           if (!made.some((m) => /stone|light/.test(m)))
             failing.push(`${what}: that friend makes ${made.join()}`);
         }
-        const [p, t] = [painted(hand), box(target)];
-        if (Math.abs(p.right - t.left) > 14 || Math.abs((p.top + p.bottom) / 2 - middle(t)) > 24)
-          failing.push(
-            `${what}: the hand ends ${(p.right - t.left).toFixed(1)} px past the card's edge, ${((p.top + p.bottom) / 2 - middle(t)).toFixed(1)} px off its middle`,
-          );
-        if (p.left < 0) failing.push(`${what}: the hand leaves the screen`);
-        // Over no other control, no counted picture and no words of the guide.
-        for (const el of all('button, [data-picture], .ni-bubble__text, .ni-caption')) {
-          if (el === target || el.contains(target) || hand.contains(el)) continue;
-          const b = box(el);
-          if (p.left < b.right && p.right > b.left && p.top < b.bottom && p.bottom > b.top)
-            failing.push(
-              `${what}: the hand covers ${el.getAttribute('aria-label') ?? el.dataset.picture ?? el.textContent}`,
-            );
-        }
-        const under = document.elementFromPoint((p.left + p.right) / 2, (p.top + p.bottom) / 2);
-        if (under && hand.contains(under)) failing.push(`${what}: the hand takes presses`);
+        placed(what, hand, target, at === 'more' ? 'right' : 'left');
         // One invitation: no card glows meanwhile, and nothing in the column moved.
         const glow = one('.ni-bubble[data-recommended]');
         if (glow && getComputedStyle(glow).animationName !== 'none')
@@ -752,5 +799,7 @@ describe('the home sheets and moment cards fit at', () => {
     root?.unmount();
     root = null;
     expect(failing).toEqual([]);
+    // Captions leave room for two cards at 960 × 600: "more" was there to be pointed at.
+    expect(mores).toBeGreaterThan(0);
   });
 });

@@ -1,13 +1,16 @@
 // The hand that points at a friend who can help (`useHelp`, #284): beside the first of the helping
 // requests' cards that is on screen, its fingertip on the bubble's edge, so it covers no picture;
-// when "more" holds them all, beside that button. It is drawn over the home and takes no press.
+// when "more" holds them all, at that button's other side, where the room beside the parent gate
+// is kept free (the family's pictures may stand right up to its left). It is drawn over the home
+// and takes no press.
 // Loaded with the first pointing, off the shell.
 
 import { icons } from '@number-island/ui';
 import { type RefObject, useLayoutEffect, useState } from 'react';
 
 const SIZE = 64;
-const TIP = { x: icons.HAND_POINTER_TIP.right.x * SIZE, y: icons.HAND_POINTER_TIP.right.y * SIZE };
+/** How far the fingertip stands inside what it points at. */
+const IN = 4;
 
 /** What the hand points at: a helping card in view, else the button that shows the others. */
 export function helpTarget(home: ParentNode, ids: readonly string[]): HTMLElement | null {
@@ -26,7 +29,12 @@ export default function HelpHand({
   home: RefObject<HTMLElement | null>;
   ids: readonly string[];
 }) {
-  const [at, setAt] = useState<{ left: number; top: number; what: string } | null>(null);
+  const [at, setAt] = useState<{
+    left: number;
+    top: number;
+    what: string;
+    direction: 'left' | 'right';
+  } | null>(null);
   const key = ids.join(' ');
   useLayoutEffect(() => {
     const el = home.current;
@@ -35,10 +43,14 @@ export default function HelpHand({
       const target = helpTarget(el, key.split(' '));
       if (!target) return setAt(null);
       const [box, t] = [el.getBoundingClientRect(), target.getBoundingClientRect()];
+      const request = target.closest<HTMLElement>('[data-request]')?.dataset.request;
+      const direction = request ? 'right' : 'left';
+      const tip = icons.HAND_POINTER_TIP[direction];
       setAt({
-        left: t.left - box.left - TIP.x + 4,
-        top: t.top - box.top + t.height / 2 - TIP.y,
-        what: target.closest<HTMLElement>('[data-request]')?.dataset.request ?? 'more',
+        left: (request ? t.left + IN : t.right - IN) - box.left - tip.x * SIZE,
+        top: t.top - box.top + t.height / 2 - tip.y * SIZE,
+        what: request ?? 'more',
+        direction,
       });
     };
     place();
@@ -61,7 +73,7 @@ export default function HelpHand({
       data-testid="help-hand"
       data-points-at={at.what}
     >
-      <icons.HandPointerIcon direction="right" look="felt" width={SIZE} height={SIZE} />
+      <icons.HandPointerIcon direction={at.direction} look="felt" width={SIZE} height={SIZE} />
     </span>
   );
 }
