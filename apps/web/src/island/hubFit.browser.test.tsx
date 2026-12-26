@@ -50,6 +50,8 @@ const COUNTS = vi.hoisted(() => ({
   place: 'ten-boat-dock',
   /** Who asks, card by card. */
   who: ['marlo'] as readonly string[],
+  /** The look-alikes that are the Puzzle Tower's instead, by index: one piece of decor. */
+  tower: [] as readonly number[],
 }));
 // The plan as the island makes it, with the first material requests' counts set by the scene: two
 // cards of different counts show that every bubble keeps the column's edges and centres its row.
@@ -68,8 +70,10 @@ vi.mock('./planRequests', async (original) => {
                 ...like,
                 id: `alike-${i}`,
                 residentId: COUNTS.who[i % COUNTS.who.length] as string,
-                workshopId: COUNTS.place,
-                reward: { materials: { plank: 7 } },
+                workshopId: COUNTS.tower.includes(i) ? 'puzzle-tower' : COUNTS.place,
+                reward: COUNTS.tower.includes(i)
+                  ? { materials: {}, decor: ['moon-lamp'] }
+                  : { materials: { plank: 7 } },
                 tasks: [
                   {
                     skillId: templateId.split('.').slice(0, 2).join('.'),
@@ -1000,15 +1004,18 @@ describe('two alternatives stand whole at once (#363) at', () => {
     { w: 960, h: 650, count: 8, festival: false },
     { w: 960, h: 650, count: 10, festival: false },
     { w: 1180, h: 790, count: 10, festival: true },
+    // The second card the Puzzle Tower's: its lone piece is as tall as two rows of pictures.
+    { w: 960, h: 645, count: 10, festival: false, tower: [1] },
   ];
-  for (const { w, h, count, festival } of ROOMS)
-    it(`${w}x${h}, ${count} pictures${festival ? ' under an event’s sign' : ''}`, async () => {
+  for (const { w, h, count, festival, tower = [] } of ROOMS)
+    it(`${w}x${h}, ${count} pictures${tower.length > 0 ? ' and a tower’s piece' : ''}${festival ? ' under an event’s sign' : ''}`, async () => {
       await page.viewport(w, h);
       const what = `${w}x${h}`;
       const failing: string[] = [];
       try {
         COUNTS.alike = ['ADD.01.t3', 'ADD.05.t3'];
         COUNTS.place = 'road-crew';
+        COUNTS.tower = tower;
         await show('2', { ...(SCENES[0] as Scene), counts: [count, count], festival });
         const lis = all('[data-testid="requests"] > li');
         if (lis.length !== 2) failing.push(`${what}: ${lis.length} of 2 cards show`);
@@ -1017,6 +1024,7 @@ describe('two alternatives stand whole at once (#363) at', () => {
           failing.push(...ticketProblems(li, false).map((m) => `${what}: ${m}`));
       } finally {
         COUNTS.alike = null;
+        COUNTS.tower = [];
         root?.unmount();
         root = null;
       }
@@ -1025,9 +1033,89 @@ describe('two alternatives stand whole at once (#363) at', () => {
 });
 
 /**
+ * No card is taller, set as close as it goes, than it was before the activity's caption (#363). So
+ * whatever cards ask together, the closest setting shows as many as before, and the column takes it
+ * where a looser one shows fewer. Every kind of card: one row of pictures, two, and the Puzzle
+ * Tower's lone piece, each asked by a friend up to ten and by Ten Turtle families of 40, 17 and 10.
+ * `HEIGHT_BEFORE` is main's (7bad6cd2), by this same test: the least it stood at, with a place
+ * whose name takes one line.
+ */
+const KINDS = ['three', 'seven', 'ten', 'tower'] as const;
+const ASKERS = ['marlo', 'fenno', 'pom', 'tenley'] as const;
+const HEIGHT_BEFORE: Record<string, readonly number[]> = {
+  '960x600 three': [163.55, 247.55, 257.28, 303.47],
+  '960x600 seven': [163.55, 247.55, 257.28, 303.47],
+  '960x600 ten': [188.55, 272.55, 282.28, 328.47],
+  '960x600 tower': [182.55, 266.55, 276.28, 322.47],
+  '960x700 three': [163.55, 247.55, 257.28, 303.47],
+  '960x700 seven': [197.55, 281.55, 291.28, 337.47],
+  '960x700 ten': [197.55, 281.55, 291.28, 337.47],
+  '960x700 tower': [183.55, 267.55, 277.28, 323.47],
+  '1024x768 three': [163.55, 247.55, 257.28, 303.47],
+  '1024x768 seven': [197.55, 281.55, 291.28, 337.47],
+  '1024x768 ten': [197.55, 281.55, 291.28, 337.47],
+  '1024x768 tower': [183.55, 267.55, 277.28, 323.47],
+  '1280x800 three': [163.55, 247.55, 257.28, 303.47],
+  '1280x800 seven': [163.55, 247.55, 257.28, 303.47],
+  '1280x800 ten': [197.55, 281.55, 291.28, 337.47],
+  '1280x800 tower': [183.55, 267.55, 277.28, 323.47],
+};
+describe('no card is taller at its closest than before (#363), at', () => {
+  for (const [w, h] of [
+    [960, 600],
+    [960, 700],
+    [1024, 768],
+    [1280, 800],
+  ] as const)
+    it(`${w}x${h}`, async () => {
+      await page.viewport(w, h);
+      const heights: Record<string, number[]> = {};
+      try {
+        COUNTS.alike = KINDS.flatMap(() => ASKERS.map(() => 'ADD.01.t3'));
+        COUNTS.place = 'road-crew';
+        COUNTS.who = ASKERS;
+        COUNTS.tower = ASKERS.map((_, i) => 3 * ASKERS.length + i);
+        await show('2', {
+          ...(SCENES[0] as Scene),
+          counts: [3, 7, 10].flatMap((n) => ASKERS.map(() => n)),
+        });
+        for (const [k, kind] of KINDS.entries())
+          heights[kind] = ASKERS.map((_, i) =>
+            Math.min(
+              ...all(`[data-ghost="alike-${k * ASKERS.length + i}"]`).map((c) =>
+                Number.parseFloat(getComputedStyle(c).height),
+              ),
+            ),
+          );
+      } finally {
+        COUNTS.alike = null;
+        COUNTS.who = ['marlo'];
+        COUNTS.tower = [];
+        root?.unmount();
+        root = null;
+      }
+      if (import.meta.env.VITE_HUBFIT_COUNTS === '1') {
+        await commands.writeFile(
+          `../../node_modules/.hubfit/heights-${w}x${h}.json`,
+          JSON.stringify(heights),
+        );
+        return;
+      }
+      const failing = KINDS.flatMap((kind) =>
+        ASKERS.flatMap((who, i) => {
+          const now = heights[kind]?.[i] as number;
+          const before = HEIGHT_BEFORE[`${w}x${h} ${kind}`]?.[i] as number;
+          return now <= before + 0.01 ? [] : [`${kind}, ${who}: ${now} px, ${before} before`];
+        }),
+      );
+      expect(failing).toEqual([]);
+    });
+});
+
+/**
  * As many whole cards as before the activity's caption, at every size (#363): the heights from 600
- * to 900 px in landscape, with cards of three, seven and ten pictures (two rows) and of Ten Turtle
- * families, with and without an event's sign. A card is whole when its own box ends in the column:
+ * to 900 px in landscape, with cards of three, seven and ten pictures (two rows), of Ten Turtle
+ * families, and of ten pictures beside the Puzzle Tower's, with and without an event's sign. A card is whole when its own box ends in the column:
  * on a short screen under the sign, a family's card alone can be too tall. (The list's scroll
  * height would not tell: it also counts a caption's unseen letter box, about 4 px under a card.)
  * `BEFORE` is what the column showed without the caption (main at 7bad6cd2), measured by this same
@@ -1037,12 +1125,16 @@ describe('two alternatives stand whole at once (#363) at', () => {
  * Evidence only: `VITE_HUBFIT_COUNTS=1` saves the counts under node_modules.
  */
 const SWEEP_WIDTHS = [960, 1024, 1133, 1180, 1280];
-const SWEEP_CARDS = {
+const SWEEP_CARDS: Record<
+  string,
+  { who: readonly string[]; count: number; tower?: readonly number[] }
+> = {
   three: { who: ['marlo'], count: 3 },
   seven: { who: ['marlo'], count: 7 },
   ten: { who: ['marlo'], count: 10 },
   turtles: { who: ['fenno', 'horo', 'tenley'], count: 7 },
   'ten turtles': { who: ['fenno', 'horo', 'tenley'], count: 10 },
+  'ten and a tower': { who: ['marlo'], count: 10, tower: [1] },
 };
 const BEFORE: Record<string, readonly [at960: string, at1024: string, at1280: string]> = {
   'text three': ['600:2 800:3', '600:1 624:2 800:3', '600:1 624:2 800:3'],
@@ -1055,6 +1147,8 @@ const BEFORE: Record<string, readonly [at960: string, at1024: string, at1280: st
   'text turtles sign': ['600:1 872:2', '600:0 628:1 872:2', '600:0 628:1 804:2'],
   'text ten turtles': ['600:1 776:2', '600:1 776:2', '600:1 776:2'],
   'text ten turtles sign': ['600:0 624:1 872:2', '600:0 652:1 872:2', '600:0 652:1 872:2'],
+  'text ten and a tower': ['600:1 640:2 888:3', '600:1 668:2 888:3', '600:1 668:2 888:3'],
+  'text ten and a tower sign': ['600:1 776:2', '600:1 776:2', '600:1 776:2'],
   'kindergarten three': ['600:2 796:3', '600:2 796:3', '600:2 796:3'],
   'kindergarten three sign': ['600:1 708:2 900:3', '600:1 708:2 900:3', '600:1 708:2 900:3'],
   'kindergarten seven': ['600:2 852:3', '600:2 852:3', '600:2 796:3'],
@@ -1078,7 +1172,9 @@ const cardsBefore = (key: string, w: number, h: number) =>
 describe('no height shows fewer whole cards than before (#363):', () => {
   const COUNT = import.meta.env.VITE_HUBFIT_COUNTS === '1';
   for (const [grade, mode] of MODES)
-    for (const [cards, { who, count }] of Object.entries(SWEEP_CARDS))
+    for (const [cards, { who, count, tower = [] }] of Object.entries(SWEEP_CARDS)) {
+      // Without captions nothing about a card changed: the mixed column is for text mode.
+      if (grade === 'K' && tower.length > 0) continue;
       it(`${mode}, ${cards}`, async () => {
         const failing: string[] = [];
         const seen: Record<string, Record<number, [height: number, cards: number][]>> = {};
@@ -1088,6 +1184,7 @@ describe('no height shows fewer whole cards than before (#363):', () => {
             COUNTS.alike = ['ADD.01.t3', 'ADD.05.t3', 'ADD.08.t2'];
             COUNTS.place = 'road-crew';
             COUNTS.who = who;
+            COUNTS.tower = tower;
             await page.viewport(1024, 700);
             await show(grade, {
               ...(SCENES[0] as Scene),
@@ -1118,6 +1215,7 @@ describe('no height shows fewer whole cards than before (#363):', () => {
           }
         } finally {
           COUNTS.alike = null;
+          COUNTS.tower = [];
           COUNTS.who = ['marlo'];
           root?.unmount();
           root = null;
@@ -1129,6 +1227,7 @@ describe('no height shows fewer whole cards than before (#363):', () => {
           );
         else expect(failing).toEqual([]);
       });
+    }
 });
 
 describe('the island home lines up at', () => {

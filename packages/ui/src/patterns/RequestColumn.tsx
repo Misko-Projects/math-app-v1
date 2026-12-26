@@ -88,11 +88,13 @@ export const PICTURE_ART_SCALE = 1.15;
 /** A closer set card's pictures: the 960 × 600 tablet's, seven of them in one row of any column. */
 const DENSE_PICTURES = { picture: 28, gap: 11 };
 /**
- * A card of more pictures than that takes two rows, and with two captions it is taller than it was
- * with one. Set tight (`.ni-card[data-tight]`), it is not: kindergarten's 25 px for many pictures,
- * their rows 8 px apart. Every other card stays as the closer setting has it.
+ * A card of more pictures than that takes two rows, and one of a lone piece of decor is as tall:
+ * with two captions they are taller than they were with one. Set tight (`.ni-card[data-tight]`)
+ * they are not: kindergarten's 25 px for many pictures, their rows 8 px apart, and 52 px for the
+ * piece. Every other card stays as the closer setting has it, no taller than it was: whatever
+ * cards ask together, none loses its place to a caption.
  */
-const TIGHT_PICTURES = { ...DENSE_PICTURES, oneRow: 7, rowGap: 8 };
+const TIGHT_PICTURES = { ...DENSE_PICTURES, oneRow: 7, rowGap: 8, piece: 52 };
 
 /** How close a captioned column's cards are set, the loosest first. */
 type Setting = 'roomy' | 'dense' | 'tight';
@@ -137,6 +139,10 @@ export function requestSizes(height: number, kindergarten: boolean) {
  */
 const FAMILY = 140;
 
+/** A request that pays one piece of decor and no material (a Puzzle Tower request). */
+const isLonePiece = ({ pictures }: RequestCardInfo) =>
+  pictures.length === 1 && pictures[0]?.startsWith('decor/') === true;
+
 /** A box's height with its fraction of a px, whatever transform stands over it. */
 const exactHeight = (el: Element) => Number.parseFloat(getComputedStyle(el).height);
 
@@ -177,7 +183,7 @@ export function RequestColumn({
     textLabels &&
     all.some((r) => r.place && placeEmblemId(r.place.art) !== null);
   const settings: Setting[] = !captions ? ['roomy'] : roomy.dense ? ['dense'] : ['roomy', 'dense'];
-  if (captions && all.some((r) => r.pictures.length > TIGHT_PICTURES.oneRow))
+  if (captions && all.some((r) => r.pictures.length > TIGHT_PICTURES.oneRow || isLonePiece(r)))
     settings.push('tight');
   const loosest = settings[0] as Setting;
   const [view, setView] = useState({ fits: all.length, setting: loosest });
@@ -451,8 +457,8 @@ function RequestCard({
 }: {
   request: RequestCardInfo;
   recommended: boolean;
-  /** `rowGap`: between two rows of pictures, where it is not `gap`. */
-  sizes: ReturnType<typeof requestSizes> & { rowGap?: number };
+  /** `rowGap`: between two rows of pictures, where it is not `gap`. `piece`: a lone piece's cell. */
+  sizes: ReturnType<typeof requestSizes> & { rowGap?: number; piece?: number };
   /** How close it is set, as every card of its column. */
   setting: Setting;
   onPick?: () => void;
@@ -463,13 +469,13 @@ function RequestCard({
   const family = familyNumber(request.resident);
   // A lone piece of decor (a Puzzle Tower request pays one) is drawn at the height of two rows of
   // pictures, so the thin pieces (the crystal tower, the moon lamp) read; materials are unchanged.
-  const lonePiece = request.pictures.length === 1 && request.pictures[0]?.startsWith('decor/');
+  const lonePiece = isLonePiece(request);
   const size = lonePiece
-    ? 2 * sizes.many + sizes.gap
+    ? (sizes.piece ?? 2 * sizes.many + sizes.gap)
     : request.pictures.length > sizes.oneRow
       ? sizes.many
       : sizes.picture;
-  const tight = setting === 'tight' && request.pictures.length > sizes.oneRow;
+  const tight = setting === 'tight' && (lonePiece || request.pictures.length > sizes.oneRow);
   const drawnAs = setting === 'tight' && !tight ? 'dense' : setting;
   const { ageMode, textLabels } = useUiPreferences();
   const beside = ageMode === 'k';
