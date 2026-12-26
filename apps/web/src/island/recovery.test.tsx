@@ -8,6 +8,7 @@
 import './island.test-support';
 import * as engine from '@number-island/engine';
 import { type GeneratedItem, type SkillId, weekStartOf } from '@number-island/shared';
+import type { AudioEvent } from '@number-island/ui';
 import {
   act,
   cleanup,
@@ -469,6 +470,75 @@ it('what comes in after the island greeted the child is still told: the stone co
   expect(said(say, 'ui.island.made')).toBe(1);
 });
 
+// Its stones reached an island at once; its decor could only be granted later (#364).
+const FIRST = { requestId: 'two-parts', materials: { stone: 2 }, decor: [] };
+const WITH_DECOR = { ...FIRST, decor: ['telescope'] };
+/** Every key asked to be said, call by call. */
+const keysOf = (say: { mock: { calls: unknown[][] } }) => say.mock.calls.map(([key]) => key);
+/** Every line that names what arrived, in the order it was said. */
+const arrivalLines = (say: { mock: { calls: unknown[][] } }) =>
+  keysOf(say).filter((k) => k === 'ui.island.made' || k === 'ui.puzzle.card');
+
+it('decor that comes in after its materials, on the same island: named for its place, the Storehouse not again', async () => {
+  const app = await open();
+  const say = vi.spyOn(app.audio, 'say');
+  await pick('Mia');
+  await waitFor(() => expect(say).toHaveBeenCalled());
+  await act(async () => handOver(CHILD_K, FIRST));
+  await waitFor(() => expect(arrivalLines(say)).toEqual(['ui.island.made']));
+  await act(async () => handOver(CHILD_K, WITH_DECOR));
+  await waitFor(() => expect(arriving()).toEqual(BOTH));
+  await waitFor(() => expect(arrivalLines(say)).toEqual(['ui.island.made', 'ui.puzzle.card']));
+  await pass(5000);
+  expect(arrivalLines(say)).toEqual(['ui.island.made', 'ui.puzzle.card']);
+});
+
+it('decor that comes in after its materials, on the next island: it alone is shown and named', async () => {
+  const app = await open();
+  const say = vi.spyOn(app.audio, 'say');
+  await pick('Mia');
+  await act(async () => handOver(CHILD_K, FIRST));
+  await waitFor(() => expect(arrivalLines(say)).toEqual(['ui.island.made']));
+  await allDone();
+  await act(async () => handOver(CHILD_K, WITH_DECOR));
+  await pick('Mia');
+  await waitFor(() => expect(arriving()).toEqual({ materials: 0, decor: ['telescope'] }));
+  await waitFor(() => expect(arrivalLines(say)).toEqual(['ui.island.made', 'ui.puzzle.card']));
+  await pass(5000);
+  expect(arrivalLines(say)).toEqual(['ui.island.made', 'ui.puzzle.card']);
+});
+
+/** A voice that says every line to its end: with none, a reading stops at its first line. */
+function voice(manager: AppServices['audio']) {
+  const listeners = new Set<(event: AudioEvent) => void>();
+  const subscribe = manager.subscribe.bind(manager);
+  vi.spyOn(manager, 'subscribe').mockImplementation((listener) => {
+    listeners.add(listener);
+    const off = subscribe(listener);
+    return () => {
+      listeners.delete(listener);
+      off();
+    };
+  });
+  let lineId = 1_000_000;
+  return vi.spyOn(manager, 'say').mockImplementation(async (key) => {
+    lineId += 1;
+    for (const tell of [...listeners])
+      tell({ type: 'line-start', lineId, key, text: key, voice: 'guide', via: 'clips', clips: [] });
+    for (const tell of [...listeners]) tell({ type: 'line-end', lineId, reason: 'done' });
+  });
+}
+
+it('materials and decor that come in together after the greeting: each is named once', async () => {
+  const app = await open();
+  const say = voice(app.audio);
+  await pick('Mia');
+  await waitFor(() => expect(say).toHaveBeenCalled());
+  await act(async () => handOver(CHILD_K, WITH_DECOR));
+  await waitFor(() => expect(arriving()).toEqual(BOTH));
+  await waitFor(() => expect(arrivalLines(say)).toEqual(['ui.island.made', 'ui.puzzle.card']));
+});
+
 /** Into the island's request, long enough to earn time for decorating, and home again. */
 async function playThenDecorate() {
   await click(card() as HTMLElement);
@@ -621,7 +691,7 @@ it.each([
       await act(async () => write());
       await waitFor(() => expect(arriving()).toEqual({ materials: 5, decor: ['telescope'] }));
       await waitFor(() => expect(said(say, 'ui.island.made')).toBe(1));
-      const keys = say.mock.calls.map(([key]) => key);
+      const keys = keysOf(say);
       expect(said(say, 'ui.decor.closed')).toBe(1);
       expect(keys.indexOf('ui.decor.closed')).toBeLessThan(keys.indexOf('ui.island.made'));
       // The bubble (and its replay) says what the guide said last.
@@ -632,6 +702,11 @@ it.each([
       await tap('Decorate');
       expect(said(say, 'ui.decor.closed')).toBe(2);
       expect(bubble()).toContain('Decorating is open after');
+      expect(said(say, 'ui.island.made')).toBe(1);
+      // A piece of decor alone is news too: the bubble is about what arrived again.
+      await act(async () => handOver(CHILD_K, { ...LATE, decor: ['moon-lamp'] }));
+      await waitFor(() => expect(bubble()).toBe(made));
+      await waitFor(() => expect(keysOf(say).at(-1)).toBe('ui.puzzle.card'));
       expect(said(say, 'ui.island.made')).toBe(1);
     } finally {
       buildClock.current = real;

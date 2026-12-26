@@ -117,6 +117,8 @@ export interface Hub {
   takeLate(): void;
   /** How many times things for the Storehouse came in late in this stay: the guide names each. */
   lateThings: number;
+  /** The same for decor, which may come after the things of its request: named for its own place. */
+  lateDecor: number;
   /**
    * The island says whether something covers it: what waits is not taken meanwhile. No island on
    * screen (a workshop, the guide chooser, the character's screen) counts as covered.
@@ -179,12 +181,14 @@ export function HubProvider({ childId, children }: { childId: ChildId; children?
   visitingNow.current = visiting;
   const covered = useRef(true);
   const [lateThings, setLateThings] = useState(0);
+  const [lateDecor, setLateDecor] = useState(0);
   const late = waits && visiting && picked === null;
   const hub = useMemo<Hub>(() => {
     /** What waited, for an island that shows it now. */
     const take = () => {
       const came = withItsCards(takeWaiting(childId));
       if (came && hasMaterials(came.materials)) setLateThings((n) => n + 1);
+      if (came && came.decor.length > 0) setLateDecor((n) => n + 1);
       return came;
     };
     return {
@@ -231,6 +235,7 @@ export function HubProvider({ childId, children }: { childId: ChildId; children?
         setResult(both);
       },
       lateThings,
+      lateDecor,
       cover(now) {
         covered.current = now;
       },
@@ -244,7 +249,7 @@ export function HubProvider({ childId, children }: { childId: ChildId; children?
       markWarmedUp: () => setWarmedUp(true),
       nonMath: time,
     };
-  }, [childId, picked, placement, result, late, lateThings, warmedUp, time]);
+  }, [childId, picked, placement, result, late, lateThings, lateDecor, warmedUp, time]);
   return <HubContext.Provider value={hub}>{children}</HubContext.Provider>;
 }
 

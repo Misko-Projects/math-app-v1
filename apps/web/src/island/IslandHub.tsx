@@ -372,14 +372,14 @@ export function IslandHub({
   // The island waits for a request that is still being written (the child just left it), and first
   // takes what came in while the child's island was gone (`handover.ts`): before it is painted,
   // and never while it is covered (a card covers it too), for what is taken is used up.
-  const { late, takeLate, lateThings, cover } = hub;
+  const { late, takeLate, lateThings, lateDecor, cover } = hub;
   const covered = !clear || moments.current !== null;
   const taking = late && !covered;
   const idle = hub.picked === null && !taking;
   // Things that came in since the child last asked to decorate: the guide's line is about them
   // again, no longer about decorating being closed.
-  const [lateBefore, setLateBefore] = useState(lateThings);
-  const news = lateThings > lateBefore;
+  const [lateBefore, setLateBefore] = useState(lateThings + lateDecor);
+  const news = lateThings + lateDecor > lateBefore;
   useLayoutEffect(() => {
     cover(covered);
     return () => cover(true);
@@ -480,11 +480,12 @@ export function IslandHub({
   // waits for no moment card to show, and then takes its turn (inTurn.ts): it never cuts a line
   // and no card's line cuts it. Leaving the home before its turn came drops it.
   // What came in late after that (`handover.ts`) is told too: a stone is counted on to, and the
-  // things are named, once each.
+  // things are named, once each and for where they are: only what is new, so decor that comes in
+  // after its materials does not send the child to the Storehouse again (#364).
   const greeted = useRef(false);
   const counted = useRef(0);
-  /** The late things the guide has named. */
-  const named = useRef(lateThings);
+  /** The late things and the late decor the guide has named. */
+  const named = useRef({ things: lateThings, decor: lateDecor });
   const greetings = useRef<Turn[]>([]);
   useEffect(
     () => () => {
@@ -500,9 +501,12 @@ export function IslandHub({
   useEffect(() => {
     if (!idle || bookOpen || cardShows || displaced === null || welcome === undefined) return;
     const again = greeted.current;
-    const more = lateThings > named.current;
+    const more = arrivedLines(
+      lateThings - named.current.things,
+      lateDecor - named.current.decor,
+    ).map((key) => ({ key }));
     greeted.current = true;
-    named.current = lateThings;
+    named.current = { things: lateThings, decor: lateDecor };
     if (laid !== undefined && laid > counted.current) {
       // Nothing was said: a placement warning or a welcome is still owed on a later visit.
       counted.current = laid;
@@ -510,8 +514,7 @@ export function IslandHub({
       return;
     }
     if (again) {
-      if (more)
-        greetings.current.push(inTurn(audio, () => sayLines(audio, [{ key: 'ui.island.made' }])));
+      if (more.length > 0) greetings.current.push(inTurn(audio, () => sayLines(audio, more)));
       return;
     }
     // A sibling's first build: welcomed to the island by its name first (05 §10 step 3).
@@ -537,6 +540,7 @@ export function IslandHub({
     laid,
     arrived,
     lateThings,
+    lateDecor,
     countOn,
     audio,
     target,
@@ -1132,7 +1136,7 @@ export function IslandHub({
             pressed={decorate.open}
             onPress={() => {
               if (decorate.open) return decorate.done();
-              setLateBefore(lateThings);
+              setLateBefore(lateThings + lateDecor);
               decorate.start();
             }}
             data={{ 'data-testid': 'decor-open', 'data-capped': String(decorate.capped) }}
