@@ -10,8 +10,12 @@
   background-blend-mode: soft-light;
   border: 3px solid #bfa27a;
   border-radius: 14px;
+  /* In front of the mat, 2 px above it: the mat's soft shadow (it reaches 16 px) stays off it. */
+  position: relative;
 }
 .ni-pier-panel {
+  /* The tallest a piece of decor is drawn: from the green up to the panel's stitching. */
+  --pier-decor-high: 64px;
   background:
     var(--felt-grain) 0 0 / var(--felt-grain-size),
     #c3d3df;
@@ -21,8 +25,12 @@
  * A taller screen has a taller panel: its pictures grow with it (the art keeps its shape). Goods,
  * the Storehouse and a piece of decor stand side by side, so upright (a narrow mat) they grow less.
  */
+.ni-pier-panel [data-decor-piece] svg {
+  max-height: var(--pier-decor-high);
+}
 @media (min-height: 44rem) {
   .ni-pier-panel {
+    --pier-decor-high: 156px;
     --pier-friend: 96px;
     --pier-piece: 42px;
     --pier-decor: 84px;
@@ -71,6 +79,8 @@
     #e9ddc4;
   background-blend-mode: soft-light;
   border-top: 3px solid #bfa27a;
+  /* A low panel's boards stay deep enough for all that stands on them. */
+  min-height: 2.5rem;
 }
 /* The island's green under a piece of decor: it goes to the island, not to the Storehouse. */
 .ni-pier-green::before {

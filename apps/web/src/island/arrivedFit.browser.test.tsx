@@ -5,7 +5,7 @@
 // Named "layout fit" so that `stories (fit K)` runs it (ci.yml FIT_K); a second or two.
 
 import type { DecorId } from '@number-island/shared';
-import { planLine, UiProvider } from '@number-island/ui';
+import { inkBox, planLine, UiProvider } from '@number-island/ui';
 import { describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { content, frame, root, setupFitHarness } from '@/workshops/practice-pier/pierFitHarness';
@@ -34,29 +34,54 @@ const CASES: Record<string, { stored: string[]; laid?: number; decor: string[] }
   'only decor': { stored: [], decor: ['telescope'] },
 };
 
+async function show({ stored, laid, decor }: { stored: string[]; laid?: number; decor: string[] }) {
+  root.render(
+    <UiProvider
+      ageMode="k"
+      reducedMotion
+      narrationText={(key, vars) => planLine(content.narration, key, vars)?.text}
+    >
+      <div className="absolute bottom-24 left-4">
+        <ArrivedThings
+          stored={stored}
+          laid={laid}
+          decor={decor as DecorId[]}
+          gameData={content.store.gameData}
+          hidden={false}
+        />
+      </div>
+    </UiProvider>,
+  );
+  for (let i = 0; i < 6; i += 1) await frame();
+  return document.querySelector('[data-testid="arrived"]') as HTMLElement;
+}
+
 describe.each(['960x600', '800x1280'])("the arrivals' layout fit at %s", (viewport) => {
-  it.each(Object.entries(CASES))('%s', async (_, { stored, laid, decor }) => {
-    const [width, height] = viewport.split('x').map(Number) as [number, number];
+  const [width, height] = viewport.split('x').map(Number) as [number, number];
+
+  it('every piece of decor is drawn whole inside the box', async () => {
     await page.viewport(width, height);
-    root.render(
-      <UiProvider
-        ageMode="k"
-        reducedMotion
-        narrationText={(key, vars) => planLine(content.narration, key, vars)?.text}
-      >
-        <div className="absolute bottom-24 left-4">
-          <ArrivedThings
-            stored={stored}
-            laid={laid}
-            decor={decor as DecorId[]}
-            gameData={content.store.gameData}
-            hidden={false}
-          />
-        </div>
-      </UiProvider>,
-    );
-    for (let i = 0; i < 6; i += 1) await frame();
-    const chip = document.querySelector('[data-testid="arrived"]') as HTMLElement;
+    const failing: string[] = [];
+    for (const { id } of content.store.gameData.decor) {
+      const chip = await show({ stored: times('light', 9), decor: [id] });
+      const box = chip.getBoundingClientRect();
+      const art = inkBox(chip.querySelector(`[data-decor-art="${id}"]`) as Element);
+      if (!art) failing.push(`${id}: not drawn`);
+      else if (
+        art.left < box.left ||
+        art.right > box.right ||
+        art.top < box.top ||
+        art.bottom > box.bottom
+      )
+        failing.push(`${id}: past the box`);
+      if (box.height > HIGHEST) failing.push(`${id}: a box ${box.height} px high`);
+    }
+    expect(failing).toEqual([]);
+  });
+
+  it.each(Object.entries(CASES))('%s', async (_, { stored, laid, decor }) => {
+    await page.viewport(width, height);
+    const chip = await show({ stored, laid, decor });
     const box = chip.getBoundingClientRect();
     expect(box.height).toBeLessThanOrEqual(HIGHEST);
     expect(box.width).toBeLessThanOrEqual(WIDEST);

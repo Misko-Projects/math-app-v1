@@ -4,7 +4,8 @@
 // enough to count. For every resident who can ask at the pier.
 //
 // Named "layout fit" so that `stories (fit K)` runs it (ci.yml FIT_K); seeds unused, a few seconds.
-// `VITE_FIT_SHOTS=delivery` saves a picture of each case beside this file.
+// `VITE_FIT_SHOTS=delivery` saves a picture of each case beside this file (`decor`: of each piece of
+// decor too).
 
 import type { ResidentDef } from '@number-island/shared';
 import {
@@ -94,6 +95,31 @@ const drawn = (el: Element) => {
   if (!ink) throw new Error('nothing drawn');
   return { ...ink, width: ink.right - ink.left, height: ink.bottom - ink.top };
 };
+/** The panel inside its dashed stitching: its border (3), the stitching's inset (6) and line (1.5). */
+const insideStitches = (panel: DOMRect): Edges => ({
+  left: panel.left + 10.5,
+  right: panel.right - 10.5,
+  top: panel.top + 10.5,
+  bottom: panel.bottom - 10.5,
+});
+/** A column of the screen's painted pixels per x given, from `top` to `bottom`. */
+async function painted(xs: readonly number[], top: number, bottom: number): Promise<number[]> {
+  const png = await page.screenshot({ save: false });
+  const image = new Image();
+  image.src = `data:image/png;base64,${png}`;
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+  ctx.drawImage(image, 0, 0);
+  // The picture covers the test's frame, at the scale the browser shows it.
+  const k = image.width / window.innerWidth;
+  return xs.flatMap((x) => [
+    ...ctx.getImageData(Math.round(x * k), Math.ceil(top * k), 1, Math.floor((bottom - top) * k))
+      .data,
+  ]);
+}
 type Edges = { left: number; right: number; top: number; bottom: number };
 const inside = (a: Edges, b: Edges) =>
   a.left >= b.left - SLACK_PX &&
@@ -148,7 +174,7 @@ const summary = (ageMode: AgeMode, friend: ResidentDef | undefined, delivery: De
   );
 
 const shot = async (name: string) => {
-  if (SHOTS.includes('delivery'))
+  if (SHOTS.length > 0)
     await page.screenshot({ path: `__screenshots__/${name.replaceAll(' ', '-')}.png` });
 };
 
@@ -182,6 +208,41 @@ describe.each(VIEWPORTS)("the Pier's delivery layout fit at %s", (viewport) => {
       expect(document.querySelectorAll('[data-piece]'), `${mode}: goods`).toHaveLength(0);
       await shot(`bench ${viewport} ${mode}`);
     }
+  });
+
+  it("the mat's shadow does not fall on the bench", async () => {
+    await page.viewport(width, height);
+    for (const mode of MODES) {
+      await bench(mode, resident('nib'));
+      const b = box('[data-testid="pier-bench"]');
+      const mat = find('[data-testid="pier-stage"]') as HTMLElement;
+      // Past the round corners, border and all: the same pixels with and without the shadow.
+      const xs = [b.left + 24, b.right - 24];
+      const lit = await painted(xs, b.top + 1, b.bottom - 1);
+      mat.style.boxShadow = 'none';
+      expect(await painted(xs, b.top + 1, b.bottom - 1), mode).toEqual(lit);
+      mat.style.boxShadow = '';
+    }
+  });
+
+  it('every piece of decor is drawn whole, inside the stitching, on the ground', async () => {
+    await page.viewport(width, height);
+    const failing: string[] = [];
+    const goods = CASES['goods and decor']?.goods ?? [];
+    for (const { id } of data().decor) {
+      await summary('g1-up', resident('nib'), { goods, decor: [id] });
+      const art = drawn(find('[data-decor-piece]'));
+      const room = insideStitches(box('[data-testid="pier-parade"]'));
+      for (const side of ['left', 'top'] as const)
+        if (art[side] < room[side]) failing.push(`${id}: ${side} ${art[side] - room[side]}`);
+      for (const side of ['right', 'bottom'] as const)
+        if (art[side] > room[side]) failing.push(`${id}: ${side} ${art[side] - room[side]}`);
+      if (Math.max(art.width, art.height) < 44) failing.push(`${id}: too small`);
+      const house = box('[data-testid="pier-parade"] [data-part="storehouse"]');
+      if (art.left < house.right) failing.push(`${id}: over the Storehouse`);
+      if (SHOTS.includes('decor')) await shot(`summary ${viewport} g1-up decor ${id}`);
+    }
+    expect(failing).toEqual([]);
   });
 
   it('on the summary everything drawn is inside the panel and no two groups meet', async () => {
@@ -218,6 +279,16 @@ describe.each(VIEWPORTS)("the Pier's delivery layout fit at %s", (viewport) => {
             failing.push(
               `${what}: a drawing is cut (${el.getAttribute('data-pebbling') ?? 'art'})`,
             );
+        // The friend, the Storehouse and the decor stand on the boards: feet below their edge.
+        const edge = box('.ni-pier-panel__boards').top;
+        for (const s of [
+          '[data-testid="pier-friend"]',
+          '[data-part="storehouse"]',
+          '[data-decor-piece]',
+        ])
+          for (const el of document.querySelectorAll(`[data-testid="pier-parade"] ${s}`))
+            if (drawn(el).bottom < edge + 3)
+              failing.push(`${what}: ${s} floats ${edge - drawn(el).bottom} px over the boards`);
         groups.forEach((a, i) => {
           for (const b of groups.slice(i + 1)) {
             const [p, q] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
