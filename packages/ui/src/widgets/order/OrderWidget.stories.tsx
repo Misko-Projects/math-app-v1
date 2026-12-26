@@ -2585,6 +2585,25 @@ const PIER_ROOMS = {
 } as const;
 const SHORT_ROOMS = PIER_ROOMS.short;
 
+/**
+ * The portrait rooms are taller than the 1200 × 900 page story tests open, and a touch below its
+ * edge lands on nothing: their stories run on their own screen, 800 × 1280.
+ */
+const PORTRAIT_SCREEN = {
+  parameters: {
+    viewport: {
+      options: {
+        portrait: {
+          name: 'Tablet 800 × 1280',
+          styles: { width: '800px', height: '1280px' },
+          type: 'tablet',
+        },
+      },
+    },
+  },
+  globals: { viewport: { value: 'portrait', isRotated: false } },
+} as const;
+
 /** A set in every room of a screen, in the tray and then in its boxes, and the answer. */
 const lineRoomsStory = (
   screen: keyof typeof PIER_ROOMS,
@@ -2592,7 +2611,11 @@ const lineRoomsStory = (
   items: Config['items'],
   faces: Face[],
 ): Story => ({
-  globals: { ageMode: age },
+  parameters: PIER_ROOMS[screen].area === 'pierPortrait' ? PORTRAIT_SCREEN.parameters : {},
+  globals: {
+    ageMode: age,
+    ...(PIER_ROOMS[screen].area === 'pierPortrait' ? PORTRAIT_SCREEN.globals : {}),
+  },
   args: { config: { format: 'order', items, direction: 'asc' }, tier: 'pictorial' },
   render: inArea(PIER_ROOMS[screen].area),
   play: async ({ canvasElement, args }) => {
@@ -2849,7 +2872,8 @@ const twoRowsDemo: WidgetDemo = createDemoController({ strict: true });
  * and covers no other, and touch, tap and keys take a card from either row to either.
  */
 export const TwoRowsByHandPortrait: Story = {
-  globals: { ageMode: 'k' },
+  parameters: PORTRAIT_SCREEN.parameters,
+  globals: { ageMode: 'k', ...PORTRAIT_SCREEN.globals },
   args: {
     config: { format: 'order', items: fiveLong[0], direction: 'asc' },
     tier: 'pictorial',
