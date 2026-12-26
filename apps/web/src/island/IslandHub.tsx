@@ -84,6 +84,7 @@ import { ArrivalCard, useArrivals } from './ArrivalCard';
 import { BookIcon } from './book/BookIcon';
 import { HammerIcon, StoneChip, StorehouseIcon } from './building/BuildIcons';
 import { offeredPlots, PlotTargets, plotRects, useSceneMap } from './building/PlotTargets';
+import { useHelp } from './building/useHelp';
 import { useIslandBuild } from './building/useIslandBuild';
 import { DressUpBadge } from './DressUpBadge';
 import { useDecorate } from './decorate/useDecorate';
@@ -140,6 +141,7 @@ export type IslandFirstRun =
   | { kind: 'build'; target: FirstBuildTarget };
 
 const BuildSheet = lazy(() => import('./building/BuildSheet'));
+const HelpHand = lazy(() => import('./building/HelpHand'));
 // Paged piles (#36), loaded after the home rather than with it: the boot's JS stays in budget.
 const StorehouseSheet = lazy(() => import('./Storehouse'));
 // Decorate mode, the decor on the map and the naming step load when they are first needed.
@@ -432,6 +434,9 @@ export function IslandHub({
   useEffect(() => {
     if (island && displaced === null) setDisplaced(displacedFor(island, child.id));
   }, [island, displaced, child.id]);
+  // A friend who can help with what the Build sheet's card is short of (#284): never while a
+  // moment's card shows or is about to.
+  const help = useHelp(audio, requests, cardFree && moments.current === null && !moments.pending);
   const line = firstLine
     ? firstLine
     : build.placing
@@ -444,19 +449,21 @@ export function IslandHub({
             : decorate.items.some((i) => i.pos === null)
               ? 'ui.decor.pick'
               : 'ui.decor.all'
-          : decorate.capped
-            ? 'ui.decor.closed'
-            : island && displaced?.some((key) => displacedKeys(island, child.id).includes(key))
-              ? 'ui.island.displaced'
-              : firstRun?.kind === 'name'
-                ? 'ui.island.name.pick'
-                : target
-                  ? 'ui.firstrun.build'
-                  : made.length > 0
-                    ? 'ui.island.made'
-                    : welcome
-                      ? welcome.welcome
-                      : 'ui.island.hello';
+          : help.line
+            ? 'ui.build.point'
+            : decorate.capped
+              ? 'ui.decor.closed'
+              : island && displaced?.some((key) => displacedKeys(island, child.id).includes(key))
+                ? 'ui.island.displaced'
+                : firstRun?.kind === 'name'
+                  ? 'ui.island.name.pick'
+                  : target
+                    ? 'ui.firstrun.build'
+                    : made.length > 0
+                      ? 'ui.island.made'
+                      : welcome
+                        ? welcome.welcome
+                        : 'ui.island.hello';
 
   // The guide speaks once per visit: that a building has to be placed again, what the request
   // just made, the island's name, or the greeting. Back from a request that laid a road stone
@@ -928,6 +935,8 @@ export function IslandHub({
       className="ni-home relative h-dvh min-h-[600px] w-full overflow-hidden"
       data-labels={String(textLabels)}
       data-testid="child-home"
+      // The recommended card's glow rests while the hand points: one invitation at a time.
+      data-pointing={help.hand ? 'true' : undefined}
       // Which request is a strand's mini-placement, and which assumed skills the plan verifies
       // (04 §5): read by tests, never shown.
       data-strand-placement={mini?.requestId}
@@ -1342,6 +1351,11 @@ export function IslandHub({
           }
         />
       </footer>
+      {help.hand ? (
+        <Suspense fallback={null}>
+          <HelpHand home={home} ids={help.hand} />
+        </Suspense>
+      ) : null}
       {/* The home's moments, one at a time over the free home (homeMoments.ts). */}
       {moments.current?.kind === 'arrival' ? (
         <ArrivalCard
@@ -1445,7 +1459,13 @@ export function IslandHub({
         <Suspense fallback={null}>
           <BuildSheet
             open={build.sheetOpen}
-            onClose={build.closeSheet}
+            onClose={(helpers) => {
+              build.closeSheet();
+              // The first run has its own next step.
+              help.point(target ? [] : helpers);
+            }}
+            requests={requests}
+            recommended={recommendedRequest(requests ?? [])}
             cards={build.cards}
             growth={build.growth}
             gameData={gameData}

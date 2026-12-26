@@ -162,7 +162,7 @@ test('build the first home: the recipe, a highlighted plot, the construction ste
   await expect(
     page.locator('[data-testid="storehouse-piles"] li[data-material="stone"]'),
   ).toHaveAttribute('data-count', '2');
-  await page.getByRole('button', { name: 'Go back' }).click();
+  await page.getByRole('button', { name: 'Close this' }).click();
   // The home is at level 1: the sheet now offers its next level, which is short.
   await page.getByRole('button', { name: 'Build', exact: true }).click();
   // (The free workshops, which now have room, come first: page to the home's card.)

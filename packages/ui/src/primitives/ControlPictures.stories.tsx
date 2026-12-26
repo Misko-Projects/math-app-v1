@@ -21,7 +21,7 @@ import { IconButton } from './IconButton';
 import { ArrowIcon, BackIcon, CloseIcon, SproutIcon, StarIcon } from './icons';
 
 // #36: the kit's pictures on controls a five-year-old must read without a caption: a sheet's and a
-// moment card's cross ("Go back"), the pager's Next and Back arrows, and the weekly card's star
+// moment card's cross, the pager's Next and Back arrows, and the weekly card's star
 // balloon (a decoration the child also places on the map). Each fills at least 70 % of its box on
 // its longer side, its ink centred within 1 px, at the size it is drawn: in a 72 px button (with
 // captions) and an 88 px one (kindergarten), and the balloon at the card's 300 and 190 px, the
@@ -42,8 +42,12 @@ function Pictures() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 32 }}>
       <div style={{ display: 'flex', gap: 32, alignItems: 'flex-start' }}>
-        <IconButton label="ui.btn.close" icon={<CloseIcon />} data={{ 'data-picture': 'close' }} />
-        <IconButton label="ui.build.prev" icon={<BackIcon />} data={{ 'data-picture': 'back' }} />
+        <IconButton
+          label="ui.sheet.close"
+          icon={<CloseIcon />}
+          data={{ 'data-picture': 'close' }}
+        />
+        <IconButton label="ui.sheet.prev" icon={<BackIcon />} data={{ 'data-picture': 'back' }} />
         <IconButton label="ui.build.next" icon={<ArrowIcon />} data={{ 'data-picture': 'next' }} />
       </div>
       <div style={{ display: 'flex', gap: 32, alignItems: 'flex-end' }}>
