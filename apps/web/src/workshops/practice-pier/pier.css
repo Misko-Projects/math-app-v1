@@ -52,6 +52,10 @@
     --pier-storehouse: 7rem;
   }
 }
+/* The Storehouse's countable crates stay out: only what this request made is there to count. */
+.ni-pier-panel [data-part="storehouse"] [data-part="crate"] {
+  display: none;
+}
 .ni-pier-panel::before {
   content: "";
   position: absolute;

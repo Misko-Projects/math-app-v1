@@ -199,6 +199,9 @@ describe.each(VIEWPORTS)("the Pier's delivery layout fit at %s", (viewport) => {
         for (const el of stage.querySelectorAll('button, .ni-bubble, [data-testid="pier-parade"]'))
           if (!inside(el.getBoundingClientRect(), room))
             failing.push(`${what}: ${el.className.slice(0, 40)} leaves the mat`);
+        // Nothing but the request's own goods is there to count.
+        for (const crate of stage.querySelectorAll('[data-part="crate"]'))
+          if (crate.getBoundingClientRect().width > 0) failing.push(`${what}: a crate is drawn`);
         const panel = box('[data-testid="pier-parade"]');
         const groups = [
           '[data-testid="pier-friend"]',
