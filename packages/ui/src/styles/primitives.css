@@ -1855,7 +1855,7 @@ button.ni-number {
 .ni-card__place > .ni-caption + .ni-caption {
   margin-top: -4px;
 }
-/* Captioned cards closer set, where that shows one card more (`requestSizes` says when): the
+/* Captioned cards closer set, where that shows one card more (`RequestColumn` measures it): the
    bubble as tall as its pictures and the speaker at grade 1's 64 px (06 §4); the tag and the words
    keep their size. */
 .ni-card[data-dense] {

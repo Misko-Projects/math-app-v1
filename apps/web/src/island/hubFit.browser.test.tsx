@@ -48,6 +48,8 @@ const COUNTS = vi.hoisted(() => ({
   /** The plan's requests as look-alikes (#363), each with these items. */
   alike: null as readonly string[] | null,
   place: 'ten-boat-dock',
+  /** Who asks, card by card. */
+  who: ['marlo'] as readonly string[],
 }));
 // The plan as the island makes it, with the first material requests' counts set by the scene: two
 // cards of different counts show that every bubble keeps the column's edges and centres its row.
@@ -65,7 +67,7 @@ vi.mock('./planRequests', async (original) => {
               requests: COUNTS.alike.map((templateId, i) => ({
                 ...like,
                 id: `alike-${i}`,
-                residentId: 'marlo',
+                residentId: COUNTS.who[i % COUNTS.who.length] as string,
                 workshopId: COUNTS.place,
                 reward: { materials: { plank: 7 } },
                 tasks: [
@@ -1003,6 +1005,76 @@ describe('two alternatives stand whole at once (#363) at', () => {
       }
       expect(failing).toEqual([]);
     });
+});
+
+/**
+ * As many whole cards as before the activity's caption, at every size (#363): the heights from 700
+ * to 900 px at four landscape widths, short, tall and Ten Turtle cards, with and without an event's
+ * sign. `BEFORE` is what the column showed at the commit before the caption (65bba093), measured by
+ * this same sweep: the count at 700 px, then each height from which it was another.
+ * Evidence only: `VITE_HUBFIT_COUNTS=1` saves the counts under node_modules.
+ */
+const SWEEP_WIDTHS = [1024, 1133, 1180, 1280];
+const SWEEP_CARDS = {
+  three: { who: ['marlo'], count: 3 },
+  seven: { who: ['marlo'], count: 7 },
+  turtles: { who: ['fenno', 'horo', 'tenley'], count: 7 },
+};
+type Steps = [height: number, cards: number][];
+const BEFORE: Record<string, Steps | Record<number, Steps>> = {};
+const cardsBefore = (key: string, w: number, h: number) => {
+  const at = BEFORE[key];
+  const steps = at && (Array.isArray(at) ? at : at[w]);
+  return steps?.findLast(([from]) => h >= from)?.[1] ?? null;
+};
+describe('no height shows fewer whole cards than before (#363):', () => {
+  for (const [grade, mode] of MODES)
+    for (const [cards, { who, count }] of Object.entries(SWEEP_CARDS))
+      it(`${mode}, ${cards}`, async () => {
+        const failing: string[] = [];
+        const seen: Record<string, Record<number, Steps>> = {};
+        try {
+          for (const festival of [false, true]) {
+            const key = `${mode} ${cards}${festival ? ' sign' : ''}`;
+            COUNTS.alike = ['ADD.01.t3', 'ADD.05.t3', 'ADD.08.t2'];
+            COUNTS.place = 'road-crew';
+            COUNTS.who = who;
+            await page.viewport(1024, 700);
+            await show(grade, {
+              ...(SCENES[0] as Scene),
+              counts: [count, count, count],
+              festival,
+            });
+            for (const w of SWEEP_WIDTHS) {
+              const steps: Steps = [];
+              for (let h = 700; h <= 900; h += 4) {
+                await page.viewport(w, h);
+                await frames(3);
+                const list = one('[data-testid="requests"]') as HTMLElement;
+                const n = list.children.length;
+                if (n !== steps.at(-1)?.[1]) steps.push([h, n]);
+                const before = cardsBefore(key, w, h);
+                if (before === null || n < before)
+                  failing.push(`${key} ${w}x${h}: ${n} whole cards, ${before} before`);
+                if (list.scrollHeight > list.clientHeight + 1)
+                  failing.push(`${key} ${w}x${h}: the cards leave the column`);
+              }
+              seen[key] = { ...seen[key], [w]: steps };
+            }
+          }
+        } finally {
+          COUNTS.alike = null;
+          COUNTS.who = ['marlo'];
+          root?.unmount();
+          root = null;
+        }
+        if (import.meta.env.VITE_HUBFIT_COUNTS === '1')
+          await commands.writeFile(
+            `../../node_modules/.hubfit/counts-${mode}-${cards}.json`,
+            JSON.stringify(seen),
+          );
+        else expect(failing).toEqual([]);
+      });
 });
 
 describe('the island home lines up at', () => {

@@ -1,5 +1,6 @@
 import type { ItemFormat } from '@number-island/shared';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { ActivityPicture } from '../art/activities/ActivityPicture';
 import type { PebblingSpec } from '../art/characters/pebbling';
@@ -371,6 +372,65 @@ export const PlacesNeverOverlap: Story = {
     );
     await expectPartsApart(canvasElement);
     await expectColumnFits(canvasElement, 'g1-up');
+  },
+};
+
+/** Resolves once the next frame has been painted: a task posted from inside that frame. */
+const painted = () =>
+  new Promise<void>((done) => {
+    requestAnimationFrame(() => {
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = () => done();
+      port2.postMessage(null);
+    });
+  });
+
+function UnderASign() {
+  const [sign, setSign] = useState(false);
+  return (
+    <div className="bg-sea-light p-4">
+      <button type="button" onClick={() => setSign((s) => !s)}>
+        event
+      </button>
+      <div className="flex flex-col" style={{ width: 333, height: 477 }}>
+        <RequestColumn
+          requests={MOST.map((r) =>
+            placed({ ...r, pictures: r.pictures.slice(0, 3) }, 'garden-terraces'),
+          )}
+          onPick={() => {}}
+          onHear={() => {}}
+          screenHeight={744}
+          lead={sign ? <div style={{ height: 68, flex: 'none' }} data-testid="sign" /> : undefined}
+        />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The room changes under the cards (#363: the week's event sign comes in, then goes). The cards are
+ * set closer because that keeps the second one whole, and roomy again after; the frame that first
+ * shows the change shows the new setting, and none after it another.
+ */
+export const EventSignComesIn: Story = {
+  render: () => <UnderASign />,
+  play: async ({ canvasElement }) => {
+    const toggle = within(canvasElement).getByRole('button', { name: 'event' });
+    const list = canvasElement.querySelector('[data-testid="requests"]') as HTMLElement;
+    const now = () => ({
+      cards: list.children.length,
+      closer: list.querySelector('[data-dense]') !== null,
+      cut: list.scrollHeight > list.clientHeight + 1,
+    });
+    const roomy = { cards: 2, closer: false, cut: false };
+    await expect(now()).toEqual(roomy);
+    for (const next of [{ cards: 2, closer: true, cut: false }, roomy]) {
+      toggle.click();
+      for (let frame = 1; frame <= 6; frame += 1) {
+        await painted();
+        await expect(now(), `frame ${frame}`).toEqual(next);
+      }
+    }
   },
 };
 
