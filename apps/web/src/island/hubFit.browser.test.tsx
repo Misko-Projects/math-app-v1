@@ -1070,8 +1070,13 @@ describe('no height shows fewer whole cards than before (#363):', () => {
                 const before = cardsBefore(key, w, h);
                 if (n < before)
                   failing.push(`${key} ${w}x${h}: ${n} whole cards, ${before} before`);
-                if (list.scrollHeight > list.clientHeight + 1)
-                  failing.push(`${key} ${w}x${h}: the cards leave the column`);
+                // The card's own box: the list's scroll height also counts the caption's unseen
+                // letter box, about 4 px under a card that ends well inside the column.
+                const past =
+                  (list.lastElementChild as HTMLElement).getBoundingClientRect().bottom -
+                  list.getBoundingClientRect().bottom;
+                if (past > 0.05)
+                  failing.push(`${key} ${w}x${h}: the last card ends ${past.toFixed(2)} px low`);
               }
               seen[key] = { ...seen[key], [w]: steps };
             }

@@ -118,6 +118,9 @@ export function requestSizes(height: number, kindergarten: boolean) {
  */
 const FAMILY = 140;
 
+/** A box's height with its fraction of a px, whatever transform stands over it. */
+const exactHeight = (el: Element) => Number.parseFloat(getComputedStyle(el).height);
+
 /** A Ten Turtle family (Ten Turtles, and a friend for the ones): its number is its name. */
 export function familyNumber(resident: PebblingSpec | null): number | null {
   if (!resident || resident.number === null) return null;
@@ -195,12 +198,13 @@ export function RequestColumn({
       const captioned = new Set<string>();
       for (const c of copies.children) {
         const id = c.getAttribute('data-ghost') as string;
-        height[c.hasAttribute('data-dense') ? 'dense' : 'roomy'].set(
-          id,
-          (c as HTMLElement).offsetHeight,
-        );
+        if (c.hasAttribute('data-dense')) height.dense.set(id, exactHeight(c));
+        else height.roomy.set(id, (c as HTMLElement).offsetHeight);
         if (c.querySelector('[data-place-caption]')) captioned.add(id);
       }
+      // The closer setting is there to gain a card, so that card must really end in the column:
+      // whole px would round each card down and let the last one past the foot.
+      const limit = { roomy: room + 0.5, dense: exactHeight(el) };
       /** The whole cards from the one at `from`, in one setting. */
       const whole = (setting: 'roomy' | 'dense', from: number) => {
         let used = 0;
@@ -212,7 +216,7 @@ export function RequestColumn({
           const glow = at === pulse && above !== null && captioned.has(above);
           const gap = n > 0 ? GAP + (glow ? GLOW_ROOM : 0) : 0;
           const next = used + gap + (height[setting].get(id) ?? 0);
-          if (n > 0 && next > room + 0.5) break;
+          if (n > 0 && next > limit[setting]) break;
           used = next;
           n += 1;
           above = id;
