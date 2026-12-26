@@ -5,6 +5,7 @@ import { monthTotalMicros } from './ai/budget';
 import { type AiFeature, featureStatus, monthlyBudgetMicros } from './ai/config';
 import { purgeExpiredAiCache } from './ai/feedback/cache';
 import { effectiveModel, modelStatus } from './ai/model-status';
+import { resolveFamily } from './auth/address';
 import { createDb, type Db } from './db/client';
 import type { AppBindings, Env } from './env';
 import { ApiError, errorBody } from './lib/errors';
@@ -53,6 +54,8 @@ app.use(async (c, next) => {
   if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-store');
 });
 
+app.use(resolveFamily);
+
 app.get('/health', async (c) => {
   const db = c.get('db');
   const [feedback, vision, summary, budget] = await Promise.all([
@@ -65,6 +68,7 @@ app.get('/health', async (c) => {
     ok: true,
     version: API_VERSION,
     contentVersion: CONTENT_VERSION,
+    ...(c.env.FAMILY_ADDRESS_BASE?.trim() ? { familyAddressing: true } : {}),
     ai: { feedback: feedback.available, vision: vision.available, summary: summary.available },
     aiModels: { feedback: feedback.model, vision: vision.model, summary: summary.model },
     aiBudget: budget,

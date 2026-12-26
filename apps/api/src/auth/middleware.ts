@@ -18,6 +18,7 @@ export const requireParent: MiddlewareHandler<AppBindings> = async (c, next) => 
     .where(
       and(
         eq(parentSessions.idHash, await sha256Hex(cookie)),
+        eq(parentSessions.familyId, c.get('addressFamilyId')),
         gt(parentSessions.expiresAt, c.get('now')),
       ),
     )
@@ -42,7 +43,12 @@ export const requireDevice: MiddlewareHandler<AppBindings> = async (c, next) => 
   const [device] = await db
     .select({ id: devices.id, familyId: devices.familyId, revokedAt: devices.revokedAt })
     .from(devices)
-    .where(eq(devices.tokenHash, await sha256Hex(token)))
+    .where(
+      and(
+        eq(devices.tokenHash, await sha256Hex(token)),
+        eq(devices.familyId, c.get('addressFamilyId')),
+      ),
+    )
     .limit(1);
   if (!device) throw new ApiError('unauthorized', 'Unknown device.');
   if (device.revokedAt !== null) throw new ApiError('device_revoked', 'This device was removed.');

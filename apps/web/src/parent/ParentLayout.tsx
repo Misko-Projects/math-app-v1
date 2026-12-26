@@ -16,8 +16,9 @@ const SERVER_CHECK_MS = 30_000;
  * browser's connection changes. `null` until the first answer. (`navigator.onLine` alone misses a
  * stopped server on a working Wi-Fi.)
  */
-function useServerReachable(api: ParentApi, enabled: boolean): boolean | null {
+function useServerStatus(api: ParentApi, enabled: boolean) {
   const [reachable, setReachable] = useState<boolean | null>(null);
+  const [familyAddress, setFamilyAddress] = useState<string | null>(null);
   useEffect(() => {
     if (!enabled) return;
     let active = true;
@@ -34,7 +35,10 @@ function useServerReachable(api: ParentApi, enabled: boolean): boolean | null {
       api.health(current.signal).then(
         (h) => {
           clearTimeout(timeout);
-          if (active) setReachable(h.ok);
+          if (active && !current.signal.aborted) {
+            setReachable(h.ok);
+            setFamilyAddress(h.familyAddressing ? window.location.origin : null);
+          }
         },
         () => {
           clearTimeout(timeout);
@@ -56,7 +60,7 @@ function useServerReachable(api: ParentApi, enabled: boolean): boolean | null {
       window.removeEventListener('offline', offline);
     };
   }, [api, enabled]);
-  return reachable;
+  return { reachable, familyAddress };
 }
 
 /** The section that `pathname` (under /parent) belongs to. */
@@ -103,7 +107,7 @@ export function ParentLayout() {
   const unlocked = useParentUnlocked();
   const gate = useParentGate();
   const api = useParentApi();
-  const reachable = useServerReachable(api, unlocked);
+  const { reachable, familyAddress } = useServerStatus(api, unlocked);
   const navigate = useNavigate();
 
   // Parent activity keeps the 10-minute gate session alive.
@@ -162,7 +166,7 @@ export function ParentLayout() {
         <SectionNav />
       </header>
       <main className="mx-auto max-w-5xl px-6 py-8 short:py-4 max-[480px]:px-4">
-        <Outlet />
+        <Outlet context={familyAddress} />
       </main>
     </div>
   );

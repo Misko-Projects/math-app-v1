@@ -4,6 +4,7 @@
 import type { PairStartResponse } from '@number-island/shared';
 import { Panel } from '@number-island/ui';
 import { useCallback, useEffect, useState } from 'react';
+import { useOutletContext } from 'react-router';
 import { ApiError, describeApiError } from './api';
 import { Button, Notice } from './kit';
 import { useParentApi, useParentGate } from './ParentContext';
@@ -25,6 +26,7 @@ function useNow(intervalMs = 1000): number {
 }
 
 export function PairDevicePage() {
+  const familyAddress = useOutletContext<string | null>();
   const api = useParentApi();
   const gate = useParentGate();
   const [code, setCode] = useState<(PairStartResponse & { shownUntil: number }) | null>(null);
@@ -71,7 +73,16 @@ export function PairDevicePage() {
       <h1 className="font-display text-4xl font-extrabold">Pair a new device</h1>
       <Panel as="section" title="On the new device">
         <ol className="mt-3 list-decimal space-y-2 pl-6 text-lg">
-          <li>Open Number Island in Chrome (same Wi-Fi as the server).</li>
+          <li>
+            {familyAddress ? (
+              <>
+                Open <strong className="[overflow-wrap:anywhere]">{familyAddress}</strong> in
+                Chrome.
+              </>
+            ) : (
+              'Open Number Island in Chrome (same Wi-Fi as the server).'
+            )}
+          </li>
           <li>
             Choose <strong>Join with a code</strong>.
           </li>
