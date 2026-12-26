@@ -114,7 +114,8 @@ describe('tickets bring the Clockfish by the ferry (05 §4 W9; #31)', () => {
   });
 
   it('tickets made at the tower are in the Storehouse; level 2 spends them and its Clockfish arrives, in order', async () => {
-    const { store } = await towerFamily();
+    const { env, store } = await towerFamily();
+    env.clock.advance(1_000);
     const need = recipe(2);
     await made(store, { ticket: (need.ticket ?? 0) - 1 });
     // One ticket short: the Build sheet does not offer the level, and the ferry is out.

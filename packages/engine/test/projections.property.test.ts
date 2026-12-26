@@ -1,6 +1,7 @@
 // 04 §8 / 02 §4.3 projection properties over the fixture GameData: order independence,
 // incremental = full fold, the inventory never negative, standing buildings never un-built, and
-// two placements on the same plots converge on the first.
+// two placements on the same plots converge on the first. Buildings move in half of the logs
+// (#358), on three tablets.
 
 import {
   type AnyEventEnvelope,
@@ -15,17 +16,18 @@ import { applyCollectionEvent, foldCollection, initCollection } from '../src/fol
 import { applyGoalsEvent, foldGoals, initGoals } from '../src/folds/goals';
 import { applyInventoryEvent, foldInventory, initInventory } from '../src/folds/inventory';
 import { applyIslandEvent, displacedPlacements, foldIsland, initIsland } from '../src/folds/island';
+import { unappliedMoves } from '../src/folds/moves';
 import { sortEvents } from '../src/folds/order';
 import { createRng } from '../src/rng';
 import { fixtureGameData } from './fixture';
 import { CHILD_1, CHILD_2 } from './support/events';
-import { randomIslandEvent } from './support/island-events';
+import { randomIslandEvent, withMoves } from './support/island-events';
 
 const game = fixtureGameData();
 const settings = { [CHILD_1]: { weeklyGoal: 3 }, [CHILD_2]: { weeklyGoal: 5 } };
 const T0 = Date.UTC(2026, 10, 2, 16);
 
-const logArb = fc
+const stillLogArb = fc
   .record({ seed: fc.integer({ min: 1, max: 1_000_000 }), size: fc.integer({ min: 0, max: 120 }) })
   .map(({ seed, size }) => {
     const rng = createRng(seed);
@@ -33,6 +35,18 @@ const logArb = fc
       randomIslandEvent(game, rng, seed * 1_000 + i, T0 + rng.int(0, 60) * 3_600_000),
     );
   });
+
+const movedLogArb = fc
+  .tuple(stillLogArb, fc.integer({ min: 1, max: 1_000_000 }))
+  .map(([events, seed]) => withMoves(events, createRng(seed)));
+const logArb = fc.oneof(stillLogArb, movedLogArb);
+
+/** The plots a building covers. */
+const plotsOf = (b: { buildingId: string; plot: readonly number[] }) => {
+  const [w, h] = game.buildings.find((d) => d.id === b.buildingId)?.footprint ?? [1, 1];
+  const [x = 0, y = 0] = b.plot;
+  return Array.from({ length: w * h }, (_, i) => `${x + (i % w)},${y + Math.floor(i / w)}`);
+};
 
 const folds = {
   inventory: (events: readonly AnyEventEnvelope[]) => foldInventory(events),
@@ -103,7 +117,9 @@ describe('projection fold properties (fixture GameData)', () => {
           for (const [id, b] of Object.entries(prev.buildings)) {
             const after = next.buildings[id];
             expect(after?.buildingId).toBe(b.buildingId);
-            expect(after?.plot).toEqual(b.plot);
+            // Only a move, or a placement on a moved building, changes where one stands.
+            if (after?.plot.join() !== b.plot.join())
+              expect(e.type === 'building.moved' || prev._moved?.[id] !== undefined).toBe(true);
             expect(after?.level ?? 0).toBeGreaterThanOrEqual(b.level);
           }
           expect(next.roadLength).toBeGreaterThanOrEqual(prev.roadLength);
@@ -123,14 +139,10 @@ describe('projection fold properties (fixture GameData)', () => {
   });
 
   it('a placement stands or is displaced by an earlier one on its plots; none share a plot', () => {
-    const plots = (b: { buildingId: string; plot: readonly number[] }) => {
-      const [w, h] = game.buildings.find((d) => d.id === b.buildingId)?.footprint ?? [1, 1];
-      const [x = 0, y = 0] = b.plot;
-      return Array.from({ length: w * h }, (_, i) => `${x + (i % w)},${y + Math.floor(i / w)}`);
-    };
     let displacedSeen = 0;
     fc.assert(
       fc.property(logArb, (events) => {
+        const moves = events.some((e) => e.type === 'building.moved');
         const island = folds.island(events);
         const displaced = displacedPlacements(island);
         displacedSeen += displaced.length;
@@ -143,14 +155,15 @@ describe('projection fold properties (fixture GameData)', () => {
         }
         const owner = new Map<string, { ts: number }>();
         for (const b of Object.values(island.buildings)) {
-          for (const p of plots(b)) {
+          for (const p of plotsOf(b)) {
             expect(owner.has(p), `plot ${p} is built on once`).toBe(false);
             owner.set(p, b);
           }
         }
-        // A displaced placement lost to a building that was placed no later than it.
-        for (const d of displaced) {
-          const winners = plots(d).flatMap((p) => owner.get(p) ?? []);
+        // A displaced placement lost to a building that was placed no later than it. (That one may
+        // have moved away since.)
+        for (const d of moves ? [] : displaced) {
+          const winners = plotsOf(d).flatMap((p) => owner.get(p) ?? []);
           expect(winners.length, d.instanceId).toBeGreaterThan(0);
           expect(winners.some((w) => w.ts <= d.ts)).toBe(true);
         }
@@ -158,6 +171,41 @@ describe('projection fold properties (fixture GameData)', () => {
       { numRuns: 200 },
     );
     expect(displacedSeen).toBeGreaterThan(0);
+  });
+
+  it('moves: a tablet that does not know them loses no building, and pays no less', () => {
+    let [applied, refused] = [0, 0];
+    fc.assert(
+      fc.property(movedLogArb, (events) => {
+        const old = events.filter((e) => e.type !== 'building.moved');
+        const [now, was] = [folds.island(events), folds.island(old)];
+        const placed = (s: typeof now) =>
+          [...Object.keys(s.buildings), ...displacedPlacements(s).map((d) => d.instanceId)].sort();
+        expect(placed(now)).toEqual(placed(was));
+        applied += Object.keys(now._moved ?? {}).length;
+        refused += unappliedMoves(now).length;
+        // Every cost is charged in a log without moves; with them, only a second price is not
+        // (`moves.test.ts`).
+        const charged = (log: readonly AnyEventEnvelope[]) => {
+          const left: Record<string, number> = {};
+          for (const e of sortEvents(log)) {
+            const sign = e.type === 'material.produced' ? 1 : e.type === 'material.spent' ? -1 : 0;
+            if (sign === 0) continue;
+            const { materials } = e.payload as { materials: Record<string, number> };
+            for (const [m, n] of Object.entries(materials))
+              if (n > 0) left[m] = Math.max(0, (left[m] ?? 0) + sign * n);
+          }
+          return left;
+        };
+        const all = charged(events);
+        expect(folds.inventory(old).materials).toEqual(all);
+        for (const [m, n] of Object.entries(folds.inventory(events).materials))
+          expect(n).toBeGreaterThanOrEqual(all[m] ?? 0);
+      }),
+      { numRuns: 200 },
+    );
+    expect(applied).toBeGreaterThan(100);
+    expect(refused).toBeGreaterThan(100);
   });
 
   it('every projection stays inside its 02 §5.8 schema', () => {

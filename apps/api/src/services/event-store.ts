@@ -2,6 +2,7 @@ import {
   type AnyEventEnvelope,
   type ChildProfile,
   childProfileSchema,
+  MAX_FUTURE_SKEW_MS,
   type SettingsDocument,
   settingsDocumentSchema,
   settingsKey,
@@ -19,9 +20,6 @@ import { CONTENT_VERSION } from '../version';
 // (02 §5.9 S2). Every write that could bring a deleted child's data back (events, settings,
 // profiles) re-checks that inside its own SQL statement, so a sync racing a parent's delete can
 // never resurrect the child: D1 runs each statement atomically and serialises transactions.
-
-/** 08 §4: a `ts` more than 24 h ahead of the server is clamped to `receivedAt`. */
-export const MAX_FUTURE_SKEW_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Cap on an event's free-form envelope strings (`type` + `contentVersion`, UTF-8 bytes). The

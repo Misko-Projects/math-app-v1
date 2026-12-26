@@ -1,0 +1,384 @@
+// @vitest-environment node
+// Moved buildings in the family's log (02 §4.3 "Moving a building"; #358), over the real store and
+// the compiled game data: tablets that move apart and sync, the time a placement or a move gets,
+// a removed child, and what a move does to the land, the Storehouse and the decorations. The
+// fold's rules one by one are in packages/engine/src/folds/moves.test.ts.
+
+import { surveySites } from '@number-island/engine';
+import {
+  displacedPlacements,
+  foldInventory,
+  foldIsland,
+  unappliedMoves,
+} from '@number-island/engine/shell';
+import {
+  type AnyEventEnvelope,
+  type BuildingId,
+  type BuildingMove,
+  MAX_FUTURE_SKEW_MS,
+  type Plot,
+} from '@number-island/shared';
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createDb, toEnvelope } from '@/data/db';
+import { createDataStore, type DataStore } from '@/data/store';
+import {
+  CHILD_G2,
+  CHILD_K,
+  FAMILY,
+  fixtureContent,
+  profile,
+  testClock,
+  testEnv,
+  testIds,
+} from '@/data/store.test-support';
+import { placeDecor } from '../decorate/actions';
+import { decorAnchors, decorItems } from '../decorate/rules';
+import { layNextStone, placeBuilding } from './actions';
+import { buildCards } from './rules';
+
+const { gameData } = fixtureContent();
+const HOUR = 3_600_000;
+const NOW = Date.UTC(2026, 11, 20, 15);
+const open: DataStore[] = [];
+afterEach(() => {
+  for (const s of open.splice(0)) s.close();
+});
+
+type Tablet = DataStore & { clock: ReturnType<typeof testClock> };
+
+/** A tablet of the family, its clock `ahead` of the server's. */
+async function tablet(name: string, ahead = 0): Promise<Tablet> {
+  const clock = testClock(NOW + ahead);
+  const store = await createDataStore({
+    db: createDb({ name, indexedDB: new IDBFactory(), IDBKeyRange }),
+    content: fixtureContent(),
+    now: clock.now,
+    newId: testIds(name),
+  });
+  open.push(store);
+  const { deviceId } = await store.device();
+  await store.adoptFamily({ familyId: FAMILY, deviceId, deviceToken: name });
+  await store.putProfile(profile(CHILD_K, 'K', 'Ada'));
+  await store.putProfile(profile(CHILD_G2, '2', 'Ben'));
+  return Object.assign(store, { clock });
+}
+
+/** The server's log: one copy of every event, times more than 24 h ahead clamped (08 §4). */
+function server() {
+  const log = new Map<string, AnyEventEnvelope>();
+  return {
+    async sync(store: DataStore, receivedAt = NOW) {
+      for (const row of await store.db.events.where('synced').equals(0).toArray()) {
+        const e = toEnvelope(row);
+        const far = e.ts > receivedAt + MAX_FUTURE_SKEW_MS;
+        log.set(e.id, far ? { ...e, ts: receivedAt, clientTs: e.ts } : e);
+      }
+      await store.ingest([...log.values()], { source: 'server' });
+    },
+  };
+}
+
+const stands = (store: DataStore, id: BuildingId, plot: Plot, childId = CHILD_K) =>
+  store.append('building.placed', { instanceId: id, buildingId: id, plot }, { childId });
+const move = (store: DataStore, ...moves: BuildingMove[]) =>
+  store.append('building.moved', { moves }, { childId: null });
+const plotOf = async (store: DataStore, id: BuildingId) =>
+  (await store.island()).buildings[id]?.plot;
+const gather = (store: DataStore) =>
+  store.append(
+    'material.produced',
+    {
+      sessionId: 's1',
+      requestId: 'r1',
+      workshopId: 'practice-pier',
+      materials: { stone: 400, light: 200, plank: 10 },
+    },
+    { childId: CHILD_K },
+  );
+
+async function expectFolded(store: DataStore) {
+  const events = await store.events();
+  expect(await store.island()).toEqual(foldIsland(events, gameData));
+  expect(await store.inventory()).toEqual(foldInventory(events));
+}
+
+describe('tablets that move buildings apart', () => {
+  it('end with one island, and the tablet whose move does not hold can say so', async () => {
+    const [a, b, relay] = [await tablet('a'), await tablet('b'), server()];
+    await stands(a, 'shell-cottage', [3, 4]);
+    await stands(a, 'road-crew', [5, 4]);
+    for (const s of [a, b]) await relay.sync(s);
+    // Both move the cottage; `b` also moves the Road Crew to where `a` builds.
+    a.clock.advance(1_000);
+    await move(a, { instanceId: 'shell-cottage', from: [3, 4], to: [3, 5] });
+    await stands(a, 'storehouse', [7, 5]);
+    b.clock.advance(2_000);
+    await move(b, { instanceId: 'shell-cottage', from: [3, 4], to: [2, 6] });
+    await move(b, { instanceId: 'road-crew', from: [5, 4], to: [7, 5] });
+    for (const s of [a, b, a]) await relay.sync(s);
+    const island = await a.island();
+    expect(await b.island()).toEqual(island);
+    expect(island.buildings['shell-cottage']?.plot).toEqual([2, 6]);
+    expect(island.buildings['road-crew']?.plot).toEqual([5, 4]);
+    expect(island.buildings.storehouse?.plot).toEqual([7, 5]);
+    const [ofA, ofB] = [(await a.device()).deviceId, (await b.device()).deviceId];
+    expect(
+      unappliedMoves(island).map(({ instanceId, deviceId, why }) => ({
+        instanceId,
+        deviceId,
+        why,
+      })),
+    ).toEqual([
+      { instanceId: 'shell-cottage', deviceId: ofA, why: 'moved' },
+      { instanceId: 'road-crew', deviceId: ofB, why: 'taken' },
+    ]);
+    for (const s of [a, b]) await expectFolded(s);
+  });
+
+  it('a removed child takes their building along; the others in the list still move', async () => {
+    for (const first of ['tombstone', 'move'] as const) {
+      const store = await tablet('a');
+      await stands(store, 'shell-cottage', [3, 4]);
+      await stands(store, 'road-crew', [5, 4], CHILD_G2);
+      const list = () =>
+        move(
+          store,
+          { instanceId: 'shell-cottage', from: [3, 4], to: [2, 6] },
+          { instanceId: 'road-crew', from: [5, 4], to: [3, 4] },
+        );
+      const remove = async () => {
+        store.clock.advance(1_000);
+        const id = `019c0000-0000-7000-8000-00000000000${first === 'move' ? 1 : 2}`;
+        const tomb = { id, familyId: FAMILY, childId: null, deviceId: FAMILY, v: 1 };
+        await store.ingest(
+          [
+            {
+              ...tomb,
+              ts: store.clock.now(),
+              type: 'child.deleted',
+              payload: { childId: CHILD_G2 },
+              contentVersion: 'server',
+            },
+          ],
+          { source: 'server' },
+        );
+        store.clock.advance(1_000);
+      };
+      if (first === 'move') {
+        await list();
+        expect(await plotOf(store, 'road-crew')).toEqual([3, 4]);
+        await remove();
+      } else {
+        await remove();
+        await list();
+      }
+      const island = await store.island();
+      expect(Object.keys(island.buildings), first).toEqual(['shell-cottage']);
+      expect(island.buildings['shell-cottage']?.plot, first).toEqual([2, 6]);
+      await expectFolded(store);
+    }
+  });
+
+  it('a move that comes in late, before prices already charged, folds the Storehouse again', async () => {
+    const [a, b, relay] = [await tablet('a'), await tablet('b'), server()];
+    await gather(a);
+    await stands(a, 'shell-cottage', [3, 4]);
+    for (const s of [a, b]) await relay.sync(s);
+    b.clock.advance(1_000);
+    await move(b, { instanceId: 'shell-cottage', from: [3, 4], to: [2, 6] });
+    // Meanwhile the Storehouse is paid for twice, as an older version of the app may do.
+    a.clock.advance(2_000);
+    const price = {
+      materials: { stone: 9 },
+      purpose: { kind: 'build', ref: 'storehouse' },
+    } as const;
+    for (const plot of [
+      [5, 4],
+      [7, 4],
+    ] as Plot[]) {
+      await stands(a, 'storehouse', plot);
+      await a.append('material.spent', price, { childId: CHILD_K });
+      a.clock.advance(1_000);
+    }
+    expect((await a.inventory()).materials.stone).toBe(400 - 18);
+    for (const s of [b, a, b]) await relay.sync(s);
+    for (const s of [a, b]) {
+      expect((await s.inventory()).materials.stone).toBe(400 - 9);
+      await expectFolded(s);
+    }
+  });
+});
+
+describe('the time of a placement and a move', () => {
+  const card = async (store: DataStore, id: BuildingId) => {
+    const facts = {
+      buildings: {},
+      roadLength: 0,
+      residentCount: 0,
+      skillAtLeast: () => true,
+      skillKindAtLeast: () => true,
+      maxGrade: '2' as const,
+      maxMasteredCount: 10,
+    };
+    const found = buildCards(gameData, await store.island(), await store.inventory(), facts).find(
+      (c) => c.building.id === id,
+    );
+    if (!found) throw new Error(`no card for ${id}`);
+    return found;
+  };
+
+  it('is after what the child sees from a tablet whose clock is ahead, for the whole build', async () => {
+    const [ahead, store, relay] = [await tablet('a', HOUR), await tablet('b'), server()];
+    await gather(store);
+    await stands(ahead, 'road-crew', [3, 4]);
+    await relay.sync(ahead);
+    await relay.sync(store);
+    const before = await store.db.events.count();
+    // The child moves the Road Crew they see, and builds a home on the plots it left.
+    await move(store, { instanceId: 'road-crew', from: [3, 4], to: [2, 6] });
+    expect(await plotOf(store, 'road-crew')).toEqual([2, 6]);
+    expect(
+      await placeBuilding(store, CHILD_K, gameData, await card(store, 'shell-cottage'), [3, 4]),
+    ).toMatchObject({ ok: true });
+    const written = (await store.events()).slice(before);
+    expect(written.map((e) => [e.type, e.ts - NOW - HOUR])).toEqual([
+      ['building.moved', 1],
+      ['building.placed', 2],
+      ['material.spent', 2],
+      ['resident.arrived', 3],
+    ]);
+    expect(await store.island()).toMatchObject({
+      buildings: { 'road-crew': { plot: [2, 6] }, 'shell-cottage': { plot: [3, 4] } },
+      residents: { hobb: { homeInstanceId: 'shell-cottage' } },
+    });
+    for (const s of [store, ahead]) await relay.sync(s);
+    expect(await ahead.island()).toEqual(await store.island());
+    // Everything else keeps the tablet's own time.
+    expect((await store.append('island.named', { name: 'Cove' }, { childId: CHILD_K })).ts).toBe(
+      NOW,
+    );
+  });
+
+  it('follows an event just inside the 24 hours by a millisecond at a time, then the clock again', async () => {
+    const [ahead, store, relay] = [
+      await tablet('a', MAX_FUTURE_SKEW_MS),
+      await tablet('b'),
+      server(),
+    ];
+    const far = await stands(ahead, 'shell-cottage', [3, 4]);
+    expect(far.ts).toBe(NOW + MAX_FUTURE_SKEW_MS);
+    await relay.sync(ahead);
+    await relay.sync(store);
+    let from: Plot = [3, 4];
+    for (let i = 1; i <= 20; i++) {
+      store.clock.advance(1_000);
+      const to: Plot = i % 2 ? [3, 5] : [3, 4];
+      const e = await move(store, { instanceId: 'shell-cottage', from, to });
+      expect(e.ts).toBe(far.ts + i);
+      expect(await plotOf(store, 'shell-cottage')).toEqual(to);
+      from = to;
+    }
+    // The server takes them as they are: none is more than 24 h ahead of it by now.
+    await relay.sync(store, store.clock.now());
+    expect((await store.events()).filter((e) => 'clientTs' in e)).toEqual([]);
+    expect(await plotOf(store, 'shell-cottage')).toEqual(from);
+    store.clock.advance(MAX_FUTURE_SKEW_MS + HOUR);
+    const later = await move(store, { instanceId: 'shell-cottage', from, to: [2, 6] });
+    expect(later.ts).toBe(store.clock.now());
+  });
+
+  it('does not follow a clock that was days ahead', async () => {
+    const [store, other, relay] = [await tablet('a', 3 * 24 * HOUR), await tablet('b'), server()];
+    await stands(store, 'shell-cottage', [3, 4]);
+    // The clock is put right before the first sync.
+    store.clock.set(NOW);
+    expect((await stands(store, 'road-crew', [5, 4])).ts).toBe(NOW);
+    await relay.sync(store, NOW + 10);
+    // The server stored the first one with the time it came in; what follows goes by that.
+    const [clamped] = (await store.events()).filter((e) => e.clientTs !== undefined);
+    expect(clamped).toMatchObject({ ts: NOW + 10, clientTs: NOW + 3 * 24 * HOUR });
+    await relay.sync(other);
+    for (const s of [store, other]) {
+      const e = await move(s, { instanceId: 'shell-cottage', from: [3, 4], to: [3, 5] });
+      expect(e.ts).toBe(NOW + 11);
+      expect(await plotOf(s, 'shell-cottage')).toEqual([3, 5]);
+    }
+  });
+});
+
+describe('what a move changes on the island', () => {
+  it('the Lantern Grove one plot up makes room for the Lighthouse again (#357)', async () => {
+    const store = await testEnv().open();
+    open.push(store);
+    await gather(store);
+    await stands(store, 'shell-cottage', [3, 4]);
+    await store.append(
+      'resident.arrived',
+      { residentId: 'hobb', homeInstanceId: 'shell-cottage', via: 'home' },
+      { childId: CHILD_K },
+    );
+    while ((await store.island()).roadLength < 100)
+      expect((await layNextStone(store, CHILD_K, gameData)).ok).toBe(true);
+    for (const [id, plot] of [
+      ['ten-boat-dock', [4, 5]],
+      ['storehouse', [2, 1]],
+      ['lantern-grove', [4, 1]],
+      ['builders-yard', [6, 1]],
+      ['brick-factory', [8, 1]],
+      ['puzzle-tower', [2, 3]],
+    ] as [BuildingId, Plot][])
+      await stands(store, id, plot);
+    const blocked = await store.island();
+    expect(surveySites(gameData, blocked).outcome).toBe('impossible');
+    const { 'lantern-grove': grove, ...others } = blocked.buildings;
+    expect(
+      surveySites(gameData, { ...blocked, buildings: others }).offers('lantern-grove'),
+    ).toContainEqual([4, 0]);
+    const { materials } = await store.inventory();
+    await move(store, { instanceId: 'lantern-grove', from: [4, 1], to: [4, 0] });
+    const island = await store.island();
+    expect(island.buildings['lantern-grove']).toEqual({ ...grove, plot: [4, 0] });
+    const survey = surveySites(gameData, island);
+    expect(survey.outcome).toBe('feasible');
+    expect(survey.offers('lighthouse').length).toBeGreaterThan(0);
+    // Nothing else changed: the stock, who lives here, the road, the land.
+    expect((await store.inventory()).materials).toEqual(materials);
+    expect({ ...island, buildings: 0, _moved: 0, _unapplied: 0 }).toEqual({
+      ...blocked,
+      buildings: 0,
+      _moved: 0,
+      _unapplied: 0,
+    });
+    expect(displacedPlacements(island)).toEqual([]);
+    await expectFolded(store);
+  });
+
+  it('a decoration under a moved building is in the tray, and stands again when the move is undone', async () => {
+    const store = await tablet('a');
+    await stands(store, 'shell-cottage', [3, 4]);
+    await store.append(
+      'resident.arrived',
+      { residentId: 'hobb', homeInstanceId: 'shell-cottage', via: 'home' },
+      { childId: CHILD_K },
+    );
+    const items = async () => decorItems(gameData, await store.island(), await store.collection());
+    const piece = async () => {
+      const [first] = await items();
+      if (!first) throw new Error('no decor');
+      return first;
+    };
+    const item = await piece();
+    const [pos] = decorAnchors(gameData, await store.island(), await items(), item);
+    if (!pos) throw new Error('no plot for it');
+    expect(await placeDecor(store, gameData, CHILD_K, item.instanceId, pos)).toBe('ok');
+    expect((await piece()).pos).toEqual(pos);
+    const count = await store.db.events.count();
+    await move(store, { instanceId: 'shell-cottage', from: [3, 4], to: pos });
+    expect((await piece()).pos).toBeNull();
+    await move(store, { instanceId: 'shell-cottage', from: pos, to: [3, 4] });
+    expect((await piece()).pos).toEqual(pos);
+    // Two moves, and no event about the piece.
+    expect(await store.db.events.count()).toBe(count + 2);
+  });
+});
