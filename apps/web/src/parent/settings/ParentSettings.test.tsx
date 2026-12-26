@@ -398,6 +398,78 @@ describe('<ParentSettings>: a volume’s first change, and exactly one save for 
     expect(put).not.toHaveBeenCalled();
   });
 
+  it('a mouse whose release never came lets go when it next moves with no button down', async () => {
+    const app = await renderSettings();
+    const put = vi.spyOn(app.store, 'putSettings');
+    const mouse = { pointerId: 1, pointerType: 'mouse' };
+    fireEvent.pointerDown(music(), { ...mouse, buttons: 1 });
+    fireEvent.input(music(), { target: { value: '8' } });
+    await sync(app, 0.2, false);
+    fireEvent.pointerMove(document.body, { ...mouse, buttons: 1 });
+    expect(music().value).toBe('8');
+    fireEvent.pointerMove(document.body, { ...mouse, buttons: 0 });
+    expect(music().value).toBe('2');
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('a finger on another slider neither holds this one nor lets it go', async () => {
+    const app = await renderSettings();
+    const voice = screen.getByRole('slider', { name: 'Voice volume' });
+    fireEvent.pointerDown(voice, { pointerId: 2 });
+    await sync(app, 0.2, false);
+    expect(music().value).toBe('2');
+    fireEvent.pointerDown(music(), { pointerId: 1 });
+    await sync(app, 0.3, true);
+    fireEvent.pointerUp(voice, { pointerId: 2 });
+    expect(music().value).toBe('2');
+    fireEvent.pointerUp(music(), { pointerId: 1 });
+    expect(music().value).toBe('3');
+  });
+
+  it('a save that works replaces what another device stored while it was on its way', async () => {
+    const app = await renderSettings();
+    const { put, go } = holdNextSave(app);
+    fireEvent.input(music(), { target: { value: '7' } });
+    fireEvent.change(music());
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    await sync(app, 0.2, false);
+    expect(music().value).toBe('7');
+    go();
+    await waitFor(() => expect(status()).toBe('Saved: music volume.'));
+    expect(music().value).toBe('7');
+    expect(await volume(app)).toBe(0.7);
+    await sync(app, 0.3, false);
+    await waitFor(() => expect(music().value).toBe('3'));
+  });
+
+  it('a save that lands while a finger is still on the slider does not end the hold', async () => {
+    const app = await renderSettings();
+    const { go } = holdNextSave(app);
+    fireEvent.input(music(), { target: { value: '6' } });
+    fireEvent.change(music());
+    fireEvent.pointerDown(music(), { pointerId: 1 });
+    go();
+    await waitFor(() => expect(status()).toBe('Saved: music volume.'));
+    await sync(app, 0.2, false);
+    expect(music().value).toBe('6');
+    fireEvent.pointerUp(music(), { pointerId: 1 });
+    expect(music().value).toBe('2');
+  });
+
+  it('leaving the page with a finger down and a save on its way keeps that save', async () => {
+    const app = await renderSettings();
+    const { put, go } = holdNextSave(app);
+    fireEvent.input(music(), { target: { value: '7' } });
+    fireEvent.change(music());
+    fireEvent.pointerDown(music(), { pointerId: 1 });
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    cleanup();
+    fireEvent.pointerUp(document.body, { pointerId: 1 });
+    go();
+    await waitFor(async () => expect(await volume(app)).toBe(0.7));
+    expect(put).toHaveBeenCalledTimes(1);
+  });
+
   it('a touch the browser takes away puts the slider back and saves nothing', async () => {
     const app = await renderSettings();
     const put = vi.spyOn(app.store, 'putSettings');

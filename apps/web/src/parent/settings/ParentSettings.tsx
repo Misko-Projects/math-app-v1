@@ -428,11 +428,12 @@ function Select<T extends number | null>({
 interface Hand {
   from: number;
   moved: boolean;
-  /** The fingers, or the mouse, down on it: the first one drags it. */
+  /** The fingers, pen or mouse pressing it: the first one drags it. */
   pointers: number[];
   /** Saves on their way. */
   saving: number;
 }
+const LET_GO = ['pointerup', 'pointercancel', 'pointermove'] as const;
 const isHeld = (h: Hand) => h.pointers.length > 0 || h.moved || h.saving > 0;
 
 function Volume({
@@ -487,27 +488,28 @@ function Volume({
         setHeld(isHeld(h));
       });
     };
-    // On the window: a drag can be let go away from the slider. A `change` still to come follows
-    // `pointerup`, so a slider that was moved is held until then.
+    // On the window: a drag can be let go away from the slider. A finger or pen always ends with
+    // `pointerup` or `pointercancel`. A mouse can be let go unseen (over a menu, say): then its next
+    // move has no button down.
     const letGo = (e: PointerEvent) => {
       const h = hand.current;
       const at = h.pointers.indexOf(e.pointerId);
       if (at < 0) return;
+      if (e.type === 'pointermove' && (e.pointerType !== 'mouse' || e.buttons !== 0)) return;
       h.pointers.splice(at, 1);
-      // The browser took the drag away (to scroll the page, say): no `change` will come.
-      if (e.type === 'pointercancel' && at === 0 && h.moved) {
+      // After `pointerup` a slider that was moved sends `change`, and is held until then. Without
+      // one, as when the browser takes a touch to scroll the page, no `change` comes.
+      if (e.type !== 'pointerup' && at === 0 && h.moved) {
         h.moved = false;
         setShown(h.from);
       }
       setHeld(isHeld(h));
     };
     el.addEventListener('change', save);
-    window.addEventListener('pointerup', letGo);
-    window.addEventListener('pointercancel', letGo);
+    for (const type of LET_GO) window.addEventListener(type, letGo, true);
     return () => {
       el.removeEventListener('change', save);
-      window.removeEventListener('pointerup', letGo);
-      window.removeEventListener('pointercancel', letGo);
+      for (const type of LET_GO) window.removeEventListener(type, letGo, true);
     };
   }, []);
   return (
@@ -528,7 +530,6 @@ function Volume({
         value={shown}
         aria-valuetext={`${shown * 10} percent`}
         onPointerDown={(e) => {
-          if (e.button !== 0) return;
           const h = hand.current;
           if (!h.pointers.includes(e.pointerId)) h.pointers.push(e.pointerId);
           setHeld(true);
