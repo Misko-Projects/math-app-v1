@@ -159,8 +159,10 @@ describe('RequestColumn: material cards drawn exactly as before', () => {
   // a grid with the speaker on the row's band, and the friend's width as `--friend`; the pictures
   // are as they were), and when #36 centred the go arrow's viewBox on what it draws (nothing else),
   // and the bubble's star's viewBox the same way (nothing else).
-  // Refreshed for the enabled Replay speaker’s ink fill and strokes on wood.
-  const BEFORE = { k: '44d0b486e15754fe', 'g1-up': '1270c2a19fa123f2' } as const;
+  // Refreshed for the enabled Replay speaker’s ink fill and strokes on wood, and when a felt drawing
+  // began to leave its texture's <image> out until the file has loaded (#390), which it never does
+  // here (with the six images put back, the digests are the ones before).
+  const BEFORE = { k: '933e712e860494dc', 'g1-up': '2eb59ebc6de8e97e' } as const;
   it.each(['k', 'g1-up'] as const)('%s', (ageMode) => {
     const view = column(ageMode, materials);
     expect(digest(view.container.innerHTML)).toBe(BEFORE[ageMode]);

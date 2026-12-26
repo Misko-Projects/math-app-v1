@@ -2,7 +2,7 @@ import { type AvatarSpec, type ResolvedAvatar, resolveAvatar } from '@number-isl
 import { renderToStaticMarkup } from 'react-dom/server';
 import { DollArt, type DollPart } from '../../art/avatar/AvatarDoll';
 import { PuffDef } from '../../art/avatar/kit';
-import { PICTURES, type PictureKind } from './crops';
+import { PICTURES, type PictureKind, viewBoxOf } from './crops';
 
 /*
  * Option tiles as pictures, not live drawings. A doll is ~220 SVG nodes with felt gradients and a
@@ -56,7 +56,7 @@ function svgOf(look: ResolvedAvatar, kind: PictureKind, key: string): string {
   if (hit !== undefined) return hit;
   const body = renderToStaticMarkup(
     // biome-ignore lint/a11y/noSvgWithoutTitle: drawn into an image whose <img> is decorative (alt="")
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox={PICTURES[kind].viewBox}>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox={viewBoxOf(kind, look)}>
       <defs>
         <PuffDef id="p" />
       </defs>

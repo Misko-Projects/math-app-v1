@@ -1,5 +1,5 @@
 import type { ReactElement, SVGProps } from 'react';
-import grainUrl from '../../tokens/felt-grain.webp';
+import { GrainTile } from './GrainTile';
 
 /**
  * Felt & Stitch in the island scene (05 §11, slice 5). The scene and its buildings are felt: big
@@ -25,7 +25,7 @@ export function feltTier(pxPerUnit: number): 's' | 'm' {
 export function FeltGrainDefs({ id, size = 192 }: { id: string; size?: number }): ReactElement {
   return (
     <pattern id={id} width={size} height={size} patternUnits="userSpaceOnUse">
-      <image href={grainUrl} width={size} height={size} />
+      <GrainTile size={size} />
     </pattern>
   );
 }

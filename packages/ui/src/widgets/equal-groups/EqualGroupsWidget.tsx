@@ -29,6 +29,7 @@ import { useWidgetDemo } from '../demo';
 import {
   AskEntry,
   AskStep,
+  artCentre,
   buildRoom,
   COMPACT_ROOM_H,
   nextPadKey,
@@ -53,6 +54,7 @@ import {
 import type { ConfigFor, WidgetProps } from '../types';
 import { AddIcon, BucketArt, ContainerArt, type ContainerKind, LassoArt, TaskIcon } from './art';
 import {
+  centredIn,
   fivesCell,
   GROUP_GAP,
   groupsLayout,
@@ -718,11 +720,20 @@ export function EqualGroupsWidget({
   /** The picture in words: every count a sighted child can see. */
   const pictureLabel = [t('ui.widget.picture'), ...groups.map((_, i) => groupLabel(i))].join('. ');
 
+  /** Every sprite of a step is one size, so one shift centres what each of them paints. */
+  const artShift = (s: number) => {
+    const { x, y } = artCentre(config.sprite, s);
+    return { '--egw-art-x': `${x * 100}%`, '--egw-art-y': `${y * 100}%` } as CSSProperties;
+  };
+
   const renderGroup = (i: number, layout: Layout, live: boolean) => {
     const s = layout.s;
     const n = groups[i] ?? 0;
     const id = `group-${i}`;
     const { zone, chrome } = layout;
+    // A picture to read shows its group in the middle of the container. While building, cells fill
+    // from the first one on, so no sprite moves when the next one lands.
+    const start = live ? { x: 0, y: 0 } : centredIn(zone, n, s);
     const zoneX = (layout.box.w - zone.w) / 2;
     const zoneY = chrome.top + (layout.box.h - chrome.top - chrome.bottom - zone.h) / 2;
     const counted = skip !== null && i <= skip.upTo && n > 0;
@@ -749,7 +760,8 @@ export function EqualGroupsWidget({
     const sprites: ReactNode[] = [];
     for (let j = 0; j < n; j += 1) {
       const spriteId = `sprite-${i}-${j}`;
-      const p = zoneCell(j, s, zone.upright);
+      const cell = zoneCell(j, s, zone.upright);
+      const p = { x: start.x + cell.x, y: start.y + cell.y };
       const style: CSSProperties = { left: p.x, top: p.y, width: s, height: s };
       const art = <ObjectSprite sprite={config.sprite} />;
       if (j === n - 1 && handleOn) {
@@ -985,7 +997,7 @@ export function EqualGroupsWidget({
       </div>
     );
     return (
-      <div className="ni-egw__main" data-flow={layout.flow}>
+      <div className="ni-egw__main" data-flow={layout.flow} style={artShift(s)}>
         <div className="ni-egw__top" style={{ height: layout.top }}>
           {task ? (
             <p className="ni-egw__task">
@@ -1030,6 +1042,7 @@ export function EqualGroupsWidget({
       className="ni-egw__main ni-egw__picture"
       role="img"
       aria-label={pictureLabel}
+      style={artShift(layout.s)}
       onClick={onPictureTap}
     >
       {renderGroups(layout, false)}

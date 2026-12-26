@@ -1,5 +1,5 @@
 import { type ReactElement, useId } from 'react';
-import grainUrl from '../../tokens/felt-grain.webp';
+import { GrainTile } from '../../art/core/GrainTile';
 
 /**
  * Felt & Stitch in SVG pictures (05 §11, slice 4b): the baked felt grain as an SVG pattern, laid
@@ -18,7 +18,7 @@ export function GrainDefs({ id, size = 192 }: { id: string; size?: number }): Re
   return (
     <defs>
       <pattern id={id} width={size} height={size} patternUnits="userSpaceOnUse">
-        <image href={grainUrl} width={size} height={size} />
+        <GrainTile size={size} />
       </pattern>
     </defs>
   );

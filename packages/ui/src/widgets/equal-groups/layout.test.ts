@@ -1,7 +1,18 @@
 import { GROUP_CAPACITY, GROUPS_MAX, GROUPS_PILE_MAX, groupsPileMax } from '@number-island/engine';
 import { describe, expect, it } from 'vitest';
+import { zoneGrid } from '../kit/fives';
 import { buildRoom } from '../kit/twoStep';
-import { CHROME, chromeAt, groupsLayout, type LayoutInput, MIN_ITEM_PX, partsFor } from './layout';
+import {
+  CHROME,
+  centredIn,
+  chromeAt,
+  floorAt,
+  groupsLayout,
+  type LayoutInput,
+  MIN_ITEM_PX,
+  partsFor,
+  zoneCell,
+} from './layout';
 
 /** The smallest widget area (906 × 373) inside its card: 3 px border and 24 px padding a side. */
 const ROOM = { w: 852, h: 319 };
@@ -117,5 +128,32 @@ describe('container rim', () => {
     expect(chromeAt(80)).toEqual(CHROME);
     expect(chromeAt(36)).toEqual({ x: 20, top: 23, bottom: 21 });
     expect(chromeAt(26)).toEqual({ x: 14, top: 17, bottom: 15 });
+  });
+
+  it('keeps its floor inside the rim, and its stitching off the widest drawing (1.12 cells)', () => {
+    for (let s = MIN_ITEM_PX; s <= 96; s += 1) {
+      const chrome = chromeAt(s);
+      const { reach, stitch } = floorAt(chrome);
+      expect(reach, `${s} px`).toBeLessThan(Math.min(chrome.x, chrome.top, chrome.bottom));
+      expect(reach - stitch - 1, `${s} px`).toBeGreaterThan(0.06 * s);
+    }
+  });
+});
+
+describe('a group in the middle of its container (a picture to read)', () => {
+  it('centres every count, in rows and in columns of five', () => {
+    const s = 40;
+    for (const upright of [false, true]) {
+      const zone = { ...zoneGrid(GROUP_CAPACITY, s, upright), upright };
+      for (let n = 1; n <= GROUP_CAPACITY; n += 1) {
+        const start = centredIn(zone, n, s);
+        const cells = Array.from({ length: n }, (_, k) => zoneCell(k, s, upright));
+        const right = start.x + Math.max(...cells.map((c) => c.x)) + s;
+        const bottom = start.y + Math.max(...cells.map((c) => c.y)) + s;
+        expect(start.x, `${n} across`).toBeCloseTo(zone.w - right);
+        expect(start.y, `${n} down`).toBeCloseTo(zone.h - bottom);
+        expect(Math.min(start.x, start.y)).toBeGreaterThanOrEqual(0);
+      }
+    }
   });
 });

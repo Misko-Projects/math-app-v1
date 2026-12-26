@@ -1,6 +1,6 @@
 import type { NarrationKey, SpriteId } from '@number-island/shared';
 import { type ReactElement, useId } from 'react';
-import grainUrl from '../../tokens/felt-grain.webp';
+import { GrainTile } from '../../art/core/GrainTile';
 import { drawFelt, FELT_KINDS, isFeltKind } from './felt-sprites';
 import { isPebblingSprite, PEBBLING_SPRITES, PebblingSprite } from './pebblingSprite';
 import { MEASURE_DRAWINGS } from './sprites-measure';
@@ -1048,7 +1048,7 @@ export function ObjectSprite({ sprite, tone = 'a', variant = 0, className }: Obj
         <>
           <defs>
             <pattern id={grain} width={64} height={64} patternUnits="userSpaceOnUse">
-              <image href={grainUrl} width={64} height={64} />
+              <GrainTile size={64} />
             </pattern>
           </defs>
           <g className="ni-felt-lift">
