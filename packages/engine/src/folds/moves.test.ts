@@ -484,10 +484,54 @@ describe('the price of a building once buildings move', () => {
     expect(left(split).stone).toBe(90);
   });
 
+  it('of two prices, the one that sorts last is left out, the first placement’s too', () => {
+    // The first placement ends one sync and is clamped; its price comes with the next. Another
+    // tablet's whole batch sorts between the two.
+    const split = [
+      { ...place('a', [1, 1], 100), clientTs: T0 + 86_401_000 },
+      spend('project', 'a', 86_401_000),
+    ];
+    const between = [place('a', [4, 4], 500, old), spend('project', 'a', 500, old)];
+    expect(left([...split, ...between]).stone).toBe(95);
+    // Whatever else was charged in the meantime.
+    const other = spend('project', 'a', 900, old);
+    expect(left([...split, ...between, other]).stone).toBe(90);
+    // An upgrade in between whose mark sorts after its cost leaves the first price due.
+    const upgraded = [spend('project', 'a', 500, old), upgrade('a', 2, 900, old)];
+    expect(left([...split, ...upgraded]).stone).toBe(90);
+  });
+
+  it('an upgrade of a home is no price of it', () => {
+    // The app was closed before the home's price was written, and the home was upgraded.
+    const log = [place('a', [1, 1], 2), upgrade('a', 2, 3), spend('upgrade', 'a', 3)];
+    const again = [place('a', [4, 4], 5, old), spend('build', 'a', 5, old)];
+    expect(left([...log, ...again]).stone).toBe(90);
+    expect(left([...log, ...again, ...again.map((e) => ({ ...e, id: `${e.id}x` }))]).stone).toBe(
+      90,
+    );
+  });
+
+  it('an upgrade that repeats the time of a placement that was never paid is charged', () => {
+    const paid = [place('a', [1, 1], 2), spend('project', 'a', 2)];
+    const unpaid = place('a', [4, 4], 9, old);
+    for (const mark of [4, 9])
+      expect(
+        left([...paid, unpaid, upgrade('a', 2, mark, old), spend('project', 'a', 9, old)]).stone,
+        `marked at ${mark}`,
+      ).toBe(90);
+    // Two upgrades, two costs.
+    const marks = [upgrade('a', 2, 6, old), upgrade('a', 3, 7, old)];
+    const costs = [spend('project', 'a', 8, old), spend('project', 'a', 9, old)];
+    expect(left([...paid, unpaid, ...marks, ...costs]).stone).toBe(85);
+  });
+
   it('a building an older version paid for in a second write is not paid for again', () => {
     const paid = [place('a', [1, 1], 2), spend('project', 'a', 4)];
     const again = [place('a', [4, 4], 9, old), spend('project', 'a', 9, old)];
     expect(left([...paid, ...again]).stone).toBe(95);
+    // Neither is an upgrade, when the first price was never written.
+    const bought = [upgrade('a', 2, 3), spend('project', 'a', 4)];
+    expect(left([place('a', [1, 1], 2), ...bought, ...again]).stone).toBe(90);
     // An upgrade that sorts before the first placement is no price for it.
     const early = [upgrade('a', 2, 1, old), spend('project', 'a', 1, old)];
     expect(left([...early, place('a', [1, 1], 2), spend('project', 'a', 2)]).stone).toBe(90);

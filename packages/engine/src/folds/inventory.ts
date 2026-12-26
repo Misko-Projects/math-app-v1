@@ -19,13 +19,18 @@ export type EngineInventoryState = InventoryState & {
   _deleted?: string[];
   /** Set once a building was moved. */
   _moves?: true;
-  /** The buildings placed so far, by instance id: whether one was paid for. */
-  _paid?: Record<string, boolean>;
+  /**
+   * The buildings placed so far, by instance id, and what was charged for each: nothing yet, a
+   * cost that may be an upgrade's, or a certain level-1 price.
+   */
+  _paid?: Record<string, false | 'cost' | 'price'>;
   /**
    * Placements whose price has not come yet, by building, device and the time they were written
    * (`priceKey`): whether the building had been placed before.
    */
   _unpaid?: Record<string, boolean>;
+  /** Upgrades whose cost has not come yet, by building and device: how many. */
+  _upgrades?: Record<string, number>;
 };
 
 export function initInventory(): EngineInventoryState {
@@ -40,6 +45,21 @@ const amounts = (r: Recipe): [string, number][] =>
 /** The app writes a placement and its price in one batch: one tablet, one time by its own clock. */
 const priceKey = (building: string, e: AnyEventEnvelope) =>
   `${building}|${e.deviceId}|${writtenAt(e)}`;
+
+const upgradeKey = (building: string, e: AnyEventEnvelope) => `${building}|${e.deviceId}`;
+
+/** Sets how many upgrades of this building its tablet still has to write the cost of. */
+const owing = (state: EngineInventoryState, key: string, n: number): EngineInventoryState => ({
+  ...state,
+  _upgrades: { ...state._upgrades, [key]: n },
+});
+
+/** Notes what is charged for a building; the road has no placement and is never one. */
+function paidFor(state: EngineInventoryState, building: string, what: 'cost' | 'price') {
+  const paid = own(state._paid, building);
+  if (paid === undefined || paid === 'price') return state;
+  return { ...state, _paid: { ...state._paid, [building]: what } };
+}
 
 /** Charges a cost, as far as there is stock. */
 function charge(state: EngineInventoryState, cost: Recipe): EngineInventoryState {
@@ -77,20 +97,30 @@ export function applyInventoryEvent(
       _unpaid: { ...state._unpaid, [priceKey(id, e)]: paid !== undefined },
     };
   }
+  if (isEvent(e, 'building.upgraded')) {
+    const key = upgradeKey(e.payload.instanceId, e);
+    return owing(state, key, (own(state._upgrades, key) ?? 0) + 1);
+  }
   if (isEvent(e, 'material.spent')) {
     const { materials: cost, purpose } = e.payload;
     const { kind, ref } = purpose;
-    const paid = own(state._paid, ref);
-    // For something else, or for the road, whose stones are a `build` too.
-    if ((kind !== 'build' && kind !== 'project') || paid === undefined) return charge(state, cost);
+    if (kind === 'decor' || kind === 'upgrade') return charge(state, cost);
+    // A tablet writes an upgrade and then its cost, so a `project` cost of a tablet that owes one
+    // is that upgrade's. A `build` is a price by its kind, or a road stone.
+    const owed = own(state._upgrades, upgradeKey(ref, e)) ?? 0;
+    if (kind === 'project' && owed > 0)
+      return charge(owing(state, upgradeKey(ref, e), owed - 1), cost);
     const key = priceKey(ref, e);
     const again = own(state._unpaid, key);
     const { [key]: _found, ...rest } = state._unpaid ?? {};
     const next = again === undefined ? state : { ...state, _unpaid: rest };
-    // A `build` is a price by its kind. A `project` can be an upgrade: only one written with a
-    // placement is a price, and only one after the first placement is a second price.
-    if (state._moves && paid && (kind === 'build' || again)) return next;
-    return charge({ ...next, _paid: { ...next._paid, [ref]: true } }, cost);
+    // A `project` is a price only when it was written with a placement.
+    if (kind === 'project' && again === undefined) return charge(paidFor(state, ref, 'cost'), cost);
+    // It is a second one when a price was charged, or when some cost was and this one is for a
+    // placement after the first: a version before #357 wrote a price that looks like any cost.
+    const paid = own(state._paid, ref);
+    if (state._moves && (paid === 'price' || (paid === 'cost' && again))) return next;
+    return charge(paidFor(next, ref, 'price'), cost);
   }
   if (isEvent(e, 'child.deleted')) {
     const key = childKey(e.payload.childId);
