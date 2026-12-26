@@ -141,7 +141,7 @@ export function RequestColumn({
   recommended: pulse = 0,
   lead,
 }: RequestColumnProps) {
-  const { ageMode, speakOnTap } = useUiPreferences();
+  const { ageMode, speakOnTap, textLabels } = useUiPreferences();
   const sizes = requestSizes(screenHeight, ageMode === 'k');
   const text = useNarrationText();
   const list = useRef<HTMLUListElement>(null);
@@ -227,6 +227,9 @@ export function RequestColumn({
       </div>
     );
   const order = Array.from({ length: shown }, (_, i) => (first + i) % all.length);
+  // Every card of the column alike, so a speaker's air is as wide on the card under it.
+  const dense =
+    sizes.dense && textLabels && all.some((r) => r.place && placeEmblemId(r.place.art) !== null);
   return (
     <div className="relative flex min-h-0 flex-1 flex-col" style={{ gap: GAP }}>
       {/* Unseen copies of every card, for their heights: never read, focused or pressed. */}
@@ -242,6 +245,7 @@ export function RequestColumn({
             request={request}
             recommended={i === pulse}
             sizes={sizes}
+            dense={dense}
             ghost
           />
         ))}
@@ -264,6 +268,7 @@ export function RequestColumn({
               request={request}
               recommended={i === pulse}
               sizes={sizes}
+              dense={dense}
               onPick={() => onPick(request.id)}
               onHear={() => onHear(request.id)}
             />
@@ -383,6 +388,7 @@ function RequestCard({
   request,
   recommended,
   sizes,
+  dense,
   onPick,
   onHear,
   ghost = false,
@@ -390,6 +396,8 @@ function RequestCard({
   request: RequestCardInfo;
   recommended: boolean;
   sizes: ReturnType<typeof requestSizes>;
+  /** Closer set (`requestSizes`), as every card of its column. */
+  dense: boolean;
   onPick?: () => void;
   onHear?: () => void;
   /** An unseen copy for measuring: no name, no data, no presses. */
@@ -498,7 +506,7 @@ function RequestCard({
       className="ni-card pointer-events-auto relative shrink-0"
       data-beside={beside || undefined}
       data-turtles={family ?? undefined}
-      data-dense={(captions && sizes.dense) || undefined}
+      data-dense={dense || undefined}
       style={{ '--friend': `${sizes.resident}px` } as CSSProperties}
       data-ghost={ghost ? request.id : undefined}
     >

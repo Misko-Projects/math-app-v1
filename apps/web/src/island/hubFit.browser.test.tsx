@@ -902,8 +902,10 @@ describe('requests that look alike are told apart (#363) at', () => {
             const seen = new Map<string, { name: string; picture: string }>();
             for (let turn = 0; turn < 3 && seen.size < 3; turn += 1) {
               const lis = all('[data-testid="requests"] > li');
-              // Two alternatives at once on every landscape tablet (one was all 960 × 600 had).
-              if (turn === 0 && lis.length < 2) say(`${lis.length} card shows`);
+              // Two alternatives at once on every tablet (one was all 960 × 600 had). 1000 × 700
+              // is no tablet but the allowance's edge: there seven pictures take two rows.
+              const tablet = w !== 1000;
+              if (turn === 0 && tablet && lis.length < 2) say(`${lis.length} card shows`);
               for (const li of lis) {
                 const pick = one('[data-request]', li) as HTMLElement;
                 const picture = one('.ni-place-tag [data-activity]', li);

@@ -216,9 +216,9 @@ function Trade() {
 function PlusCards() {
   return (
     <>
-      <rect x={2.8} y={4} width={12} height={9.4} rx={1.6} {...felt('sea', E)} />
-      <rect x={15.2} y={16.6} width={12} height={9.4} rx={1.6} {...felt('sunshine', E)} />
-      <path d="M22 4.6V12.4M18.1 8.5H25.9M4.4 21.4H11.6" {...outline(E)} />
+      <rect x={2.8} y={6} width={6.2} height={18} rx={1.4} {...felt('sea', E)} />
+      <rect x={21} y={6} width={6.2} height={18} rx={1.4} {...felt('sunshine', E)} />
+      <path d="M15 12V18M12 15H18" {...outline(E)} />
     </>
   );
 }

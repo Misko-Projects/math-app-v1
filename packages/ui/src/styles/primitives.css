@@ -475,12 +475,12 @@ button.ni-bubble:active::after {
 }
 /*
  * With the request's activity (#363) the tag is a ticket: the activity's picture, a stitched seam,
- * the place's emblem. Both pictures keep the tag's 13 px inset, 6 px and the seam between them; in
+ * the place's emblem. Both pictures keep the tag's 13 px inset, 4 px and the seam between them; in
  * kindergarten they are as large as the card's row leaves beside the friend and the speaker (30 px
  * or more, at most the 42 px of a lone emblem).
  */
 .ni-place-tag[data-ticket] {
-  --ticket-seam: 14px;
+  --ticket-seam: 10px;
   --emblem: clamp(
     30px,
     (100cqi - var(--friend, 96px) - var(--target-icon) - 16px - 26px - var(--ticket-seam)) /
@@ -498,7 +498,7 @@ button.ni-bubble:active::after {
   flex: none;
   align-self: stretch;
   width: 0;
-  margin: 10px 6px;
+  margin: 10px 4px;
   border-left: var(--stitch-width) dashed rgb(63 94 138 / 0.5);
 }
 
