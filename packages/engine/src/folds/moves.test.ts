@@ -74,7 +74,7 @@ const move = (ts: number, by: string, ...moves: [string, Plot, Plot][]) =>
     { by, child: null },
   );
 const spend = (
-  kind: 'build' | 'upgrade' | 'project',
+  kind: 'build' | 'upgrade' | 'project' | 'decor',
   ref: string,
   ts: number,
   where?: Where,
@@ -187,6 +187,41 @@ describe('building.moved', () => {
     const twice = move(1, T1, ['a', [2, 2], [3, 3]], ['a', [2, 2], [4, 4]]);
     expect(plots(fold([...log, twice])).a).toEqual([2, 2]);
   });
+
+  it('a stored event of the type that is no move changes nothing (02 §4.2: once taken as unknown)', () => {
+    const log = [place('a', [2, 2], 0), spend('build', 'a', 0)];
+    const good = move(1, T1, ['a', [2, 2], [3, 3]]);
+    const bad = [
+      { ...good, payload: {} },
+      { ...good, payload: { moves: 'a' } },
+      { ...good, payload: { moves: [{ instanceId: 'a', to: [3] }] } },
+      { ...good, childId: C1 },
+    ] as AnyEventEnvelope[];
+    for (const e of bad) {
+      expect(fold([...log, e])).toEqual(fold(log));
+      expect(foldInventory([...log, e])).toEqual(foldInventory(log));
+    }
+  });
+
+  it('any id will do, `__proto__` too', () => {
+    const odd = ev(
+      'building.placed',
+      { instanceId: '__proto__', buildingId: 'a', plot: [2, 2] },
+      0,
+    );
+    const log = [
+      odd,
+      move(1, T1, ['__proto__', [2, 2], [3, 3]]),
+      move(2, T1, ['__proto__', [3, 3], [4, 4]]),
+    ];
+    expect(Object.entries(fold(log).buildings)[0]?.[1].plot).toEqual([4, 4]);
+    const s = fold([...log, place('b', [4, 4], 3), place('c', [3, 3], 4)]);
+    expect(Object.entries(s.buildings).map(([id, b]) => [id, b.plot])).toEqual([
+      ['__proto__', [2, 2]],
+      ['b', [4, 4]],
+      ['c', [3, 3]],
+    ]);
+  });
 });
 
 describe('several buildings in one move', () => {
@@ -286,7 +321,32 @@ describe('a placement where a moved building stands', () => {
   });
 });
 
+it('a building sent back to its first plot is as if it was never moved', () => {
+  const log = [
+    place('a', [1, 1], 0),
+    move(1, T1, ['a', [1, 1], [3, 3]]),
+    place('b', [3, 3], 2, { by: T2 }),
+  ];
+  // `T2` moves it on, as it last saw it: `T1` hears of the placement, not of that move.
+  const s = fold([...log, move(3, T2, ['a', [3, 3], [6, 6]])]);
+  expect(plots(s)).toEqual({ a: [6, 6], b: [3, 3] });
+  expect(notes(s)).toEqual(['a T1 taken']);
+});
+
 describe('several go back at once', () => {
+  it('one takes its first plot when its last one is all another has', () => {
+    const s = fold([
+      place('a', [1, 1], 0),
+      place('b', [2, 1], 1),
+      move(2, T1, ['b', [2, 1], [6, 5]]),
+      move(3, T1, ['a', [1, 1], [2, 1]]),
+      move(4, T1, ['a', [2, 1], [5, 5]]),
+      place('wide', [5, 5], 5, { by: T2 }),
+    ]);
+    expect(plots(s)).toEqual({ a: [1, 1], b: [2, 1], wide: [5, 5] });
+    expect(displaced(s)).toEqual([]);
+  });
+
   it('each to plots of its own, and never onto those of the newcomer', () => {
     // `b` moved through the plot `a` left: `a` goes back there, so `b` goes to its first plot.
     const s = fold([
@@ -369,6 +429,51 @@ describe('the price of a building once buildings move', () => {
     // Upgrades that name themselves are charged wherever they come.
     const named = [place('a', [4, 4], 5, old), spend('upgrade', 'a', 5, old)];
     expect(stock([made, anywhere, ...project, ...named])).toBe(90);
+  });
+
+  it('an upgrade whose clock put it around the placement is charged too', () => {
+    const paid = [place('a', [1, 1], 2), spend('project', 'a', 2)];
+    const bought = (price: number, mark: number, placed: number, cost: number) =>
+      stock([
+        made,
+        anywhere,
+        ...paid,
+        spend('project', 'a', price, old),
+        upgrade('a', 2, mark, old),
+        place('a', [4, 4], placed, old),
+        spend('project', 'a', cost, old),
+      ]);
+    // Two prices and an upgrade, in any order one tablet's changing clock can give them: the
+    // upgrade is always charged, and the second price at most once.
+    for (const order of [
+      [4, 5, 6, 7],
+      [5, 4, 6, 7],
+      [4, 7, 6, 5],
+      [6, 4, 5, 7],
+      [7, 4, 5, 6],
+      [6, 7, 5, 4],
+      [4, 7, 5, 6],
+    ] as [number, number, number, number][])
+      expect([85, 90], order.join()).toContain(bought(...order));
+    // The second price came before its placement, so the cost after it is the upgrade's.
+    expect(bought(4, 5, 6, 7)).toBe(85);
+    expect(bought(4, 7, 5, 6)).toBe(85);
+    // Around a placement for nothing, which leaves no price to come once it is upgraded.
+    const early = [upgrade('a', 2, 4), place('a', [4, 4], 5), spend('project', 'a', 6)];
+    expect(stock([made, anywhere, ...paid, ...early])).toBe(90);
+    const next = [
+      place('a', [4, 4], 5),
+      upgrade('a', 2, 6),
+      spend('project', 'a', 6),
+      spend('project', 'a', 8),
+      upgrade('a', 3, 9),
+    ];
+    expect(stock([made, anywhere, ...paid, ...next])).toBe(85);
+    const other = [place('a', [4, 4], 5), spend('project', 'a', 6, old), upgrade('a', 2, 7, old)];
+    expect(stock([made, anywhere, ...paid, ...other])).toBe(90);
+    // A cost that is for something else.
+    const decor = [place('a', [4, 4], 5), spend('decor', 'a', 6)];
+    expect(stock([made, anywhere, ...paid, ...decor])).toBe(90);
   });
 
   it('charges what it cannot be sure of', () => {

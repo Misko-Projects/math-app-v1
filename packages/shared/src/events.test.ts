@@ -191,7 +191,7 @@ function envelope<T extends EventType>(type: T, payload: EventPayloads[T]): Even
   return {
     id: newId(),
     familyId,
-    childId: type === 'child.deleted' ? null : childId,
+    childId: type === 'child.deleted' || type === 'building.moved' ? null : childId,
     deviceId,
     ts: 1_763_452_800_000,
     type,
@@ -243,6 +243,10 @@ describe('event contracts', () => {
     expect(ok(list(MAX_BUILDING_MOVES + 1))).toBe(false);
     expect(ok({ moves: [move(1), { ...move(2), instanceId: 'b-1' }] })).toBe(false);
     expect(ok({ moves: [{ instanceId: 'b-1', to: [1, 1] }] })).toBe(false);
+    // It is the family's: a child's deletion must not take it along.
+    const event = envelope('building.moved', list(1));
+    expect(anyEventEnvelopeSchema.safeParse(event).success).toBe(true);
+    expect(anyEventEnvelopeSchema.safeParse({ ...event, childId }).success).toBe(false);
     // The longest list, with ids far longer than a building's, fits in one event's payload.
     const longest = Array.from({ length: MAX_BUILDING_MOVES }, (_, i) => ({
       instanceId: `${i}`.padEnd(100, 'x'),

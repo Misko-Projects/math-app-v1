@@ -599,10 +599,17 @@ const envelopeShape = {
   contentVersion: z.string().min(1),
 };
 
+/**
+ * A move belongs to no child: other children build on the plots it frees, so it must never go when
+ * one child's events are purged (02 §4.3 "Moving a building").
+ */
+const familyOnly = (type: EventType) => type === 'building.moved';
+
 /** Envelope schema for one known type. Strict: unknown envelope keys are rejected. */
 export function eventEnvelopeSchemaFor<T extends EventType>(type: T) {
   return z.strictObject({
     ...envelopeShape,
+    childId: (familyOnly(type) ? z.null() : envelopeShape.childId) as typeof envelopeShape.childId,
     type: z.literal(type),
     // The indexed schema loses its per-T inference under a generic T; the mapped check above proves it.
     payload: eventSchemas[type] as unknown as z.ZodType<EventPayloads[T]>,

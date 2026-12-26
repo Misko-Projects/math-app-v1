@@ -136,6 +136,28 @@ describe('tablets that move buildings apart', () => {
     for (const s of [a, b]) await expectFolded(s);
   });
 
+  it('a move is never a child’s, and a stored one that cannot be read does no harm', async () => {
+    const env = testEnv();
+    const store = await env.open();
+    await stands(store, 'shell-cottage', [3, 4]);
+    const moves = [{ instanceId: 'shell-cottage', from: [3, 4] as Plot, to: [2, 6] as Plot }];
+    await expect(
+      store.append('building.moved', { moves }, { childId: CHILD_K }),
+    ).rejects.toMatchObject({ code: 'invalid_event' });
+    // A version that did not know the type could store any payload under it.
+    const row = (await store.db.events.toArray())[0];
+    if (!row) throw new Error('no event');
+    const id = '019c0000-0000-7000-8000-0000000000aa';
+    await store.db.events.add({ ...row, id, childId: null, type: 'building.moved', payload: {} });
+    await store.db.projections.clear();
+    store.close();
+    const again = await env.open();
+    open.push(again);
+    expect(await plotOf(again, 'shell-cottage')).toEqual([3, 4]);
+    expect(await again.island()).not.toHaveProperty('_moved');
+    await expectFolded(again);
+  });
+
   it('a removed child takes their building along; the others in the list still move', async () => {
     for (const first of ['tombstone', 'move'] as const) {
       const store = await tablet('a');
@@ -272,7 +294,8 @@ describe('the time of a placement and a move', () => {
     await relay.sync(store);
     let from: Plot = [3, 4];
     for (let i = 1; i <= 20; i++) {
-      store.clock.advance(1_000);
+      // The least that can pass: the placement came by a sync, and each move is a write of its own.
+      store.clock.advance(1);
       const to: Plot = i % 2 ? [3, 5] : [3, 4];
       const e = await move(store, { instanceId: 'shell-cottage', from, to });
       expect(e.ts).toBe(far.ts + i);

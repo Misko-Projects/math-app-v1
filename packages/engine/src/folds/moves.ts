@@ -8,12 +8,13 @@
 //   stands on its plots only because it was moved there goes back. A tablet that does not know
 //   moves (an older version) sees that building there anyway.
 
-import type {
-  AnyEventEnvelope,
-  BuildingId,
-  EventEnvelope,
-  GameData,
-  Plot,
+import {
+  type AnyEventEnvelope,
+  type BuildingId,
+  type BuildingMove,
+  eventSchemas,
+  type GameData,
+  type Plot,
 } from '@number-island/shared';
 import type { EngineIslandState } from './island';
 import { eventTime } from './order';
@@ -82,23 +83,31 @@ const noteOf = (
   why: UnappliedMove['why'],
 ) => ({ [noteKey(instanceId, deviceId)]: { instanceId, eventId, deviceId, ts, why } });
 
-export function applyMoved(
+/**
+ * The moves of a `building.moved`; null for any other event, and for one that breaks the schema: a
+ * version that did not know the type took any payload, and a stored log is not validated again.
+ */
+export function movesOf(e: AnyEventEnvelope): BuildingMove[] | null {
+  if (e.type !== 'building.moved' || e.childId !== null) return null;
+  return eventSchemas['building.moved'].safeParse(e.payload).data?.moves ?? null;
+}
+
+export function applyMoves(
   state: EngineIslandState,
-  e: EventEnvelope<'building.moved'> & AnyEventEnvelope,
+  e: AnyEventEnvelope,
+  all: readonly BuildingMove[],
   gameData: GameData,
 ): EngineIslandState {
   // A building without a placement so far (its child was removed, and the log purged: 08 §4) is
   // left out and the others move. One that lost its plots waits for new ones: nothing moves.
   const lost = (id: string) => own(state._displaced, id) !== undefined;
-  const moves = e.payload.moves.filter(
-    (m) => own(state.buildings, m.instanceId) || lost(m.instanceId),
-  );
+  const moves = all.filter((m) => own(state.buildings, m.instanceId) || lost(m.instanceId));
   if (moves.length === 0) return state;
   const ids = moves.map((m) => m.instanceId);
   const origin: MoveOrigin = { eventId: e.id, deviceId: e.deviceId, ts: eventTime(e) };
 
   const taken = takenBy(state, gameData, ids);
-  let clear = new Set(ids).size === ids.length;
+  let clear = true;
   for (const { instanceId, to } of moves) {
     const b = own(state.buildings, instanceId);
     if (!b) clear = false;
@@ -114,8 +123,7 @@ export function applyMoved(
     return { ...state, _unapplied: Object.assign({}, state._unapplied, ...notes) };
   }
 
-  const buildings = { ...state.buildings };
-  const _moved = { ...state._moved };
+  let { buildings, _moved } = state;
   const _unapplied = { ...state._unapplied };
   for (const { instanceId, from, to } of moves) {
     const b = own(state.buildings, instanceId);
@@ -125,16 +133,18 @@ export function applyMoved(
     const before = own(_moved, instanceId);
     if (before && before.deviceId !== e.deviceId && !samePlot(from, b.plot))
       Object.assign(_unapplied, noteOf(instanceId, before, 'moved'));
-    buildings[instanceId] = { ...b, plot: [to[0], to[1]] };
-    _moved[instanceId] = { ...origin, placed: before?.placed ?? b.plot, last: b.plot };
+    buildings = { ...buildings, [instanceId]: { ...b, plot: [to[0], to[1]] } };
+    const placed = before?.placed ?? b.plot;
+    _moved = { ..._moved, [instanceId]: { ...origin, placed, last: b.plot } };
   }
-  return { ...state, buildings, _moved, _unapplied };
+  return { ...state, buildings, ...(_moved ? { _moved } : {}), _unapplied };
 }
 
 /**
  * The island with the `wanted` plots clear for a building that is placed there: whatever stands on
  * them only because it was moved goes back to the plot it left last or, when that is taken, to the
- * one it was placed on. Null when a building there was not moved, or has neither plot left.
+ * one it was placed on. Of several, the first by id gets its last plot if the others then still
+ * have one. Null when a building there was not moved, or they cannot all go back.
  */
 export function makeRoom(
   state: EngineIslandState,
@@ -145,28 +155,39 @@ export function makeRoom(
     .filter(([, b]) => covered(gameData, b.buildingId, b.plot).some((p) => wanted.includes(p)))
     .sort(([a], [b]) => byId(a, b));
   if (inTheWay.length === 0) return state;
-  const taken = takenBy(
-    state,
-    gameData,
-    inTheWay.map(([id]) => id),
-  );
+  const lifted = inTheWay.map(([id]) => id);
+  const taken = takenBy(state, gameData, lifted);
   for (const p of wanted) taken.add(p);
-  const buildings = { ...state.buildings };
-  const _moved = { ...state._moved };
-  const _unapplied = { ...state._unapplied };
-  for (const [id, b] of inTheWay) {
-    const move = own(_moved, id);
+
+  /** A plot to go back to for each building from the `i`th on, none on another's. */
+  const backs = (i: number, used: ReadonlySet<string>): Plot[] | null => {
+    const [id, b] = inTheWay[i] ?? [];
+    if (id === undefined || !b) return [];
+    const move = own(state._moved, id);
     // Moved back to where it was placed: it stands there by its placement.
     if (!move || samePlot(b.plot, move.placed)) return null;
-    const back = [move.last, move.placed].find((plot) =>
-      covered(gameData, b.buildingId, plot).every((p) => !taken.has(p)),
-    );
-    if (!back) return null;
-    for (const p of covered(gameData, b.buildingId, back)) taken.add(p);
-    buildings[id] = { ...b, plot: back };
-    if (samePlot(back, move.placed)) delete _moved[id];
-    else _moved[id] = { ...move, last: move.placed };
+    for (const plot of [move.last, move.placed]) {
+      const plots = covered(gameData, b.buildingId, plot);
+      if (plots.some((p) => used.has(p))) continue;
+      const rest = backs(i + 1, new Set([...used, ...plots]));
+      if (rest) return [plot, ...rest];
+    }
+    return null;
+  };
+  const found = backs(0, taken);
+  if (!found) return null;
+
+  let { buildings } = state;
+  let _moved = state._moved ?? {};
+  const _unapplied = { ...state._unapplied };
+  inTheWay.forEach(([id, b], i) => {
+    const [move, plot] = [own(state._moved, id), found[i]];
+    if (!move || !plot) return;
+    buildings = { ...buildings, [id]: { ...b, plot } };
+    const { [id]: _back, ...others } = _moved;
+    const home = samePlot(plot, move.placed);
+    _moved = home ? others : { ...others, [id]: { ...move, last: move.placed } };
     Object.assign(_unapplied, noteOf(id, move, 'taken'));
-  }
+  });
   return { ...state, buildings, _moved, _unapplied };
 }

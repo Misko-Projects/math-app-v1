@@ -24,7 +24,14 @@ import {
   festivalStartStep,
   stepFestival,
 } from './festival';
-import { applyMoved, covered, type MovedBuilding, makeRoom, type UnappliedMove } from './moves';
+import {
+  applyMoves,
+  covered,
+  type MovedBuilding,
+  makeRoom,
+  movesOf,
+  type UnappliedMove,
+} from './moves';
 import { eventTime, isEvent, sameId, sortEvents } from './order';
 import { own } from './records';
 import { childKey, fromDeletedChild } from './tombstones';
@@ -190,7 +197,8 @@ function applyRaw(
       },
     };
   }
-  if (isEvent(e, 'building.moved')) return applyMoved(state, e, gameData);
+  const moves = movesOf(e);
+  if (moves) return applyMoves(state, e, moves, gameData);
   if (isEvent(e, 'building.upgraded')) {
     const { instanceId, level } = e.payload;
     const b = own(state.buildings, instanceId);
