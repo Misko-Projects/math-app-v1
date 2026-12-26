@@ -63,6 +63,11 @@ describe('requestFormats: the focus skill’s formats by use, then the others', 
     ).toEqual(['tenframe-fill', 'number-pad']);
     expect(requestFormats(request('a', []), templates)).toEqual([]);
   });
+  it('a lesson says nothing: after a passed test-out it is never shown', () => {
+    const lesson = request('a', ['ADD.02.t1', 'ADD.02.t2', 'ADD.02.t2']);
+    lesson.tasks = lesson.tasks.map((t, i) => (i === 0 ? t : { ...t, mode: 'lesson' as const }));
+    expect(requestFormats(lesson, templates)).toEqual(['number-pad']);
+  });
 });
 
 describe('activityCues: look-alikes told apart, honestly', () => {
@@ -91,6 +96,29 @@ describe('activityCues: look-alikes told apart, honestly', () => {
       b: { format: 'rekenrek', same: false },
       c: { format: 'tenframe-fill', same: false },
     });
+  });
+  it('no format is one card’s alone: shared out, so all three still differ', () => {
+    expect(
+      cues([
+        request('a', ['ADD.01.t1', 'ADD.01.t1', 'ADD.01.t2']),
+        request('b', ['ADD.01.t1', 'ADD.01.t1', 'ADD.01.t3']),
+        request('c', ['ADD.01.t1', 'ADD.01.t1', 'ADD.01.t2', 'ADD.01.t3']),
+      ]),
+    ).toEqual({
+      a: { format: 'tenframe-fill', same: false },
+      b: { format: 'rekenrek', same: false },
+      c: { format: 'number-bond', same: false },
+    });
+  });
+  it('more look-alikes than formats: only the ones that say the same are marked', () => {
+    const all = Object.values(
+      cues([
+        request('a', ['ADD.01.t1', 'ADD.01.t1', 'ADD.01.t2']),
+        request('b', ['ADD.01.t1']),
+        request('c', ['ADD.01.t2']),
+      ]),
+    );
+    expect(all.map((c) => c.same)).toEqual([true, true, false]);
   });
   it('really the same offer: both stay, and both say so', () => {
     expect(cues([request('a', ['ADD.01.t1']), request('b', ['ADD.02.t2'])])).toEqual({

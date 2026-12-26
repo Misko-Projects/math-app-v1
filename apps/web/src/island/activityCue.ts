@@ -3,11 +3,13 @@
 // and still be different work; this is what tells them apart, by ear and by picture.
 //
 // - The cue is the format most of the request's own items play in: those of its focus skill (its
-//   first item's), the most used one, or of two used as often the one played first.
+//   first task's), the most used one, or of two used as often the one played first. A lesson is no
+//   item: it is passed over after a passed test-out, so a card never promises it.
 // - Cards that look alike and would say the same thing each take a format only they hold, when
-//   they have one: still an item of that request, so still true.
-// - Look-alikes with no format of their own really are the same offer. Both stay (the practice is
-//   needed), and each says that another card is the same.
+//   they have one: still an item of that request, so still true. Where that leaves two different
+//   offers saying the same, their formats are shared out so that as few as possible do.
+// - Look-alikes that still say the same can't be told apart by what they hold. Both stay (the
+//   practice is needed), and each says that another card is the same.
 //
 // Loaded with the island's plan, not in the first script (the pictures come with it).
 
@@ -25,7 +27,7 @@ export { ActivityPicture } from '@number-island/ui/activity-art';
 /** What a card says and draws of a request's work. */
 export interface ActivityCue {
   format: ItemFormat;
-  /** Another offered card looks the same and holds the same kinds of items. */
+  /** Another offered card looks the same and says the same. */
   same: boolean;
 }
 
@@ -48,6 +50,7 @@ export function requestFormats(
   const uses = new Map<ItemFormat, number>();
   const others = new Set<ItemFormat>();
   for (const task of request.tasks) {
+    if (task.mode !== 'item') continue;
     const format = templates[task.templateId]?.format;
     if (!format) continue;
     if (task.skillId === focus) uses.set(format, (uses.get(format) ?? 0) + 1);
@@ -56,6 +59,31 @@ export function requestFormats(
   // A stable sort: formats used as often keep the order they are played in.
   const own = [...uses].sort((a, b) => b[1] - a[1]).map(([format]) => format);
   return [...own, ...[...others].filter((format) => !uses.has(format))];
+}
+
+/**
+ * One format for each of a group of look-alikes, given their formats (main first): the choice with
+ * the fewest pairs alike, and of those the one nearest to every card's main format. The planner
+ * offers a handful of cards of a few formats each, so every choice is looked at.
+ */
+function shareOut(group: readonly (readonly ItemFormat[])[]): ItemFormat[] {
+  let least = Number.POSITIVE_INFINITY;
+  let best: ItemFormat[] = [];
+  const look = (choice: ItemFormat[], cost: number) => {
+    if (cost >= least) return;
+    const formats = group[choice.length];
+    if (!formats) {
+      least = cost;
+      best = choice;
+      return;
+    }
+    formats.forEach((format, rank) => {
+      const alike = choice.filter((f) => f === format).length;
+      look([...choice, format], cost + alike * 1000 + rank);
+    });
+  };
+  look([], 0);
+  return best;
 }
 
 /**
@@ -92,6 +120,16 @@ export function activityCues(
       return [card, only ?? main] as const;
     }),
   );
+  // Different offers still saying the same: no format was one card's alone, so share them out.
+  const holds = (card: Card) => [...card.formats].sort().join(' ');
+  for (const card of cards) {
+    const twins = twinsOf(card);
+    if (!twins.some((t) => cue.get(t) === cue.get(card) && holds(t) !== holds(card))) continue;
+    const group = cards.filter((c) => c === card || twins.includes(c));
+    shareOut(group.map((c) => c.formats)).forEach((format, i) => {
+      cue.set(group[i] as Card, format);
+    });
+  }
   return new Map(
     cards.map((card) => {
       const format = cue.get(card) as ItemFormat;
