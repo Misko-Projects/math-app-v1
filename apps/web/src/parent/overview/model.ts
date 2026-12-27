@@ -16,6 +16,7 @@ import {
   misconceptionAlerts,
   PARAMS,
   skillMap,
+  sortEvents,
   timeSignals,
 } from '@number-island/engine/shell';
 import type {
@@ -29,6 +30,7 @@ import type {
   StrandId,
 } from '@number-island/shared';
 import { localDateOf, weekStartOf } from '@number-island/shared';
+import { sinceReset } from '@/data/placementEvents';
 import { skillName, strandTitle } from '../curriculumNames';
 import { STRAND_IDEAS } from '../summary/ideas';
 import { withName } from '../summary/template';
@@ -45,7 +47,7 @@ export interface OverviewInput {
   /** This child's events only (`DataStore.childEvents`). */
   events: readonly AnyEventEnvelope[];
   state: LearnerState | null;
-  /** The skill-state read failed: only Learned this week and Coming next say so. */
+  /** The skill-state read failed: only Learned this week, Next step and Coming next say so. */
   stateFailed?: boolean;
   graph: SkillGraph;
   misconceptions: readonly MisconceptionSpec[];
@@ -428,7 +430,8 @@ const KEEP_GOING: ReadonlySet<string> = new Set(['practiced', 'fluent', 'needs-r
 /**
  * The skill being learned that was tried last; with none, the one practised last that is not
  * learned yet; else the first that is ready to start. Placement's questions are not practice, as in
- * the weekly summary.
+ * the weekly summary. Nor is what came before a reset, of the placement or of that skill: the
+ * skill picture (`state`) starts again there too.
  */
 function nextStep(
   { child, events, graph }: OverviewInput,
@@ -436,13 +439,11 @@ function nextStep(
   entries: ReturnType<typeof skillMap>,
 ): NextStep | null {
   const last = new Map<string, number>();
-  for (const e of events)
-    if (
-      isEvent(e, 'attempt') &&
-      e.payload.context !== 'placement' &&
-      e.ts >= (last.get(e.payload.skillId) ?? 0)
-    )
+  for (const e of sortEvents(sinceReset(events, child.id)))
+    if (isEvent(e, 'attempt') && e.payload.context !== 'placement')
       last.set(e.payload.skillId, e.ts);
+    else if (isEvent(e, 'skill.override') && e.payload.to === 'reset')
+      last.delete(e.payload.skillId);
   const latest = (fits: (e: (typeof entries)[number]) => boolean) =>
     entries
       .filter((e) => last.has(e.skillId) && fits(e))

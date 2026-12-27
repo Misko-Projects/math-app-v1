@@ -13,8 +13,10 @@ import type {
   EventType,
   LearnerState,
   SkillId,
+  StrandId,
 } from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
+import { adventurePlacementId, countedLearnerEvents } from '@/data/placementEvents';
 import { fixtureContent } from '@/data/store.test-support';
 import { STRAND_IDEAS } from '../summary/ideas';
 import {
@@ -616,6 +618,50 @@ describe('the next step (#295)', () => {
     expect(stepAfter(...asked, on(first, 10, 'practice'), on(second, 20, 'placement'))).toEqual(
       step,
     );
+  });
+
+  it('practice from before a reset does not count, as in the skill picture', () => {
+    const [first, second] = open.slice(0, 2) as [SkillId, SkillId];
+    const on = (skillId: SkillId, at: number) =>
+      attempt(monday + at * MIN, { skillId, templateId: `${skillId}.t1` });
+    const placed = (placementId: string, strand: StrandId | null, at: number) =>
+      env(
+        'placement.completed',
+        {
+          placementId,
+          strand,
+          posterior: { [first]: 0.9, [second]: 0.9 },
+          assumed: [first, second],
+          items: 12,
+          reason: 'budget',
+        },
+        monday + at * MIN,
+      );
+    // As the page reads them: the whole log, beside the projection's own cut of it.
+    const stepAfter = (...events: AnyEventEnvelope[]) => {
+      const counted = countedLearnerEvents(events, ADA, 'projection');
+      const state = foldLearnerState(counted, graph, { childId: ADA, isK: true });
+      for (const id of [first, second]) expect(state.skills[id]?.assumed).toBe(true);
+      return next({ events, state }).step;
+    };
+    const strand = graph.skills[first]?.strand as StrandId;
+    const resets = {
+      'a new placement': [
+        env('placement.reset', { resetId: 'r1' }, monday + 5 * MIN),
+        placed(adventurePlacementId(ADA, 'r1'), null, 6),
+      ],
+      'the skill reset by the parent, then a strand check': [
+        env('skill.override', { skillId: first, to: 'reset' }, monday + 5 * MIN),
+        placed(`strand:${ADA}:${strand}`, strand, 6),
+      ],
+    };
+    for (const [name, reset] of Object.entries(resets)) {
+      expect.soft(stepAfter(on(first, 1), ...reset)?.kind, name).toBe('ready');
+      // Practised since: it counts again.
+      const step = stepAfter(on(first, 1), ...reset, on(first, 10));
+      expect.soft(step?.kind, name).toBe('practised');
+      expect.soft(step?.skill.id, name).toBe(first);
+    }
   });
 
   it('with no skill at all, there is none: nothing is invented', () => {
