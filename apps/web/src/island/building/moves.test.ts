@@ -35,8 +35,8 @@ import {
 } from '@/data/store.test-support';
 import { placeDecor } from '../decorate/actions';
 import { decorAnchors, decorItems } from '../decorate/rules';
-import { layNextStone, placeBuilding, upgradeBuilding } from './actions';
-import { buildCards } from './rules';
+import { layNextStone, placeBuilding, ROAD_REF, upgradeBuilding } from './actions';
+import { buildCards, ROAD_STONE_COST } from './rules';
 
 const { gameData } = fixtureContent();
 const HOUR = 3_600_000;
@@ -225,6 +225,25 @@ describe('tablets that move buildings apart', () => {
     }
   });
 
+  it('road stones are charged each time after a move too: the fold knows their cost by its name', async () => {
+    const store = await tablet('a');
+    expect(gameData.buildings.map((b) => b.id)).not.toContain(ROAD_REF);
+    await gather(store);
+    await stands(store, 'shell-cottage', [3, 4]);
+    await move(store, { instanceId: 'shell-cottage', from: [3, 4], to: [2, 6] });
+    const stone = async () => (await store.inventory()).materials.stone ?? 0;
+    const before = await stone();
+    for (let n = 1; n <= 3; n++) {
+      store.clock.advance(1_000);
+      expect(await layNextStone(store, CHILD_K, gameData)).toMatchObject({ ok: true, to: n });
+      expect(await stone()).toBe(before - n * ROAD_STONE_COST);
+    }
+    const refs = (await store.events()).flatMap((e) =>
+      e.type === 'material.spent' ? [(e.payload as { purpose: unknown }).purpose] : [],
+    );
+    expect(refs).toEqual(Array(3).fill({ kind: 'build', ref: ROAD_REF }));
+  });
+
   it('a move that comes in late, before prices already charged, folds the Storehouse again', async () => {
     const [a, b, relay] = [await tablet('a'), await tablet('b'), server()];
     await gather(a);
@@ -273,25 +292,25 @@ describe('the time of a placement and a move', () => {
     return found;
   };
 
-  it('is after what the child sees from a tablet whose clock is ahead, for the whole build', async () => {
+  it('is after what the child sees from a tablet whose clock is ahead; the cost keeps the clock’s', async () => {
     const [ahead, store, relay] = [await tablet('a', HOUR), await tablet('b'), server()];
     await gather(store);
     await stands(ahead, 'road-crew', [3, 4]);
     await relay.sync(ahead);
     await relay.sync(store);
-    const before = await store.db.events.count();
+    const before = new Set((await store.events()).map((e) => e.id));
     // The child moves the Road Crew they see, and builds a home on the plots it left.
     await move(store, { instanceId: 'road-crew', from: [3, 4], to: [2, 6] });
     expect(await plotOf(store, 'road-crew')).toEqual([2, 6]);
     expect(
       await placeBuilding(store, CHILD_K, gameData, await card(store, 'shell-cottage'), [3, 4]),
     ).toMatchObject({ ok: true });
-    const written = (await store.events()).slice(before);
-    expect(written.map((e) => [e.type, e.ts - NOW - HOUR])).toEqual([
-      ['building.moved', 1],
-      ['building.placed', 2],
-      ['material.spent', 2],
-      ['resident.arrived', 3],
+    const written = (await store.events()).filter((e) => !before.has(e.id));
+    expect(written.map((e) => [e.type, e.ts - NOW])).toEqual([
+      ['material.spent', 0],
+      ['building.moved', HOUR + 1],
+      ['building.placed', HOUR + 2],
+      ['resident.arrived', HOUR + 3],
     ]);
     expect(await store.island()).toMatchObject({
       buildings: { 'road-crew': { plot: [2, 6] }, 'shell-cottage': { plot: [3, 4] } },
@@ -378,12 +397,17 @@ describe('the time of a placement and a move', () => {
     const stock = (await near.inventory()).materials;
     const next = await card(near, id);
     expect(await upgradeBuilding(near, CHILD_G2, gameData, next)).toMatchObject({ level: 2 });
-    const written = (await near.events()).slice(-3);
-    // The upgrade and its cost at one time, the arrival it brings after them.
-    expect(written.map((e) => [e.type, e.ts - NOW - 24 * HOUR])).toEqual([
+    const written = (await near.events()).filter(
+      (e) => e.ts > NOW + HOUR || e.type === 'material.spent',
+    );
+    // The upgrade after the placement, the arrival it brings after that; the costs by the clock.
+    expect(written.slice(-2).map((e) => [e.type, e.ts - NOW - 24 * HOUR])).toEqual([
       ['building.upgraded', 1],
-      ['material.spent', 1],
       ['resident.arrived', 2],
+    ]);
+    expect(written.filter((e) => e.type === 'material.spent').map((e) => e.ts - NOW)).toEqual([
+      0,
+      HOUR,
     ]);
     for (const s of [near, far]) await relay.sync(s, NOW + HOUR);
     for (const s of [near, far]) {

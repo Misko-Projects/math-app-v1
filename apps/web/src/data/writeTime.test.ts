@@ -1,26 +1,32 @@
 // @vitest-environment node
 // Building events on several tablets, whatever their clocks say (02 §4.3 "Moving a building",
-// 08 §4): the time the app gives them (`writeTime`), the time the server stores (`storedTime`)
+// 08 §4): the time the app gives them (`writeTimes`), the time the server stores (`storedTime`)
 // and the folds, together.
 
 import {
+  applyCollectionEvent,
+  applyIslandEvent,
   compareEvents,
   displacedPlacements,
+  foldCollection,
   foldInventory,
   foldIsland,
+  initCollection,
+  initIsland,
   sortEvents,
 } from '@number-island/engine/shell';
 import {
   type AnyEventEnvelope,
   type EventPayloads,
   type EventType,
+  isBuildingType,
   type Plot,
   storedTime,
 } from '@number-island/shared';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { CHILD_K, FAMILY, fixtureContent } from './store.test-support';
-import { FOLLOWED, followsBuildings, writeTime } from './writeTime';
+import { FOLLOWED, followsBuildings, writeTimes } from './writeTime';
 
 const { gameData } = fixtureContent();
 const [MINUTE, HOUR] = [60_000, 3_600_000];
@@ -64,7 +70,7 @@ const plotsOf = (id: string, plot: readonly number[]) => {
 };
 
 describe('building events of several tablets', () => {
-  it('end as one island and one stock, each after all its tablet had seen', () => {
+  it('end as one island and one stock, exact to the unit, each after all its tablet had seen', () => {
     const met = { bounded: 0, ties: 0, displaced: 0, spared: 0 };
     fc.assert(
       fc.property(clocks, fc.array(step, { minLength: 5, maxLength: 40 }), (ahead, steps) => {
@@ -78,7 +84,7 @@ describe('building events of several tablets', () => {
           unsynced: new Set<string>(),
         }));
         type Tablet = (typeof tablets)[number];
-        /** What each write had seen: the events it must come after, everywhere and for good. */
+        /** What each building event had seen: what it must come after, everywhere and for good. */
         const seen = new Map<string, string[]>();
         const costs = new Map<string, { id: Id; what: 'build' | 'upgrade'; cost: number }>();
         const levels: Record<string, number> = {};
@@ -89,21 +95,24 @@ describe('building events of several tablets', () => {
         ) => {
           const known = [...t.log.values()].filter((e) => FOLLOWED.some((f) => f === e.type));
           expect(followsBuildings(events.map((e) => e.type))).toBe(true);
-          const ts = writeTime(at + t.clock, known);
+          const times = writeTimes(at + t.clock, known);
           // Ids that fall from one write to the next: a clock put back does that.
           batch -= 1;
           return events.map(({ type, payload }, i) => {
             const id = `019a0000-0000-7000-8000-${batch.toString(16).padStart(8, '0')}000${i}`;
             const childId = type === 'building.moved' ? null : CHILD_K;
+            const ts = times(type);
             t.log.set(id, {
               ...{ id, familyId: FAMILY, childId, deviceId: t.device, ts, type, v: 1, payload },
               contentVersion: 'test',
             } as AnyEventEnvelope);
             t.unsynced.add(id);
-            seen.set(
-              id,
-              known.map((e) => e.id),
-            );
+            if (isBuildingType(type))
+              seen.set(
+                id,
+                known.map((e) => e.id),
+              );
+            else expect(ts, 'a cost keeps the clock’s time').toBe(at + t.clock);
             return id;
           });
         };
@@ -215,5 +224,203 @@ describe('building events of several tablets', () => {
     );
     // The cases this is about did come up.
     for (const [what, n] of Object.entries(met)) expect(n, what).toBeGreaterThan(100);
+  });
+});
+
+describe('a family that never moves a building', () => {
+  /** What `main` did before #358: the clock's time, the receive time past 24 h, `ts` then id. */
+  const storedBefore = (e: AnyEventEnvelope, receivedAt: number) =>
+    e.ts > receivedAt + 24 * HOUR ? receivedAt : e.ts;
+  const sortedBefore = (log: Iterable<AnyEventEnvelope>) =>
+    [...log].sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1));
+  /** Every cost charged as far as there is stock. */
+  const stockBefore = (log: Iterable<AnyEventEnvelope>) => {
+    const met = { floored: false };
+    let left: number | undefined;
+    for (const e of sortedBefore(log)) {
+      if (e.type !== 'material.produced' && e.type !== 'material.spent') continue;
+      const { stone = 0 } = (e.payload as { materials: { stone?: number } }).materials;
+      const next = (left ?? 0) + (e.type === 'material.produced' ? stone : -stone);
+      if (next < 0) met.floored = true;
+      left = Math.max(0, next);
+    }
+    return { left, ...met };
+  };
+  /** What the app reads, but the times of what is built, which are what #358 changes. */
+  const timeless = (value: object): unknown =>
+    JSON.parse(
+      JSON.stringify(value, (k, v) =>
+        k === 'ts' || k === 'arrivedTs' || k.startsWith('_') ? undefined : v,
+      ),
+    );
+
+  const ID = fc.constantFrom(...IDS);
+  const act = fc.record({
+    by: fc.nat({ max: 2 }),
+    what: fc.constantFrom(
+      ...(['gain', 'gain', 'build', 'build', 'upgrade', 'road', 'decor', 'sync', 'sync'] as const),
+      'clock' as const,
+    ),
+    id: ID,
+    n: fc.integer({ min: 1, max: 9 }),
+    /** One time in four on a plot that another building uses too. */
+    shared: fc.integer({ min: 0, max: 3 }).map((n) => n === 0),
+    passed: fc.integer({ min: 0, max: 90 }),
+    clock: fc.integer({ min: 0, max: 5 }),
+  });
+  /** Behind, right, a little ahead, just inside the server's 24 hours, and outside. */
+  const HOURS = [-30, 0, 0.1, 23, 25, 60];
+  const OWN: Record<Id, Plot> = {
+    'shell-cottage': [1, 1],
+    lighthouse: [3, 1],
+    'road-crew': [7, 1],
+  };
+
+  /** The same acts written and stored by both rules; one request takes all a tablet has. */
+  const play = (
+    ahead: readonly number[],
+    acts: readonly (typeof act extends fc.Arbitrary<infer A> ? A : never)[],
+    check: (now: AnyEventEnvelope[], before: AnyEventEnvelope[]) => void,
+  ) => {
+    let [at, n] = [NOW, 0];
+    const worlds = ['now', 'before'] as const;
+    const world = <T>(make: () => T) => ({ now: make(), before: make() });
+    const server = world(() => new Map<string, AnyEventEnvelope>());
+    const tablets = ahead.map((i, d) => ({
+      device: `019a0000-0000-7000-8000-00000000d00${d}`,
+      clock: (HOURS[i] as number) * HOUR,
+      log: world(() => new Map<string, AnyEventEnvelope>()),
+      unsynced: new Set<string>(),
+    }));
+    const write = (
+      t: (typeof tablets)[number],
+      ...events: { [T in EventType]: { type: T; payload: EventPayloads[T] } }[EventType][]
+    ) => {
+      const clock = at + t.clock;
+      const known = [...t.log.now.values()].filter((e) => FOLLOWED.some((f) => f === e.type));
+      const times = writeTimes(clock, known);
+      for (const { type, payload } of events) {
+        n += 1;
+        const time = clock.toString(16).padStart(12, '0');
+        const id = `${time.slice(0, 8)}-${time.slice(8)}-7000-8000-${`${n}`.padStart(12, '0')}`;
+        const e = {
+          ...{ id, familyId: FAMILY, childId: CHILD_K, deviceId: t.device, type, v: 1, payload },
+          contentVersion: 'test',
+        };
+        t.log.now.set(id, { ...e, ts: times(type) } as AnyEventEnvelope);
+        t.log.before.set(id, { ...e, ts: clock } as AnyEventEnvelope);
+        t.unsynced.add(id);
+      }
+    };
+    const sync = (t: (typeof tablets)[number]) => {
+      at += 1;
+      for (const w of worlds) {
+        const store = w === 'now' ? storedTime : storedBefore;
+        for (const id of t.unsynced) {
+          const e = t.log[w].get(id) as AnyEventEnvelope;
+          const ts = store(e, at);
+          server[w].set(id, ts === e.ts ? e : { ...e, ts, clientTs: e.ts });
+        }
+        for (const e of server[w].values()) t.log[w].set(e.id, e);
+      }
+      t.unsynced.clear();
+      check([...t.log.now.values()], [...t.log.before.values()]);
+    };
+    for (const { by, what, id, n: stone, shared, passed, clock } of acts) {
+      at += passed * MINUTE;
+      const t = tablets[by] as (typeof tablets)[number];
+      const cost = (kind: 'build' | 'upgrade' | 'project' | 'decor', ref: string) => ({
+        type: 'material.spent' as const,
+        payload: { materials: { stone }, purpose: { kind, ref } },
+      });
+      const island = foldIsland([...t.log.now.values()], gameData);
+      const b = island.buildings[id];
+      if (what === 'sync') sync(t);
+      else if (what === 'clock') t.clock = (HOURS[clock] as number) * HOUR;
+      else if (what === 'gain') {
+        const made = { sessionId: 's', requestId: `r${n}`, workshopId: 'road-crew' as const };
+        write(t, { type: 'material.produced', payload: { ...made, materials: { stone } } });
+      } else if (what === 'road') {
+        write(t, { type: 'road.extended', payload: { to: island.roadLength + 1 } });
+        write(t, cost('build', 'road'));
+      } else if (what === 'decor') write(t, cost('decor', 'bench'));
+      else if (what === 'build' && !b) {
+        const payload = {
+          instanceId: id,
+          buildingId: id,
+          plot: shared ? ([1, 4] as Plot) : OWN[id],
+        };
+        write(t, { type: 'building.placed', payload }, cost(KINDS[id].build, id));
+        const home = { residentId: `of-${id}`, homeInstanceId: id, via: 'home' as const };
+        write(t, { type: 'resident.arrived', payload: home });
+      } else if (what === 'upgrade' && b && b.level < 3) {
+        const payload = { instanceId: id, level: (b.level + 1) as 2 | 3 };
+        write(t, { type: 'building.upgraded', payload }, cost(KINDS[id].upgrade, id));
+      }
+      check([...t.log.now.values()], [...t.log.before.values()]);
+    }
+    for (const t of [...tablets, ...tablets]) sync(t);
+  };
+
+  const acts = fc.array(act, { minLength: 5, maxLength: 40 });
+  const ahead = fc.array(fc.nat({ max: HOURS.length - 1 }), { minLength: 3, maxLength: 3 });
+
+  it('has the stock it had before, on every tablet at every step, whatever the clocks', () => {
+    const met = { floored: 0, bounded: 0, checks: 0 };
+    fc.assert(
+      fc.property(ahead, acts, (clocks, steps) => {
+        play(clocks, steps, (now, before) => {
+          const was = stockBefore(before);
+          expect(foldInventory(now).materials.stone).toBe(was.left);
+          met.checks += 1;
+          if (was.floored) met.floored += 1;
+          if (now.some((e) => e.clientTs !== undefined)) met.bounded += 1;
+        });
+      }),
+      { numRuns: 1_000 },
+    );
+    for (const [what, n] of Object.entries(met)) expect(n, what).toBeGreaterThan(1_000);
+  });
+
+  it('has the island it had before, but for times, and which of two placements in conflict came first', () => {
+    const met = { same: 0, other: 0 };
+    fc.assert(
+      fc.property(ahead, acts, (clocks, steps) => {
+        play(clocks, steps, (now, before) => {
+          const log = sortedBefore(before);
+          const [island, was] = [
+            foldIsland(now, gameData),
+            log.reduce((s, e) => applyIslandEvent(s, e, gameData), initIsland(gameData)),
+          ];
+          const [mine, theirs] = [
+            foldCollection(now, gameData),
+            log.reduce((s, e) => applyCollectionEvent(s, e, gameData), initCollection(gameData)),
+          ];
+          // Who came first may differ: the order is not the clock's any more.
+          const unordered = (c: typeof mine) =>
+            timeless({ ...c, residents: [...c.residents].sort() });
+          expect(unordered(mine)).toEqual(unordered(theirs));
+          const known = (s: typeof island) =>
+            [
+              ...Object.keys(s.buildings),
+              ...displacedPlacements(s).map((d) => d.instanceId),
+            ].sort();
+          expect(known(island)).toEqual(known(was));
+          for (const k of ['roadLength', 'projects', 'decor'] as const)
+            expect(island[k], k).toEqual(was[k]);
+          // In conflict: on one plot, or two tablets that built the same building.
+          const placed = log.filter((e) => e.type === 'building.placed');
+          const once = placed.length === known(was).length;
+          if (once && [island, was].every((s) => displacedPlacements(s).length === 0)) {
+            expect(timeless(island)).toEqual(timeless(was));
+            met.same += 1;
+          } else if (JSON.stringify(timeless(island)) !== JSON.stringify(timeless(was)))
+            met.other += 1;
+        });
+      }),
+      { numRuns: 500 },
+    );
+    expect(met.same).toBeGreaterThan(1_000);
+    expect(met.other).toBeGreaterThan(0);
   });
 });

@@ -4,7 +4,7 @@
 
 import { compileContent } from '@number-island/content';
 import { readContentFiles } from '@number-island/content/node';
-import type { AnyEventEnvelope, Plot } from '@number-island/shared';
+import { type AnyEventEnvelope, type Plot, storedTime } from '@number-island/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { DataStore } from '@/data/store';
 import {
@@ -76,7 +76,14 @@ describe('the wind-down recap (06 §2)', () => {
       { childId: CHILD_G2 },
     );
 
-    const recap = sessionRecap(await store.events(), gameData, CHILD_K, session, deviceId);
+    const recap = sessionRecap(
+      await store.events(),
+      gameData,
+      CHILD_K,
+      session,
+      deviceId,
+      env.clock.now(),
+    );
     expect(recap).toEqual({
       made: { stone: 5, light: 4 },
       built: ['ten-boat-dock', 'shell-cottage'],
@@ -99,10 +106,24 @@ describe('the wind-down recap (06 §2)', () => {
 
     // Ben's session made planks and a grove; a session with nothing is the goodbye alone.
     const benSession = { sessionId: 'bens', startedAt: session.startedAt };
-    const bens = sessionRecap(await store.events(), gameData, CHILD_G2, benSession, deviceId);
+    const bens = sessionRecap(
+      await store.events(),
+      gameData,
+      CHILD_G2,
+      benSession,
+      deviceId,
+      env.clock.now(),
+    );
     expect(bens).toEqual({ made: { plank: 7 }, built: ['lantern-grove'], stones: 0 });
     const later = { sessionId: 'later', startedAt: env.clock.now() + 1 };
-    const none = sessionRecap(await store.events(), gameData, CHILD_K, later, deviceId);
+    const none = sessionRecap(
+      await store.events(),
+      gameData,
+      CHILD_K,
+      later,
+      deviceId,
+      env.clock.now() + 1,
+    );
     expect(emptyRecap(none)).toBe(true);
     expect(recapPhrases(none, gameData)).toEqual([{ id: 'ui.winddown.done' }]);
   });
@@ -126,27 +147,44 @@ describe('the wind-down recap (06 §2)', () => {
     };
     await store.ingest([theirs], { source: 'server' });
     const recap = async (sessionId: string, startedAt: number) =>
-      sessionRecap(await store.events(), gameData, CHILD_K, { sessionId, startedAt }, deviceId)
-        .built;
+      sessionRecap(
+        await store.events(),
+        gameData,
+        CHILD_K,
+        { sessionId, startedAt },
+        deviceId,
+        env.clock.now(),
+      ).built;
     env.clock.advance(60_000);
     const [built] = await store.appendBatch([place('shell-cottage', [3, 4])], { childId: CHILD_K });
     expect(built?.ts).toBe(theirs.ts + 1);
+    // One the same child placed on another tablet in the meantime, with its clock right.
+    const at = env.clock.now();
+    const elsewhere = { ...theirs, ...place('lantern-grove', [6, 2]), ts: at };
+    await store.ingest([{ ...elsewhere, id: testClockIds(() => at)() }], { source: 'server' });
     expect(await recap('one', start)).toEqual(['shell-cottage']);
     env.clock.advance(30 * 60_000);
     expect(await recap('two', env.clock.now())).toEqual([]);
   });
 
-  it('names no building again that an older server stored at an earlier time', () => {
-    // Written 30 hours ahead, stored at the time it came in; then the clock was put right.
+  it('after a clock 30 hours ahead: its own session names a building, the next one does not', () => {
     const [received, hour] = [1_800_000_000_000, 3_600_000];
     const written = received + 30 * hour;
     const e = {
-      ...{ id: testClockIds(() => written)(), childId: CHILD_K, deviceId: 'd' },
-      ...{ ts: received, clientTs: written },
+      ...{ id: testClockIds(() => written)(), childId: CHILD_K, deviceId: 'd', ts: written },
       ...{ type: 'building.placed', payload: { buildingId: 'shell-cottage' } },
     } as unknown as AnyEventEnvelope;
-    const next = { sessionId: 's', startedAt: received + hour };
-    expect(sessionRecap([e], gameData, CHILD_K, next, 'd').built).toEqual([]);
+    const built = (ts: number, startedAt: number, now: number) => {
+      const stored = { ...e, ts, clientTs: written };
+      return sessionRecap([stored], gameData, CHILD_K, { sessionId: 's', startedAt }, 'd', now)
+        .built;
+    };
+    // What the server stores now, and what it stored before #358.
+    for (const ts of [storedTime(e, received), received]) {
+      // Synced in the middle of its session, then the clock is put right.
+      expect(built(ts, written - 1, written + hour), `${ts}`).toEqual(['shell-cottage']);
+      expect(built(ts, received + hour, received + 2 * hour), `${ts}`).toEqual([]);
+    }
   });
 
   it('goes by the time of an event whose id holds none', async () => {
@@ -156,7 +194,7 @@ describe('the wind-down recap (06 §2)', () => {
       ...{ type: 'building.placed', payload: { buildingId: 'shell-cottage' } },
     } as unknown as AnyEventEnvelope;
     const built = (startedAt: number) =>
-      sessionRecap([e], gameData, CHILD_K, { sessionId: 's', startedAt }, 'D').built;
+      sessionRecap([e], gameData, CHILD_K, { sessionId: 's', startedAt }, 'D', at + 1).built;
     expect([built(at), built(at + 1)]).toEqual([['shell-cottage'], []]);
   });
 

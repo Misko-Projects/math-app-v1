@@ -32,7 +32,7 @@ import {
   skillsKey,
 } from '@/data/projections';
 import type { AppendableEventType, DataStore } from '@/data/store';
-import { FOLLOWED, followsBuildings, writeTime } from '@/data/writeTime';
+import { FOLLOWED, followsBuildings, writeTimes } from '@/data/writeTime';
 
 /** What the benchmark uses of the app's store. The app's `DataStore` is one of these. */
 export type BenchmarkStore = Pick<
@@ -134,13 +134,8 @@ export function createMemoryStore(options: StoreOptions): BenchmarkStore {
   };
 
   /** The app's own time rule; nothing here comes from another device. */
-  const timeFor = (types: readonly AppendableEventType[]): number =>
-    followsBuildings(types)
-      ? writeTime(
-          now(),
-          FOLLOWED.flatMap((t) => byType.get(t) ?? []),
-        )
-      : now();
+  const timesAt = (at: number, types: readonly AppendableEventType[]) =>
+    writeTimes(at, followsBuildings(types) ? FOLLOWED.flatMap((t) => byType.get(t) ?? []) : []);
 
   const ofTypes = (types: readonly string[]) => ({
     toArray: async () =>
@@ -168,11 +163,16 @@ export function createMemoryStore(options: StoreOptions): BenchmarkStore {
       type: AppendableEventType,
       payload: unknown,
       opts: { childId: ChildId | null },
-    ) => write(type, payload, opts.childId, timeFor([type]))) as BenchmarkStore['append'],
+    ) =>
+      write(type, payload, opts.childId, timesAt(now(), [type])(type))) as BenchmarkStore['append'],
     async appendBatch(events, { childId, guard }) {
-      const ts = timeFor(events.map((e) => e.type));
-      await guard?.(ts);
-      return events.map((e) => write(e.type, e.payload, childId, ts));
+      const at = now();
+      const times = timesAt(
+        at,
+        events.map((e) => e.type),
+      );
+      await guard?.(at);
+      return events.map((e) => write(e.type, e.payload, childId, times(e.type)));
     },
     events: async () => [...log],
     skillStates: async (id) => data<LearnerState>(skillsKey(id)),

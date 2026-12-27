@@ -137,12 +137,11 @@ export const MAX_EVENT_PAYLOAD_BYTES = 8192;
 /** How far ahead of the server's clock an event's `ts` may be (08 §4, `storedTime`). */
 export const MAX_FUTURE_SKEW_MS = 24 * 60 * 60 * 1000;
 
-/** The events that say where the buildings stand, at which level, and what was paid (02 §4.3). */
+/** The events that say which buildings stand where, at which level, and who lives there (02 §4.3). */
 const BUILDING_TYPES: ReadonlySet<string> = new Set<EventType>([
   'building.placed',
   'building.moved',
   'building.upgraded',
-  'material.spent',
   'resident.arrived',
 ]);
 export const isBuildingType = (type: string): boolean => BUILDING_TYPES.has(type);

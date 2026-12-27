@@ -285,30 +285,30 @@ describe('POST /api/sync: clock skew (08 §4)', () => {
         type,
         payload,
       }) as AnyEventEnvelope;
-    const recipe = { materials: { stone: 5 }, purpose: { kind: 'build', ref: id } };
     const sent = [
       write(0, 'building.placed', { instanceId: id, buildingId: id, plot: [3, 4] }),
-      write(0, 'material.spent', recipe),
       write(1, 'resident.arrived', { residentId: 'hobb', homeInstanceId: id, via: 'home' }),
       write(2, 'building.moved', { moves: [{ instanceId: id, from: [3, 4], to: [3, 5] }] }, null),
       write(3, 'building.upgraded', { instanceId: id, level: 2 }),
     ];
     // Split over two calls: the second one's limit is later, so it never comes before the first.
     const from = Date.now() + 24 * HOUR;
-    await syncOk(a.token, { events: sent.slice(0, 3) });
-    await syncOk(a.token, { events: [...sent.slice(3), write(0, 'road.extended', { to: 1 })] });
+    const price = { materials: { stone: 5 }, purpose: { kind: 'build', ref: id } };
+    const others = [write(0, 'road.extended', { to: 1 }), write(0, 'material.spent', price)];
+    await syncOk(a.token, { events: sent.slice(0, 2) });
+    await syncOk(a.token, { events: [...sent.slice(2), ...others] });
     const to = Date.now() + 24 * HOUR;
     const got = (await syncOk(b.token)).events;
-    expect(got.map((e) => e.clientTs)).toEqual([...sent.map((e) => e.ts), first]);
-    const [road, ...times] = got.map((e) => e.ts).reverse();
-    expect(road, 'any other event gets the time it was received').toBeLessThan(from);
-    times.reverse();
+    expect(got.map((e) => e.clientTs)).toEqual([...sent.map((e) => e.ts), first, first]);
+    const times = got.map((e) => e.ts);
+    for (const ts of times.splice(sent.length))
+      expect(ts, 'any other event, a cost too, gets the time it was received').toBeLessThan(from);
     expect(times).toEqual([...times].sort((x, y) => x - y));
     expect(times[0]).toBeGreaterThanOrEqual(from);
     expect(times.at(-1)).toBeLessThanOrEqual(to);
     // Up to the limit nothing changes.
     const near = {
-      ...sent[4],
+      ...sent[3],
       id: roadEvent(family.familyId, a.id).id,
       ts: Date.now() + 23 * HOUR,
     };

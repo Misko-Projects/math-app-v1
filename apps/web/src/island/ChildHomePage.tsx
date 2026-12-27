@@ -269,7 +269,7 @@ export function SunsetScreen({ child, session }: { child: ChildProfile; session:
     let alive = true;
     Promise.all([store.events(), store.device()]).then(
       ([events, { deviceId }]) => {
-        const found = sessionRecap(events, gameData, child.id, session, deviceId);
+        const found = sessionRecap(events, gameData, child.id, session, deviceId, store.now());
         if (alive) setRecap(emptyRecap(found) ? null : found);
       },
       (e) => {

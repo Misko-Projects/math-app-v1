@@ -83,7 +83,7 @@ import {
   stableJson,
 } from './projections';
 import { forgetSavedSummaries } from './savedSummaries';
-import { FOLLOWED, followsBuildings, writeTime } from './writeTime';
+import { FOLLOWED, followsBuildings, writeTimes } from './writeTime';
 
 export type DataStoreErrorCode =
   | 'invalid_event'
@@ -183,8 +183,9 @@ export interface DataStore {
       /** Null for a family-level event (the weekly event's start and completion). */
       childId: ChildId | null;
       /**
-       * Runs first inside the transaction, with the one timestamp every event of the batch gets;
-       * throwing writes nothing (its reads see committed writes).
+       * Runs first inside the transaction, with the clock's time, which every event of the batch
+       * gets but a building event (`writeTimes`); throwing writes nothing (its reads see
+       * committed writes).
        */
       guard?: (ts: number) => Promise<void>;
     },
@@ -614,7 +615,7 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
     type: T,
     payload: EventPayloads[T],
     childId: ChildId | null,
-    /** `timeFor`: one time for every event of a batch. */
+    /** From `timesAt`. */
     ts: number,
   ): Promise<KnownEventEnvelope> {
     const dev = (await db.device.get('device')) ?? record;
@@ -668,11 +669,12 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
     return e;
   }
 
-  /** The time a write gets, read inside its transaction (`writeTime`). */
-  async function timeFor(types: readonly EventType[]): Promise<number> {
-    const at = now();
-    if (!followsBuildings(types)) return at;
-    return writeTime(at, await db.events.where('type').anyOf(FOLLOWED).toArray());
+  /** The times a write gets, read inside its transaction (`writeTimes`). */
+  async function timesAt(at: number, types: readonly EventType[]) {
+    const known = followsBuildings(types)
+      ? await db.events.where('type').anyOf(FOLLOWED).toArray()
+      : [];
+    return writeTimes(at, known);
   }
 
   /** Tells the listeners about a committed event; a listener never fails the write. */
@@ -746,7 +748,8 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
       const { record } = await ensureDevice();
       const envelope = await db.transaction('rw', all, async () => {
         // Awaited in the async scope: Dexie keeps the transaction open for its own zone only.
-        return await writeEvent(record, type, payload, childId, await timeFor([type]));
+        const ts = (await timesAt(now(), [type]))(type);
+        return await writeEvent(record, type, payload, childId, ts);
       });
       notifyAppend(envelope);
       return envelope as EventEnvelope<typeof type>;
@@ -758,11 +761,16 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
       }
       const { record } = await ensureDevice();
       const written = await db.transaction('rw', all, async () => {
-        const ts = await timeFor(events.map((e) => e.type));
-        await guard?.(ts);
+        const at = now();
+        const times = await timesAt(
+          at,
+          events.map((e) => e.type),
+        );
+        await guard?.(at);
         const out: AnyEventEnvelope[] = [];
         // Awaited one by one in the async scope: Dexie keeps the transaction open for its zone.
-        for (const e of events) out.push(await writeEvent(record, e.type, e.payload, childId, ts));
+        for (const e of events)
+          out.push(await writeEvent(record, e.type, e.payload, childId, times(e.type)));
         return out;
       });
       for (const e of written) notifyAppend(e);

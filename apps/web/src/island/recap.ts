@@ -40,7 +40,7 @@ const clockTime = ({ id, ts }: AnyEventEnvelope) =>
 
 /**
  * The recap of `session`, played on the tablet `deviceId`, for `childId`: its products, and what
- * the child built there since it began.
+ * the child built there from its start until `now`.
  */
 export function sessionRecap(
   events: readonly AnyEventEnvelope[],
@@ -48,6 +48,7 @@ export function sessionRecap(
   childId: ChildId,
   session: { sessionId: string; startedAt: number },
   deviceId: string,
+  now: number,
 ): Recap {
   const made: Record<MaterialId, number> = {};
   const built: BuildingId[] = [];
@@ -64,9 +65,9 @@ export function sessionRecap(
         made[id] = (made[id] ?? 0) + (n ?? 0);
       continue;
     }
-    // New by both times: an old event can have a later `ts` (above), or a later id, when the clock
-    // was far ahead and is right again.
-    if (!sameId(e.deviceId, deviceId) || Math.min(clockTime(e), e.ts) < session.startedAt) continue;
+    // Later than now: written before the clock, then far ahead, was put right.
+    const at = clockTime(e);
+    if (!sameId(e.deviceId, deviceId) || at < session.startedAt || at > now) continue;
     if (isEventOf(e, 'building.placed')) add(e.payload.buildingId);
     // The app's instance id is the building's id (02 §5.6 "Building").
     else if (isEventOf(e, 'building.upgraded')) add(e.payload.instanceId);

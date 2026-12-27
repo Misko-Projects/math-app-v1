@@ -279,6 +279,26 @@ describe('several buildings in one move', () => {
     expect(displaced(lost)).toEqual(['b']);
     expect(notes(lost)).toEqual(['a T1 taken', 'b T1 taken']);
   });
+
+  it('a move applies to the building, whichever placement it stands on: the later action wins', () => {
+    // A tablet is offline. On another one a child is removed, their events go, and a sibling
+    // builds the same building again. Then the first tablet moves it, and syncs.
+    const tomb = ev('child.deleted', { childId: C2 }, 1, { child: null });
+    const again = [place('a', [6, 1], 3, { by: T2 }), spend('build', 'a', 3, { by: T2 })];
+    for (const [at, plot] of [
+      [5, [4, 4]],
+      [2, [6, 1]],
+    ] as const) {
+      const log = [tomb, ...again, move(at, T1, ['a', [1, 1], [4, 4]])];
+      const s = fold(log);
+      expect(plots(s), `moved at ${at}`).toEqual({ a: plot });
+      expect(displaced(s)).toEqual([]);
+      expect(notes(s)).toEqual([]);
+      const made = { sessionId: 's', requestId: 'r', workshopId: 'road-crew' };
+      const stone = ev('material.produced', { ...made, materials: { stone: 100 } }, 0);
+      expect(foldInventory([stone, ...log]).materials.stone, 'one price').toBe(95);
+    }
+  });
 });
 
 describe('a placement where a moved building stands', () => {
@@ -430,6 +450,28 @@ describe('the price of a building once buildings move', () => {
     expect(stock([made, anywhere, ...paid, ...two])).toBe(90);
   });
 
+  it('only a second `build` of one building is free: all else is charged each time', () => {
+    const kinds = { build: ['a', 'road'], upgrade: ['a'], project: ['a'], decor: ['a'] } as const;
+    for (const [kind, refs] of Object.entries(kinds))
+      for (const ref of refs) {
+        const costs = [3, 4, 5].map((at) => spend(kind as keyof typeof kinds, ref, at));
+        const home = kind === 'build' && ref === 'a';
+        expect(stock([made, anywhere, ...costs]), `${kind} ${ref}`).toBe(home ? 95 : 85);
+        expect(stock([made, ...costs]), `${kind} ${ref}, no move`).toBe(85);
+      }
+    // Of two buildings, each its own.
+    expect(stock([made, anywhere, spend('build', 'a', 3), spend('build', 'b', 4)])).toBe(90);
+  });
+
+  it('a price that sorts before its placement is the price', () => {
+    // A version before #357 wrote the two apart, and its clock was set back in between.
+    const log = [spend('build', 'a', 1), place('a', [1, 1], 2)];
+    const again = [place('a', [4, 4], 5, old), spend('build', 'a', 5, old)];
+    expect(stock([made, ...log, anywhere, ...again])).toBe(95);
+    // Both of them do.
+    expect(stock([made, anywhere, spend('build', 'a', 2), ...again.reverse()])).toBe(95);
+  });
+
   it('an upgrade and a decoration are no price', () => {
     const paid = [place('a', [1, 1], 2), spend('build', 'a', 2), place('a', [4, 4], 5)];
     for (const kind of ['decor', 'upgrade'] as const)
@@ -480,7 +522,7 @@ describe('the price of a building once buildings move', () => {
       expect(stock(log), name).toBe(left);
       expect(asBefore(log), name).toBe(left);
     }
-    // Any log of several tablets whose ids hold the time of their own clock, as the app's do.
+    // Any log of several tablets.
     const what = fc.constantFrom('gain', 'gain', 'build', 'project', 'upgrade', 'decor', 'road');
     const step = fc.record({
       what,
@@ -508,11 +550,9 @@ describe('the price of a building once buildings move', () => {
                     : [what === 'road' ? pay('build', 'road') : pay('decor', 'x')];
             const fast = ahead.includes(by);
             if (fast) met += events.length;
-            return events.map((e, k) => {
-              const written = at + (fast ? 100 : 0);
-              const id = `019a0000-0000-7000-8000-${String(written * 10 + k).padStart(12, '0')}`;
-              return { ...e, id, ...(fast ? { ts: T0 + received, clientTs: T0 + written } : {}) };
-            });
+            return fast
+              ? events.map((e) => ({ ...e, ts: T0 + received, clientTs: e.ts + 100 }))
+              : events;
           });
           expect(stock(log)).toBe(asBefore(log));
         },

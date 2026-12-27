@@ -1124,12 +1124,8 @@
       }
     },
     "_paid": {
-      "b1": false,
-      "b2": false,
-      "b3": false,
-      "b4": false,
-      "b5": false,
-      "b6": false
+      "shell-cottage": true,
+      "ten-boat-dock": true
     }
   },
   "island": {

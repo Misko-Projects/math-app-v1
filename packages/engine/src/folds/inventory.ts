@@ -19,8 +19,8 @@ export type EngineInventoryState = InventoryState & {
   _deleted?: string[];
   /** Set once a building was moved. */
   _moves?: true;
-  /** The buildings placed so far, by instance id: whether a level-1 price was charged. */
-  _paid?: Record<string, boolean>;
+  /** The buildings whose level-1 price was charged, by instance id. */
+  _paid?: Record<string, true>;
 };
 
 export function initInventory(): EngineInventoryState {
@@ -31,6 +31,9 @@ const amounts = (r: Recipe): [string, number][] =>
   Object.entries(r)
     .filter((kv): kv is [string, number] => typeof kv[1] === 'number' && kv[1] > 0)
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+
+/** What a road stone's cost is for: a `build` too, but of no building (`ROAD_REF` in the app). */
+const ROAD = 'road';
 
 /** Charges a cost, as far as there is stock. */
 function charge(state: EngineInventoryState, cost: Recipe): EngineInventoryState {
@@ -59,18 +62,11 @@ export function applyInventoryEvent(
     return { ...state, materials, producedByChild };
   }
   if (movesOf(e)) return state._moves ? state : { ...state, _moves: true };
-  if (isEvent(e, 'building.placed')) {
-    const id = e.payload.instanceId;
-    if (own(state._paid, id) !== undefined) return state;
-    return { ...state, _paid: { ...state._paid, [id]: false } };
-  }
   if (isEvent(e, 'material.spent')) {
     const { materials: cost, purpose } = e.payload;
-    // The price of a home or a workshop: a `build` for a building. A road stone is a `build` too,
-    // for no building.
-    const paid = purpose.kind === 'build' ? own(state._paid, purpose.ref) : undefined;
-    if (paid === undefined) return charge(state, cost);
-    if (paid && state._moves) return state;
+    // The price of a home or a workshop is known by what it is for alone, wherever it sorts.
+    if (purpose.kind !== 'build' || purpose.ref === ROAD) return charge(state, cost);
+    if (own(state._paid, purpose.ref)) return state._moves ? state : charge(state, cost);
     return charge({ ...state, _paid: { ...state._paid, [purpose.ref]: true } }, cost);
   }
   if (isEvent(e, 'child.deleted')) {
