@@ -205,7 +205,12 @@ export function keptTicks(
   /** The line's own ticks within a step of `v`. */
   const near = (v: number) =>
     stepsBetween(Math.max(min, v - ticksEvery), Math.min(max, v + ticksEvery), ticksEvery);
-  const [first, last] = [near(min)[0], near(max).at(-1)];
+  /** An end on a step has a tick, though its rounded value (2/3 in thirds) may be a hair outside. */
+  const endTick = (end: number, tick: number | undefined) => {
+    const lost = tick === undefined || Math.abs(end - tick) > ticksEvery / 2;
+    return lost && Math.abs(end / ticksEvery - Math.round(end / ticksEvery)) < 1e-9 ? end : tick;
+  };
+  const [first, last] = [endTick(min, near(min)[0]), endTick(max, near(max).at(-1))];
   if (first === undefined || last === undefined) return drawn;
   const px = (from: number, to: number) => ((to - from) / (max - min || 1)) * length;
   const clear = (v: number, room: number) =>
@@ -214,9 +219,12 @@ export function keptTicks(
   const inner = drawn.filter((v) => clear(v, Math.min(least, px(0, every))));
   if (inner.length > 0) return [first, ...inner, last];
   if (px(first, last) < least) return drawn;
-  const middle = (first + last) / 2;
-  const nearest = near(middle).reduce((a, b) =>
-    Math.abs(b - middle) < Math.abs(a - middle) ? b : a,
-  );
-  return clear(nearest, least) ? [first, nearest, last] : [first, last];
+  // Halved first: two ends a number can hold may add up to more than one can.
+  const middle = first / 2 + last / 2;
+  const off = (v: number) => Math.abs(v - middle) / ticksEvery;
+  const [nearest] = near(middle).sort((a, b) => off(a) - off(b));
+  // More than half a step off, it is no tick: of steps it cannot count, `near` gives its own bounds.
+  return nearest !== undefined && off(nearest) < 0.5 + 1e-9 && clear(nearest, least)
+    ? [first, nearest, last]
+    : [first, last];
 }

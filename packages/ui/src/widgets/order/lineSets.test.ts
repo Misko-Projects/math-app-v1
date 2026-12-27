@@ -117,7 +117,7 @@ const LONG_NUMBERS: Record<string, (value: number) => { own?: string; mark?: str
 };
 
 const attr = (tag: string, name: string) =>
-  Number(tag.match(new RegExp(` ${name}="([\\d.-]+)"`))?.[1] ?? Number.NaN);
+  Number(tag.match(new RegExp(` ${name}="([\\de.+-]+)"`))?.[1] ?? Number.NaN);
 
 /** One card as drawn: its line's ends, mark and ticks in px, and the numbers it prints. */
 interface Drawn {
@@ -386,6 +386,37 @@ describe('the lines of an order question, whatever its cards print (#333)', () =
     }
     expect(sweep([{ name: 'five steps', items, ageMode: 'k' }], KINDERGARTEN)).toEqual([]);
     expect(sweep([{ name: 'five steps', items }])).toEqual([]);
+  });
+
+  it('lines near the greatest number there is as it draws any others (review round 7)', () => {
+    /** Five cards from 600 to 610, in numbers `u` times as big. */
+    const items = (u: number): Items =>
+      [0, 1, 2, 3, 4].map((i) => ({
+        id: `c${i}`,
+        value: (600 + i) * u,
+        label: String(i + 1),
+        stimulus: {
+          kind: 'number-line',
+          min: 600 * u,
+          max: 610 * u,
+          ticksEvery: u,
+          labelsEvery: null,
+          marks: [{ at: (600 + i) * u, arrow: true }],
+        },
+      }));
+    const big = items(2 ** 1014);
+    const drawn = (set: Items, room: Room, ageMode: 'k' | 'g1-up') =>
+      draw(set, room, ageMode).cards.map(({ length, tip, ticks }) => ({
+        length,
+        tip,
+        ticks: ticks.map(({ x }) => x),
+      }));
+    for (const ageMode of ['k', 'g1-up'] as const) {
+      expect(sweep([{ name: 'near the greatest number', items: big, ageMode }])).toEqual([]);
+      for (const room of ROOMS) {
+        expect(drawn(big, room, ageMode), room.at).toEqual(drawn(items(1), room, ageMode));
+      }
+    }
   });
 
   // No step of 2, 5 or 10 lands on both ends of most of these. A line keeps its two ends, and a

@@ -281,6 +281,50 @@ describe('keptTicks (#333): what a line too short for all its ticks keeps', () =
     expect(kept(ticks(0, 100, null), 60)).toEqual([]);
   });
 
+  it('finds the middle of lines whose ends together are too big for a number', () => {
+    const u = 2 ** 1014;
+    expect(610 * u).toBeLessThan(Number.MAX_VALUE);
+    expect(600 * u + 610 * u).toBe(Number.POSITIVE_INFINITY);
+    // Thinned to its ends, as the short path of a card thins it (`CardPath`).
+    const middle = (from: number, to: number) =>
+      keptTicks(ticks(from * u, to * u, u), 10 * u, 39, 8).map((v) => v / u);
+    expect(middle(600, 610)).toEqual([600, 605, 610]);
+    expect(middle(-610, -600)).toEqual([-610, -605, -600]);
+    // Longer than any number: no length to share out, and still no reason to stop the question.
+    const { MAX_VALUE } = Number;
+    const widest = ticks(-MAX_VALUE, MAX_VALUE, MAX_VALUE);
+    expect(keptTicks(widest, MAX_VALUE, 39, 8)).toEqual([-MAX_VALUE, MAX_VALUE]);
+  });
+
+  it('ends with its last tick where that is a fraction no decimal ends on', () => {
+    // 24/11 to the step's 12 decimals is a hair past the line's end.
+    expect(stepsBetween(0, 24 / 11, 1 / 11).at(-1)).toBeLessThan(2.1);
+    expect(kept(ticks(0, 24 / 11, 1 / 11), 147).at(-1)).toBe(24 / 11);
+    for (const parts of [3, 6, 7, 9, 11, 12]) {
+      for (const from of [0, parts, 2 * parts + 1]) {
+        for (let steps = 2; steps <= 40; steps += 1) {
+          const line = ticks(from / parts, (from + steps) / parts, 1 / parts);
+          for (const length of [16, 24, 39, 60, 150]) {
+            if (tickPitch(line, length) >= 8) continue;
+            const at = kept(line, length);
+            const what = `${from}/${parts} to ${from + steps}/${parts}, ${length} px`;
+            expect(at[0], what).toBeCloseTo(line.min, 9);
+            expect(at.at(-1), what).toBeCloseTo(line.max, 9);
+            const gaps = at.slice(1).map((v, i) => v - (at[i] ?? 0));
+            const px = length / (line.max - line.min);
+            expect(Math.min(...gaps) * px, what).toBeGreaterThan(7.99);
+          }
+        }
+      }
+    }
+  });
+
+  it('has its two ends where its steps are too small to count, not a tick off the middle', () => {
+    const u = 2 ** -500;
+    const at = keptTicks(ticks(600 * u, 610 * u, u), 10 * u, 39, 8);
+    expect(at.map((v) => v / u)).toEqual([600, 610]);
+  });
+
   it('draws only ticks the line has, in order and 8 px apart, on every line', () => {
     for (const every of [0.01, 0.25, 1, 5, 1000]) {
       for (const min of [0, 0.1, 3, 13, 199]) {
