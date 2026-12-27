@@ -559,10 +559,10 @@ export function IslandHub({
       if (displaced.length > 0) markDisplacedTold(displaced);
     };
     const counts = note.owed.some((owed) => 'road' in owed);
-    if (first && !counts && !(telling && note.owed.length > 0)) {
+    if (first && !counts && !telling) {
       for (const owed of note.owed) left.current.add(owed);
       // A sibling's first build: welcomed to the island by its name first (05 §10 step 3).
-      const keys = target && welcome ? [welcome.welcome, line] : telling ? arrived : [line];
+      const keys = target && welcome ? [welcome.welcome, line] : [line];
       const greeting = inTurn(audio, () => {
         greet();
         return sayLines(
@@ -573,7 +573,8 @@ export function IslandHub({
       greetings.current.push(greeting);
       return;
     }
-    // One after the other. Nothing is queued behind a count: its numbers are said one by one, and
+    // One after the other; back from the guide chooser with all of it told, nothing is said again.
+    // Nothing is queued behind a count: its numbers are said one by one, and
     // a line would start between two of them; it is queued when the count is over.
     for (const owed of note.owed) {
       if (left.current.has(owed)) continue;

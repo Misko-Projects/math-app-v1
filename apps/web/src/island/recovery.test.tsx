@@ -34,6 +34,7 @@ import { WORKSHOPS } from '@/workshops/registry';
 import { layParadeStone } from '@/workshops/road-crew/paradeStone';
 import type { AppWorkshopProps } from '@/workshops/types';
 import { buildClock, manualClock } from './building/clock';
+import * as handover from './handover';
 import { handOver, resetHandoverForTests } from './handover';
 import type { RequestMoments } from './hub';
 import * as brings from './requestMoments';
@@ -713,6 +714,233 @@ it('leaving for the guides while the goods are named: the decor is still named o
   await lookAtGuides();
   await waitFor(() => expect(arrivalLines(say)).toEqual(['ui.island.made', 'ui.puzzle.card']));
 });
+
+// Every order of up to three arrivals, instead of the orders someone thought of: goods, a road
+// stone, the goods' own decor, and decor of an earlier request. Each comes in while the voice is
+// free or busy; the child looks at the guides at every position or not at all, with none, some or
+// all of the rest coming in there; and every line is said to its end before the next step, or none
+// is (so the child also leaves, and more comes in, in the middle of a line or a count).
+// The rule: every arrival is told exactly once, in the order it came, and then nothing more.
+type Kind = 'goods' | 'stone' | 'decor' | 'earlier';
+interface Order {
+  kinds: Kind[];
+  busy: boolean[];
+  /** The look at the guides: before which arrival, and how many come in there. */
+  guides: { at: number; there: number } | null;
+  /** No line is said to its end before the next step. */
+  cut: boolean;
+}
+function everyOrder(): Order[] {
+  const kinds: Kind[] = ['goods', 'stone', 'decor', 'earlier'];
+  const sequences: Kind[][] = [];
+  const grow = (sequence: Kind[]) => {
+    if (sequence.length > 0) sequences.push(sequence);
+    if (sequence.length < 3)
+      for (const kind of kinds) if (!sequence.includes(kind)) grow([...sequence, kind]);
+  };
+  grow([]);
+  const orders: Order[] = [];
+  for (const sequence of sequences) {
+    const n = sequence.length;
+    const looks: Order['guides'][] = [null];
+    for (let pos = 0; pos <= n; pos += 1)
+      for (let there = 0; there <= n - pos; there += 1) looks.push({ at: pos, there });
+    for (const guides of looks) {
+      // At the guides the voice is the guide chooser's: free or busy makes no difference there.
+      const outside = n - (guides?.there ?? 0);
+      for (let bits = 0; bits < 2 ** outside; bits += 1)
+        for (const cut of [false, true]) {
+          const busyOf = (i: number) => Math.floor(bits / 2 ** i) % 2 === 1;
+          let seen = -1;
+          const busyNow = sequence.map((_, i) => {
+            if (guides && i >= guides.at && i < guides.at + guides.there) return false;
+            seen += 1;
+            return busyOf(seen);
+          });
+          orders.push({ kinds: sequence, busy: busyNow, guides, cut });
+        }
+    }
+  }
+  return orders;
+}
+const nameOf = (o: Order) =>
+  `${o.kinds.map((k, i) => (o.busy[i] ? `${k} (busy)` : k)).join(', ')}; ${
+    o.guides ? `guides before ${o.guides.at} with ${o.guides.there}` : 'no guides'
+  }${o.cut ? '; lines cut' : ''}`;
+
+/** A voice the test moves: a line lasts until it is ended or another one cuts it. */
+function slowVoice(manager: AppServices['audio'], told: string[], firstOf: () => number) {
+  const listeners = new Set<(event: AudioEvent) => void>();
+  vi.spyOn(manager, 'subscribe').mockImplementation((listener) => {
+    listeners.add(listener);
+    return () => void listeners.delete(listener);
+  });
+  const tell = (event: AudioEvent) => {
+    for (const listener of [...listeners]) listener(event);
+  };
+  let lineId = 1_000_000;
+  let now: { id: number; over: () => void } | null = null;
+  let held = false;
+  Object.defineProperty(manager, 'speaking', { configurable: true, get: () => held || !!now });
+  const end = (reason: 'done' | 'cancelled') => {
+    const line = now;
+    now = null;
+    if (!line) return;
+    tell({ type: 'line-end', lineId: line.id, reason });
+    line.over();
+  };
+  vi.spyOn(manager, 'cancelSpeech').mockImplementation(() => end('cancelled'));
+  vi.spyOn(manager, 'say').mockImplementation((key) => {
+    end('cancelled');
+    if (key === 'ui.island.made' || key === 'ui.puzzle.card') told.push(key);
+    lineId += 1;
+    const id = lineId;
+    return new Promise<void>((over) => {
+      now = { id, over };
+      tell({
+        type: 'line-start',
+        lineId: id,
+        key,
+        text: key,
+        voice: 'guide',
+        via: 'clips',
+        clips: [],
+      });
+    });
+  });
+  vi.spyOn(manager, 'sayPhrases').mockImplementation(async (parts) => {
+    end('cancelled');
+    const [part] = parts as { number?: number }[];
+    if (part?.number === firstOf()) told.push('stone');
+  });
+  return {
+    speaking: () => now !== null,
+    finish: () => end('done'),
+    hold(on: boolean) {
+      held = on;
+      if (!on) tell({ type: 'line-end', lineId: 0, reason: 'done' });
+    },
+  };
+}
+
+// All of them take minutes: `ARRIVAL_ORDERS=all` runs them, and a gate a fixed spread of them.
+const EVERY = process.env.ARRIVAL_ORDERS === 'all' ? 1 : 83;
+const ORDERS = everyOrder().filter((_, i) => i % EVERY === 0);
+const PER_VISIT = 12;
+const VISITS = Array.from({ length: Math.ceil(ORDERS.length / PER_VISIT) }, (_, i) =>
+  ORDERS.slice(i * PER_VISIT, (i + 1) * PER_VISIT),
+);
+
+it.each(VISITS.map((orders, i) => [i + 1, orders] as const))(
+  'whatever order things come in, each is told once, in that order: visit %i',
+  async (_, orders) => {
+    const clock = manualClock();
+    const realClock = buildClock.current;
+    buildClock.current = clock;
+    const takes = vi.spyOn(handover, 'takeWaiting');
+    try {
+      const app = await open();
+      const told: string[] = [];
+      let road = 0;
+      // The count starts at most four stones before the one it counts on to.
+      const voiceNow = slowVoice(app.audio, told, () => Math.max(1, road - 4));
+      await pick('Mia');
+      const tick = () => act(async () => new Promise((r) => setTimeout(r, 0)));
+      const settle = async () => {
+        for (let i = 0; i < 4; i += 1) await tick();
+      };
+      /** Every line said to its end and every count over, until nothing more begins. */
+      const quiet = async () => {
+        for (let still = 0; still < 3; still += 1) {
+          await tick();
+          if (!voiceNow.speaking() && clock.pending() === 0) continue;
+          still = -1;
+          await act(async () => {
+            voiceNow.finish();
+            clock.advance(1000);
+          });
+        }
+      };
+      const look = async (meanwhile: () => void) => {
+        await click(screen.getByTestId('island-guide'));
+        await waitFor(() => expect(screen.queryByTestId('child-home')).toBeNull(), { interval: 5 });
+        await act(async () => meanwhile());
+        await tap('Go home');
+        await waitFor(() => expect(screen.queryByTestId('home-corner')).not.toBeNull(), {
+          interval: 5,
+        });
+        await settle();
+      };
+      await settle();
+      await quiet();
+      let id = 0;
+      const wrong: string[] = [];
+      for (const order of orders) {
+        id += 1;
+        told.length = 0;
+        takes.mockClear();
+        // The earlier request's goods are an old story: only its decor is still to come.
+        const owed = { requestId: `earlier-${id}`, materials: { stone: 1 }, decor: [] };
+        handover.noteShown(CHILD_K, owed);
+        const goods = { requestId: `goods-${id}`, materials: {}, decor: [] as string[] };
+        const come = (kind: Kind) => {
+          if (kind === 'stone') {
+            road += 1;
+            handOver(CHILD_K, { requestId: `stone-${id}`, materials: {}, decor: [], road });
+          } else if (kind === 'earlier') handOver(CHILD_K, { ...owed, decor: ['telescope'] });
+          else {
+            if (kind === 'goods') goods.materials = { stone: 1 };
+            else goods.decor = ['telescope'];
+            handOver(CHILD_K, { ...goods } as Parameters<typeof handOver>[1]);
+          }
+        };
+        const step = () => (order.cut ? settle() : quiet());
+        for (let i = 0; i <= order.kinds.length; i += 1) {
+          if (order.guides?.at === i) {
+            const there = order.kinds.slice(i, i + order.guides.there);
+            await look(() => there.forEach(come));
+            await step();
+            i += there.length;
+          }
+          const kind = order.kinds[i];
+          if (!kind) break;
+          await act(async () => voiceNow.hold(order.busy[i] === true));
+          await act(async () => come(kind));
+          await step();
+        }
+        await act(async () => voiceNow.hold(false));
+        await quiet();
+        // What an island takes together is one arrival (06 §8): its stone's count stands for its
+        // goods, and its decor has one line.
+        const expected = takes.mock.results.flatMap(({ value }) => {
+          if (!value) return [];
+          const decor = value.decor.length > 0 ? ['ui.puzzle.card'] : [];
+          if (value.road !== undefined) return ['stone', ...decor];
+          return [...(handover.hasMaterials(value.materials) ? ['ui.island.made'] : []), ...decor];
+        });
+        // Every arrival was taken by an island: none is missing from what is due.
+        const taken = takes.mock.results.flatMap(({ value }) => (value ? [value] : []));
+        const has = (kind: Kind) => (order.kinds.includes(kind) ? 1 : 0);
+        expect([
+          taken.filter((r) => handover.hasMaterials(r.materials)).length,
+          taken.filter((r) => r.road !== undefined).length,
+          taken.flatMap((r) => r.decor).length,
+        ]).toEqual([has('goods'), has('stone'), has('decor') + has('earlier')]);
+        const once = [...told];
+        await look(() => {});
+        await quiet();
+        if (told.join() !== expected.join())
+          wrong.push(
+            `${nameOf(order)}: due ${expected.join()}; told ${once.join()}; then ${told.slice(once.length).join()}`,
+          );
+      }
+      expect(wrong).toEqual([]);
+    } finally {
+      buildClock.current = realClock;
+      Reflect.deleteProperty(services?.audio ?? {}, 'speaking');
+    }
+  },
+);
 
 it('decor that comes in after its materials, on the next island: it alone is shown and named', async () => {
   const app = await open();
