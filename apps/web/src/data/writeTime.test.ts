@@ -195,15 +195,15 @@ describe('building events of several tablets', () => {
           [...new Set(placed)].sort(),
         );
 
-        // Every upgrade is charged and every building once; a second price only when it sorts
-        // before the first move (02 §4.3 "One price").
+        // Every cost is charged, but a home's or a workshop's second price after the first move
+        // (02 §4.3 "One price").
         const firstMove = log.findIndex((e) => e.type === 'building.moved');
         const paid = new Set<string>();
         let due = 0;
         log.forEach((e, i) => {
           const c = costs.get(e.id);
           if (!c) return;
-          const second = c.what === 'build' && paid.has(c.id);
+          const second = c.what === 'build' && KINDS[c.id].build === 'build' && paid.has(c.id);
           if (second && firstMove >= 0 && firstMove < i) met.spared += 1;
           else due += c.cost;
           if (c.what === 'build') paid.add(c.id);

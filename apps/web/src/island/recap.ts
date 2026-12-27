@@ -64,7 +64,9 @@ export function sessionRecap(
         made[id] = (made[id] ?? 0) + (n ?? 0);
       continue;
     }
-    if (!sameId(e.deviceId, deviceId) || clockTime(e) < session.startedAt) continue;
+    // New by both times: an old event can have a later `ts` (above), or a later id, when the clock
+    // was far ahead and is right again.
+    if (!sameId(e.deviceId, deviceId) || Math.min(clockTime(e), e.ts) < session.startedAt) continue;
     if (isEventOf(e, 'building.placed')) add(e.payload.buildingId);
     // The app's instance id is the building's id (02 §5.6 "Building").
     else if (isEventOf(e, 'building.upgraded')) add(e.payload.instanceId);

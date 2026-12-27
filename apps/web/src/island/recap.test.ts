@@ -136,6 +136,19 @@ describe('the wind-down recap (06 §2)', () => {
     expect(await recap('two', env.clock.now())).toEqual([]);
   });
 
+  it('names no building again that an older server stored at an earlier time', () => {
+    // Written 30 hours ahead, stored at the time it came in; then the clock was put right.
+    const [received, hour] = [1_800_000_000_000, 3_600_000];
+    const written = received + 30 * hour;
+    const e = {
+      ...{ id: testClockIds(() => written)(), childId: CHILD_K, deviceId: 'd' },
+      ...{ ts: received, clientTs: written },
+      ...{ type: 'building.placed', payload: { buildingId: 'shell-cottage' } },
+    } as unknown as AnyEventEnvelope;
+    const next = { sessionId: 's', startedAt: received + hour };
+    expect(sessionRecap([e], gameData, CHILD_K, next, 'd').built).toEqual([]);
+  });
+
   it('goes by the time of an event whose id holds none', async () => {
     const at = 1_800_000_000_000;
     const e = {

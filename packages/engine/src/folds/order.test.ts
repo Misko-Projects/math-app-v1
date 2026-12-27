@@ -1,10 +1,10 @@
-// The one order of the folds (02 §4.3, 08 §4): ts, then for building events the time their tablet
-// wrote them, then id.
+// The one order of the folds (02 §4.3, 08 §4): ts, then for building events, gains and costs the
+// time their tablet wrote them, then id.
 
 import { type AnyEventEnvelope, EVENT_TYPES, isBuildingType } from '@number-island/shared';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { compareEvents, sortEvents } from './order';
+import { compareEvents, sortEvents, sortsByWrittenTime } from './order';
 
 const id = (n: number) => `019a0000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const event = (type: string, ts: number, clientTs: number | undefined, n: number) =>
@@ -18,7 +18,13 @@ const event = (type: string, ts: number, clientTs: number | undefined, n: number
 const few = fc.integer({ min: 1, max: 4 });
 const any = fc
   .tuple(
-    fc.constantFrom('building.placed', 'building.moved', 'material.spent', 'attempt', 'later.type'),
+    fc.constantFrom(
+      'building.placed',
+      'material.produced',
+      'material.spent',
+      'attempt',
+      'later.type',
+    ),
     few,
     fc.option(few, { nil: undefined }),
     few,
@@ -39,20 +45,20 @@ describe('compareEvents', () => {
     );
   });
 
-  it('keeps building events of one time as they were written; every other type goes by id', () => {
+  it('keeps building events, gains and costs of one time as written; the rest goes by id', () => {
     for (const type of [...EVENT_TYPES, 'later.type']) {
       const [first, then] = [event(type, 5, 90, 2), event(type, 5, 91, 1)];
       expect(sortEvents([then, first]), type).toEqual(
-        isBuildingType(type) ? [first, then] : [then, first],
+        sortsByWrittenTime(type) ? [first, then] : [then, first],
       );
     }
-    expect(EVENT_TYPES.filter(isBuildingType).sort()).toEqual([
-      'building.moved',
-      'building.placed',
-      'building.upgraded',
-      'material.spent',
-      'resident.arrived',
-    ]);
+    const bounded = ['building.moved', 'building.placed', 'building.upgraded'];
+    bounded.push('material.spent', 'resident.arrived');
+    expect(EVENT_TYPES.filter(isBuildingType).sort()).toEqual(bounded);
+    // Every type the server stores at its own limit, and the other half of the stock.
+    expect(EVENT_TYPES.filter(sortsByWrittenTime).sort()).toEqual(
+      [...bounded, 'material.produced'].sort(),
+    );
   });
 
   it('a tablet’s own time never beats the server’s', () => {

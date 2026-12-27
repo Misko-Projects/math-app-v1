@@ -1,12 +1,7 @@
 // Event ordering shared by every projection (02 §4.3, 08 §4): folds are deterministic and
 // order-independent given the same set, because they sort by one total order (`compareEvents`).
 
-import {
-  type AnyEventEnvelope,
-  type EventEnvelope,
-  type EventType,
-  isBuildingType,
-} from '@number-island/shared';
+import type { AnyEventEnvelope, EventEnvelope, EventType } from '@number-island/shared';
 
 /**
  * The time a fold uses for an event: its `ts`, which the server bounds (08 §4, `storedTime`).
@@ -18,6 +13,22 @@ export const eventTime = (e: Pick<AnyEventEnvelope, 'ts'>): number => e.ts;
 export const writtenAt = (e: Pick<AnyEventEnvelope, 'ts' | 'clientTs'>): number =>
   e.clientTs ?? e.ts;
 
+/**
+ * The types whose written time decides between equal `ts`: the building events, and every gain and
+ * cost of the Storehouse (`material.produced`, `material.spent`), because a stock stops at 0 and
+ * so depends on their order. More types than the server bounds in their own way
+ * (`isBuildingType`): what it stored at one time before #358 can be any of these.
+ */
+const WRITTEN_ORDER: ReadonlySet<string> = new Set<EventType>([
+  'building.placed',
+  'building.moved',
+  'building.upgraded',
+  'resident.arrived',
+  'material.produced',
+  'material.spent',
+]);
+export const sortsByWrittenTime = (type: string): boolean => WRITTEN_ORDER.has(type);
+
 /** An event's place in the order: compared by `ts`, then `written`, then `id`. */
 export interface EventPosition {
   ts: number;
@@ -27,15 +38,15 @@ export interface EventPosition {
 
 /**
  * The events the server bounds to one time keep the order their tablet wrote them in, when that
- * order matters (`isBuildingType`): their own time decides between equal `ts`, and never more. A
- * tablet times these events so that they never go back (`writeTime` in the app), whatever its
+ * order matters (`sortsByWrittenTime`): their own time decides between equal `ts`, and never more. A
+ * tablet times building events so that they never go back (`writeTime` in the app), whatever its
  * clock did in between, which ids do not promise.
  */
 export const positionOf = (
   e: Pick<AnyEventEnvelope, 'id' | 'ts' | 'clientTs' | 'type'>,
 ): EventPosition => ({
   ts: e.ts,
-  written: isBuildingType(e.type) ? writtenAt(e) : e.ts,
+  written: sortsByWrittenTime(e.type) ? writtenAt(e) : e.ts,
   id: e.id,
 });
 
