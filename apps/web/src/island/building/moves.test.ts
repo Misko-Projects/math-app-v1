@@ -419,6 +419,46 @@ describe('the time of a placement and a move', () => {
     expect(await far.island()).toEqual(await near.island());
   });
 
+  it('as before #358, a known limit and not a wish: an upgrade paid from what a faster clock earned costs nothing', async () => {
+    const [ahead, store, relay] = [await tablet('a', HOUR), await tablet('b'), server()];
+    const id = 'shell-cottage';
+    // Just enough for the cottage (5 stone, 3 light) and its level 2 (8 and 5).
+    const made = { sessionId: 's1', requestId: 'r1', workshopId: 'practice-pier' as const };
+    const materials = { stone: 13, light: 8 };
+    await ahead.append('material.produced', { ...made, materials }, { childId: CHILD_K });
+    ahead.clock.advance(1_000);
+    expect(
+      await placeBuilding(ahead, CHILD_K, gameData, await card(ahead, id), [3, 4]),
+    ).toMatchObject({ ok: true });
+    for (const s of [ahead, store]) await relay.sync(s);
+    const left = { stone: 8, light: 5 };
+    expect((await store.inventory()).materials).toEqual(left);
+    const next = await card(store, id);
+    expect(next.recipe).toEqual(left);
+    expect(await upgradeBuilding(store, CHILD_G2, gameData, next)).toMatchObject({ level: 2 });
+    for (const s of [store, ahead]) await relay.sync(s);
+
+    // The rule before #358: every event at its tablet's own time, every cost as far as there is stock.
+    const { deviceId } = await store.device();
+    const before = (await store.events()).map((e) =>
+      e.deviceId === deviceId ? { ...e, ts: NOW } : e,
+    );
+    const stock: Record<string, number> = {};
+    for (const e of before.sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1))) {
+      if (e.type !== 'material.produced' && e.type !== 'material.spent') continue;
+      const sign = e.type === 'material.produced' ? 1 : -1;
+      for (const [m, n] of Object.entries((e.payload as { materials: object }).materials))
+        stock[m] = Math.max(0, (stock[m] ?? 0) + sign * n);
+    }
+    expect(stock).toEqual(left);
+    expect(foldIsland(before, gameData).buildings[id]?.level).toBe(2);
+    for (const s of [store, ahead]) {
+      expect((await s.island()).buildings[id]?.level).toBe(2);
+      expect((await s.inventory()).materials).toEqual(stock);
+      await expectFolded(s);
+    }
+  });
+
   it('a clock three days ahead, put right before the first sync: all it wrote keeps its order', async () => {
     // Each id comes before the last one, so only the times can keep the order.
     let n = 0xffff;

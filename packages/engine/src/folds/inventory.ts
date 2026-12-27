@@ -4,8 +4,9 @@
 // From the first `building.moved` of a log on, a building's level-1 price is charged once (#358):
 // a tablet that does not know moves can show a paid building as displaced and take its price
 // again. Only a `build` cost can be told to be such a price. The costs of a shared project all
-// look alike (`project`, an upgrade's too), so each of them is charged. A log without a move folds
-// as it always did.
+// look alike (`project`, an upgrade's too), so none of them is left out. A log without a move folds
+// as it always did: a cost that sorts before the gain it was paid from, because the tablets' clocks
+// differ, is charged only as far as there is stock (02 §4.3 "One price").
 
 import type { AnyEventEnvelope, ChildId, InventoryState, Recipe } from '@number-island/shared';
 import { movesOf } from './moves';
