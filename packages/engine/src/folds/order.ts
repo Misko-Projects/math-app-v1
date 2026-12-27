@@ -52,7 +52,7 @@ export const compareEvents = (
 
 /**
  * A sorted copy with each event id kept once. Copies of one event differ in time when the server
- * bounded it (08 §4); the server's copy (the one with `clientTs`) is kept, then the earlier one
+ * bounded it (08 §4); the server's copy (the one with `clientTs`) is kept, then the earliest `ts`
  * (then the smaller JSON), so the choice never depends on input order.
  */
 export function sortEvents<E extends AnyEventEnvelope>(events: readonly E[]): E[] {
@@ -68,8 +68,8 @@ function preferred(a: AnyEventEnvelope, b: AnyEventEnvelope): boolean {
   const ac = a.clientTs !== undefined;
   const bc = b.clientTs !== undefined;
   if (ac !== bc) return ac;
-  const order = compareEvents(a, b);
-  return order !== 0 ? order < 0 : JSON.stringify(a) < JSON.stringify(b);
+  if (a.ts !== b.ts) return a.ts < b.ts;
+  return JSON.stringify(a) < JSON.stringify(b);
 }
 
 /** Ids are compared case-insensitively (08 §4: the UUID grammar accepts either case). */

@@ -65,7 +65,7 @@ describe('compareEvents', () => {
     expect(sortEvents([late, early])).toEqual([early, late]);
   });
 
-  it('of two copies of one event the server’s is kept, else the first in this order', () => {
+  it('of two copies of one event the server’s is kept, else one of them whatever the input order', () => {
     const [own, stored] = [
       event('building.placed', 90, undefined, 1),
       event('building.placed', 5, 90, 1),

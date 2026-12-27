@@ -615,8 +615,8 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
     type: T,
     payload: EventPayloads[T],
     childId: ChildId | null,
-    /** From `timesAt`. */
-    ts: number,
+    /** From `timesAt`: for every event of a batch, and for a building event; otherwise now. */
+    at?: number,
   ): Promise<KnownEventEnvelope> {
     const dev = (await db.device.get('device')) ?? record;
     const parsed = eventEnvelopeSchema.safeParse({
@@ -624,7 +624,7 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
       familyId: dev.familyId,
       childId,
       deviceId: dev.deviceId,
-      ts,
+      ts: at ?? now(),
       type,
       v: 1,
       payload,
@@ -735,7 +735,7 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
           });
         const record: DeviceRecord = { ...old, familyId, deviceId, deviceToken, pairedAt: now() };
         await db.device.put(record);
-        // The cached rows name devices too (whose move it was, who paid).
+        // The cached island names devices too (whose move it was).
         await reconcile([], { rebuild: true });
         return record;
       });
@@ -748,8 +748,8 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
       const { record } = await ensureDevice();
       const envelope = await db.transaction('rw', all, async () => {
         // Awaited in the async scope: Dexie keeps the transaction open for its own zone only.
-        const ts = (await timesAt(now(), [type]))(type);
-        return await writeEvent(record, type, payload, childId, ts);
+        const at = followsBuildings([type]) ? (await timesAt(now(), [type]))(type) : undefined;
+        return await writeEvent(record, type, payload, childId, at);
       });
       notifyAppend(envelope);
       return envelope as EventEnvelope<typeof type>;
@@ -1015,7 +1015,6 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
             'avatar.updated',
             { avatar, source: opts.event },
             childId,
-            now(),
           );
         }
         return parsed.data;

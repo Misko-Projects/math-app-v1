@@ -419,6 +419,46 @@ describe('the time of a placement and a move', () => {
     expect(await far.island()).toEqual(await near.island());
   });
 
+  it('an upgrade’s cost reads the clock after the upgrade, as before #358: a gain in between still pays', async () => {
+    // Every event this tablet writes takes 1 ms, so each reading of the clock shows.
+    let write = () => {};
+    const ids = testIds('b');
+    const [ahead, store, relay] = [
+      await tablet('a'),
+      await tablet('b', 0, () => {
+        write();
+        return ids();
+      }),
+      server(),
+    ];
+    write = () => store.clock.advance(1);
+    const id = 'shell-cottage';
+    await stands(ahead, id, [3, 4]);
+    // Just the recipe of level 2, earned 1 ms after the upgrade starts by this tablet's clock.
+    const made = { sessionId: 's1', requestId: 'r1', workshopId: 'practice-pier' as const };
+    const materials = { stone: 8, light: 5 };
+    store.clock.set(NOW + 1_000);
+    ahead.clock.set(NOW + 1_001);
+    await ahead.append('material.produced', { ...made, materials }, { childId: CHILD_K });
+    for (const s of [ahead, store]) await relay.sync(s, NOW + 1_000);
+    const next = await card(store, id);
+    expect(next.recipe).toEqual(materials);
+    expect(await upgradeBuilding(store, CHILD_G2, gameData, next)).toMatchObject({ level: 2 });
+    const times = (await store.events())
+      .filter((e) => e.type === 'building.upgraded' || e.type === 'material.spent')
+      .map((e) => [e.type, e.ts - NOW]);
+    expect(times).toEqual([
+      ['building.upgraded', 1_000],
+      ['material.spent', 1_002],
+    ]);
+    for (const s of [store, ahead]) await relay.sync(s, NOW + 2_000);
+    for (const s of [store, ahead]) {
+      expect((await s.island()).buildings[id]?.level).toBe(2);
+      expect((await s.inventory()).materials).toEqual({ stone: 0, light: 0 });
+      await expectFolded(s);
+    }
+  });
+
   it('as before #358, a known limit and not a wish: an upgrade paid from what a faster clock earned costs nothing', async () => {
     const [ahead, store, relay] = [await tablet('a', HOUR), await tablet('b'), server()];
     const id = 'shell-cottage';

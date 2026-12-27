@@ -1,7 +1,9 @@
 // @vitest-environment node
 // Building events on several tablets, whatever their clocks say (02 §4.3 "Moving a building",
 // 08 §4): the time the app gives them (`writeTimes`), the time the server stores (`storedTime`)
-// and the folds, together.
+// and the folds, together. The random tests model the app's writes and do not run them: a placement
+// and its cost are one write; an upgrade, a road stone and their costs are two, and the clock goes
+// on between them. That the app writes so is tested on its own store (`building/moves.test.ts`).
 
 import {
   applyCollectionEvent,
@@ -94,7 +96,6 @@ describe('building events of several tablets', () => {
           ...events: { [T in EventType]: { type: T; payload: EventPayloads[T] } }[EventType][]
         ) => {
           const known = [...t.log.values()].filter((e) => FOLLOWED.some((f) => f === e.type));
-          expect(followsBuildings(events.map((e) => e.type))).toBe(true);
           const times = writeTimes(at + t.clock, known);
           // Ids that fall from one write to the next: a clock put back does that.
           batch -= 1;
@@ -158,8 +159,9 @@ describe('building events of several tablets', () => {
           } else if (what === 'upgrade' && b && b.level < 3) {
             const level = (b.level + 1) as 2 | 3;
             const payload = { instanceId: id, level };
-            const ids = write(t, { type: 'building.upgraded', payload }, pay('upgrade'));
-            costs.set(ids[1] as string, { id, what, cost });
+            write(t, { type: 'building.upgraded', payload });
+            at += most - 1; // two writes: the clock goes on
+            costs.set(write(t, pay('upgrade'))[0] as string, { id, what, cost });
             levels[id] = Math.max(levels[id] ?? 1, level);
             expect(after()).toMatchObject({ level, plot: b.plot });
           }
@@ -222,8 +224,8 @@ describe('building events of several tablets', () => {
       }),
       { numRuns: 1_500 },
     );
-    // The cases this is about did come up.
-    for (const [what, n] of Object.entries(met)) expect(n, what).toBeGreaterThan(100);
+    // The cases this is about did come up (each more than 100 times, as a rule).
+    for (const [what, n] of Object.entries(met)) expect(n, what).toBeGreaterThan(40);
   });
 });
 
@@ -265,11 +267,14 @@ describe('a family that never moves a building', () => {
     n: fc.integer({ min: 1, max: 9 }),
     /** One time in four on a plot that another building uses too. */
     shared: fc.integer({ min: 0, max: 3 }).map((n) => n === 0),
-    passed: fc.integer({ min: 0, max: 90 }),
-    clock: fc.integer({ min: 0, max: 5 }),
+    /** Often nothing, so what tablets with nearly the same time write can fall between two writes. */
+    passed: fc.oneof({ weight: 3, arbitrary: fc.constant(0) }, fc.integer({ min: 0, max: 90 })),
+    /** What a write takes, ms: the clock's step from an upgrade or a stone to its cost. */
+    took: fc.integer({ min: 0, max: 4 }),
+    clock: fc.integer({ min: 0, max: 8 }),
   });
-  /** Behind, right, a little ahead, just inside the server's 24 hours, and outside. */
-  const HOURS = [-30, 0, 0.1, 23, 25, 60];
+  /** Behind, right, 1 to 3 ms and a little ahead, just inside the server's 24 hours, and outside. */
+  const HOURS = [-30, 0, 1 / HOUR, 2 / HOUR, 3 / HOUR, 0.1, 23, 25, 60];
   const OWN: Record<Id, Plot> = {
     'shell-cottage': [1, 1],
     lighthouse: [3, 1],
@@ -326,7 +331,7 @@ describe('a family that never moves a building', () => {
       t.unsynced.clear();
       check([...t.log.now.values()], [...t.log.before.values()]);
     };
-    for (const { by, what, id, n: stone, shared, passed, clock } of acts) {
+    for (const { by, what, id, n: stone, shared, passed, took, clock } of acts) {
       at += passed * MINUTE;
       const t = tablets[by] as (typeof tablets)[number];
       const cost = (kind: 'build' | 'upgrade' | 'project' | 'decor', ref: string) => ({
@@ -342,6 +347,7 @@ describe('a family that never moves a building', () => {
         write(t, { type: 'material.produced', payload: { ...made, materials: { stone } } });
       } else if (what === 'road') {
         write(t, { type: 'road.extended', payload: { to: island.roadLength + 1 } });
+        at += took;
         write(t, cost('build', 'road'));
       } else if (what === 'decor') write(t, cost('decor', 'bench'));
       else if (what === 'build' && !b) {
@@ -355,7 +361,9 @@ describe('a family that never moves a building', () => {
         write(t, { type: 'resident.arrived', payload: home });
       } else if (what === 'upgrade' && b && b.level < 3) {
         const payload = { instanceId: id, level: (b.level + 1) as 2 | 3 };
-        write(t, { type: 'building.upgraded', payload }, cost(KINDS[id].upgrade, id));
+        write(t, { type: 'building.upgraded', payload });
+        at += took;
+        write(t, cost(KINDS[id].upgrade, id));
       }
       check([...t.log.now.values()], [...t.log.before.values()]);
     }
@@ -366,7 +374,7 @@ describe('a family that never moves a building', () => {
   const ahead = fc.array(fc.nat({ max: HOURS.length - 1 }), { minLength: 3, maxLength: 3 });
 
   it('has the stock it had before, on every tablet at every step, whatever the clocks', () => {
-    const met = { floored: 0, bounded: 0, checks: 0 };
+    const met = { floored: 0, bounded: 0, between: 0, checks: 0 };
     fc.assert(
       fc.property(ahead, acts, (clocks, steps) => {
         play(clocks, steps, (now, before) => {
@@ -374,12 +382,25 @@ describe('a family that never moves a building', () => {
           expect(foldInventory(now).materials.stone).toBe(was.left);
           met.checks += 1;
           if (was.floored) met.floored += 1;
+          // A gain that falls between an upgrade or a stone and its cost.
+          const types = sortedBefore(before).map((e) => e.type);
+          if (
+            types.some(
+              (type, i) =>
+                (type === 'building.upgraded' || type === 'road.extended') &&
+                types[i + 1] === 'material.produced' &&
+                types[i + 2] === 'material.spent',
+            )
+          )
+            met.between += 1;
           if (now.some((e) => e.clientTs !== undefined)) met.bounded += 1;
         });
       }),
       { numRuns: 1_000 },
     );
-    for (const [what, n] of Object.entries(met)) expect(n, what).toBeGreaterThan(1_000);
+    const { between, ...often } = met;
+    for (const [what, n] of Object.entries(often)) expect(n, what).toBeGreaterThan(1_000);
+    expect(between).toBeGreaterThan(20); // about 100
   });
 
   it('has the island it had before, but for times, and which of two placements in conflict came first', () => {

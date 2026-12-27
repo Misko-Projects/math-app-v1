@@ -157,9 +157,6 @@ function applyRaw(
   if (isEvent(e, 'building.placed')) {
     const { instanceId, buildingId, plot } = e.payload;
     if (own(state.buildings, instanceId)) return state; // placed once
-    const level = own(state._upgrades, instanceId) ?? 1;
-    // Placed again on free plots (the app's instance id is the building's): no longer displaced.
-    const { [instanceId]: _stood, ...displaced } = state._displaced ?? {};
     const room = makeRoom(state, covered(gameData, buildingId, plot), gameData);
     if (room === null) {
       // Its plots are built on: the earlier placement stands (events fold in ts, then id order).
@@ -182,6 +179,9 @@ function applyRaw(
         },
       };
     }
+    const level = own(state._upgrades, instanceId) ?? 1;
+    // Placed again on free plots (the app's instance id is the building's): no longer displaced.
+    const { [instanceId]: _stood, ...displaced } = state._displaced ?? {};
     return {
       ...room,
       ...(state._displaced ? { _displaced: displaced } : {}),
