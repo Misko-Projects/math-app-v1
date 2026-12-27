@@ -2,14 +2,31 @@
 // change here into a new SQL migration in ./migrations; never edit an applied migration.
 // All timestamps are ms epoch integers. Booleans are 0/1 integers.
 
-import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { sql } from 'drizzle-orm';
+import { check, index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
-export const families = sqliteTable('families', {
-  id: text('id').primaryKey(),
-  name: text('name').notNull(),
-  createdAt: integer('created_at').notNull(),
-  setupComplete: integer('setup_complete', { mode: 'boolean' }).notNull().default(false),
-});
+export const families = sqliteTable(
+  'families',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    // The empty label is the base address, including the one existing family on upgrade.
+    addressName: text('address_name').notNull().default('').unique(),
+    createdAt: integer('created_at').notNull(),
+    setupComplete: integer('setup_complete', { mode: 'boolean' }).notNull().default(false),
+  },
+  () => [
+    check(
+      'family_address_name',
+      sql`address_name = '' OR (
+      typeof(address_name) = 'text' AND length(address_name) BETWEEN 1 AND 63
+      AND instr(address_name, char(0)) = 0 AND address_name NOT GLOB '*[^a-z0-9-]*'
+      AND address_name NOT LIKE '-%' AND address_name NOT LIKE '%-'
+      AND address_name NOT IN ('www', 'api', 'admin')
+    )`,
+    ),
+  ],
+);
 
 export const parentCredentials = sqliteTable('parent_credentials', {
   familyId: text('family_id').primaryKey(),

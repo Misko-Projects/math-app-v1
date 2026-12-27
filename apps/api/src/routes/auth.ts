@@ -98,11 +98,10 @@ authRoutes.post(
     const ip = clientIp(c);
     await hitRateLimit(db, LOGIN_LIMIT, ip, now);
 
-    // One deployment = one family (08 §1).
     const [creds] = await db
       .select({ familyId: parentCredentials.familyId, hash: parentCredentials.passphraseHash })
       .from(parentCredentials)
-      .limit(1);
+      .where(eq(parentCredentials.familyId, c.get('addressFamilyId')));
     if (!creds || !(await verifySecret(body.passphrase, creds.hash))) {
       throw new ApiError('invalid_credentials', 'That passphrase is not right.');
     }

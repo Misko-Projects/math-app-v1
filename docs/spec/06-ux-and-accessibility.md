@@ -39,6 +39,8 @@ Design viewport baseline: 1280 × 800 CSS px landscape (tablet) and 800 × 1280 
 | **Gifts & Milestones** | Leave a gift (decor plus an optional typed message ≤ 140 characters, read aloud on-device via `AudioManager.sayText`); define real-world milestones tied to projects or skills. |
 | **Devices** | Paired devices list; pair a new device (6-digit code / QR); revoke. |
 
+When the server uses family addresses (08 §1), **Pair a new device** shows the address to open in Chrome next to the code instructions. **Join** asks the parent to check that same address above either the code or passphrase form. Both display the current origin, including any non-default port. There is no extra field. Single-family installs keep their existing instructions.
+
 Parent-area UI uses normal-density, accessible web UI (still touch-friendly, ≥ 44 px targets).
 
 ## 4. Touch and interaction rules (children)

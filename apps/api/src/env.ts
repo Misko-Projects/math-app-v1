@@ -19,6 +19,8 @@ export interface Env {
   AI_VISION_PROVIDER: string;
   AI_VISION_MODEL: string;
   PBKDF2_ITERATIONS: string;
+  /** Optional bare hostname for address-based routing (08 §1). */
+  FAMILY_ADDRESS_BASE?: string;
   /** `shared` under `pnpm preview:lan` only: one rate-limit subject for every client (lib/http.ts). */
   CLIENT_ADDRESS?: string;
 
@@ -32,6 +34,8 @@ export interface AppVariables {
   db: import('./db/client').Db;
   /** Server receive time (ms epoch), read once per request. */
   now: number;
+  /** Family selected by the host (a scalar subquery on single-family installs). */
+  addressFamilyId: string | import('drizzle-orm').SQL<string>;
   /** Set by `requireParent` / `requireDevice`. */
   familyId: string;
   /** Set by `requireDevice`. */

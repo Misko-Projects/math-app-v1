@@ -35,6 +35,17 @@ export function JoinPage() {
   const api = useParentApi();
   const navigate = useNavigate();
   const device = useDeviceRecord();
+  const [familyAddress, setFamilyAddress] = useState<string | null>(null);
+  useEffect(() => {
+    const ctl = new AbortController();
+    // The address is a hint only. Joining still works with an older or unreachable health route.
+    async function checkAddress() {
+      const health = await api.health(ctl.signal);
+      if (!ctl.signal.aborted && health?.familyAddressing) setFamilyAddress(window.location.origin);
+    }
+    void checkAddress().catch(() => {});
+    return () => ctl.abort();
+  }, [api]);
   const [mode, setMode] = useState<Mode>('code');
   const [code, setCode] = useState('');
   const [passphrase, setPassphrase] = useState('');
@@ -215,6 +226,11 @@ export function JoinPage() {
     <main className="flex min-h-dvh w-full items-center justify-center bg-sand p-6 font-body text-ink">
       <Panel as="section" className="w-full max-w-xl" aria-label="Join your family’s island">
         <h1 className="font-display text-4xl font-extrabold">Join your family’s island</h1>
+        {familyAddress ? (
+          <p className="mt-2 text-lg [overflow-wrap:anywhere]">
+            Check that your family uses <strong>{familyAddress}</strong>.
+          </p>
+        ) : null}
         <form className="mt-4 flex flex-col gap-5" onSubmit={submit} noValidate>
           {mode === 'code' ? (
             <p className="text-lg">
