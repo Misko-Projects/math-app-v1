@@ -90,6 +90,15 @@ export interface PickedPlacement {
   placementId: string;
 }
 
+/** How much of what arrived was told: counts of late things and decor, and the laid stone. */
+export interface ToldArrivals {
+  things: number;
+  decor: number;
+  road: number;
+  /** The lines of what came in after the rest was told: the bubble is about them. */
+  news: NarrationKey[] | null;
+}
+
 export interface Hub {
   /** The request being played, from the tap until its result is in. */
   picked: PlannedRequest | null;
@@ -121,14 +130,11 @@ export interface Hub {
   /** The same for decor, which may come after the things of its request: named for its own place. */
   lateDecor: number;
   /**
-   * What the guide has told of the picked request's things and of what came in late since, in this
-   * stay: it outlives an island that closes for the guide chooser, so nothing is news twice. Null
-   * from the pick until an island speaks.
+   * What the guide has told of what arrived since the last pick, or null: it outlives an island
+   * that closes for the guide chooser, so nothing is news twice. Written only as a line starts, so
+   * what an island had still to say when it closed is told by the next one.
    */
-  told: { current: { things: number; decor: number; road: number } | null };
-  /** The lines of what came in late after the island had spoken: its bubble is about them. */
-  lateNews: NarrationKey[] | null;
-  setLateNews(lines: NarrationKey[]): void;
+  told: { current: ToldArrivals | null };
   /**
    * The island says whether something covers it: what waits is not taken meanwhile. No island on
    * screen (a workshop, the guide chooser, the character's screen) counts as covered.
@@ -192,8 +198,7 @@ export function HubProvider({ childId, children }: { childId: ChildId; children?
   const covered = useRef(true);
   const [lateThings, setLateThings] = useState(0);
   const [lateDecor, setLateDecor] = useState(0);
-  const told = useRef<{ things: number; decor: number; road: number } | null>(null);
-  const [lateNews, setLateNews] = useState<NarrationKey[] | null>(null);
+  const told = useRef<ToldArrivals | null>(null);
   const late = waits && visiting && picked === null;
   const hub = useMemo<Hub>(() => {
     /** What waited, for an island that shows it now. */
@@ -210,7 +215,6 @@ export function HubProvider({ childId, children }: { childId: ChildId; children?
       pick(request, mini = null) {
         owner.current = null;
         told.current = null;
-        setLateNews(null);
         setResult(null);
         setPicked(request);
         setPlacement(mini);
@@ -251,8 +255,6 @@ export function HubProvider({ childId, children }: { childId: ChildId; children?
       lateThings,
       lateDecor,
       told,
-      lateNews,
-      setLateNews,
       cover(now) {
         covered.current = now;
       },
@@ -266,7 +268,7 @@ export function HubProvider({ childId, children }: { childId: ChildId; children?
       markWarmedUp: () => setWarmedUp(true),
       nonMath: time,
     };
-  }, [childId, picked, placement, result, late, lateThings, lateDecor, lateNews, warmedUp, time]);
+  }, [childId, picked, placement, result, late, lateThings, lateDecor, warmedUp, time]);
   return <HubContext.Provider value={hub}>{children}</HubContext.Provider>;
 }
 

@@ -554,6 +554,59 @@ it('the same after a stone was counted: the decor is named, the stone not counte
   expect(counted(phrases)).toEqual([1]);
 });
 
+/** The audio is busy with another line until the returned call: whatever is queued waits. */
+function busy(manager: AppServices['audio']): () => void {
+  Object.defineProperty(manager, 'speaking', { configurable: true, get: () => true });
+  return () => Reflect.deleteProperty(manager, 'speaking');
+}
+
+it('a stone still waiting to be counted when the child looks at the guides is counted on the way back, once', async () => {
+  const app = await open();
+  const phrases = vi.spyOn(app.audio, 'sayPhrases');
+  await pick('Mia');
+  await pass(5000);
+  const free = busy(app.audio);
+  const road = { ...FIRST, road: 1 };
+  await act(async () => handOver(CHILD_K, road));
+  await waitFor(() => expect(arriving()).toEqual({ materials: 2, decor: [] }));
+  await lookAtGuides(() => handOver(CHILD_K, { ...road, decor: ['telescope'] }));
+  await waitFor(() => expect(arriving()).toEqual(BOTH));
+  expect(counted(phrases)).toEqual([]);
+  free();
+  await pass(5000);
+  await waitFor(() => expect(counted(phrases)).toEqual([1]));
+  await pass(5000);
+  expect(counted(phrases)).toEqual([1]);
+});
+
+it.each([
+  ['the decor comes in meanwhile', true],
+  ['the decor was waiting too', false],
+])(
+  'goods still waiting to be named when the child looks at the guides are named on the way back: %s',
+  async (_, meanwhile) => {
+    const app = await open();
+    await pick('Mia');
+    await pass(5000);
+    const say = voice(app.audio);
+    const free = busy(app.audio);
+    await act(async () => handOver(CHILD_K, FIRST));
+    await waitFor(() => expect(arriving()).toEqual({ materials: 2, decor: [] }));
+    const decor = () => handOver(CHILD_K, WITH_DECOR);
+    if (!meanwhile) {
+      await act(async () => decor());
+      await waitFor(() => expect(arriving()).toEqual(BOTH));
+    }
+    await lookAtGuides(meanwhile ? decor : undefined);
+    await waitFor(() => expect(arriving()).toEqual(BOTH));
+    expect(arrivalLines(say)).toEqual([]);
+    free();
+    await pass(5000);
+    await waitFor(() => expect(arrivalLines(say)).toEqual(['ui.island.made', 'ui.puzzle.card']));
+    expect(screen.getByTestId('island-line').textContent).toContain('Storehouse');
+  },
+);
+
 it('decor that comes in after its materials, on the next island: it alone is shown and named', async () => {
   const app = await open();
   const say = vi.spyOn(app.audio, 'say');

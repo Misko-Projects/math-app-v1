@@ -376,7 +376,7 @@ export function IslandHub({
   // The island waits for a request that is still being written (the child just left it), and first
   // takes what came in while the child's island was gone (`handover.ts`): before it is painted,
   // and never while it is covered (a card covers it too), for what is taken is used up.
-  const { late, takeLate, lateThings, lateDecor, cover, told, lateNews, setLateNews } = hub;
+  const { late, takeLate, lateThings, lateDecor, cover, told } = hub;
   const covered = !clear || moments.current !== null;
   const taking = late && !covered;
   const idle = hub.picked === null && !taking;
@@ -448,6 +448,7 @@ export function IslandHub({
   }, [island, displaced, child.id]);
   // What the request brought, each kind said for where it is, or only what came in late since: the
   // bubble shows the first line, and its speaker says them all again.
+  const [lateNews, setLateNews] = useState(told.current?.news ?? null);
   const arrived = useMemo(() => {
     const all = arrivedLines(made.length, earned.length);
     return all.length > 0 && lateNews ? lateNews : all;
@@ -504,6 +505,8 @@ export function IslandHub({
   // after its materials does not send the child to the Storehouse again (#364).
   const greeted = useRef(false);
   const counted = useRef(0);
+  /** What this island has told or will in its turn; `told` is what any island has begun to say. */
+  const named = useRef(told.current);
   const greetings = useRef<Turn[]>([]);
   useEffect(
     () => () => {
@@ -519,35 +522,50 @@ export function IslandHub({
   useEffect(() => {
     if (!idle || bookOpen || cardShows || displaced === null || welcome === undefined) return;
     const again = greeted.current;
-    // What came in late since an island last spoke in this stay (this one, or the one before the
-    // guide chooser): with nothing told yet, all that arrived is news.
-    const before = told.current;
+    // What came in late since an island last told what arrived (this one, or the one before the
+    // guide chooser): with nothing told yet, all of it is news.
+    const before = named.current;
     const more = before ? arrivedLines(lateThings - before.things, lateDecor - before.decor) : [];
     greeted.current = true;
-    told.current = { things: lateThings, decor: lateDecor, road: laid ?? 0 };
+    const news = more.length > 0 ? more : (before?.news ?? null);
+    const now = { things: lateThings, decor: lateDecor, road: laid ?? 0, news };
+    named.current = now;
     if (more.length > 0) setLateNews(more);
     if (more.length > 0 && laid !== undefined && laid <= (before?.road ?? 0))
       counted.current = laid;
     if (laid !== undefined && laid > counted.current) {
       // Nothing was said: a placement warning or a welcome is still owed on a later visit.
       counted.current = laid;
-      greetings.current.push(inTurn(audio, async () => countOn(laid)));
+      const count = async () => {
+        told.current = now;
+        countOn(laid);
+      };
+      greetings.current.push(inTurn(audio, count));
       return;
     }
     if (again) {
-      const lines = more.map((key) => ({ key }));
-      if (lines.length > 0) greetings.current.push(inTurn(audio, () => sayLines(audio, lines)));
+      if (more.length === 0) return;
+      const tell = () => {
+        told.current = now;
+        return sayLines(
+          audio,
+          more.map((key) => ({ key })),
+        );
+      };
+      greetings.current.push(inTurn(audio, tell));
       return;
     }
     // A sibling's first build: welcomed to the island by its name first (05 §10 step 3).
+    const telling = line === arrived[0];
     const lines =
       target && welcome
         ? [{ key: welcome.welcome }, { key: line }]
-        : (line !== arrived[0] ? [line] : more.length > 0 ? more : arrived).map((key) => ({ key }));
+        : (!telling ? [line] : more.length > 0 ? more : arrived).map((key) => ({ key }));
     const greeting = inTurn(audio, () => {
       // Told once its turn comes: dropped before (the home left), it is still owed.
       if (welcome && (target || line === welcome.welcome)) markWelcomed(child.id, welcome);
       if (displaced.length > 0) markDisplacedTold(displaced);
+      if (telling) told.current = now;
       return sayLines(audio, lines);
     });
     greetings.current.push(greeting);
@@ -564,7 +582,6 @@ export function IslandHub({
     lateThings,
     lateDecor,
     told,
-    setLateNews,
     countOn,
     audio,
     target,
