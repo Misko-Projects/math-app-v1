@@ -26,7 +26,7 @@ import { familyFacts, loadFamilyLearners } from './building/familyFacts';
 import { ChildHomePage } from './ChildHomePage';
 import { FIRST_PROBLEM_BUDGET_MS, firstProblem } from './firstProblem';
 import { handOver, resetHandoverForTests } from './handover';
-import { type Hub, useHub } from './hub';
+import { type Hub, type RequestMoments, useHub } from './hub';
 import { type IslandNameChoice, markWelcomed } from './naming/names';
 import { PlayLayout } from './PlayLayout';
 import { type IslandPlan, planIslandRequests, type StrandRules, strandStep } from './planRequests';
@@ -1165,14 +1165,18 @@ describe('building on the island (05 §6, 06 §2 Build; #22 part 2)', () => {
       expect(lines(say)).not.toContain('ui.build.point');
     });
 
-    /** A late result with no card of its own; `read` lets its moments be known. */
-    const cardless = async () => {
+    /** A late result whose moments are not known yet; what it returns makes them known. */
+    const comesLate = async (requestId: string, jar = false) => {
       let read = () => {};
-      const moments = new Promise<{ workshopId: string }>((resolve) => {
-        read = () => resolve({ workshopId: 'practice-pier' });
+      const moments = new Promise<RequestMoments>((resolve) => {
+        read = () =>
+          resolve({
+            workshopId: 'practice-pier',
+            ...(jar ? { jarFilled: { places: 5, shells: 5 } } : {}),
+          });
       });
       await act(async () =>
-        handOver(CHILD_K, { requestId: 'r-late', materials: { light: 1 }, decor: [], moments }),
+        handOver(CHILD_K, { requestId, materials: { light: 1 }, decor: [], moments }),
       );
       return () => act(async () => read());
     };
@@ -1184,7 +1188,7 @@ describe('building on the island (05 §6, 06 §2 Build; #22 part 2)', () => {
       });
       const [first] = await requestIds();
       await openSheet();
-      const read = await cardless();
+      const read = await comesLate('r-late-1');
       close();
       await settle();
       expect(hand()).toBeNull();
@@ -1193,10 +1197,25 @@ describe('building on the island (05 §6, 06 §2 Build; #22 part 2)', () => {
       await waitFor(() => expect(hand()?.getAttribute('data-points-at')).toBe(first));
       expect(await screen.findByText(POINT)).toBeTruthy();
       await waitFor(() => expect(lines(say)).toContain('ui.build.point'));
-      // Another one while the hand points: it stays, and the line is not said again.
-      await (await cardless())();
+      // Another one while the hand points: no hand and no line until it is known. It brings no
+      // card either: both are back, and nothing is said again.
+      const again = await comesLate('r-late-2');
       await settle();
-      expect(hand()).toBeTruthy();
+      expect(hand()).toBeNull();
+      expect(screen.queryByText(POINT)).toBeNull();
+      await again();
+      await waitFor(() => expect(hand()?.getAttribute('data-points-at')).toBe(first));
+      expect(await screen.findByText(POINT)).toBeTruthy();
+      await settle();
+      expect(lines(say).filter((k) => k === 'ui.build.point')).toHaveLength(1);
+      // The next one fills the jar: its card (its chunk is held here) takes over from the hint.
+      const jar = await comesLate('r-late-3', true);
+      await settle();
+      expect(hand()).toBeNull();
+      await jar();
+      await settle();
+      expect(hand()).toBeNull();
+      expect(screen.queryByText(POINT)).toBeNull();
       expect(lines(say).filter((k) => k === 'ui.build.point')).toHaveLength(1);
     });
 
@@ -1207,7 +1226,7 @@ describe('building on the island (05 §6, 06 §2 Build; #22 part 2)', () => {
       });
       await bubbles();
       await openSheet();
-      const read = await cardless();
+      const read = await comesLate('r-late');
       close();
       await settle();
       fireEvent.pointerDown(document.body);

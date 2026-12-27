@@ -1,8 +1,9 @@
 // After the Build sheet closes from a card that is short of things (05 §6; #284): a hand points at
 // a friend whose request makes one of them, and the guide says so. It is a hint, never a step:
-// - it only shows while the home is free. While a moment's card may still come it waits, for a
-//   result can turn out to bring none; when a card shows, the hint is over, its line too, and does
-//   not come back. A touch while it waits ends it as well: the child has gone on;
+// - it only shows while the home is free. While a moment's card may still come, hand and line are
+//   held up, for a result can turn out to bring none: then they show (again). When a card shows,
+//   the hint is over and does not come back. A touch while it is held up ends it as well: the
+//   child has gone on;
 // - it holds only while the card is still short of what an offered request makes: another tablet
 //   may bring the last stone or take the building's last place, or the plan may drop the request;
 // - the hand ends the moment the child touches anything or presses a key, and holds nothing back;
@@ -15,11 +16,14 @@ import { inTurn } from '../inTurn';
 import { helpersFor } from './helpFor';
 import type { BuildCard } from './rules';
 
-/** The card the child closed the sheet from, and how far the hint is; `line`: the hand has gone. */
+/** The card the child closed the sheet from. */
 export interface Hint {
   id: string;
   level: number;
-  stage: 'waits' | 'hand' | 'line';
+  /** The hand is still part of it: no touch has come. */
+  hand: boolean;
+  /** Its line has been said, or is being said. */
+  said: boolean;
 }
 
 export function useHelp(
@@ -37,20 +41,14 @@ export function useHelp(
   // Asked anew each time: what the card misses now, and what the island offers now.
   const card = help && cards.find((c) => c.building.id === help.id && c.level === help.level);
   const helpers = card ? helpersFor(card, requests, recommended) : [];
-  const waits = help?.stage === 'waits';
-  const ids = over || waits ? [] : helpers;
-  if (help && (over || !(waits && wait))) {
-    if (over || helpers.length === 0) setHelp(null);
-    else if (waits) setHelp({ ...help, stage: 'hand' });
-  }
-  const pointing = help?.stage === 'hand' && ids.length > 0;
+  const ids = over || wait ? [] : helpers;
+  if (help && (over || (!wait && ids.length === 0))) setHelp(null);
+  const pointing = help?.hand === true && ids.length > 0;
+  const said = help?.said === true;
 
   useEffect(() => {
     if (!help) return;
-    const lift = () =>
-      setHelp((h) =>
-        h?.stage === 'hand' ? { ...h, stage: 'line' } : h?.stage === 'line' ? h : null,
-      );
+    const lift = () => setHelp((h) => (wait ? null : h?.hand ? { ...h, hand: false } : h));
     const press = (e: Event) => {
       if (!(e.target as Element).closest?.('[data-testid="island-line"]')) setHelp(null);
     };
@@ -63,19 +61,22 @@ export function useHelp(
       removeEventListener('keydown', lift, true);
       removeEventListener('click', press, true);
     };
-  }, [help, setHelp]);
+  }, [help, setHelp, wait]);
 
   // Said once as the hand comes, in its turn; dropped when the hand goes before that.
   useEffect(() => {
-    if (!pointing) return;
-    const turn = inTurn(audio, () => audio.say('ui.build.point'));
+    if (!pointing || said) return;
+    const turn = inTurn(audio, () => {
+      setHelp((h) => h && { ...h, said: true });
+      return audio.say('ui.build.point');
+    });
     return () => turn.drop();
-  }, [pointing, audio]);
+  }, [pointing, said, audio, setHelp]);
 
   return {
     /** The Build sheet closed: point at who helps with this card (none, or nobody: nothing). */
     point: (from: BuildCard | null) =>
-      setHelp(from && { id: from.building.id, level: from.level, stage: 'waits' }),
+      setHelp(from && { id: from.building.id, level: from.level, hand: true, said: false }),
     /** The guide's line is about the friend who helps. */
     line: ids.length > 0,
     /** The requests that help, the one to point at first, while the hand points; else null. */
