@@ -38,7 +38,8 @@ export interface Construction {
   footprint: readonly [number, number];
 }
 
-export function useIslandBuild(child: ChildProfile, onBuilt: () => void) {
+/** `hinting`: a hand points for one of the cards (`useHelp`), so whether it has a place counts. */
+export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting: boolean) {
   const { store, content, audio } = useAppServices();
   const { say } = useSpeech();
   const raise = useRaise();
@@ -106,8 +107,8 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void) {
       .catch(raise);
   }, [store, child.id, gameData, learners, raise, onBuilt]);
 
-  // Read only while it is asked for: the sheet is open, or a plot is being chosen.
-  const surveying = sheetOpen || chosen !== null;
+  // Read only while it is asked for: the sheet is open, a plot is being chosen, or a hand points.
+  const surveying = sheetOpen || chosen !== null || hinting;
   const sites = useMemo(
     () => (engine && island && surveying ? engine.surveySites(gameData, island) : null),
     [engine, gameData, island, surveying],
@@ -196,7 +197,7 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void) {
       write(async () => {
         const r = await upgradeBuilding(store, child.id, gameData, card, bring);
         if (r.ok) startConstruction({ ...r, footprint: card.building.footprint });
-        else say('ui.build.short');
+        else say('ui.build.short.wait');
       });
     },
     [store, child.id, gameData, say, write, startConstruction, bring],
@@ -216,7 +217,7 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void) {
         }
         setPlacing(null);
         if (r.ok) startConstruction({ ...r, footprint: card.building.footprint });
-        else say(r.reason === 'short' ? 'ui.build.short' : 'ui.build.noroom');
+        else say(r.reason === 'short' ? 'ui.build.short.wait' : 'ui.build.noroom');
       });
     },
     [placing, store, child.id, gameData, say, write, startConstruction, bring],

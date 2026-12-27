@@ -34,12 +34,17 @@ describe('useArrivals', () => {
 
   it('holds a newcomer this tablet built until the home is free, then shows it once', () => {
     const { result, rerender } = setup(['lark'], false);
+    expect(result.current.due).toBe(false);
     rerender({ isl: island('hobb', 'lark'), writing: false, free: false });
     expect(result.current.ids).toBeNull();
+    // It waits already: nothing else starts as the home gets free (#284).
+    expect(result.current.due).toBe(true);
     rerender({ isl: island('hobb', 'lark'), writing: false, free: true });
     expect(result.current.ids).toEqual(['lark']);
+    expect(result.current.due).toBe(true);
     act(() => result.current.close());
     expect(result.current.ids).toBeNull();
+    expect(result.current.due).toBe(false);
     rerender({ isl: island('hobb', 'lark'), writing: false, free: true });
     expect(result.current.ids).toBeNull();
   });

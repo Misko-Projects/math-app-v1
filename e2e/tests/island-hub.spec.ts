@@ -66,7 +66,7 @@ test('the island loop: requests, one item at the pier, materials in the Storehou
   await page.getByRole('button', { name: 'Storehouse', exact: true }).click();
   await expect(page.getByText(/The Storehouse is empty/)).toBeVisible();
   await expect(page.getByTestId('storehouse-piles')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Go back' }).click();
+  await page.getByRole('button', { name: 'Close this' }).click();
 
   // Into the recommended request: its workshop opens on the warmup, the skill's lesson.
   const first = await requests.first().getAttribute('data-request');
@@ -136,7 +136,7 @@ test('the island loop: requests, one item at the pier, materials in the Storehou
   const pile = page.getByTestId('storehouse-piles').locator(`li[data-material="${material}"]`);
   await expect(pile).toHaveAttribute('data-count', '1');
   await expect(pile.locator('[data-pile="ten-frame"]')).toHaveAttribute('data-filled', '1');
-  await page.getByRole('button', { name: 'Go back' }).click();
+  await page.getByRole('button', { name: 'Close this' }).click();
 
   // The island planned again: new requests, none of them the one just played.
   await expect(requests.first()).toBeVisible();
