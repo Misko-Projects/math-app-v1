@@ -13,11 +13,13 @@ import type { DecorId, GameData, NarrationKey } from '@number-island/shared';
 import {
   ArtSvg,
   decorArtFor,
+  inkBox,
   materialArtFor,
   RoadStoneMark,
   stoneExtent,
   useNarrationText,
 } from '@number-island/ui';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { StorehouseIcon } from './building/BuildIcons';
 
 const PIECE = 36;
@@ -35,6 +37,39 @@ function LaidStone({ n }: { n: number }) {
     <ArtSvg width={width} height={bottom - top} originX={left} originY={top} size={width * STONE}>
       <RoadStoneMark n={n} />
     </ArtSvg>
+  );
+}
+
+/**
+ * A piece of decor, centred on what it draws (strokes too), as a request card's lone piece is: the
+ * kit's pieces lean in their own box (the moon hangs to the right of the lamp's post). A twinkle
+ * fades in and out, so the middle is taken between the picture with it and without.
+ */
+function DecorPicture({ art, label }: { art: string; label: string }) {
+  const Art = decorArtFor(art);
+  const cell = useRef<HTMLSpanElement>(null);
+  const [shift, setShift] = useState<{ x: number; y: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = cell.current;
+    const svg = el?.querySelector('svg');
+    const ink = svg && inkBox(svg);
+    const still = svg && (inkBox(svg, '.art-glint') ?? ink);
+    const c = el?.getBoundingClientRect();
+    if (!el || !ink || !still || !c || c.width === 0) return;
+    const k = el.offsetWidth / c.width;
+    setShift({
+      x: (c.left + c.width / 2 - (ink.left + ink.right + still.left + still.right) / 4) * k,
+      y: (c.top + c.height / 2 - (ink.top + ink.bottom + still.top + still.bottom) / 4) * k,
+    });
+  }, []);
+  if (!Art) return null;
+  return (
+    <span ref={cell} role="img" aria-label={label} className="flex">
+      <Art
+        size={DECOR}
+        style={shift ? { transform: `translate(${shift.x}px, ${shift.y}px)` } : undefined}
+      />
+    </span>
   );
 }
 
@@ -114,15 +149,14 @@ export function ArrivedThings({
       {decor.length > 0 ? (
         <div className="flex items-center gap-1" data-arrived="decor">
           {/* Decor has no spoken name, so each piece is one new thing: two are heard as two. */}
-          {decor.map((id, i) => {
-            const Art = decorArtFor(gameData.decor.find((d) => d.id === id)?.art ?? '');
-            return Art ? (
+          {decor.map((id, i) => (
+            <DecorPicture
               // biome-ignore lint/suspicious/noArrayIndexKey: the same decor can be earned twice
-              <span key={`${id}-${i}`} role="img" aria-label={t('ui.puzzle.card')} className="flex">
-                <Art size={DECOR} />
-              </span>
-            ) : null;
-          })}
+              key={`${id}-${i}`}
+              art={gameData.decor.find((d) => d.id === id)?.art ?? ''}
+              label={t('ui.puzzle.card')}
+            />
+          ))}
         </div>
       ) : null}
     </div>

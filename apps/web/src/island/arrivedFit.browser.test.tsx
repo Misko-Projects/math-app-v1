@@ -74,9 +74,32 @@ describe.each(['960x600', '800x1280'])("the arrivals' layout fit at %s", (viewpo
         art.bottom > box.bottom
       )
         failing.push(`${id}: past the box`);
+      // It is moved to its own middle, never onto the goods beside it.
+      const goods = chip.querySelector('[data-arrived="stored"]')?.getBoundingClientRect();
+      if (art && goods && art.left < goods.right + 4) failing.push(`${id}: on the goods`);
       if (box.height > HIGHEST) failing.push(`${id}: a box ${box.height} px high`);
     }
     expect(failing).toEqual([]);
+  });
+
+  it('a piece of decor alone is centred in the box on what it draws, its twinkle lit or not', async () => {
+    await page.viewport(width, height);
+    const off: string[] = [];
+    for (const { id } of content.store.gameData.decor) {
+      const chip = await show({ stored: [], decor: [id] });
+      const box = chip.getBoundingClientRect();
+      const svg = chip.querySelector(`[data-decor-art="${id}"]`) as Element;
+      const twinkles = svg.querySelector('.art-glint') !== null;
+      for (const skip of [undefined, '.art-glint']) {
+        const art = inkBox(svg, skip);
+        const x = ((art?.left ?? 0) + (art?.right ?? 0) - box.left - box.right) / 2;
+        const y = ((art?.top ?? 0) + (art?.bottom ?? 0) - box.top - box.bottom) / 2;
+        const most = twinkles ? 4 : 1;
+        if (Math.abs(x) > most || Math.abs(y) > most)
+          off.push(`${id}${skip ? ', twinkle out' : ''}: ${x.toFixed(1)}, ${y.toFixed(1)}`);
+      }
+    }
+    expect(off).toEqual([]);
   });
 
   it.each(Object.entries(CASES))('%s', async (_, { stored, laid, decor }) => {
