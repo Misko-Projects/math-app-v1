@@ -3,7 +3,7 @@
 // ends the session.
 
 import { useEffect } from 'react';
-import { Outlet } from 'react-router';
+import { Outlet, useParams } from 'react-router';
 import { recordDiagnostic } from '@/app/diagnostics';
 import { writeOnceGone } from '@/app/moduleReload';
 import type { SessionController } from '@/app/session/SessionController';
@@ -11,10 +11,11 @@ import { useSession } from '@/app/session/SessionProvider';
 import { HubProvider } from './hub';
 
 export function PlayLayout() {
+  const { childId = '' } = useParams();
   const { session, controller } = useSession();
   useEndOnLeave(controller, session?.sessionId ?? '');
   return (
-    <HubProvider>
+    <HubProvider key={childId.toLowerCase()} childId={childId}>
       <Outlet />
     </HubProvider>
   );

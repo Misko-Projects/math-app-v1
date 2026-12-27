@@ -239,6 +239,22 @@ ui.build.upgrade:
 ui.build.short:
   text: "We need more things first. Help a friend!"
   level: K
+# A card that can be built now says why (#284): what it asks for is there, or it asks for nothing.
+ui.build.ready:
+  text: "We have all we need!"
+  level: K
+ui.build.ready.free:
+  text: "You need nothing for this one. We can build it now!"
+  level: K
+# A card that is short of things while no friend asks for work that makes them: it promises none.
+ui.build.short.wait:
+  text: "We need more things for this one."
+  level: K
+# Said as the Build sheet closes from a short card, while a hand points at a friend whose request
+# makes one of the things it needs (or at the button that shows that friend).
+ui.build.point:
+  text: "Help a friend to make what we need!"
+  level: K
 ui.build.noroom:
   text: "There is no place for it now."
   level: K
@@ -313,6 +329,14 @@ ui.btn.done:
   level: K
 ui.btn.next:
   text: "Next"
+  level: K
+# A sheet's cross and its pager's arrow to the page before (#284): two things, two names, neither
+# of them "back".
+ui.sheet.close:
+  text: "Close this"
+  level: K
+ui.sheet.prev:
+  text: "The ones before"
   level: K
 ui.tray.label:
   text: "Your things"

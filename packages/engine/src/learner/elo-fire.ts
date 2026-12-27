@@ -87,8 +87,11 @@ export interface EloFireModel extends LearnerModel {
     payload: EventPayloads['skill.override'],
     ts: number,
   ): LearnerState;
-  /** `session.started`: counts the session and decays the rolling success offset (04 §2.4). */
-  startSession(state: LearnerState): LearnerState;
+  /**
+   * `session.started` at `ts`: counts the session and decays the rolling success offset, except
+   * for a K child from `controller.kKeepsOffsetFromTs` on (04 §2.4).
+   */
+  startSession(state: LearnerState, ts: number): LearnerState;
   /** θs used for a skill: its own offset, or the transfer / prior offset if never attempted (04 §2.1). */
   skillOffset(state: LearnerState, skill: SkillId): number;
   /** P(correct) at the reference difficulty d = 0. */
@@ -715,11 +718,16 @@ export function createEloFireModel(graph: SkillGraph, opts: LearnerOptions): Elo
     return { ...state, skills: { ...state.skills, [s]: st } };
   };
 
-  const startSession = (state: LearnerState): LearnerState => ({
-    ...state,
-    sessionsSeen: state.sessionsSeen + 1,
-    successOffset: state.successOffset * (1 - P.controller.sessionDecay),
-  });
+  const startSession = (state: LearnerState, ts: number): LearnerState => {
+    const keeps = opts.isK && ts >= P.controller.kKeepsOffsetFromTs;
+    return {
+      ...state,
+      sessionsSeen: state.sessionsSeen + 1,
+      successOffset: keeps
+        ? state.successOffset
+        : state.successOffset * (1 - P.controller.sessionDecay),
+    };
+  };
 
   return {
     id: ELO_FIRE_V1,

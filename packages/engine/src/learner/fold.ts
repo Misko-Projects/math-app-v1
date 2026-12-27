@@ -49,7 +49,7 @@ export function applyLearnerEvent(
   }
   if (isEvent(e, 'placement.probe')) return model.applyPlacementProbe(state, e.payload);
   if (isEvent(e, 'skill.override')) return model.applyOverride(state, e.payload, e.ts);
-  if (isEvent(e, 'session.started')) return model.startSession(state);
+  if (isEvent(e, 'session.started')) return model.startSession(state, e.ts);
   return state;
 }
 

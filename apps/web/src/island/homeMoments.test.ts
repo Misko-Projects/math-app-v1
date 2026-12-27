@@ -65,6 +65,47 @@ describe('the home moments queue (#25)', () => {
     expect(drain(later).map((m) => (m.kind === 'arrival' ? m.ids[0] : m.kind))).toEqual(['hobb']);
   });
 
+  it('what comes in late while the window is open shares it: no kind again, two cards at most', () => {
+    // It waits beside the first one's cards, or comes in while they show.
+    const waiting = requestReturned(requestReturned(initialMoments, [mastery, jar]), [
+      jar,
+      mastery,
+    ]);
+    expect(drain(waiting).map((m) => m.kind)).toEqual(['mastery', 'jar-full']);
+    const showing = requestReturned(next(requestReturned(initialMoments, [mastery])), [
+      mastery,
+      jar,
+    ]);
+    expect(drain(closed(showing)).map((m) => m.kind)).toEqual(['jar-full']);
+    // The window over, the next arrival has its own.
+    const over = next(closed(next(requestReturned(initialMoments, [mastery]))));
+    expect(over.shownAfterRequest).toBeNull();
+    expect(drain(requestReturned(over, [mastery])).map((m) => m.kind)).toEqual(['mastery']);
+  });
+
+  it('the window stays open while something late is expected, and ends once it is in', () => {
+    const shown = closed(next(requestReturned(initialMoments, [mastery])));
+    const waits = next(shown, true);
+    expect(waits.shownAfterRequest).toBe(1);
+    // Nothing changes while it waits (the island does not draw again and again).
+    expect(next(waits, true)).toBe(waits);
+    expect(drain(requestReturned(waits, [mastery, jar])).map((m) => m.kind)).toEqual(['jar-full']);
+    expect(next(waits).shownAfterRequest).toBeNull();
+    // No window opens for it, and a card that waits is not held back.
+    expect(next(initialMoments, true).shownAfterRequest).toBeNull();
+    expect(next(added(initialMoments, jar), true).current).toEqual(jar);
+  });
+
+  it('a mastery known after two other cards still shows; a full jar then does not', () => {
+    let s = added(requestReturned(initialMoments, [festivalDone]), arrival('a'));
+    s = closed(next(closed(next(s))));
+    expect(s.shownAfterRequest).toBe(MAX_AFTER_REQUEST);
+    expect(drain(requestReturned(s, [mastery, jar])).map((m) => m.kind)).toEqual(['mastery']);
+    // Not twice in one window.
+    const twice = requestReturned(requestReturned(s, [mastery]), [mastery]);
+    expect(drain(twice).map((m) => m.kind)).toEqual(['mastery']);
+  });
+
   it('outside a request’s window, arrivals simply wait their turn', () => {
     let s = added(initialMoments, arrival('a'));
     s = added(s, arrival('b'));

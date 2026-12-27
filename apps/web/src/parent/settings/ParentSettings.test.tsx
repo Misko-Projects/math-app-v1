@@ -186,6 +186,114 @@ describe('<ParentSettings>: every control saves at once, and says so', () => {
   });
 });
 
+describe('<ParentSettings>: a volume’s first change, and exactly one save for each (#374)', () => {
+  const music = () => screen.getByRole('slider', { name: 'Music volume' }) as HTMLInputElement;
+  /** What the browser does: the value moves, then the event, with nothing of React's in between. */
+  const send = (el: HTMLInputElement, type: 'input' | 'change', value?: string) => {
+    if (value !== undefined)
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(el, value);
+    el.dispatchEvent(new Event(type, { bubbles: true }));
+  };
+  /** Runs `act` as soon as the sliders are on the page, before React runs its waiting effects. */
+  async function atFirstSight(act: (el: HTMLInputElement) => void) {
+    const seen = new MutationObserver(() => {
+      const el = document.querySelectorAll<HTMLInputElement>('input[type="range"]')[2];
+      if (!el) return;
+      seen.disconnect();
+      act(el);
+    });
+    seen.observe(document.body, { childList: true, subtree: true });
+    const app = await renderSettings();
+    await waitFor(() => expect(music()).toBeTruthy());
+    return app;
+  }
+  const volume = async (app: AppServices) => (await app.store.familySettings()).volumes.music;
+
+  it('a change sent the moment the slider appears is saved', async () => {
+    const app = await atFirstSight((el) => send(el, 'change', '7'));
+    await waitFor(async () => expect(await volume(app)).toBe(0.7));
+    await waitFor(() => expect(status()).toBe('Saved: music volume.'));
+  });
+
+  it('a drag begun the moment the slider appears stays where it was moved, and is saved', async () => {
+    const app = await atFirstSight((el) => send(el, 'input', '7'));
+    const put = vi.spyOn(app.store, 'putSettings');
+    // Another control's save has come and gone: every effect of the first page has run.
+    fireEvent.click(screen.getByRole('switch', { name: 'Music' }));
+    await waitFor(() => expect(status()).toBe('Saved: music.'));
+    await waitFor(() =>
+      expect(screen.getByRole('switch', { name: 'Music' }).getAttribute('aria-checked')).toBe(
+        'false',
+      ),
+    );
+    expect(music().value).toBe('7');
+    send(music(), 'change');
+    await waitFor(async () => expect(await volume(app)).toBe(0.7));
+    expect(put).toHaveBeenCalledTimes(2);
+  });
+
+  it('a drag saves once and a key step once, each to its own document, across a switch of child', async () => {
+    const app = await renderSettings(CHILD_K);
+    const put = vi.spyOn(app.store, 'putSettings');
+    const saved = () =>
+      put.mock.calls.map(([d]) => [
+        d.key,
+        'volumes' in d.value
+          ? d.value.volumes.music
+          : 'weeklyGoal' in d.value && d.value.weeklyGoal,
+      ]);
+    const goal = (n: string) =>
+      fireEvent.change(screen.getByLabelText('Shells in the jar each week'), {
+        target: { value: n },
+      });
+    for (const v of ['6', '7', '8', '9']) fireEvent.input(music(), { target: { value: v } });
+    fireEvent.change(music());
+    goal('2');
+    fireEvent.click(screen.getByRole('radio', { name: 'Ben' }));
+    await screen.findByRole('heading', { name: 'For Ben' });
+    fireEvent.input(music(), { target: { value: '8' } });
+    fireEvent.change(music());
+    goal('9');
+    await waitFor(async () => expect((await child(app, CHILD_G2)).weeklyGoal).toBe(9));
+    expect(saved()).toEqual([
+      ['family', 0.9],
+      [settingsKey(CHILD_K), 2],
+      ['family', 0.8],
+      [settingsKey(CHILD_G2), 9],
+    ]);
+    expect((await child(app, CHILD_K)).weeklyGoal).toBe(2);
+    expect(await volume(app)).toBe(0.8);
+  });
+
+  it.each([
+    ['after a save', false],
+    ['after a save that failed', true],
+  ])('a change from another device moves a slider nobody is using, %s', async (_, fails) => {
+    const app = await renderSettings();
+    if (fails) vi.spyOn(app.store, 'putSettings').mockRejectedValueOnce(new Error('disk full'));
+    fireEvent.input(music(), { target: { value: '7' } });
+    fireEvent.change(music());
+    await waitFor(() =>
+      expect(status()).toBe(
+        fails ? 'Couldn’t save music volume. Try again.' : 'Saved: music volume.',
+      ),
+    );
+    expect(music().value).toBe('7');
+    const family = await app.store.familySettings();
+    await app.store.mergeSettings(
+      [
+        {
+          key: 'family',
+          value: { ...family, volumes: { ...family.volumes, music: 0.2 } },
+          updatedAt: Date.now() + 60_000,
+        },
+      ],
+      { source: 'server' },
+    );
+    await waitFor(() => expect(music().value).toBe('2'));
+  });
+});
+
 describe('<ParentSettings>: moving pieces, each child’s own (06 §7, #270)', () => {
   const tapOnly = () => screen.getByRole('switch', { name: 'Tap only, no dragging' });
   const snap = () => screen.getByLabelText('Snap distance') as HTMLSelectElement;

@@ -433,7 +433,7 @@ export async function buildOne(page: Page): Promise<string> {
     if (p < pages - 1) await page.getByTestId('build-next').click();
   }
   await page
-    .getByRole('button', { name: 'Go back' })
+    .getByRole('button', { name: 'Close this' })
     .click()
     .catch(() => {});
   return 'nothing ready';
