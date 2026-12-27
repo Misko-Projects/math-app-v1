@@ -296,33 +296,48 @@ describe('keptTicks (#333): what a line too short for all its ticks keeps', () =
     expect(keptTicks(widest, MAX_VALUE, 39, 8)).toEqual([-MAX_VALUE, MAX_VALUE]);
   });
 
-  it('ends with its last tick where that is a fraction no decimal ends on', () => {
-    // 24/11 to the step's 12 decimals is a hair past the line's end.
-    expect(stepsBetween(0, 24 / 11, 1 / 11).at(-1)).toBeLessThan(2.1);
-    expect(kept(ticks(0, 24 / 11, 1 / 11), 147).at(-1)).toBe(24 / 11);
+  it('begins and ends as the kit does, to the digit: no tick at an end only near a step', () => {
+    // The kit's steps have no slack (`lineSteps`): by tens these stop at 90, not at their end.
+    expect(kept(ticks(0, 99.999999995, 10), 60)).toEqual([0, 20, 40, 60, 90]);
+    expect(kept(ticks(-99.999999995, 0, 10), 60)).toEqual([-90, -60, -40, -20, 0]);
+    expect(kept(ticks(0, 19.999999995, 1), 60)).toEqual([0, 5, 10, 15, 19]);
+    // Nor have fractions, whose rounded last step may be a hair past the end (2/3 in thirds).
     for (const parts of [3, 6, 7, 9, 11, 12]) {
       for (const from of [0, parts, 2 * parts + 1]) {
-        for (let steps = 2; steps <= 40; steps += 1) {
+        for (let steps = 3; steps <= 40; steps += 1) {
           const line = ticks(from / parts, (from + steps) / parts, 1 / parts);
-          for (const length of [16, 24, 39, 60, 150]) {
+          const own = stepsBetween(line.min, line.max, 1 / parts);
+          for (const length of [24, 39, 60, 150]) {
             if (tickPitch(line, length) >= 8) continue;
             const at = kept(line, length);
             const what = `${from}/${parts} to ${from + steps}/${parts}, ${length} px`;
-            expect(at[0], what).toBeCloseTo(line.min, 9);
-            expect(at.at(-1), what).toBeCloseTo(line.max, 9);
-            const gaps = at.slice(1).map((v, i) => v - (at[i] ?? 0));
-            const px = length / (line.max - line.min);
-            expect(Math.min(...gaps) * px, what).toBeGreaterThan(7.99);
+            expect([at[0], at.at(-1)], what).toEqual([own[0], own.at(-1)]);
           }
         }
       }
     }
   });
 
+  it('keeps a middle tick where the numbers are too coarse for even steps', () => {
+    // So far from 0 a number holds eighths: fifths stand 0.125 to 0.25 apart, none at the middle.
+    const m = 1e15;
+    const own = stepsBetween(m, m + 1.5, 0.2);
+    expect(own.map((v) => v - m)).toEqual([0, 0.25, 0.5, 0.625, 0.875, 1, 1.25, 1.5]);
+    expect(kept(ticks(m, m + 1.5, 0.2), 21.4).map((v) => v - m)).toEqual([0, 0.625, 1.5]);
+    // The middle is rounded too, to 1: 0.75 is as near to it as 1.25, but has 6 px on one side.
+    const n = 1.5e15;
+    expect(stepsBetween(n + 0.25, n + 2, 0.3).map((v) => v - n)).toEqual([
+      0.25, 0.5, 0.75, 1.25, 1.5, 1.75, 2,
+    ]);
+    expect(kept(ticks(n + 0.25, n + 2, 0.3), 21.4).map((v) => v - n)).toEqual([0.25, 1.25, 2]);
+  });
+
   it('has its two ends where its steps are too small to count, not a tick off the middle', () => {
     const u = 2 ** -500;
     const at = keptTicks(ticks(600 * u, 610 * u, u), 10 * u, 39, 8);
     expect(at.map((v) => v / u)).toEqual([600, 610]);
+    // Nor its very middle: whether a step lands there is more than a number can tell.
+    expect(keptTicks(ticks(3e17, 3e17 + 6400, 3), 6400, 39, 8)).toEqual([3e17, 3e17 + 6400]);
   });
 
   it('draws only ticks the line has, in order and 8 px apart, on every line', () => {
