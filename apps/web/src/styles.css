@@ -292,6 +292,18 @@
 .ni-home-gate {
   bottom: calc(var(--side-line) - 32px);
 }
+/* While a hand points at a friend who can help (`HelpHand`, #284) the recommended card's glow and
+   star rest, at the same size and place: one invitation at a time, and no card moves. */
+.ni-home[data-pointing] .ni-bubble[data-recommended] {
+  box-shadow: var(--shadow-ledge);
+  animation: none;
+}
+.ni-home[data-pointing] .ni-bubble[data-recommended] .ni-bubble__badge {
+  visibility: hidden;
+}
+.ni-help-hand {
+  z-index: 25;
+}
 /* A moment's card at the column's foot (`firstRunMoments.tsx`) ends 12 px above the gate, whose
    64 px key is centred on `--side-line` (the column ends at the bottom margin). */
 .ni-home-column :has(> [data-testid="moved-in-card"]) {

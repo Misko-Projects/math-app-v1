@@ -152,11 +152,16 @@ export function useHomeMoments<From>(
 ): {
   current: HomeMoment | null;
   pending: boolean;
+  /** A card shows, waits, or may still come (a result whose cards are not in the queue yet). */
+  due: boolean;
   add: (m: HomeMoment) => void;
   close: () => void;
 } {
   const [s, setS] = useState<MomentQueueState>(initialMoments);
+  /** The last result whose cards joined the queue (if it brought any). */
+  const [joined, setJoined] = useState<Returned<From> | null>(null);
   useEffect(() => {
+    setJoined(returned);
     if (!returned || !claim(returned.from)) return;
     setS((x) => requestReturned(x, returned.moments));
   }, [returned, claim]);
@@ -164,9 +169,11 @@ export function useHomeMoments<From>(
     if (free && s.current === null && (s.queue.length > 0 || s.shownAfterRequest !== null))
       setS((x) => next(x, expected));
   }, [free, s, expected]);
+  const pending = s.current !== null || s.queue.length > 0;
   return {
     current: s.current,
-    pending: s.current !== null || s.queue.length > 0,
+    pending,
+    due: pending || expected || joined !== returned,
     add: useCallback((m: HomeMoment) => setS((x) => added(x, m)), []),
     close: useCallback(() => setS(closed), []),
   };

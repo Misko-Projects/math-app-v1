@@ -1,5 +1,5 @@
 import './island.test-support';
-import type { PlannedRequest } from '@number-island/shared';
+import { defaultChildSettings, type PlannedRequest, settingsKey } from '@number-island/shared';
 import {
   act,
   cleanup,
@@ -20,10 +20,13 @@ import { CHILD_G2, CHILD_K, profile, testEnv } from '@/data/store.test-support';
 import { remediationQueue } from '@/runner/remediationQueue';
 import { WORKSHOPS } from '@/workshops/registry';
 import { WorkshopHost } from '@/workshops/WorkshopHost';
+import { settleResidents } from './building/actions';
 import { buildClock, CONSTRUCTION_MS, COUNT_STEP_MS, manualClock } from './building/clock';
+import { familyFacts, loadFamilyLearners } from './building/familyFacts';
 import { ChildHomePage } from './ChildHomePage';
 import { FIRST_PROBLEM_BUDGET_MS, firstProblem } from './firstProblem';
-import { type Hub, useHub } from './hub';
+import { handOver, resetHandoverForTests } from './handover';
+import { type Hub, type RequestMoments, useHub } from './hub';
 import { type IslandNameChoice, markWelcomed } from './naming/names';
 import { PlayLayout } from './PlayLayout';
 import { type IslandPlan, planIslandRequests, type StrandRules, strandStep } from './planRequests';
@@ -895,6 +898,461 @@ describe('building on the island (05 §6, 06 §2 Build; #22 part 2)', () => {
     );
   });
 
+  /** What each offered request makes, in the planner's order; the plan is otherwise its own. */
+  const offering = async (...materials: Record<string, number>[]) => {
+    const actual = await vi.importActual<typeof import('./planRequests')>('./planRequests');
+    vi.mocked(planIslandRequests).mockImplementation((engine, input) => {
+      const plan = actual.planIslandRequests(engine, input);
+      return {
+        ...plan,
+        requests: plan.requests.map((r, i) => ({
+          ...r,
+          reward: { ...r.reward, materials: materials[i] ?? { gem: 1 } },
+        })),
+      };
+    });
+  };
+  afterEach(() => {
+    vi.mocked(planIslandRequests).mockReset();
+    resetHandoverForTests();
+  });
+
+  describe('ready, missing and where to go next (#284)', () => {
+    const lines = (say: { mock: { calls: unknown[][] } }) => say.mock.calls.map((c) => c[0]);
+    const close = () => fireEvent.click(screen.getByRole('button', { name: 'Close this' }));
+    const hand = () => screen.queryByTestId('help-hand');
+    const buildKey = () => screen.getByRole('button', { name: 'Build' });
+    const requestIds = async () => (await bubbles()).map((b) => b.getAttribute('data-request'));
+    const stand = (app: AppServices, id: string, plot: [number, number], childId = CHILD_K) =>
+      app.store.append('building.placed', { instanceId: id, buildingId: id, plot }, { childId });
+    /** The first home stands and the island is large: what costs nothing can go up. */
+    const grown = async (app: AppServices) => {
+      await stand(app, 'shell-cottage', [3, 4]);
+      await app.store.append(
+        'resident.arrived',
+        { residentId: 'hobb', homeInstanceId: 'shell-cottage', via: 'home' },
+        { childId: CHILD_K },
+      );
+    };
+
+    it('ready with a cost: a tick that says so, and the picture says it after the name', async () => {
+      const { app } = await renderHome({
+        before: async (a) => void (await produce(a, { stone: 5, light: 3 })),
+      });
+      const cottage = cardOf(await openSheet(), 'shell-cottage');
+      expect(cottage.getAttribute('data-state')).toBe('ready');
+      expect(within(cottage).getByRole('img', { name: 'We have all we need!' })).toBeTruthy();
+      // The recipe is still there to be counted, and nothing on the card invites but its key.
+      expect(cottage.querySelectorAll('[data-unit="have"]')).toHaveLength(8);
+      expect(within(cottage).queryByTestId('build-pointed')).toBeNull();
+      const phrases = vi.spyOn(app.audio, 'sayPhrases');
+      fireEvent.click(within(cottage).getAllByRole('button')[0] as HTMLElement);
+      expect(phrases).toHaveBeenCalledWith([
+        { id: 'game.building.shell-cottage' },
+        { id: 'ui.build.ready' },
+      ]);
+    });
+
+    it('from grade 1 a ready card has its speaker beside the key', async () => {
+      const { say } = await renderHome({
+        child: CHILD_G2,
+        grade: '2',
+        before: async (a) => void (await produce(a, { stone: 5, light: 3 })),
+      });
+      const cottage = cardOf(await openSheet(), 'shell-cottage');
+      say.mockClear();
+      fireEvent.click(within(cottage).getByRole('button', { name: 'Hear it again' }));
+      expect(lines(say)).toEqual(['ui.build.ready']);
+    });
+
+    for (const [child, grade] of [
+      [CHILD_K, 'K'],
+      [CHILD_G2, '2'],
+    ] as const)
+      it(`ready with no cost says so where the recipe would be, and aloud (grade ${grade})`, async () => {
+        const { say } = await renderHome({ child, grade, before: grown });
+        const free = cardOf(await openSheet(), 'practice-pier');
+        expect(free.getAttribute('data-state')).toBe('ready');
+        expect(free.querySelectorAll('[data-material]')).toHaveLength(0);
+        const line = 'You need nothing for this one. We can build it now!';
+        expect(within(free).getByRole('img', { name: line })).toBeTruthy();
+        // In writing only where names show: kindergarten needs no reading.
+        expect(free.querySelector('[data-why]')?.textContent ?? null).toBe(
+          grade === 'K' ? null : line,
+        );
+        say.mockClear();
+        const speaker = within(free).getByRole('button', { name: 'Hear it again' });
+        fireEvent.click(speaker);
+        fireEvent.click(speaker);
+        expect(lines(say)).toEqual(['ui.build.ready.free', 'ui.build.ready.free']);
+        expect(within(free).getByRole('button', { name: 'Build it' })).toBeTruthy();
+      });
+
+    it('a unit that is missing and a level not reached are drawn as different things', async () => {
+      await renderHome({ before: async (a) => void (await produce(a, { stone: 3 })) });
+      const cottage = cardOf(await openSheet(), 'shell-cottage');
+      const level = within(cottage).getByRole('img', { name: '1 / 3' });
+      // Two empty stars: whole outlines, not faint, not dashed, with nothing in them.
+      const empty = Array.from(level.querySelectorAll('[data-level-empty]'));
+      expect(empty).toHaveLength(2);
+      for (const e of empty) {
+        expect(e.getAttribute('fill')).toBe('none');
+        expect(e.getAttribute('stroke-dasharray')).toBeNull();
+      }
+      expect(level.querySelector('[style*="opacity"]')).toBeNull();
+      // Five missing units: each its own dashed place, still one by one to count.
+      const missing = Array.from(cottage.querySelectorAll<HTMLElement>('[data-unit="missing"]'));
+      expect(missing).toHaveLength(5);
+      for (const m of missing) expect(m.style.outline).toContain('dashed');
+    });
+
+    it('at the last level every star is whole, and a building there has no card', async () => {
+      await renderHome({
+        before: async (a) => {
+          await stand(a, 'shell-cottage', [3, 4]);
+          await a.store.append(
+            'building.upgraded',
+            { instanceId: 'shell-cottage', level: 2 },
+            { childId: CHILD_K },
+          );
+        },
+      });
+      const cottage = cardOf(await openSheet(), 'shell-cottage');
+      const level = within(cottage).getByRole('img', { name: '3 / 3' });
+      expect(level.querySelectorAll('[data-level-empty]')).toHaveLength(0);
+      const app = booted[booted.length - 1] as AppServices;
+      await act(async () => {
+        await app.store.append(
+          'building.upgraded',
+          { instanceId: 'shell-cottage', level: 3 },
+          { childId: CHILD_K },
+        );
+      });
+      await waitFor(() =>
+        expect(document.querySelector('dialog[open] [data-card="shell-cottage"]')).toBeNull(),
+      );
+    });
+
+    it('short with a friend who makes it: closing points at that request, and touching anything ends it', async () => {
+      await offering({ light: 1 }, { stone: 2 });
+      const { app, say } = await renderHome({
+        before: async (a) => void (await produce(a, { stone: 2, light: 3 })),
+      });
+      const before = await requestIds();
+      const plans = vi.mocked(planIslandRequests).mock.calls.length;
+      const log = (await types(app)).length;
+      const cottage = cardOf(await openSheet(), 'shell-cottage');
+      say.mockClear();
+      fireEvent.click(within(cottage).getByRole('button', { name: 'Hear it again' }));
+      expect(lines(say)).toEqual(['ui.build.short']);
+      close();
+      // Stone is what is missing: the second request, not the recommended first one.
+      await waitFor(() => expect(hand()?.getAttribute('data-points-at')).toBe(before[1]));
+      const home = screen.getByTestId('child-home');
+      expect(home.getAttribute('data-pointing')).toBe('true');
+      await waitFor(() => expect(lines(say)).toContain('ui.build.point'));
+      expect(await screen.findByText('Help a friend to make what we need!')).toBeTruthy();
+      // The plan is as it was: nothing asked for, reordered or written; the focus is on Build.
+      expect(await requestIds()).toEqual(before);
+      expect(vi.mocked(planIslandRequests).mock.calls.length).toBe(plans);
+      expect((await types(app)).length).toBe(log);
+      expect(hand()?.className).toContain('ni-hand');
+      expect(hand()?.getAttribute('aria-hidden')).toBe('true');
+      // Its line can be heard again; that touch ends the hand, and any other the line too.
+      const again = within(screen.getByTestId('island-line')).getByRole('button', {
+        name: 'Hear it again',
+      });
+      fireEvent.pointerDown(again);
+      expect(hand()).toBeNull();
+      expect(home.getAttribute('data-pointing')).toBeNull();
+      say.mockClear();
+      fireEvent.click(again);
+      expect(lines(say)).toEqual(['ui.build.point']);
+      fireEvent.click(screen.getByRole('button', { name: 'Storehouse' }));
+      expect(screen.queryByText('Help a friend to make what we need!')).toBeNull();
+    });
+
+    it('the hand never holds a request back: a tap on any card starts it', async () => {
+      await offering({ light: 1 }, { stone: 2 });
+      const { router } = await renderHome({
+        before: async (a) => void (await produce(a, { stone: 2, light: 3 })),
+      });
+      await openSheet();
+      close();
+      await waitFor(() => expect(hand()).toBeTruthy());
+      const first = (await bubbles())[0] as HTMLElement;
+      fireEvent.pointerDown(first);
+      fireEvent.click(first);
+      await waitFor(() => expect(router.state.location.pathname).toContain('/workshop/'));
+    });
+
+    it('a key ends the hand as a touch does', async () => {
+      await offering({ stone: 1 });
+      await renderHome({ before: async (a) => void (await produce(a, { stone: 2, light: 3 })) });
+      await openSheet();
+      fireEvent.keyDown(screen.getByRole('dialog', { name: 'Build' }), { key: 'Escape' });
+      await waitFor(() => expect(hand()).toBeTruthy());
+      fireEvent.keyDown(buildKey(), { key: 'Tab' });
+      expect(hand()).toBeNull();
+    });
+
+    /** A request whose shell filled the jar comes back: its card waits (its chunk is held here). */
+    const jarFills = () =>
+      act(async () => {
+        hubNow.current?.complete({
+          requestId: 'r-jar',
+          materials: {},
+          decor: [],
+          moments: Promise.resolve({
+            workshopId: 'practice-pier',
+            jarFilled: { places: 5, shells: 5 },
+          }),
+        });
+      });
+    const POINT = 'Help a friend to make what we need!';
+
+    it('a moment that waits as the sheet closes: no hand, no line about it, nothing to replay', async () => {
+      await offering({ stone: 1 });
+      const { router, say } = await renderHome({
+        before: async (a) => void (await produce(a, { stone: 2, light: 3 })),
+      });
+      await bubbles();
+      await act(async () => router.navigate(`/play/${CHILD_K}/probe`));
+      await screen.findByText('probe');
+      await jarFills();
+      await act(async () => router.navigate(`/play/${CHILD_K}`));
+      await bubbles();
+      await settle();
+      // The jar's card is due and its chunk is still loading: the child looks at Build meanwhile.
+      const cottage = cardOf(await openSheet(), 'shell-cottage');
+      expect(cottage.getAttribute('data-state')).toBe('short');
+      close();
+      await settle();
+      expect(hand()).toBeNull();
+      expect(screen.queryByText(POINT)).toBeNull();
+      say.mockClear();
+      const line = within(screen.getByTestId('island-line'));
+      fireEvent.click(line.getByRole('button', { name: 'Hear it again' }));
+      expect(lines(say)).not.toContain('ui.build.point');
+    });
+
+    it('a late result whose card still loads as the sheet closes: no hand, no line, no word', async () => {
+      await offering({ stone: 1 });
+      const { say } = await renderHome({
+        before: async (a) => void (await produce(a, { stone: 2, light: 3 })),
+      });
+      await bubbles();
+      expect(cardOf(await openSheet(), 'shell-cottage').getAttribute('data-state')).toBe('short');
+      say.mockClear();
+      await act(async () =>
+        handOver(CHILD_K, {
+          requestId: 'r-late',
+          materials: {},
+          decor: [],
+          moments: Promise.resolve({
+            workshopId: 'practice-pier',
+            jarFilled: { places: 5, shells: 5 },
+          }),
+        }),
+      );
+      close();
+      expect(screen.queryByText(POINT)).toBeNull();
+      await settle();
+      expect(hand()).toBeNull();
+      expect(screen.queryByText(POINT)).toBeNull();
+      const line = within(screen.getByTestId('island-line'));
+      fireEvent.click(line.getByRole('button', { name: 'Hear it again' }));
+      expect(lines(say)).not.toContain('ui.build.point');
+    });
+
+    /** A late result whose moments are not known yet; what it returns makes them known. */
+    const comesLate = async (requestId: string, jar = false) => {
+      let read = () => {};
+      const moments = new Promise<RequestMoments>((resolve) => {
+        read = () =>
+          resolve({
+            workshopId: 'practice-pier',
+            ...(jar ? { jarFilled: { places: 5, shells: 5 } } : {}),
+          });
+      });
+      await act(async () =>
+        handOver(CHILD_K, { requestId, materials: { light: 1 }, decor: [], moments }),
+      );
+      return () => act(async () => read());
+    };
+
+    it('a late result that brings no card only holds the hint up: then the hand points, and it is said once', async () => {
+      await offering({ stone: 1 });
+      const { say } = await renderHome({
+        before: async (a) => void (await produce(a, { stone: 2, light: 3 })),
+      });
+      const [first] = await requestIds();
+      await openSheet();
+      const read = await comesLate('r-late-1');
+      close();
+      await settle();
+      expect(hand()).toBeNull();
+      expect(screen.queryByText(POINT)).toBeNull();
+      await read();
+      await waitFor(() => expect(hand()?.getAttribute('data-points-at')).toBe(first));
+      expect(await screen.findByText(POINT)).toBeTruthy();
+      await waitFor(() => expect(lines(say)).toContain('ui.build.point'));
+      // Another one while the hand points: no hand and no line until it is known. It brings no
+      // card either: both are back, and nothing is said again.
+      const again = await comesLate('r-late-2');
+      await settle();
+      expect(hand()).toBeNull();
+      expect(screen.queryByText(POINT)).toBeNull();
+      await again();
+      await waitFor(() => expect(hand()?.getAttribute('data-points-at')).toBe(first));
+      expect(await screen.findByText(POINT)).toBeTruthy();
+      await settle();
+      expect(lines(say).filter((k) => k === 'ui.build.point')).toHaveLength(1);
+      // The next one fills the jar: its card (its chunk is held here) takes over from the hint.
+      const jar = await comesLate('r-late-3', true);
+      await settle();
+      expect(hand()).toBeNull();
+      await jar();
+      await settle();
+      expect(hand()).toBeNull();
+      expect(screen.queryByText(POINT)).toBeNull();
+      expect(lines(say).filter((k) => k === 'ui.build.point')).toHaveLength(1);
+    });
+
+    it('a touch while the hint is held up: it does not come after that', async () => {
+      await offering({ stone: 1 });
+      const { say } = await renderHome({
+        before: async (a) => void (await produce(a, { stone: 2, light: 3 })),
+      });
+      await bubbles();
+      await openSheet();
+      const read = await comesLate('r-late');
+      close();
+      await settle();
+      fireEvent.pointerDown(document.body);
+      await read();
+      await settle();
+      expect(hand()).toBeNull();
+      expect(screen.queryByText(POINT)).toBeNull();
+      expect(lines(say)).not.toContain('ui.build.point');
+    });
+
+    it('a moment that comes while the hand points ends the hint, hand and line', async () => {
+      await offering({ stone: 1 });
+      const { router } = await renderHome({
+        before: async (a) => void (await produce(a, { stone: 2, light: 3 })),
+      });
+      await bubbles();
+      await act(async () => router.navigate(`/play/${CHILD_K}/probe`));
+      await screen.findByText('probe');
+      const hub = hubNow.current;
+      await act(async () => router.navigate(`/play/${CHILD_K}`));
+      await openSheet();
+      close();
+      await waitFor(() => expect(hand()).toBeTruthy());
+      hubNow.current = hub;
+      await jarFills();
+      await waitFor(() => expect(hand()).toBeNull());
+      expect(screen.queryByText(POINT)).toBeNull();
+    });
+
+    it('the last missing stone comes from another tablet: the hint is over, with the request still there', async () => {
+      await offering({ stone: 1 });
+      const { app } = await renderHome({
+        before: async (a) => void (await produce(a, { stone: 4, light: 3 })),
+      });
+      const before = await requestIds();
+      await openSheet();
+      close();
+      await waitFor(() => expect(hand()).toBeTruthy());
+      expect(await screen.findByText(POINT)).toBeTruthy();
+      await act(async () => void (await produce(app, { stone: 1 })));
+      await waitFor(() => expect(hand()).toBeNull());
+      expect(screen.queryByText(POINT)).toBeNull();
+      expect(await requestIds()).toEqual(before);
+      expect(cardOf(await openSheet(), 'shell-cottage').getAttribute('data-state')).toBe('ready');
+    });
+
+    it('short with no friend who makes it: it promises none, and closing points at nothing', async () => {
+      await offering();
+      const { say } = await renderHome({
+        before: async (a) => void (await produce(a, { stone: 3 })),
+      });
+      const cottage = cardOf(await openSheet(), 'shell-cottage');
+      expect(cottage.getAttribute('data-state')).toBe('short');
+      await settle();
+      say.mockClear();
+      fireEvent.click(within(cottage).getByRole('button', { name: 'Hear it again' }));
+      expect(lines(say)).toEqual(['ui.build.short.wait']);
+      close();
+      await settle();
+      expect(hand()).toBeNull();
+      expect(screen.getByTestId('child-home').getAttribute('data-pointing')).toBeNull();
+      expect(lines(say)).not.toContain('ui.build.point');
+      // The recommended request still glows.
+      expect(document.querySelectorAll('[data-recommended="true"]').length).toBeGreaterThan(0);
+    });
+
+    it('closing with nothing short in mind (locked cards on the page) points at nothing', async () => {
+      await offering({ stone: 1 }, { light: 1 });
+      await renderHome();
+      const sheet = await openSheet();
+      const dock = cardOf(sheet, 'treasure-beach');
+      expect(dock.getAttribute('data-state')).toBe('locked');
+      expect(
+        screen.getByTestId('build-sheet').querySelectorAll('[data-state="short"]'),
+      ).toHaveLength(0);
+      close();
+      await settle();
+      expect(hand()).toBeNull();
+    });
+
+    it('building from the sheet points at nothing: the island asks for a plot', async () => {
+      await offering({ stone: 1 });
+      await renderHome({
+        before: async (a) => void (await produce(a, { stone: 5, light: 3 })),
+      });
+      const cottage = cardOf(await openSheet(), 'shell-cottage');
+      fireEvent.click(within(cottage).getByRole('button', { name: 'Build it' }));
+      await screen.findByTestId('plot-targets');
+      expect(hand()).toBeNull();
+    });
+
+    it('with spoken labels on, the arrow to the page before and the cross say their own names', async () => {
+      const { say } = await renderHome({
+        before: async (a) =>
+          void (await a.store.putSettings({
+            key: settingsKey(CHILD_K),
+            value: { ...defaultChildSettings('K'), speakOnTap: true },
+          })),
+      });
+      await openSheet();
+      const dialog = within(screen.getByRole('dialog', { name: 'Build' }));
+      fireEvent.click(dialog.getByRole('button', { name: 'Next' }));
+      say.mockClear();
+      fireEvent.click(dialog.getByRole('button', { name: 'The ones before' }));
+      expect(lines(say)).toEqual(['ui.sheet.prev']);
+      say.mockClear();
+      close();
+      expect(lines(say)[0]).toBe('ui.sheet.close');
+    });
+
+    it('a second page: its arrow and the cross have names of their own, and neither says "back"', async () => {
+      await renderHome();
+      await openSheet();
+      const dialog = within(screen.getByRole('dialog', { name: 'Build' }));
+      fireEvent.click(dialog.getByRole('button', { name: 'Next' }));
+      expect(screen.getByTestId('build-sheet').getAttribute('data-page')).toBe('1');
+      expect(dialog.getByRole('button', { name: 'The ones before' })).toBe(
+        screen.getByTestId('build-prev'),
+      );
+      expect(dialog.getByRole('button', { name: 'Close this' })).toBeTruthy();
+      expect(dialog.queryAllByRole('button', { name: /back/i })).toHaveLength(0);
+      fireEvent.click(dialog.getByRole('button', { name: 'The ones before' }));
+      expect(screen.getByTestId('build-sheet').getAttribute('data-page')).toBe('0');
+    });
+  });
+
   describe('a reachable site for every building (#357)', () => {
     /** The issue's first six buildings, the road at 100, and what the Lighthouse and the Garden wait for. */
     const SIX: [string, [number, number]][] = [
@@ -911,8 +1369,12 @@ describe('building on the island (05 §6, 06 §2 Build; #22 part 2)', () => {
         { instanceId: id, buildingId: id, plot },
         { childId: CHILD_G2 },
       );
-    const island = async (app: AppServices, more: [string, [number, number]][] = []) => {
-      await produce(app, { stone: 60, light: 60, plank: 60, brick: 60, coin: 60 });
+    const island = async (
+      app: AppServices,
+      more: [string, [number, number]][] = [],
+      plank = 60,
+    ) => {
+      await produce(app, { stone: 60, light: 60, plank, brick: 60, coin: 60 });
       for (const skillId of ['CPS.03', 'MUL.02'])
         await app.store.append(
           'skill.override',
@@ -991,12 +1453,45 @@ describe('building on the island (05 §6, 06 §2 Build; #22 part 2)', () => {
       fireEvent.click(within(lighthouse).getByRole('button', { name: 'Hear it again' }));
       expect(say).toHaveBeenCalledWith('ui.build.blocked', undefined);
       // The Lighthouse stays in the sheet, and the Road Crew can still go up.
-      fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Close this' }));
       await waitFor(() => expect(screen.queryByTestId('build-sheet')).toBeNull());
       const crew = cardOf(await openSheet(), 'road-crew');
       fireEvent.click(within(crew).getByRole('button', { name: 'Build it' }));
       expect((await offered()).length).toBeGreaterThan(0);
       expect(await placements(app)).toBe(SIX.length + 1);
+    });
+
+    it('the last place goes to another tablet while a hand points: no more gathering for it (#284)', async () => {
+      await offering({ plank: 1 }, { plank: 1 }, { plank: 1 });
+      const { app } = await renderHome({
+        child: CHILD_G2,
+        grade: '2',
+        before: async (a) => {
+          await island(a, [], 1);
+          // Everyone who may live here does already: no newcomer's card is due over the hint.
+          const { gameData, graph } = a.content.store;
+          const profiles = await a.store.allProfiles();
+          const learners = familyFacts(
+            await import('@number-island/engine'),
+            graph,
+            await a.store.island(),
+            await loadFamilyLearners(a.store, profiles),
+            a.store.now(),
+          );
+          await settleResidents(a.store, CHILD_G2, gameData, learners);
+        },
+      });
+      const asked = (await bubbles()).map((b) => b.getAttribute('data-request'));
+      const lighthouse = cardOf(await openSheet(), 'lighthouse');
+      expect(lighthouse.getAttribute('data-state')).toBe('short');
+      fireEvent.click(within(lighthouse).getByRole('button', { name: 'Hear it again' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Close this' }));
+      await waitFor(() => expect(screen.getByTestId('help-hand')).toBeTruthy());
+      await act(async () => void (await stand(app, 'puzzle-tower', [2, 3])));
+      await waitFor(() => expect(screen.queryByTestId('help-hand')).toBeNull());
+      expect(screen.queryByText('Help a friend to make what we need!')).toBeNull();
+      expect((await bubbles()).map((b) => b.getAttribute('data-request'))).toEqual(asked);
+      expect(cardOf(await openSheet(), 'lighthouse').getAttribute('data-state')).toBe('no-room');
     });
 
     it('a building from another tablet while a plot is chosen: the offers follow, and nothing is spent', async () => {
@@ -2003,7 +2498,7 @@ describe('the home moments (#25)', () => {
     await bubbles();
     // The card's chunk is slow; the child opens the Storehouse meanwhile.
     fireEvent.click(screen.getByRole('button', { name: 'Storehouse' }));
-    const back = await screen.findByRole('button', { name: 'Go back' });
+    const back = await screen.findByRole('button', { name: 'Close this' });
     await act(async () => {
       cardsChunk.release();
       await new Promise((resolve) => setTimeout(resolve, 50));
@@ -2034,7 +2529,7 @@ describe('the badge back-fill (badges.ts) waits for the requests to be on screen
     });
     // The child opens the Storehouse before the island has planned.
     fireEvent.click(await screen.findByRole('button', { name: 'Storehouse' }));
-    const back = await screen.findByRole('button', { name: 'Go back' });
+    const back = await screen.findByRole('button', { name: 'Close this' });
     await act(async () => {
       release();
       await new Promise((resolve) => setTimeout(resolve, 50));
