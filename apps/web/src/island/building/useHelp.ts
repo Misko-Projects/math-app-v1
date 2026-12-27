@@ -5,7 +5,8 @@
 //   the hint is over and does not come back. A touch while it is held up ends it as well: the
 //   child has gone on;
 // - it holds only while the card is still short of what an offered request makes: another tablet
-//   may bring the last stone or take the building's last place, or the plan may drop the request;
+//   may bring the last stone or take the building's last place, or the plan may drop the request.
+//   Then it is over, held up or not;
 // - the hand ends the moment the child touches anything or presses a key, and holds nothing back;
 // - the guide's line stays, to be heard again by its speaker, until the child presses another
 //   control.
@@ -41,8 +42,8 @@ export function useHelp(
   // Asked anew each time: what the card misses now, and what the island offers now.
   const card = help && cards.find((c) => c.building.id === help.id && c.level === help.level);
   const helpers = card ? helpersFor(card, requests, recommended) : [];
+  if (help && (over || helpers.length === 0)) setHelp(null);
   const ids = over || wait ? [] : helpers;
-  if (help && (over || (!wait && ids.length === 0))) setHelp(null);
   const pointing = help?.hand === true && ids.length > 0;
   const said = help?.said === true;
 

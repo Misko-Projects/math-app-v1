@@ -110,11 +110,16 @@ it('held up before its turn to speak came: not said meanwhile, and said once aft
   expect(h.audio.say).toHaveBeenCalledTimes(1);
 });
 
-it('the last stone comes while it is held up: nothing after', async () => {
-  const h = setup({});
-  await h.point();
-  await h.set({ wait: true, missing: 0 });
-  await h.set({ missing: 0 });
-  await h.set({});
-  expect(h.shows()).toBe('nothing');
-});
+it.each([true, false])(
+  'is over once the last stone came while it is held up, even if one is spent again (shown before: %s)',
+  async (before) => {
+    const h = setup({ wait: !before });
+    await h.point();
+    await h.set({ wait: true });
+    await h.set({ wait: true, missing: 0 });
+    await h.set({ wait: true, missing: 3 });
+    await h.set({});
+    expect(h.shows()).toBe('nothing');
+    expect(h.audio.say).toHaveBeenCalledTimes(before ? 1 : 0);
+  },
+);
