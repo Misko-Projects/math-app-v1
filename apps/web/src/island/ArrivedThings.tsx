@@ -112,16 +112,16 @@ export function ArrivedThings({
         </div>
       ) : null}
       {decor.length > 0 ? (
-        <div
-          role="img"
-          aria-label={t('ui.puzzle.card')}
-          className="flex items-center gap-1"
-          data-arrived="decor"
-        >
+        <div className="flex items-center gap-1" data-arrived="decor">
+          {/* Decor has no spoken name, so each piece is one new thing: two are heard as two. */}
           {decor.map((id, i) => {
             const Art = decorArtFor(gameData.decor.find((d) => d.id === id)?.art ?? '');
-            // biome-ignore lint/suspicious/noArrayIndexKey: the same decor can be earned twice
-            return Art ? <Art key={`${id}-${i}`} size={DECOR} /> : null;
+            return Art ? (
+              // biome-ignore lint/suspicious/noArrayIndexKey: the same decor can be earned twice
+              <span key={`${id}-${i}`} role="img" aria-label={t('ui.puzzle.card')} className="flex">
+                <Art size={DECOR} />
+              </span>
+            ) : null;
           })}
         </div>
       ) : null}

@@ -23,7 +23,13 @@
 // Wind-down (04 §6.4, 05 §8): no item is ever in progress here, so the session ends at once with
 // the signal's reason and the sunset plays; one that came during a request plays on return.
 
-import type { ChildId, ChildProfile, PlannedRequest, Recipe } from '@number-island/shared';
+import type {
+  ChildId,
+  ChildProfile,
+  NarrationKey,
+  PlannedRequest,
+  Recipe,
+} from '@number-island/shared';
 import {
   BAND_CREST,
   BigButton,
@@ -446,11 +452,13 @@ export function IslandHub({
   useEffect(() => {
     if (island && displaced === null) setDisplaced(displacedFor(island, child.id));
   }, [island, displaced, child.id]);
-  // What the request brought, each kind said for where it is: the bubble shows the first.
-  const arrived = useMemo(
-    () => arrivedLines(made.length, earned.length),
-    [made.length, earned.length],
-  );
+  // What the request brought, each kind said for where it is, or only what came in late since: the
+  // bubble shows the first line, and its speaker says them all again.
+  const [lateNews, setLateNews] = useState<NarrationKey[] | null>(null);
+  const arrived = useMemo(() => {
+    const all = arrivedLines(made.length, earned.length);
+    return all.length > 0 && lateNews ? lateNews : all;
+  }, [made.length, earned.length, lateNews]);
   // A friend who can help with what the Build sheet's card is short of (#284): never while a
   // moment's card shows, and not before it is known that none is on its way: in the queue, in a
   // result that came in late or is being read, or a newcomer's.
@@ -520,12 +528,10 @@ export function IslandHub({
   useEffect(() => {
     if (!idle || bookOpen || cardShows || displaced === null || welcome === undefined) return;
     const again = greeted.current;
-    const more = arrivedLines(
-      lateThings - named.current.things,
-      lateDecor - named.current.decor,
-    ).map((key) => ({ key }));
+    const more = arrivedLines(lateThings - named.current.things, lateDecor - named.current.decor);
     greeted.current = true;
     named.current = { things: lateThings, decor: lateDecor };
+    if (again && more.length > 0) setLateNews(more);
     if (laid !== undefined && laid > counted.current) {
       // Nothing was said: a placement warning or a welcome is still owed on a later visit.
       counted.current = laid;
@@ -533,7 +539,8 @@ export function IslandHub({
       return;
     }
     if (again) {
-      if (more.length > 0) greetings.current.push(inTurn(audio, () => sayLines(audio, more)));
+      const lines = more.map((key) => ({ key }));
+      if (lines.length > 0) greetings.current.push(inTurn(audio, () => sayLines(audio, lines)));
       return;
     }
     // A sibling's first build: welcomed to the island by its name first (05 §10 step 3).
@@ -1041,7 +1048,15 @@ export function IslandHub({
             {/* A long line wraps in its bubble; the speaker keeps its size beside it, at the top
                 like All done and the column's buttons: their centres share one line (#36). */}
             <span className="flex shrink-0 self-start">
-              <ReplayButton onPress={() => say(line)} />
+              <ReplayButton
+                onPress={() => {
+                  if (line !== arrived[0] || arrived.length < 2) return say(line);
+                  void sayLines(
+                    audio,
+                    arrived.map((key) => ({ key })),
+                  );
+                }}
+              />
             </span>
           </div>
         </div>

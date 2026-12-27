@@ -14,7 +14,10 @@ const gameData = {
     { id: 'stone', name: 'game.material.stone', art: 'material/stone' },
     { id: 'plank', name: 'game.material.plank', art: 'material/plank' },
   ],
-  decor: [{ id: 'telescope', art: 'decor/telescope' }],
+  decor: [
+    { id: 'telescope', art: 'decor/telescope' },
+    { id: 'moon-lamp', art: 'decor/moon-lamp' },
+  ],
 } as unknown as GameData;
 
 const show = (over: { stored?: string[]; laid?: number; decor?: string[]; hidden?: boolean }) =>
@@ -69,6 +72,11 @@ describe('what arrived, by where it is', () => {
     expect(named()).toEqual(['ui.puzzle.card']);
     expect(document.querySelectorAll('[data-arrived="decor"] svg')).toHaveLength(1);
     expect(document.querySelector('[data-part="storehouse"]')).toBeNull();
+  });
+
+  it('two pieces of decor are heard as two', () => {
+    show({ decor: ['telescope', 'moon-lamp'] });
+    expect(named()).toEqual(['ui.puzzle.card', 'ui.puzzle.card']);
   });
 
   it('hidden while the home is busy, its room kept', () => {

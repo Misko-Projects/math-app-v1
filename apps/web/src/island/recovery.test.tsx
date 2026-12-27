@@ -17,6 +17,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { StrictMode, useState } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -479,6 +480,10 @@ const keysOf = (say: { mock: { calls: unknown[][] } }) => say.mock.calls.map(([k
 const arrivalLines = (say: { mock: { calls: unknown[][] } }) =>
   keysOf(say).filter((k) => k === 'ui.island.made' || k === 'ui.puzzle.card');
 
+/** The speaker beside the guide's bubble. */
+const replay = () =>
+  click(within(screen.getByTestId('island-line')).getByRole('button', { name: 'Hear it again' }));
+
 it('decor that comes in after its materials, on the same island: named for its place, the Storehouse not again', async () => {
   const app = await open();
   const say = vi.spyOn(app.audio, 'say');
@@ -491,6 +496,10 @@ it('decor that comes in after its materials, on the same island: named for its p
   await waitFor(() => expect(arrivalLines(say)).toEqual(['ui.island.made', 'ui.puzzle.card']));
   await pass(5000);
   expect(arrivalLines(say)).toEqual(['ui.island.made', 'ui.puzzle.card']);
+  // The bubble and its speaker are about the news too, not about the Storehouse again.
+  expect(screen.getByTestId('island-line').textContent).toContain('A new thing for your island');
+  await replay();
+  expect(arrivalLines(say)).toEqual(['ui.island.made', 'ui.puzzle.card', 'ui.puzzle.card']);
 });
 
 it('decor that comes in after its materials, on the next island: it alone is shown and named', async () => {
@@ -536,7 +545,11 @@ it('materials and decor that come in together after the greeting: each is named 
   await waitFor(() => expect(say).toHaveBeenCalled());
   await act(async () => handOver(CHILD_K, WITH_DECOR));
   await waitFor(() => expect(arriving()).toEqual(BOTH));
-  await waitFor(() => expect(arrivalLines(say)).toEqual(['ui.island.made', 'ui.puzzle.card']));
+  const both = ['ui.island.made', 'ui.puzzle.card'];
+  await waitFor(() => expect(arrivalLines(say)).toEqual(both));
+  // Its speaker says both again.
+  await replay();
+  await waitFor(() => expect(arrivalLines(say)).toEqual([...both, ...both]));
 });
 
 /** Into the island's request, long enough to earn time for decorating, and home again. */
@@ -705,7 +718,7 @@ it.each([
       expect(said(say, 'ui.island.made')).toBe(1);
       // A piece of decor alone is news too: the bubble is about what arrived again.
       await act(async () => handOver(CHILD_K, { ...LATE, decor: ['moon-lamp'] }));
-      await waitFor(() => expect(bubble()).toBe(made));
+      await waitFor(() => expect(bubble()).toContain('A new thing for your island'));
       await waitFor(() => expect(keysOf(say).at(-1)).toBe('ui.puzzle.card'));
       expect(said(say, 'ui.island.made')).toBe(1);
     } finally {
