@@ -90,13 +90,21 @@ export interface PickedPlacement {
   placementId: string;
 }
 
-/** How much of what arrived was told: counts of late things and decor, and the laid stone. */
+/** One thing the guide still has to tell: lines to say in order, or a stone to count on to. */
+export type Telling = { lines: NarrationKey[] } | { road: number };
+
+/** What the guide told, and has still to tell, of what arrived since the last pick. */
 export interface ToldArrivals {
+  /** What was noted, told or not: counts of late things and decor, and the laid stone. */
   things: number;
   decor: number;
   road: number;
+  /** Something was noted: what comes in from then on is news. */
+  begun: boolean;
   /** The lines of what came in after the rest was told: the bubble is about them. */
   news: NarrationKey[] | null;
+  /** Noted and not told yet, in the order it came in. */
+  owed: Telling[];
 }
 
 export interface Hub {
@@ -130,11 +138,11 @@ export interface Hub {
   /** The same for decor, which may come after the things of its request: named for its own place. */
   lateDecor: number;
   /**
-   * What the guide has told of what arrived since the last pick, or null: it outlives an island
-   * that closes for the guide chooser, so nothing is news twice. Written only as a line starts, so
-   * what an island had still to say when it closed is told by the next one.
+   * What the guide told and still owes of what arrived since the last pick. It outlives an island
+   * that closes for the guide chooser, so nothing is news twice; and a line or a count is owed
+   * until it starts itself, so what an island had still to say is told by the next one.
    */
-  told: { current: ToldArrivals | null };
+  told: { current: ToldArrivals };
   /**
    * The island says whether something covers it: what waits is not taken meanwhile. No island on
    * screen (a workshop, the guide chooser, the character's screen) counts as covered.
@@ -198,7 +206,14 @@ export function HubProvider({ childId, children }: { childId: ChildId; children?
   const covered = useRef(true);
   const [lateThings, setLateThings] = useState(0);
   const [lateDecor, setLateDecor] = useState(0);
-  const told = useRef<ToldArrivals | null>(null);
+  const told = useRef<ToldArrivals>({
+    things: 0,
+    decor: 0,
+    road: 0,
+    begun: false,
+    news: null,
+    owed: [],
+  });
   const late = waits && visiting && picked === null;
   const hub = useMemo<Hub>(() => {
     /** What waited, for an island that shows it now. */
@@ -214,7 +229,14 @@ export function HubProvider({ childId, children }: { childId: ChildId; children?
       result,
       pick(request, mini = null) {
         owner.current = null;
-        told.current = null;
+        told.current = {
+          things: lateThings,
+          decor: lateDecor,
+          road: 0,
+          begun: false,
+          news: null,
+          owed: [],
+        };
         setResult(null);
         setPicked(request);
         setPlacement(mini);

@@ -92,7 +92,7 @@ import { firstProblem } from './firstProblem';
 import type { FirstBuildTarget } from './firstRun';
 import { MovedInCard, ResidentAtDoor, useMovedIn, whenQuiet } from './firstRunMoments';
 import { type HomeMoment, type Returned, useHomeMoments } from './homeMoments';
-import { type PickedPlacement, type RequestMoments, useHub } from './hub';
+import { type PickedPlacement, type RequestMoments, type Telling, useHub } from './hub';
 import { inTurn, type Turn } from './inTurn';
 import { landBox, roomCrop, useIslandRoom } from './layout';
 import {
@@ -448,7 +448,7 @@ export function IslandHub({
   }, [island, displaced, child.id]);
   // What the request brought, each kind said for where it is, or only what came in late since: the
   // bubble shows the first line, and its speaker says them all again.
-  const [lateNews, setLateNews] = useState(told.current?.news ?? null);
+  const [lateNews, setLateNews] = useState(told.current.news);
   const arrived = useMemo(() => {
     const all = arrivedLines(made.length, earned.length);
     return all.length > 0 && lateNews ? lateNews : all;
@@ -502,11 +502,13 @@ export function IslandHub({
   // and no card's line cuts it. Leaving the home before its turn came drops it.
   // What came in late after that (`handover.ts`) is told too: a stone is counted on to, and the
   // things are named, once each and for where they are: only what is new, so decor that comes in
-  // after its materials does not send the child to the Storehouse again (#364).
+  // after its materials does not send the child to the Storehouse again (#364). Everything that is
+  // noted here is owed until its own line or count starts (`told`), on this island or the next.
   const greeted = useRef(false);
-  const counted = useRef(0);
-  /** What this island has told or will in its turn; `told` is what any island has begun to say. */
-  const named = useRef(told.current);
+  /** What this island has queued already. */
+  const queued = useRef(new Set<Telling>());
+  /** What it leaves to the next one: owed under another greeting, or cut off while it was said. */
+  const left = useRef(new Set<Telling>());
   const greetings = useRef<Turn[]>([]);
   useEffect(
     () => () => {
@@ -516,59 +518,96 @@ export function IslandHub({
   );
   const laid = hub.result?.road;
   const { countOn } = build;
+  const walking = build.counting !== null;
   // A card showing, or next in the queue and free to show (between two cards none shows for a
   // moment); a card that cannot show now (the first run's build) does not hold the guide back.
   const cardShows = moments.current !== null || (moments.pending && cardFree);
   useEffect(() => {
     if (!idle || bookOpen || cardShows || displaced === null || welcome === undefined) return;
-    const again = greeted.current;
-    // What came in late since an island last told what arrived (this one, or the one before the
-    // guide chooser): with nothing told yet, all of it is news.
-    const before = named.current;
-    const more = before ? arrivedLines(lateThings - before.things, lateDecor - before.decor) : [];
+    const first = !greeted.current;
     greeted.current = true;
-    const news = more.length > 0 ? more : (before?.news ?? null);
-    const now = { things: lateThings, decor: lateDecor, road: laid ?? 0, news };
-    named.current = now;
-    if (more.length > 0) setLateNews(more);
-    if (more.length > 0 && laid !== undefined && laid <= (before?.road ?? 0))
-      counted.current = laid;
-    if (laid !== undefined && laid > counted.current) {
-      // Nothing was said: a placement warning or a welcome is still owed on a later visit.
-      counted.current = laid;
-      const count = async () => {
-        told.current = now;
-        countOn(laid);
-      };
-      greetings.current.push(inTurn(audio, count));
-      return;
+    const note = told.current;
+    // What is new since the last note: the stone's count stands for the goods that came with it,
+    // never for decor that came in late.
+    const stone = laid !== undefined && laid > note.road ? laid : null;
+    const late = arrivedLines(lateThings - note.things, lateDecor - note.decor);
+    const came = note.begun || stone !== null ? late : arrived;
+    const lines = stone === null ? came : came.filter((key) => key !== 'ui.island.made');
+    if (note.begun && late.length > 0) {
+      // The bubble is about all that is still to be said here, in the order the guide says it.
+      const unsaid = note.owed.flatMap((owed) =>
+        'lines' in owed && !left.current.has(owed) ? owed.lines : [],
+      );
+      note.news = [...new Set([...unsaid, ...late])];
+      setLateNews(note.news);
     }
-    if (again) {
-      if (more.length === 0) return;
-      const tell = () => {
-        told.current = now;
-        return sayLines(
-          audio,
-          more.map((key) => ({ key })),
-        );
-      };
-      greetings.current.push(inTurn(audio, tell));
-      return;
-    }
-    // A sibling's first build: welcomed to the island by its name first (05 §10 step 3).
+    if (stone !== null) note.owed.push({ road: stone });
+    if (lines.length > 0) note.owed.push({ lines: [...lines] });
+    note.things = lateThings;
+    note.decor = lateDecor;
+    note.road = Math.max(note.road, laid ?? 0);
+    note.begun = true;
+
+    const settle = (telling: Telling) => {
+      note.owed = note.owed.filter((other) => other !== telling);
+    };
     const telling = line === arrived[0];
-    const lines =
-      target && welcome
-        ? [{ key: welcome.welcome }, { key: line }]
-        : (!telling ? [line] : more.length > 0 ? more : arrived).map((key) => ({ key }));
-    const greeting = inTurn(audio, () => {
+    // A placement warning or a welcome told now: the next island owes it no more.
+    const greet = () => {
       // Told once its turn comes: dropped before (the home left), it is still owed.
       if (welcome && (target || line === welcome.welcome)) markWelcomed(child.id, welcome);
       if (displaced.length > 0) markDisplacedTold(displaced);
-      if (telling) told.current = now;
-      return sayLines(audio, lines);
-    });
-    greetings.current.push(greeting);
+    };
+    const counts = note.owed.some((owed) => 'road' in owed);
+    if (first && !counts && !(telling && note.owed.length > 0)) {
+      for (const owed of note.owed) left.current.add(owed);
+      // A sibling's first build: welcomed to the island by its name first (05 §10 step 3).
+      const keys = target && welcome ? [welcome.welcome, line] : telling ? arrived : [line];
+      const greeting = inTurn(audio, () => {
+        greet();
+        return sayLines(
+          audio,
+          keys.map((key) => ({ key })),
+        );
+      });
+      greetings.current.push(greeting);
+      return;
+    }
+    // One after the other. Nothing is queued behind a count: its numbers are said one by one, and
+    // a line would start between two of them; it is queued when the count is over.
+    for (const owed of note.owed) {
+      if (left.current.has(owed)) continue;
+      const waits = queued.current.has(owed);
+      if (walking || (waits && 'road' in owed)) return;
+      if (waits) continue;
+      queued.current.add(owed);
+      const greeting = first && !counts;
+      const tell = async () => {
+        if ('road' in owed) {
+          // Nothing was said: a placement warning or a welcome is still owed on a later visit.
+          settle(owed);
+          countOn(owed.road);
+          return;
+        }
+        if (greeting) greet();
+        const keys = [...owed.lines];
+        await sayLines(
+          audio,
+          keys.map((key) => ({ key })),
+          {
+            // Each line is owed until it starts: one cut off before the next leaves that one owed.
+            onLine: (i) => {
+              if (i === null) return;
+              owed.lines = keys.slice(i + 1);
+              if (owed.lines.length === 0) settle(owed);
+            },
+          },
+        );
+        left.current.add(owed);
+      };
+      greetings.current.push(inTurn(audio, tell));
+      if ('road' in owed) return;
+    }
   }, [
     idle,
     bookOpen,
@@ -583,6 +622,7 @@ export function IslandHub({
     lateDecor,
     told,
     countOn,
+    walking,
     audio,
     target,
   ]);
