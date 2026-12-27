@@ -2434,9 +2434,16 @@ async function resizeOrder(
         (c) => `${c.offsetLeft},${c.offsetTop},${c.offsetWidth},${c.offsetHeight}`,
       ),
     ].join(' ');
-  const before = cardHeight();
   setAreaRoom(canvasElement, room);
-  await waitFor(() => expect(cardHeight()).not.toBe(before));
+  // The cards may keep their size in the new room, so that says nothing. A size is told to observers
+  // in the order they were made: once this one has it, so has the widget.
+  await new Promise<void>((told) => {
+    const observer = new ResizeObserver(() => {
+      observer.disconnect();
+      told();
+    });
+    observer.observe(area);
+  });
   let last = '';
   await waitFor(() => {
     const was = last;
