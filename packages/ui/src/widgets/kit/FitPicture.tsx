@@ -516,6 +516,8 @@ export interface FitPictureProps {
   tickRhythm?: boolean;
   /** The step the tick rhythm counts in, for a line thinned to fewer ticks (NumberLineView). */
   rhythmUnit?: number;
+  /** The ticks a number line too short for all of its own draws (NumberLineView). */
+  ticksAt?: readonly number[];
   /** A number line's marks are pointers clear above its ticks (NumberLineView `pointerMarks`). */
   pointerMarks?: boolean;
   /** A labelled line's mark labels before scaling, in px (default: a picture's numerals, #333). */
@@ -569,6 +571,7 @@ export function FitPicture({
   layout: given,
   tickRhythm = false,
   rhythmUnit,
+  ticksAt,
   pointerMarks = false,
   numeralPx,
   linePad,
@@ -606,6 +609,7 @@ export function FitPicture({
             min={spec.min}
             max={spec.max}
             ticksEvery={spec.ticksEvery}
+            ticksAt={ticksAt}
             labelsEvery={spec.labelsEvery}
             marks={spec.marks}
             jumps={spec.jumps}

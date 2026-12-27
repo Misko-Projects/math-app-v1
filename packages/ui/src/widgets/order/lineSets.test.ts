@@ -11,6 +11,7 @@ import { UiProvider, type UiProviderProps } from '../../preferences/UiProvider';
 import { TARGET_PX } from '../../tokens/tokens';
 import { createDemoController } from '../demo';
 import { type FitPictureProps, labelWidthPx } from '../kit';
+import { stepsBetween } from '../kit/NumberLineView';
 import type { ConfigFor } from '../types';
 import { OrderWidget } from './OrderWidget';
 
@@ -254,6 +255,16 @@ function draw(items: Items, room: Room, ageMode: 'k' | 'g1-up'): DrawnSet {
   return { cards, row, height, rows };
 }
 
+/** Whether one of a line's own ticks has 8 px to both its ends, at the length it is drawn. */
+function thirdTickFits(
+  { length }: Drawn,
+  { min, max, ticksEvery }: { min: number; max: number; ticksEvery: number | null },
+): boolean {
+  const own = stepsBetween(min, max, ticksEvery);
+  const px = (a = 0, b = 0) => ((b - a) / (max - min)) * length;
+  return own.some((v) => Math.min(px(own[0], v), px(v, own.at(-1))) > 8.0001);
+}
+
 /** What is wrong with a set as drawn, in words; nothing when all is well. */
 function faults(items: Items, room: Room, ageMode: 'k' | 'g1-up'): string[] {
   const { cards: drawn, row, height } = draw(items, room, ageMode);
@@ -294,6 +305,12 @@ function faults(items: Items, room: Room, ageMode: 'k' | 'g1-up'): string[] {
     if (stimulus.ticksEvery === null ? d.ticks.length > 0 : d.ticks.length === 0) {
       found.add(stimulus.ticksEvery === null ? 'ticks nobody asked for' : 'no tick left');
     }
+    const own = stepsBetween(min, max, every);
+    if (d.ticks.some(({ at }) => !own.includes(at))) found.add('a tick that is none of its own');
+    if (d.ticks[0]?.at !== own[0] || d.ticks.at(-1)?.at !== own.at(-1)) {
+      found.add('an end without its tick');
+    }
+    if (d.ticks.length < 3 && thirdTickFits(d, stimulus)) found.add('a third tick left out');
   });
   return [...found];
 }
@@ -335,6 +352,74 @@ describe('the lines of an order question, whatever its cards print (#333)', () =
     );
     expect(sweep([{ name: '1/4, 1/2 and 3/4 given twice', items }])).toEqual([]);
   });
+
+  /** `n` cards on a line of `steps` steps of `every` from `min`, their marks spread along it. */
+  const inSteps = (steps: number, n: number, min: number, every: number, own: boolean): Items =>
+    Array.from({ length: n }, (_, i): Card => {
+      const value = min + Math.floor((i * steps) / n) * every;
+      return {
+        id: `c${i}`,
+        value,
+        ...(own ? { label: String(value) } : {}),
+        stimulus: {
+          kind: 'number-line',
+          min,
+          max: min + steps * every,
+          ticksEvery: every,
+          labelsEvery: null,
+          marks: [{ at: value, arrow: true, ...(own ? {} : { label: String(value) }) }],
+        },
+      };
+    });
+
+  it('three ticks, both ends among them, on a line of five steps 21 px long (review round 6)', () => {
+    const items = inSteps(5, 5, 81_000, 2, false);
+    expect(items.map(({ value }) => value)).toEqual([81_000, 81_002, 81_004, 81_006, 81_008]);
+    for (const room of [ROOMS[2], ROOMS[0]]) {
+      for (const { length, ticks } of draw(items, room, 'k').cards) {
+        expect(length).toBeCloseTo(21.4, 1);
+        expect(ticks.map(({ at }) => at)).toEqual([81_000, 81_004, 81_010]);
+        // Each at its own place, 8 px or more from the next.
+        expect(ticks.map(({ x }) => Math.round((x / length) * 100))).toEqual([0, 40, 100]);
+        expect(length * 0.4).toBeGreaterThanOrEqual(8);
+      }
+    }
+    expect(sweep([{ name: 'five steps', items, ageMode: 'k' }], KINDERGARTEN)).toEqual([]);
+    expect(sweep([{ name: 'five steps', items }])).toEqual([]);
+  });
+
+  // No step of 2, 5 or 10 lands on both ends of most of these. A line keeps its two ends, and a
+  // tick between them wherever one of its own has 8 px on both sides; the shortest have none.
+  it('lines of 2 to 101 steps keep both ends, and a third tick where one fits', () => {
+    const sets = [2, 3, 5, 7, 9, 11, 25, 50, 101].flatMap((steps) =>
+      [3, 4, 5].flatMap((n) =>
+        [80, 80_000].flatMap((min) =>
+          [true, false].flatMap((own) =>
+            (['k', 'g1-up'] as const).map((ageMode) => ({
+              name: `${n} on ${steps} steps from ${min}, ${own ? 'own number' : 'at the mark'}, ${ageMode}`,
+              // Two cards may stand at one place on a line of two steps, never at one value.
+              items: inSteps(steps, Math.min(n, steps), min, 1, own),
+              ageMode,
+            })),
+          ),
+        ),
+      ),
+    );
+    expect(sets).toHaveLength(216);
+    expect(sweep(sets)).toEqual([]);
+    // The lines with two ticks are the ones too short for a third, and there are some.
+    const two = sets.flatMap(({ items, ageMode }) =>
+      ROOMS.flatMap((room) =>
+        draw(items, room, ageMode).cards.flatMap((d, i) => {
+          const line = items[i]?.stimulus;
+          return line?.kind === 'number-line' && d.ticks.length < 3 ? [{ d, line }] : [];
+        }),
+      ),
+    );
+    expect(two.length).toBeGreaterThan(0);
+    expect(two.filter(({ d, line }) => thirdTickFits(d, line))).toEqual([]);
+    expect(Math.max(...two.map(({ d }) => d.length))).toBeLessThan(24);
+  }, 60_000);
 
   // A bounded share of all the sets there are, about 1,000 drawings: every pair of things a card can
   // print on lines of unlike ticks, and every kind of card among its own.

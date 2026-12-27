@@ -2463,18 +2463,24 @@ const writtenIn = (el: Element) =>
   [...el.querySelectorAll<HTMLElement>('[data-n]')].map((n) => n.dataset.n).join('/') ||
   el.textContent;
 
-/** What a card says and prints: its name, its own label, and its line's number and where it is. */
+/**
+ * What a card says and prints: its name, its own label, and its line's number and where it is; where
+ * the line begins and ends, and the very ticks it draws, where a story asks for them.
+ */
 interface Face {
   name: string;
   own?: string;
   mark?: string;
   at?: number;
+  ends?: [number, number];
+  ticks?: number[];
 }
 
 /**
  * Every number on every card is `floor` px or more and inside the card; the line's is over its own
- * mark, clear of the card's own label by 4 px; every mark is at its own place on a line whose ticks
- * stand 8 px apart; and all the lines are equally long.
+ * mark, clear of the card's own label by 4 px; every mark is at its own place on a line that has a
+ * tick at both ends and one or more between, each 8 px from the next; and all the lines are equally
+ * long.
  */
 async function expectFaces(
   canvasElement: HTMLElement,
@@ -2518,7 +2524,15 @@ async function expectFaces(
     }));
     const [first, last] = [ticks[0], ticks.at(-1)] as [(typeof ticks)[0], (typeof ticks)[0]];
     await expect(ticks.length).toBeGreaterThan(2);
-    await expect((last.x - first.x) / (ticks.length - 1)).toBeGreaterThanOrEqual(7.9);
+    if (face.ends) await expect([first.at, last.at]).toEqual(face.ends);
+    if (face.ticks) await expect(ticks.map(({ at }) => at)).toEqual(face.ticks);
+    for (const [k, { at, x }] of ticks.entries()) {
+      // Each at its own place on the line, and no nearer to the next than 8 px.
+      const share = (at - first.at) / (last.at - first.at);
+      await expect(Math.abs(x - first.x - share * (last.x - first.x))).toBeLessThan(0.5);
+      const gap = (ticks[k + 1]?.x ?? Number.POSITIVE_INFINITY) - x;
+      await expect(gap).toBeGreaterThanOrEqual(face.ticks ? 8 : 7.9);
+    }
     const place = first.x + ((face.at - first.at) / (last.at - first.at)) * (last.x - first.x);
     const tip = middle(c.querySelector('.ni-numberline__pointer') as Element);
     await expect(Math.abs(tip - place)).toBeLessThan(1);
@@ -2609,7 +2623,7 @@ const lineRoomsStory = (
   screen: keyof typeof PIER_ROOMS,
   age: 'k' | 'g1-up',
   items: Config['items'],
-  faces: Face[],
+  printed: Face[],
 ): Story => ({
   parameters: PIER_ROOMS[screen].area === 'pierPortrait' ? PORTRAIT_SCREEN.parameters : {},
   globals: {
@@ -2620,6 +2634,10 @@ const lineRoomsStory = (
   render: inArea(PIER_ROOMS[screen].area),
   play: async ({ canvasElement, args }) => {
     const { floor, answer, feedback, taller } = PIER_ROOMS[screen];
+    const faces = printed.map((face, i): Face => {
+      const line = items[i]?.stimulus;
+      return line?.kind === 'number-line' ? { ...face, ends: [line.min, line.max] } : face;
+    });
     const root = await findWidget(canvasElement, ROOT);
     await expectFaces(canvasElement, root, faces, age, floor);
     const sorted = [...items].sort((a, b) => a.value - b.value);
@@ -2835,6 +2853,43 @@ export const FiveLongNumbersPortraitGradeOne = lineRoomsStory(
   'portraitGradeOne',
   'g1-up',
   ...fiveLong,
+);
+
+/**
+ * Five cards on one line of five steps, 21 px long at 960 × 600 (#333, review round 6): no even step
+ * with ticks 8 px apart lands on both ends, so the line keeps the two and its own tick nearest the
+ * middle, at its own place. From grade 1 on the row is another one beside feedback.
+ */
+const FIVE_STEPS = [81006, 81000, 81004, 81008, 81002];
+const fiveSteps: [Config['items'], Face[]] = [
+  FIVE_STEPS.map((v) => ({
+    id: `item-${v}`,
+    value: v,
+    stimulus: {
+      kind: 'number-line',
+      min: 81000,
+      max: 81010,
+      ticksEvery: 2,
+      labelsEvery: null,
+      marks: [{ at: v, arrow: true, label: String(v) }],
+    },
+  })),
+  FIVE_STEPS.map((v) => ({
+    name: String(v),
+    mark: String(v),
+    at: v,
+    ticks: [81000, 81004, 81010],
+  })),
+];
+export const FiveStepLinesK = lineRoomsStory('short', 'k', ...fiveSteps);
+export const FiveStepLinesGradeOne = lineRoomsStory('shortGradeOne', 'g1-up', ...fiveSteps);
+
+/** Five short paths from 0 to 10 (#333): the 10s alone would leave only their ends, so the 5 stays. */
+export const FivePathsKeepTheirMiddleK = lineRoomsStory(
+  'short',
+  'k',
+  [6, 0, 4, 8, 2].map((v) => markedCard(v, 10, 1, undefined, String(v))),
+  [6, 0, 4, 8, 2].map((v) => ({ name: String(v), own: String(v), at: v })),
 );
 
 const FIVE_FRACTIONS = [

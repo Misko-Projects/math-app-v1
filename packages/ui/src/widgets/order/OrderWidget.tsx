@@ -48,7 +48,14 @@ import {
 import { PICTURE_NUMERAL_PX } from '../kit/NumberLineView';
 import { PlacePieceIcon } from '../kit/PlacePieceIcon';
 import type { ConfigFor, WidgetProps } from '../types';
-import { cardLine, cardLineRoom, drawnLength, thinnedTicks, tickPitch } from './cardLine';
+import {
+  cardLine,
+  cardLineRoom,
+  drawnLength,
+  keptTicks,
+  thinnedTicks,
+  tickPitch,
+} from './cardLine';
 import './order.css';
 
 /**
@@ -243,8 +250,9 @@ const END_ROOM_AIR = { least: 3, most: 6 };
  * coarse line among fine ones). Closer ones stay evenly spaced on the largest step of 10, 5, 2, 1
  * that divides the span with ticks ≥ 8 px apart, ranked by value; a span no such step divides keeps
  * 5s (or the first step ≥ 8 px apart) and both ends as long ticks of their own; ticks too fine even
- * for 10s (thousandths) take the closest longer step that keeps the 8 px (`thinnedTicks`). A line
- * given without ticks has none. The pointer sits exactly over its own value's place. Same classes
+ * for 10s (thousandths) take the closest longer step that keeps the 8 px (`thinnedTicks`). Where
+ * only the ends are left, the tick nearest the middle stays with them (`keptTicks`). A line given
+ * without ticks has none. The pointer sits exactly over its own value's place. Same classes
  * as NumberLineView.
  */
 const PATH = {
@@ -293,7 +301,8 @@ function CardPath({
   // A step tick that would crowd an end's own tick (10 beside 11: under 8 px apart) is left out:
   // every drawn tick keeps the minimum pitch from its neighbours.
   const grid = steps.filter((g) => ends.every((e) => Math.abs(x(g) - x(e)) >= MIN_TICK_PITCH));
-  const ticks = [...grid, ...ends].sort((a, b) => a - b);
+  const thinned = [...grid, ...ends].sort((a, b) => a - b);
+  const ticks = thinned.length > 2 ? thinned : keptTicks(spec, unit * k, inner, MIN_TICK_PITCH);
   const y = PATH_Y;
   return (
     <svg
@@ -1488,6 +1497,11 @@ export function OrderWidget({
     const pitch = tickPitch(pic, drawnLine.length);
     return { ...pic, ticksEvery: thinnedTicks(pic, pitch, MIN_TICK_PITCH) };
   };
+  /** The ticks of a line thinned to a step of `every`; every tick of any other. */
+  const ticksOf = (pic: StimulusSpec | null | undefined, every: number | null) =>
+    pic?.kind === 'number-line' && every !== pic.ticksEvery
+      ? keptTicks(pic, every, drawnLength(cardLines, drawnLine, picW), MIN_TICK_PITCH)
+      : undefined;
   const cellOf = (layouts: (ObjectLayout | null)[]) =>
     Math.min(...layouts.map((l) => (l ? cellToFit(l, picW, picH) : Number.POSITIVE_INFINITY)));
   const wrap = !lookMatters && cellOf(wrappedLayouts) > cellOf(flatLayouts);
@@ -1530,6 +1544,7 @@ export function OrderWidget({
       const lineLook = {
         tickRhythm: true,
         rhythmUnit: spec.kind === 'number-line' ? (spec.ticksEvery ?? undefined) : undefined,
+        ticksAt: pic.kind === 'number-line' ? ticksOf(spec, pic.ticksEvery) : undefined,
         pointerMarks: true,
         numeralPx: cardLines.numeralPx,
         linePad: drawnLine.pad,

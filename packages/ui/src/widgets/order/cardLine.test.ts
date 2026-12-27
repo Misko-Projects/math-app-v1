@@ -4,7 +4,14 @@ import type { StimulusSpec } from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
 import { labelWidthPx } from '../kit/labelledLine';
 import { stepsBetween } from '../kit/NumberLineView';
-import { cardLine, cardLineRoom, drawnLength, thinnedTicks, tickPitch } from './cardLine';
+import {
+  cardLine,
+  cardLineRoom,
+  drawnLength,
+  keptTicks,
+  thinnedTicks,
+  tickPitch,
+} from './cardLine';
 
 type LineSpec = Extract<StimulusSpec, { kind: 'number-line' }>;
 
@@ -221,5 +228,83 @@ describe('thinnedTicks (#333): ticks too close to draw every one', () => {
     expect(within(() => thinnedTicks(ticks(1, Number.MIN_VALUE), 0.9, 1))).toBeGreaterThan(0);
     const { MAX_VALUE } = Number;
     expect(within(() => drawn(ticks(MAX_VALUE, 1, -MAX_VALUE), 0)).length).toBeGreaterThan(0);
+  });
+});
+
+describe('keptTicks (#333): what a line too short for all its ticks keeps', () => {
+  const ticks = (min: number, max: number, every: number | null) => ({
+    ...line(0),
+    min,
+    max,
+    ticksEvery: every,
+  });
+  /** What is drawn on a line `length` px long, thinned as a card thins it. */
+  const kept = (spec: ReturnType<typeof ticks>, length: number) =>
+    keptTicks(spec, thinnedTicks(spec, tickPitch(spec, length), 8), length, 8);
+
+  it('leaves an even step that lands on both ends as it is', () => {
+    expect(kept(ticks(0, 10, 1), 21)).toEqual([0, 5, 10]);
+    expect(kept(ticks(0, 1, 0.1), 45)).toEqual([0, 0.2, 0.4, 0.6, 0.8, 1]);
+    expect(kept(ticks(60, 90, 1), 100)).toEqual([60, 65, 70, 75, 80, 85, 90]);
+    // Every tick a hair closer than 8 px, as a px lost to rounding leaves them.
+    expect(keptTicks(ticks(0, 10, 1), 2, 39.9, 8)).toEqual([0, 2, 4, 6, 8, 10]);
+  });
+
+  it('keeps a tick of its own between the ends where the even step leaves none', () => {
+    // The review's line: 8.6 and 12.8 px.
+    expect(kept(ticks(81000, 81010, 2), 21.4)).toEqual([81000, 81004, 81010]);
+    expect(kept(ticks(0, 7, 1), 19)).toEqual([0, 3, 7]);
+    // The very middle, where there is one.
+    expect(kept(ticks(0, 50, 1), 39)).toEqual([0, 25, 50]);
+    expect(kept(ticks(0, 5000, 1), 39)).toEqual([0, 2500, 5000]);
+    // 8 px on both sides, to the digit.
+    expect(kept(ticks(0.1, 0.12, 0.01), 16)).toEqual([0.1, 0.11, 0.12]);
+  });
+
+  it('keeps the last tick of a line no even step divides, without one that crowds it', () => {
+    expect(kept(ticks(0, 11, 1), 60)).toEqual([0, 2, 4, 6, 8, 11]);
+    expect(kept(ticks(0, 101, 1), 158)).toEqual([0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 101]);
+    expect(kept(ticks(1, 20, 1), 60)).toEqual([1, 5, 10, 15, 20]);
+  });
+
+  it('has only the ends of a line none of whose ticks stands 8 px from both', () => {
+    expect(kept(ticks(0, 3, 1), 23)).toEqual([0, 3]);
+    expect(kept(ticks(0, 3, 1), 24)).toEqual([0, 1, 2, 3]);
+    expect(kept(ticks(0, 5, 1), 19.9)).toEqual([0, 5]);
+    expect(kept(ticks(0, 1, 1), 60)).toEqual([0, 1]);
+  });
+
+  it('begins and ends with its own first and last tick, not with ends that have none', () => {
+    expect(kept(ticks(3, 37, 5), 30)).toEqual([5, 20, 35]);
+    expect(kept(ticks(21, 39, 1), 7)).toEqual([30]);
+    expect(kept(ticks(21, 39, 100), 60)).toEqual([]);
+    expect(kept(ticks(0, 100, null), 60)).toEqual([]);
+  });
+
+  it('draws only ticks the line has, in order and 8 px apart, on every line', () => {
+    for (const every of [0.01, 0.25, 1, 5, 1000]) {
+      for (const min of [0, 0.1, 3, 13, 199]) {
+        for (const steps of [1, 2, 3, 5, 7, 9, 10, 11, 19, 25, 50, 101, 999]) {
+          const spec = ticks(min, min + every * steps, every);
+          const own = stepsBetween(spec.min, spec.max, every);
+          const px = (a = 0, b = 0) => ((b - a) / (spec.max - spec.min)) * width;
+          let width = 0;
+          for (width of [16, 20, 21.4, 24, 39, 60, 150]) {
+            const at = kept(spec, width);
+            const what = `${min} to ${spec.max} by ${every}, ${width} px`;
+            expect(
+              at.filter((v) => !own.includes(v)),
+              what,
+            ).toEqual([]);
+            if (px(own[0], own.at(-1)) < 8) continue;
+            expect([at[0], at.at(-1)], what).toEqual([own[0], own.at(-1)]);
+            const gaps = at.slice(1).map((v, i) => px(at[i], v));
+            if (own.length > 1) expect(Math.min(...gaps), what).toBeGreaterThan(7.99);
+            const third = own.some((v) => Math.min(px(own[0], v), px(v, own.at(-1))) > 7.9999);
+            expect(at.length > 2, what).toBe(third);
+          }
+        }
+      }
+    }
   });
 });

@@ -186,3 +186,37 @@ export function thinnedTicks(
   const k = apart.find(onEnds) ?? apart.find(onLine) ?? times.reverse().find(onLine);
   return k === undefined ? ticksEvery : unit * k;
 }
+
+/**
+ * The ticks a line `length` px long keeps where its own stand too close: those of the even step
+ * `every` (`thinnedTicks`), and always its first and last. A tick nearer to an end than `least` gives
+ * way to it. Where none is left between the ends, the line's own tick nearest their middle stays, if
+ * it has `least` px on both sides. Every one is at its own place, so where no even step fits a line
+ * its gaps differ (81000, 81004, 81010), as on the short path of a 0 to 11 ruler (`CardPath`).
+ */
+export function keptTicks(
+  { min, max, ticksEvery }: LineSpec,
+  every: number | null,
+  length: number,
+  least: number,
+): number[] {
+  if (ticksEvery === null || every === null) return [];
+  const drawn = stepsBetween(min, max, every);
+  /** The line's own ticks within a step of `v`. */
+  const near = (v: number) =>
+    stepsBetween(Math.max(min, v - ticksEvery), Math.min(max, v + ticksEvery), ticksEvery);
+  const [first, last] = [near(min)[0], near(max).at(-1)];
+  if (first === undefined || last === undefined) return drawn;
+  const px = (from: number, to: number) => ((to - from) / (max - min || 1)) * length;
+  const clear = (v: number, room: number) =>
+    Math.min(px(first, v), px(v, last)) >= room * (1 - 1e-9);
+  // An even step may stand a hair closer than `least`: a px is lost to whole units (`drawnLength`).
+  const inner = drawn.filter((v) => clear(v, Math.min(least, px(0, every))));
+  if (inner.length > 0) return [first, ...inner, last];
+  if (px(first, last) < least) return drawn;
+  const middle = (first + last) / 2;
+  const nearest = near(middle).reduce((a, b) =>
+    Math.abs(b - middle) < Math.abs(a - middle) ? b : a,
+  );
+  return clear(nearest, least) ? [first, nearest, last] : [first, last];
+}

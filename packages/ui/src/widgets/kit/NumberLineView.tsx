@@ -79,6 +79,8 @@ export interface NumberLineViewProps {
   min: number;
   max: number;
   ticksEvery: number | null;
+  /** The ticks to draw, for a line too short for every one (default: all, `ticksEvery` apart). */
+  ticksAt?: readonly number[];
   labelsEvery: number | null;
   marks?: NumberLineMark[];
   jumps?: { from: number; to: number }[];
@@ -333,6 +335,7 @@ export function NumberLineView({
   min,
   max,
   ticksEvery,
+  ticksAt,
   labelsEvery,
   marks = [],
   jumps = [],
@@ -369,7 +372,7 @@ export function NumberLineView({
     numeralPx,
   });
   const pad = s.pad;
-  const ticks = stepsBetween(min, max, ticksEvery);
+  const ticks = ticksAt ?? stepsBetween(min, max, ticksEvery);
   // Numerals: every labelsEvery. When they would touch, keep an even stride (every 2nd, 5th, 10th…
   // label) so the pattern stays regular, never a greedy gap here and there. Numerals follow
   // labelsEvery (which numbers a question hides is the generator's choice, 03 §5.1), with one
