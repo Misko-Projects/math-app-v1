@@ -415,24 +415,33 @@ function nextPart(input: OverviewInput): NextView {
       .filter((e) => e.status === status)
       .slice(0, NEXT_LIMIT)
       .map((e) => nameOf(graph, e.skillId as SkillId));
-  return { working: names('learning'), ready: names('ready'), step: nextStep(input, entries) };
+  return {
+    working: names('learning'),
+    ready: names('ready'),
+    step: nextStep(input, state, entries),
+  };
 }
 
-/** Practised but not learned yet, or due for another look (04 §7a). */
+/** Practised enough to come back for review (04 §7a); a learned skill can be due for another look too. */
 const KEEP_GOING: ReadonlySet<string> = new Set(['practiced', 'fluent', 'needs-review']);
 
 /**
  * The skill being learned that was tried last; with none, the one practised last that is not
- * learned yet; else the first that is ready to start. A skill placement took as known is none of
- * these: the child was only asked about it.
+ * learned yet; else the first that is ready to start. Placement's questions are not practice, as in
+ * the weekly summary.
  */
 function nextStep(
   { child, events, graph }: OverviewInput,
+  state: LearnerState,
   entries: ReturnType<typeof skillMap>,
 ): NextStep | null {
   const last = new Map<string, number>();
   for (const e of events)
-    if (isEvent(e, 'attempt') && e.ts >= (last.get(e.payload.skillId) ?? 0))
+    if (
+      isEvent(e, 'attempt') &&
+      e.payload.context !== 'placement' &&
+      e.ts >= (last.get(e.payload.skillId) ?? 0)
+    )
       last.set(e.payload.skillId, e.ts);
   const latest = (fits: (e: (typeof entries)[number]) => boolean) =>
     entries
@@ -440,7 +449,9 @@ function nextStep(
       // The sort is stable: with equal times the curriculum's order stays.
       .sort((a, b) => (last.get(b.skillId) ?? 0) - (last.get(a.skillId) ?? 0))[0];
   const working = latest((e) => e.status === 'learning');
-  const practised = working ?? latest((e) => KEEP_GOING.has(e.status) && !e.assumed);
+  const practised =
+    working ??
+    latest((e) => KEEP_GOING.has(e.status) && state.skills[e.skillId]?.masteredAt == null);
   const entry = practised ?? entries.find((e) => e.status === 'ready');
   if (!entry) return null;
   const skill = nameOf(graph, entry.skillId as SkillId);

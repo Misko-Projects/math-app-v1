@@ -4,7 +4,7 @@
 
 import { compileContent } from '@number-island/content';
 import { readContentFiles } from '@number-island/content/node';
-import { foldLearnerState, learnerModelFor, PARAMS } from '@number-island/engine/shell';
+import { foldLearnerState, learnerModelFor, PARAMS, skillMap } from '@number-island/engine/shell';
 import type {
   AnyEventEnvelope,
   AttemptPayload,
@@ -557,15 +557,65 @@ describe('the next step (#295)', () => {
       state.skills[id] = { ...state.skills[id], ...over } as LearnerState['skills'][SkillId];
     };
     for (const id of [first, second, third]) set(id, { practicedAt: monday });
-    // The last one tried was only taken as known by placement; the one before it is under way.
-    set(third, { assumed: true });
+    // The last one tried is learned; the one before it is not.
+    set(third, { masteredAt: monday });
     const n = next({ events, state });
     expect(n.ready.length).toBeGreaterThan(0);
     expect(n.step?.skill.id).toBe(first);
     expect(n.step?.kind).toBe('practised');
+    // Still so when the learned one is due for another look: it keeps the date it was learned.
+    const memory = {
+      intervalDays: 2,
+      lastReviewTs: monday,
+      dueTs: monday + 2 * 24 * 60 * MIN,
+      reps: 1,
+      reviewsPassed: [],
+      consecutiveFails: 1,
+    };
+    set(third, { memory });
+    const entries = skillMap(learnerModelFor(graph, { childId: ADA, isK: true }), state, NOW);
+    expect(entries.find((e) => e.skillId === third)?.status).toBe('needs-review');
+    expect(next({ events, state }).step?.skill.id).toBe(first);
+    // One that is due for another look and not learned yet stays in the running.
+    set(first, { memory });
+    expect(next({ events, state }).step?.skill.id).toBe(first);
     // Learned skills are never the next step: only the new ones are left.
     for (const id of [first, second]) set(id, { masteredAt: monday });
     expect(next({ events, state }).step?.kind).toBe('ready');
+  });
+
+  it('a skill that placement took as known counts once the child has practised it', () => {
+    const [first, second] = open.slice(0, 2) as [SkillId, SkillId];
+    const placed = env(
+      'placement.completed',
+      {
+        placementId: 'p1',
+        strand: null,
+        posterior: { [first]: 0.9, [second]: 0.9 },
+        assumed: [first, second],
+        items: 12,
+        reason: 'budget',
+      },
+      monday,
+    );
+    const on = (skillId: SkillId, at: number, context: AttemptPayload['context']) =>
+      attempt(monday + at * MIN, { skillId, templateId: `${skillId}.t1`, context });
+    const stepAfter = (...events: AnyEventEnvelope[]) => {
+      const state = foldLearnerState(events, graph, { childId: ADA, isK: true });
+      for (const id of [first, second]) expect(state.skills[id]?.assumed).toBe(true);
+      return next({ events, state }).step;
+    };
+    // Only asked about during placement: not practised, so a new skill comes first.
+    const asked = [on(first, -2, 'placement'), on(second, -1, 'placement'), placed];
+    expect(stepAfter(...asked)?.kind).toBe('ready');
+    // Practised in a request before its check has passed.
+    const step = stepAfter(...asked, on(first, 10, 'practice'));
+    expect(step?.kind).toBe('practised');
+    expect(step?.skill.id).toBe(first);
+    // A later placement question about another skill does not take its place.
+    expect(stepAfter(...asked, on(first, 10, 'practice'), on(second, 20, 'placement'))).toEqual(
+      step,
+    );
   });
 
   it('with no skill at all, there is none: nothing is invented', () => {
