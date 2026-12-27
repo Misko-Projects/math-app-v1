@@ -563,25 +563,33 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
       } else if (next === 'build' && evolving) {
         const target = firstBuildTarget(gameData, await store.island());
         if (!target || session.windingDown()) return session.windingDown();
-        await firstBuild(child, target, await openBehindSheet(child, session));
-        return true;
+        // Without a place for the home the child closes the sheet, and the island is free.
+        if (await firstBuild(child, target, await openBehindSheet(child, session))) return true;
+        return session.windingDown();
       } else return session.windingDown();
       if (session.windingDown()) return true;
     }
     throw new BenchmarkError(`${scenario.id}: the first run never ends`);
   };
 
-  const firstBuild = async (child: Player, target: FirstBuildTarget, learners: UnlockFacts) => {
+  /** The first build, or false when the home has no place now (05 §6): then nothing is built. */
+  const firstBuild = async (
+    child: Player,
+    target: FirstBuildTarget,
+    learners: UnlockFacts,
+  ): Promise<boolean> => {
     const view = await viewNow(learners);
     see(view.cards);
     const card = view.cards.find(
       (c) => c.building.id === target.building.id && c.level === target.level,
     );
+    if (card?.state === 'no-room') return false;
     if (card?.state !== 'ready')
       throw new BenchmarkError(
-        `the boxes did not pay for ${target.building.id} level ${target.level}: they give what level 1 takes, in its proportions`,
+        `the boxes did not pay for ${target.building.id} level ${target.level}: they deal out what level 1 takes, over and over, and stop with the last box`,
       );
     await build(child, card);
+    return true;
   };
 
   /** Today's boxes of the placement adventure (`PlacementScreen`). */

@@ -1,7 +1,7 @@
 // What a run reports at its end, against the store it ended with.
 
 import * as engine from '@number-island/engine';
-import { islandFacts } from '@number-island/engine';
+import { initIsland, islandFacts, surveySites } from '@number-island/engine';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { familyFacts, loadFamilyLearners } from '@/island/building/familyFacts';
 import { buildCards } from '@/island/building/rules';
@@ -139,5 +139,44 @@ describe('a starter workshop that a change gives a price', () => {
     expect(week?.eligibleMenus).toBeGreaterThan(0);
     expect(week).toMatchObject({ workshopMenus: 0, workshopMenusMatch: 0, workshopCredit: 0 });
     expect(facts.firstWorkshop).toBeNull();
+  });
+});
+
+describe('a first home without a place', () => {
+  it('leaves the build sheet as a child can, plays on, and builds the home later', async () => {
+    const shipped = loadBenchmarkContent();
+    const [sandbar, ...shores] = shipped.gameData.island.rings;
+    if (!sandbar) throw new Error('the island has no first ring');
+    // The sandbar's one free plot is the only place for the one building that opens the shore, so
+    // the island keeps it (05 §6) and the home the boxes paid for has to wait.
+    const content: BenchmarkContent = {
+      ...shipped,
+      gameData: {
+        ...shipped.gameData,
+        buildings: shipped.gameData.buildings.map((b) =>
+          b.id === 'road-crew' ? { ...b, footprint: [1, 1] as [number, number] } : b,
+        ),
+        island: {
+          ...shipped.gameData.island,
+          rings: [
+            sandbar,
+            { unlock: { building: 'road-crew' }, plots: shores.flatMap((r) => r.plots) },
+          ],
+        },
+      },
+    };
+    const { gameData } = content;
+    expect(surveySites(gameData, initIsland(gameData)).state('shell-cottage')).toBe('held');
+    bindContent(content);
+    const { facts } = await playFamily({
+      content,
+      scenario: scenarioById('k-on-level/solo'),
+      seed: 3,
+      days: 7,
+      intervention: NO_INTERVENTION,
+    });
+    const built = facts.builds.filter((b) => b.level === 1).map((b) => b.buildingId);
+    expect(built[0]).toBe('road-crew');
+    expect(built).toContain('shell-cottage');
   });
 });

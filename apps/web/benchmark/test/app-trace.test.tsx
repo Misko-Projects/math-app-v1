@@ -23,20 +23,27 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppProviders } from '@/app/AppServices';
 import type { AppServices } from '@/app/boot/boot';
 import { testDevice } from '@/app/boot/boot.test-support';
+import { measuredPlacementAt } from '@/data/placementEvents';
 import { ChildHomePage } from '@/island/ChildHomePage';
 import { PlayLayout } from '@/island/PlayLayout';
 import { planIslandRequests } from '@/island/planRequests';
 import { localDay } from '@/placement/adventure';
 import { markRested } from '@/placement/deviceNotes';
+import { findMiniPlacement } from '@/placement/strand';
 import { remediationQueue } from '@/runner/remediationQueue';
 import { WorkshopHost } from '@/workshops/WorkshopHost';
 import { type BenchmarkContent, bindContent, loadBenchmarkContent } from '../content';
 import { type FamilyRun, type MenuMoment, playFamily } from '../family';
 import { NO_INTERVENTION } from '../intervention';
+import { pierCards } from '../metrics';
 import { scenarioById } from '../scenarios';
 import { BENCHMARK_TIMEZONE } from '../store';
 
-// Called through: the test reads the plan the island made.
+// Called through: the test reads the plan the island made, and names one strand check itself.
+vi.mock('@/placement/strand', async (original) => {
+  const actual = await original<typeof import('@/placement/strand')>();
+  return { ...actual, findMiniPlacement: vi.fn(actual.findMiniPlacement) };
+});
 vi.mock('@/island/planRequests', async (original) => {
   const actual = await original<typeof import('@/island/planRequests')>();
   return { ...actual, planIslandRequests: vi.fn(actual.planIslandRequests) };
@@ -205,13 +212,45 @@ function chosen({ menus }: Trace) {
 }
 
 describe('where a card is played, in the benchmark and in the app', () => {
+  const pierName = () => {
+    const line = content.narration['game.building.practice-pier' as keyof typeof content.narration];
+    return (line as { text: string }).text;
+  };
+  const saysPier = (cards: HTMLElement[]) =>
+    cards.map((c) => c.getAttribute('aria-label')?.endsWith(pierName()));
+
+  // The planner need not offer such a check for this case: the test names it, to both of them.
+  it('is the pier for a strand check named on a workshop’s card', async () => {
+    const family = trace('g2-advanced/saver');
+    // An ordinary menu with a workshop's card, of a child who may meet a strand check.
+    const moment = family.menus.find(
+      (m) =>
+        m.mini === null &&
+        m.onPier.includes(false) &&
+        measuredPlacementAt(family.run.events.slice(0, m.events), m.childId) !== null,
+    );
+    if (!moment) throw new Error('no menu of a placed child holds a workshop’s card');
+    const { requests } = moment.plan;
+    const requestId = requests[moment.onPier.indexOf(false)]?.id as string;
+    const check = { requestId, strand: 'GEO' as const, placementId: 'named-by-the-test' };
+    const find = vi.mocked(findMiniPlacement);
+    const real = find.getMockImplementation();
+    find.mockImplementation(() => check);
+    try {
+      const { cards } = await openHome(family, moment);
+      const counted = requests.map(pierCards(content.gameData, check));
+      expect(counted).toEqual(moment.onPier.map((on, i) => on || requests[i]?.id === requestId));
+      expect(saysPier(cards)).toEqual(counted);
+    } finally {
+      if (real) find.mockImplementation(real);
+    }
+  });
+
   it('is the pier for the same cards, also for a strand check on a themed card', async () => {
-    const pier = content.narration['game.building.practice-pier' as keyof typeof content.narration];
-    const name = (pier as { text: string }).text;
     const isCheck = (m: MenuMoment) =>
       m.plan.requests.some((r) => r.id === m.mini?.requestId && r.workshopId !== 'practice-pier');
     // Such a check is rare, so the first family that meets one is looked for. It is not required: a
-    // change of the plans may leave none, and metrics.test.ts has one of its own.
+    // change of the plans may leave none, and the case above has one of its own.
     let family = trace('g2-advanced/saver');
     for (let seed = 1; seed <= 60 && !family.menus.some(isCheck); seed += 1)
       family = await play('g2-advanced/saver', seed, 6);
@@ -221,7 +260,7 @@ describe('where a card is played, in the benchmark and in the app', () => {
     for (const moment of [check, mixed]) {
       if (!moment) continue;
       const { cards } = await openHome(family, moment);
-      expect(cards.map((c) => c.getAttribute('aria-label')?.endsWith(name))).toEqual(moment.onPier);
+      expect(saysPier(cards)).toEqual(moment.onPier);
       close(moment.childId);
     }
   });
