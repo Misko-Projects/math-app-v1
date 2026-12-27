@@ -552,6 +552,21 @@ it('materials and decor that come in together after the greeting: each is named 
   await waitFor(() => expect(arrivalLines(say)).toEqual([...both, ...both]));
 });
 
+it('back from a request with goods and decor: the bubble says where the goods are, its speaker says both', async () => {
+  const app = await open();
+  await pick('Mia');
+  const say = voice(app.audio);
+  await playRequest(HOME);
+  await waitFor(() => expect(arriving()).toEqual(BOTH));
+  const both = ['ui.island.made', 'ui.puzzle.card'];
+  await waitFor(() => expect(arrivalLines(say)).toEqual(both));
+  expect(screen.getByTestId('island-line').textContent).toContain(
+    'Look! Your new things are in the Storehouse.',
+  );
+  await replay();
+  await waitFor(() => expect(arrivalLines(say)).toEqual([...both, ...both]));
+});
+
 /** Into the island's request, long enough to earn time for decorating, and home again. */
 async function playThenDecorate() {
   await click(card() as HTMLElement);
