@@ -16,6 +16,7 @@ import {
   misconceptionAlerts,
   PARAMS,
   skillMap,
+  sortEvents,
   timeSignals,
 } from '@number-island/engine/shell';
 import type {
@@ -29,7 +30,10 @@ import type {
   StrandId,
 } from '@number-island/shared';
 import { localDateOf, weekStartOf } from '@number-island/shared';
+import { sinceReset } from '@/data/placementEvents';
 import { skillName, strandTitle } from '../curriculumNames';
+import { STRAND_IDEAS } from '../summary/ideas';
+import { withName } from '../summary/template';
 import { exampleText, type Rebuild } from './examples';
 
 export interface OverviewChild {
@@ -43,7 +47,7 @@ export interface OverviewInput {
   /** This child's events only (`DataStore.childEvents`). */
   events: readonly AnyEventEnvelope[];
   state: LearnerState | null;
-  /** The skill-state read failed: only Learned this week and Coming next say so. */
+  /** The skill-state read failed: only Learned this week, Next step and Coming next say so. */
   stateFailed?: boolean;
   graph: SkillGraph;
   misconceptions: readonly MisconceptionSpec[];
@@ -123,9 +127,23 @@ export interface LearnedView {
   marked: SkillName[];
 }
 
+/** The one skill named above the weekly summary, with something to do about it. */
+export interface NextStep {
+  skill: SkillName;
+  /**
+   * `working`: being learned now; `practised`: nothing is, and this was practised last but is not
+   * learned yet; `ready`: nothing is under way, and it can start.
+   */
+  kind: 'working' | 'practised' | 'ready';
+  /** The idea to try at home for the skill's strand (07 §5), when there is one. */
+  idea: string | null;
+}
+
 export interface NextView {
   working: SkillName[];
   ready: SkillName[];
+  /** null: no skill is under way or ready to start. */
+  step: NextStep | null;
 }
 
 export interface OverviewModel {
@@ -391,7 +409,7 @@ export function markedLead(n: number): string {
 function nextPart(input: OverviewInput): NextView {
   const { child, state, graph, now } = input;
   if (input.stateFailed) throw new Error('skill states not read');
-  if (!state) return { working: [], ready: [] };
+  if (!state) return { working: [], ready: [], step: null };
   const model = learnerModelFor(graph, { childId: child.id, isK: child.grade === 'K' });
   const entries = skillMap(model, state, now);
   const names = (status: string): SkillName[] =>
@@ -399,7 +417,51 @@ function nextPart(input: OverviewInput): NextView {
       .filter((e) => e.status === status)
       .slice(0, NEXT_LIMIT)
       .map((e) => nameOf(graph, e.skillId as SkillId));
-  return { working: names('learning'), ready: names('ready') };
+  return {
+    working: names('learning'),
+    ready: names('ready'),
+    step: nextStep(input, state, entries),
+  };
+}
+
+/** Practised enough to come back for review (04 §7a); a learned skill can be due for another look too. */
+const KEEP_GOING: ReadonlySet<string> = new Set(['practiced', 'fluent', 'needs-review']);
+
+/**
+ * The skill being learned that was tried last; with none, the one practised last that is not
+ * learned yet; else the first that is ready to start. Placement's questions are not practice, as in
+ * the weekly summary. Nor is what came before a reset, of the placement or of that skill: the
+ * skill picture (`state`) starts again there too.
+ */
+function nextStep(
+  { child, events, graph }: OverviewInput,
+  state: LearnerState,
+  entries: ReturnType<typeof skillMap>,
+): NextStep | null {
+  const last = new Map<string, number>();
+  for (const e of sortEvents(sinceReset(events, child.id)))
+    if (isEvent(e, 'attempt') && e.payload.context !== 'placement')
+      last.set(e.payload.skillId, e.ts);
+    else if (isEvent(e, 'skill.override') && e.payload.to === 'reset')
+      last.delete(e.payload.skillId);
+  const latest = (fits: (e: (typeof entries)[number]) => boolean) =>
+    entries
+      .filter((e) => last.has(e.skillId) && fits(e))
+      // The sort is stable: with equal times the curriculum's order stays.
+      .sort((a, b) => (last.get(b.skillId) ?? 0) - (last.get(a.skillId) ?? 0))[0];
+  const working = latest((e) => e.status === 'learning');
+  const practised =
+    working ??
+    latest((e) => KEEP_GOING.has(e.status) && state.skills[e.skillId]?.masteredAt == null);
+  const entry = practised ?? entries.find((e) => e.status === 'ready');
+  if (!entry) return null;
+  const skill = nameOf(graph, entry.skillId as SkillId);
+  const idea = skill.strand ? STRAND_IDEAS[skill.strand] : undefined;
+  return {
+    skill,
+    kind: working ? 'working' : practised ? 'practised' : 'ready',
+    idea: idea ? withName(idea, child.name) : null,
+  };
 }
 
 /**
@@ -441,9 +503,13 @@ export function noPlayText(name: string): string {
   return `${name} has no play on this device yet. After the first session, or the first sync from another tablet, this page fills in.`;
 }
 
-/** The sentence when there is nothing to flag. */
-export function noAlertsText(name: string): string {
-  return `Nothing to flag. If ${name} keeps making the same kind of mistake on a skill, it shows here with something to try together.`;
+/** The one quiet line when there is nothing to flag: true with and without play. */
+export const NO_ALERTS =
+  'Nothing to flag. Repeated mistakes would show here, with something to try together.';
+
+/** The next step's line for a child with no play at all on this device. */
+export function noStepText(name: string): string {
+  return `${name}’s next skill shows here after the first session.`;
 }
 
 /**
