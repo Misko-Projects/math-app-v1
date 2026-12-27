@@ -502,6 +502,58 @@ it('decor that comes in after its materials, on the same island: named for its p
   expect(arrivalLines(say)).toEqual(['ui.island.made', 'ui.puzzle.card', 'ui.puzzle.card']);
 });
 
+/** A look at the guides and back: the island is another one, with the same things beside it. */
+async function lookAtGuides(meanwhile: () => void = () => {}) {
+  await click(screen.getByTestId('island-guide'));
+  await waitFor(() => expect(screen.queryByTestId('child-home')).toBeNull());
+  await act(async () => meanwhile());
+  await tap('Go home');
+  await screen.findByTestId('child-home');
+  await pass(5000);
+}
+
+it('the news stays the news after a look at the guides', async () => {
+  const app = await open();
+  await pick('Mia');
+  const say = voice(app.audio);
+  await act(async () => handOver(CHILD_K, FIRST));
+  await waitFor(() => expect(arrivalLines(say)).toEqual(['ui.island.made']));
+  await act(async () => handOver(CHILD_K, WITH_DECOR));
+  await waitFor(() => expect(arrivalLines(say)).toEqual(['ui.island.made', 'ui.puzzle.card']));
+  await lookAtGuides();
+  await waitFor(() => expect(arriving()).toEqual(BOTH));
+  expect(screen.getByTestId('island-line').textContent).toContain('A new thing for your island');
+  await replay();
+  expect(arrivalLines(say).filter((k) => k === 'ui.island.made')).toHaveLength(1);
+});
+
+it('decor that comes in while the child looks at the guides: it alone is named on the way back', async () => {
+  const app = await open();
+  await pick('Mia');
+  const say = voice(app.audio);
+  await act(async () => handOver(CHILD_K, FIRST));
+  await waitFor(() => expect(arrivalLines(say)).toEqual(['ui.island.made']));
+  await lookAtGuides(() => handOver(CHILD_K, WITH_DECOR));
+  await waitFor(() => expect(arriving()).toEqual(BOTH));
+  await waitFor(() => expect(arrivalLines(say)).toEqual(['ui.island.made', 'ui.puzzle.card']));
+  expect(screen.getByTestId('island-line').textContent).toContain('A new thing for your island');
+});
+
+it('the same after a stone was counted: the decor is named, the stone not counted again', async () => {
+  const app = await open();
+  const phrases = vi.spyOn(app.audio, 'sayPhrases');
+  await pick('Mia');
+  const say = voice(app.audio);
+  const road = { ...FIRST, road: 1 };
+  await act(async () => handOver(CHILD_K, road));
+  await waitFor(() => expect(counted(phrases)).toEqual([1]));
+  await waitFor(() => expect(screen.queryByTestId('home-corner')).not.toBeNull());
+  await lookAtGuides(() => handOver(CHILD_K, { ...road, decor: ['telescope'] }));
+  await waitFor(() => expect(arrivalLines(say).at(-1)).toBe('ui.puzzle.card'));
+  expect(arrivalLines(say)).not.toContain('ui.island.made');
+  expect(counted(phrases)).toEqual([1]);
+});
+
 it('decor that comes in after its materials, on the next island: it alone is shown and named', async () => {
   const app = await open();
   const say = vi.spyOn(app.audio, 'say');

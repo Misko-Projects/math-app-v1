@@ -6,6 +6,7 @@
 import type {
   ChildId,
   DecorId,
+  NarrationKey,
   PlannedRequest,
   Recipe,
   SkillId,
@@ -120,6 +121,15 @@ export interface Hub {
   /** The same for decor, which may come after the things of its request: named for its own place. */
   lateDecor: number;
   /**
+   * What the guide has told of the picked request's things and of what came in late since, in this
+   * stay: it outlives an island that closes for the guide chooser, so nothing is news twice. Null
+   * from the pick until an island speaks.
+   */
+  told: { current: { things: number; decor: number; road: number } | null };
+  /** The lines of what came in late after the island had spoken: its bubble is about them. */
+  lateNews: NarrationKey[] | null;
+  setLateNews(lines: NarrationKey[]): void;
+  /**
    * The island says whether something covers it: what waits is not taken meanwhile. No island on
    * screen (a workshop, the guide chooser, the character's screen) counts as covered.
    */
@@ -182,6 +192,8 @@ export function HubProvider({ childId, children }: { childId: ChildId; children?
   const covered = useRef(true);
   const [lateThings, setLateThings] = useState(0);
   const [lateDecor, setLateDecor] = useState(0);
+  const told = useRef<{ things: number; decor: number; road: number } | null>(null);
+  const [lateNews, setLateNews] = useState<NarrationKey[] | null>(null);
   const late = waits && visiting && picked === null;
   const hub = useMemo<Hub>(() => {
     /** What waited, for an island that shows it now. */
@@ -197,6 +209,8 @@ export function HubProvider({ childId, children }: { childId: ChildId; children?
       result,
       pick(request, mini = null) {
         owner.current = null;
+        told.current = null;
+        setLateNews(null);
         setResult(null);
         setPicked(request);
         setPlacement(mini);
@@ -236,6 +250,9 @@ export function HubProvider({ childId, children }: { childId: ChildId; children?
       },
       lateThings,
       lateDecor,
+      told,
+      lateNews,
+      setLateNews,
       cover(now) {
         covered.current = now;
       },
@@ -249,7 +266,7 @@ export function HubProvider({ childId, children }: { childId: ChildId; children?
       markWarmedUp: () => setWarmedUp(true),
       nonMath: time,
     };
-  }, [childId, picked, placement, result, late, lateThings, lateDecor, warmedUp, time]);
+  }, [childId, picked, placement, result, late, lateThings, lateDecor, lateNews, warmedUp, time]);
   return <HubContext.Provider value={hub}>{children}</HubContext.Provider>;
 }
 

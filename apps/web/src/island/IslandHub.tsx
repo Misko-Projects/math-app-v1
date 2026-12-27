@@ -23,13 +23,7 @@
 // Wind-down (04 §6.4, 05 §8): no item is ever in progress here, so the session ends at once with
 // the signal's reason and the sunset plays; one that came during a request plays on return.
 
-import type {
-  ChildId,
-  ChildProfile,
-  NarrationKey,
-  PlannedRequest,
-  Recipe,
-} from '@number-island/shared';
+import type { ChildId, ChildProfile, PlannedRequest, Recipe } from '@number-island/shared';
 import {
   BAND_CREST,
   BigButton,
@@ -382,7 +376,7 @@ export function IslandHub({
   // The island waits for a request that is still being written (the child just left it), and first
   // takes what came in while the child's island was gone (`handover.ts`): before it is painted,
   // and never while it is covered (a card covers it too), for what is taken is used up.
-  const { late, takeLate, lateThings, lateDecor, cover } = hub;
+  const { late, takeLate, lateThings, lateDecor, cover, told, lateNews, setLateNews } = hub;
   const covered = !clear || moments.current !== null;
   const taking = late && !covered;
   const idle = hub.picked === null && !taking;
@@ -454,7 +448,6 @@ export function IslandHub({
   }, [island, displaced, child.id]);
   // What the request brought, each kind said for where it is, or only what came in late since: the
   // bubble shows the first line, and its speaker says them all again.
-  const [lateNews, setLateNews] = useState<NarrationKey[] | null>(null);
   const arrived = useMemo(() => {
     const all = arrivedLines(made.length, earned.length);
     return all.length > 0 && lateNews ? lateNews : all;
@@ -511,8 +504,6 @@ export function IslandHub({
   // after its materials does not send the child to the Storehouse again (#364).
   const greeted = useRef(false);
   const counted = useRef(0);
-  /** The late things and the late decor the guide has named. */
-  const named = useRef({ things: lateThings, decor: lateDecor });
   const greetings = useRef<Turn[]>([]);
   useEffect(
     () => () => {
@@ -528,10 +519,15 @@ export function IslandHub({
   useEffect(() => {
     if (!idle || bookOpen || cardShows || displaced === null || welcome === undefined) return;
     const again = greeted.current;
-    const more = arrivedLines(lateThings - named.current.things, lateDecor - named.current.decor);
+    // What came in late since an island last spoke in this stay (this one, or the one before the
+    // guide chooser): with nothing told yet, all that arrived is news.
+    const before = told.current;
+    const more = before ? arrivedLines(lateThings - before.things, lateDecor - before.decor) : [];
     greeted.current = true;
-    named.current = { things: lateThings, decor: lateDecor };
-    if (again && more.length > 0) setLateNews(more);
+    told.current = { things: lateThings, decor: lateDecor, road: laid ?? 0 };
+    if (more.length > 0) setLateNews(more);
+    if (more.length > 0 && laid !== undefined && laid <= (before?.road ?? 0))
+      counted.current = laid;
     if (laid !== undefined && laid > counted.current) {
       // Nothing was said: a placement warning or a welcome is still owed on a later visit.
       counted.current = laid;
@@ -547,7 +543,7 @@ export function IslandHub({
     const lines =
       target && welcome
         ? [{ key: welcome.welcome }, { key: line }]
-        : (line === arrived[0] ? arrived : [line]).map((key) => ({ key }));
+        : (line !== arrived[0] ? [line] : more.length > 0 ? more : arrived).map((key) => ({ key }));
     const greeting = inTurn(audio, () => {
       // Told once its turn comes: dropped before (the home left), it is still owed.
       if (welcome && (target || line === welcome.welcome)) markWelcomed(child.id, welcome);
@@ -567,6 +563,8 @@ export function IslandHub({
     arrived,
     lateThings,
     lateDecor,
+    told,
+    setLateNews,
     countOn,
     audio,
     target,
