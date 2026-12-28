@@ -153,6 +153,7 @@ interface End {
   reason?: RequestSummary['reason'];
   materials?: Record<string, number>;
   decor?: string[];
+  ageMode?: 'k' | 'g1-up';
 }
 
 function show({
@@ -161,6 +162,7 @@ function show({
   reason = 'complete',
   materials = { gem: 3 },
   decor,
+  ageMode = 'g1-up',
 }: End = {}) {
   const summary = { reason, items: 1, materials } as unknown as RequestSummary;
   const runner = {
@@ -177,7 +179,7 @@ function show({
   const onLeave = vi.fn();
   const view = render(
     <UiProvider
-      ageMode="g1-up"
+      ageMode={ageMode}
       reducedMotion
       narrationText={(k) => k}
       audio={services.audio as AudioManager}
@@ -252,13 +254,17 @@ describe('who says thank you, and for what', () => {
   });
 });
 
-it.each<[WorkshopId, number]>([
-  ['treasure-beach', 1],
-  ['practice-pier', 0],
-])('%s: the friend is drawn beside their words, unless the parade shows them', async (at, n) => {
-  await toSummary(await voice(), { at });
+it.each<[WorkshopId, 'k' | 'g1-up', number]>([
+  ['treasure-beach', 'g1-up', 1],
+  ['treasure-beach', 'k', 1],
+  // The pier's parade shows the friend; a speaker alone would not say who talks.
+  ['practice-pier', 'g1-up', 0],
+  ['practice-pier', 'k', 1],
+])('%s, %s: the friend is drawn beside the bubble (%i)', async (at, ageMode, n) => {
+  await toSummary(await voice(), { at, ageMode });
   expect(thanks()?.querySelectorAll('[role="img"]')).toHaveLength(n);
-  expect(thanks()?.querySelector('.ni-bubble__text')?.textContent).toBe(FIG);
+  const bubble = thanks()?.querySelector('.ni-bubble');
+  expect(bubble?.getAttribute('aria-label') ?? bubble?.textContent).toBe(FIG);
 });
 
 describe('the order of voices: one at a time', () => {

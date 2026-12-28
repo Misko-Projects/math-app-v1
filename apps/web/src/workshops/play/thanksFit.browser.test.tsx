@@ -94,8 +94,9 @@ describe.each(
           await summary(mode, pier, friend, say);
           const what = `${friend.id}, ${say}, ${mode}`;
           const bubble = box('[data-testid="friend-thanks"] .ni-bubble');
-          // The pier's parade shows the friend; elsewhere they are beside their words.
-          const picture = pier ? null : box('[data-testid="friend-thanks"] [role="img"] svg');
+          // On the pier the written words stand alone; its parade shows the friend.
+          const alone = pier && mode === 'g1-up';
+          const picture = alone ? null : box('[data-testid="friend-thanks"] [role="img"] svg');
           const header = box('header');
           if (JSON.stringify(box('[data-testid="pier-stage"]')) !== JSON.stringify(mat))
             failing.push(`${what}: the summary moved`);

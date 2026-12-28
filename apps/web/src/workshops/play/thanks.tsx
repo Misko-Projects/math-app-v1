@@ -4,7 +4,7 @@
 // after the summary's own; here is what is said, and the friend with their words.
 
 import type { NarrationKey, PlannedRequest, ResidentDef, WorkshopId } from '@number-island/shared';
-import { Pebbling, pebblingFromResident, SpeechBubble } from '@number-island/ui';
+import { Pebbling, pebblingFromResident, SpeechBubble, useUiPreferences } from '@number-island/ui';
 import type { RequestSummary } from '@/runner/TaskRunner';
 
 /**
@@ -28,9 +28,9 @@ export function thanksLine(
 
 /**
  * The friend beside their words, where the question's bubble was. A tap says the words (again).
- * On the pier (`pier`) the words stand alone: its parade below already shows the friend, and they
- * stop short of the felt sun, which only the pier's sky has (`ShoreSky`: 150 px, 8 px in from the
- * row's end).
+ * On the pier (`pier`) they stop short of the felt sun, which only its sky has (`ShoreSky`: 150 px,
+ * 8 px in from the row's end). Written words stand alone there, for room: the parade below shows
+ * the friend. In kindergarten the bubble is only a speaker, so the friend stays: that is who talks.
  */
 export function FriendThanks({
   friend,
@@ -41,18 +41,20 @@ export function FriendThanks({
   say: NarrationKey;
   pier: boolean;
 }) {
+  const { textLabels } = useUiPreferences();
+  const alone = pier && textLabels;
   return (
     <div
       className={`flex min-w-0 flex-1 items-center gap-5 ${pier ? 'pr-[170px]' : ''}`}
       data-testid="friend-thanks"
       data-resident={friend.id}
     >
-      {!pier && (
+      {!alone && (
         <span role="img" aria-label={friend.name} className="flex-none leading-[0]">
           <Pebbling {...pebblingFromResident(friend)} size={88} pose="cheer" />
         </span>
       )}
-      <SpeechBubble say={say} tail={pier ? 'none' : 'left'} />
+      <SpeechBubble say={say} tail={alone ? 'none' : 'left'} />
     </div>
   );
 }
