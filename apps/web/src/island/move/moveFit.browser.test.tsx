@@ -87,7 +87,10 @@ const box = (el: Element) => el.getBoundingClientRect();
 const apart = (a: DOMRect, b: DOMRect) =>
   Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom);
 const tap = async (sel: string) => {
-  await userEvent.click(one(sel) as HTMLElement);
+  // The element's own click: a card on its way out is never waited for.
+  const el = one(sel);
+  if (!el) throw new Error(`nothing to tap: ${sel}`);
+  el.click();
   await frames();
 };
 
@@ -205,13 +208,15 @@ async function show(grade: ChildProfile['grade'], full: boolean) {
   await router.navigate(`/play/${me.id}`);
   await until(() => one('[data-testid="requests"] > li') !== null, 'requests');
   // Cards and sheets that open by themselves.
-  for (let quiet = 0; quiet < 6; ) {
+  let quiet = 0;
+  for (let i = 0; i < 80 && quiet < 6; i += 1) {
     await new Promise((r) => setTimeout(r, 150));
     if (one('dialog[open]')) await userEvent.keyboard('{Escape}');
-    else if (one('[data-testid="arrival"]')) await tap('[data-testid="arrival"]');
+    else if (one('[data-testid="arrival"]')) one('[data-testid="arrival"]')?.click();
     else quiet += 1;
     if (one('dialog[open]')) quiet = 0;
   }
+  if (quiet < 6) throw new Error('the home did not come to rest');
 }
 
 /** How many rows a bubble's words take. */
@@ -320,6 +325,25 @@ describe('the Move screen fits at', () => {
           const card = one('dialog[open] .ni-sheet__card') as HTMLElement;
           if (card.scrollHeight > card.clientHeight + SLACK)
             failing.push(`${what}: the Build sheet scrolls`);
+          if (!full) {
+            // The Lighthouse's card: its speaker and its Move key, beside the picture as on main.
+            const here = () => one('[data-testid="build-sheet"] [data-card="lighthouse"]');
+            for (let p = 0; p < 30 && !here(); p += 1) await tap('[data-testid="build-next"]');
+            await until(
+              () => one('[data-testid="build-sheet"] [data-testid="move-for"]') !== null,
+              'its Move key',
+            );
+            const why = all('[data-testid="card-why"] button', here() as HTMLElement).map(box);
+            const [a, b] = why;
+            if (!a || !b || why.length !== 2)
+              failing.push(`${what}: ${why.length} keys on the card`);
+            else if (apart(a, b) < GAP - SLACK || Math.abs(a.top - b.top) > SLACK)
+              failing.push(
+                `${what}: the card's keys ${apart(a, b).toFixed(1)} px apart, at ${a.top} and ${b.top}`,
+              );
+            if (card.scrollHeight > card.clientHeight + SLACK)
+              failing.push(`${what}: the Build sheet scrolls at the Lighthouse`);
+          }
           await tap('[data-testid="move-open"]');
           await until(() => all('[data-move]').length > 0, 'the building keys');
           // The signs of a full island are known a moment later.
@@ -365,5 +389,5 @@ describe('the Move screen fits at', () => {
           failing.push(...problems(`${what} done`, target));
         }
         expect(failing).toEqual([]);
-      });
+      }, 120_000);
 });

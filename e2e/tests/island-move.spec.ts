@@ -42,6 +42,8 @@ async function openIsland(page: Page) {
     by('road.extended', { to: 100 }),
     by('island.named', { name: 'Stone' }),
   ]);
+  // Opened again: the skills are read from the seeded log.
+  await page.goto('/');
   await page.getByTestId('tap-to-start').click();
   await page.getByRole('button', { name: CHILD.name, exact: true }).click();
   await expect(page.getByTestId('requests').locator('[data-request]').first()).toBeVisible();
@@ -52,11 +54,23 @@ const written = async (page: Page) =>
     .map((e) => e.type)
     .filter((type) => /^(building|material)\./.test(type));
 
+/** Opens the Build sheet with `press`; newcomers' cards, which may show first, are sent away. */
+async function openSheet(page: Page, press: () => Promise<void>) {
+  const sheet = page.getByTestId('build-sheet');
+  const arrival = page.getByTestId('arrival');
+  await expect(async () => {
+    if ((await arrival.count()) > 0) await arrival.first().click({ timeout: 1000 });
+    if ((await sheet.count()) === 0) await press();
+    await expect(sheet).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  return sheet;
+}
+
 /** The Build sheet, open on the page of the Lighthouse's card. */
 async function lighthouseCard(page: Page) {
-  await page.getByTestId('build-open').click();
-  const sheet = page.getByTestId('build-sheet');
-  await expect(sheet).toBeVisible();
+  const sheet = await openSheet(page, () =>
+    page.getByTestId('build-open').click({ timeout: 1000 }),
+  );
   const card = sheet.locator('[data-card="lighthouse"]');
   const pages = Number(await sheet.getAttribute('data-pages'));
   for (let p = 1; p < pages && (await card.count()) === 0; p += 1) {
@@ -106,12 +120,11 @@ test('the Lighthouse has no place: move the Lantern Grove for free, then build i
 
 test('from the keyboard: choose, look, go back and leave; nothing is written', async ({ page }) => {
   await openIsland(page);
+  await openSheet(page, async () => {
+    await page.getByTestId('build-open').focus({ timeout: 1000 });
+    await page.keyboard.press('Enter');
+  });
   const before = await written(page);
-  // Enabled once the island is read.
-  await expect(page.getByTestId('build-open')).toBeEnabled();
-  await page.getByTestId('build-open').focus();
-  await page.keyboard.press('Enter');
-  await expect(page.getByTestId('build-sheet')).toBeVisible();
   await page.getByTestId('move-open').focus();
   await page.keyboard.press('Enter');
   const screen = page.getByTestId('move-screen');

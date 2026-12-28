@@ -438,7 +438,7 @@ function Card({
   const written = side && why && writesWhy(card);
   const whyNot = (parts: ReactNode) => (
     <span
-      className={`flex items-center ${written ? 'flex-wrap gap-x-2 gap-y-3' : 'gap-2'}`}
+      className={`flex items-center ${written ? 'flex-wrap gap-x-3 gap-y-3' : onMove ? 'gap-3' : 'gap-2'}`}
       data-testid="card-why"
     >
       {written ? (
@@ -511,9 +511,12 @@ function Card({
   const half = !textLabels && alone ? 'max-w-[calc(50%-8px)]' : '';
   // On a narrow card (kindergarten in portrait) the action goes under the picture, at the right,
   // rather than past the card's edge. Kindergarten's lock stands 8 px from the picture (neither
-  // is beside another target there), so its group fits beside it.
+  // is beside another target there), so its group fits beside it. A card with a Move key has two
+  // targets, 12 px apart: the stars, which are none, stand 6 px from their neighbours there.
   const nameRow = (
-    <div className={`flex flex-wrap items-center ${textLabels ? 'gap-3' : 'gap-x-2 gap-y-3'}`}>
+    <div
+      className={`flex flex-wrap items-center ${textLabels ? 'gap-3' : onMove ? 'gap-x-1.5 gap-y-3' : 'gap-x-2 gap-y-3'}`}
+    >
       <button
         type="button"
         className="flex shrink-0 cursor-pointer items-center justify-center rounded-[16px] bg-sand/60 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink"
