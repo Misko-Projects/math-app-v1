@@ -10,7 +10,7 @@ import type { BuildCard } from '@/island/building/rules';
 import { buildCards } from '@/island/building/rules';
 import { isRemediation } from '@/island/planRequests';
 import { type BenchmarkContent, bindContent, loadBenchmarkContent } from '../content';
-import { playFamily } from '../family';
+import { type FamilyRun, playFamily } from '../family';
 import {
   fittingWorkshop,
   guestVisit,
@@ -50,8 +50,21 @@ const practice = (r: PlannedRequest) => ({
 });
 
 type Seen = { menu: MenuInput; done: FinishedMenu };
-/** Every menu of these families, with what the trial made of it. */
-async function play(trial: Intervention, scenarios: readonly string[], seed = 1): Promise<Seen[]> {
+/** Enough of a case to judge it by: any content reseeds every plan, so no one seed promises it. */
+const atLeast = (n: number, is: (s: Seen) => boolean) => (seen: Seen[]) =>
+  seen.filter(is).length >= n;
+const ROUNDS = 10;
+
+/**
+ * Every menu of these families, with what the trial made of it: one family of each scenario, and
+ * another of each while there is not `enough` of what the test looks at. `logs` gets their events.
+ */
+async function play(
+  trial: Intervention,
+  scenarios: readonly string[],
+  enough: (seen: Seen[]) => boolean = () => true,
+  logs: FamilyRun['events'][] = [],
+): Promise<Seen[]> {
   const seen: Seen[] = [];
   const watched: Intervention = {
     ...trial,
@@ -63,23 +76,35 @@ async function play(trial: Intervention, scenarios: readonly string[], seed = 1)
         return done;
       },
   };
-  for (const id of scenarios)
-    await playFamily({
-      content,
-      scenario: scenarioById(id),
-      seed,
-      days: 14,
-      intervention: watched,
-    });
-  return seen;
+  for (let seed = 1; seed <= ROUNDS; seed += 1) {
+    for (const id of scenarios) {
+      const scenario = scenarioById(id);
+      const run = await playFamily({ content, scenario, seed, days: 14, intervention: watched });
+      logs.push(run.events);
+    }
+    if (enough(seen)) return seen;
+  }
+  throw new Error(`not enough to judge by in ${ROUNDS} families of each scenario`);
 }
+const isSuggested = ({ done }: Seen) => done.suggested !== null;
+/** A card planned for a workshop is asked for by another friend. */
+const isKept = ({ menu, done }: Seen) =>
+  done.plan.requests.some(
+    (r, i) =>
+      r.residentId !== menu.planned.requests[i]?.residentId && !menu.planned.pier?.includes(r.id),
+  );
+const isVisit = ({ menu, done }: Seen) =>
+  done.plan.requests.some((r, i) => r.workshopId !== menu.planned.requests[i]?.workshopId);
 const PATHS = ['g2-advanced/solo', 'g2-on-level/sibling', 'k-advanced/saver', 'k-on-level/solo'];
 
 describe('a suggested workshop', () => {
   it('is one the playing child can use and the family can build, only while the pier dominates', async () => {
-    const seen = await play(suggestWorkshop('half', { keep: false }), PATHS);
-    const suggested = seen.filter((s) => s.done.suggested !== null);
-    expect(suggested.length).toBeGreaterThan(20);
+    const seen = await play(
+      suggestWorkshop('half', { keep: false }),
+      PATHS,
+      atLeast(20, isSuggested),
+    );
+    const suggested = seen.filter(isSuggested);
     for (const { menu, done } of suggested) {
       const { gameData, island, check } = menu.family;
       const card = (await cardsOf(menu)).find((c) => c.building.id === done.suggested);
@@ -111,9 +136,9 @@ describe('a suggested workshop', () => {
   });
 
   it('is none when no workshop is unlocked, has a place, is near enough or fits', async () => {
-    const [found] = (await play(suggestWorkshop('never', { keep: false }), ['g2-advanced/solo']))
-      .filter((s) => s.done.suggested !== null)
-      .slice(-1);
+    const never = suggestWorkshop('never', { keep: false });
+    const seen = await play(never, ['g2-advanced/solo'], atLeast(1, isSuggested));
+    const [found] = seen.filter(isSuggested).slice(-1);
     if (!found) throw new Error('no menu with a suggestion');
     const { menu, done } = found;
     const cards = await cardsOf(menu);
@@ -163,7 +188,7 @@ describe('a suggested workshop', () => {
 
 describe('a kept offer of stone and light', () => {
   it('moves at most one card, never the last in a workshop, and only when nothing helps', async () => {
-    const seen = await play(keepOnly, [...PATHS, 'g2-on-level/saver']);
+    const seen = await play(keepOnly, [...PATHS, 'g2-on-level/saver'], atLeast(20, isKept));
     let moved = 0;
     for (const { menu, done } of seen) {
       const was = await offerHelpful(menu.engine, menu.planned, menu.family);
@@ -193,12 +218,12 @@ describe('a kept offer of stone and light', () => {
       const after = requests.filter((r) => r.workshopId !== PIER && r.id !== menu.family.check);
       if (before.length > 0) expect(after.length).toBeGreaterThan(0);
     }
-    expect(moved).toBeGreaterThan(20);
+    expect(moved).toBeGreaterThanOrEqual(20);
   });
 
   it('pays as many units as before, also for a card of a workshop with two products', async () => {
     let checked = 0;
-    for (const { menu, done } of await play(keepOnly, PATHS)) {
+    for (const { menu, done } of await play(keepOnly, PATHS, atLeast(20, isKept))) {
       const at = done.plan.requests.findIndex(
         (r, i) =>
           r.residentId !== menu.planned.requests[i]?.residentId &&
@@ -223,17 +248,12 @@ describe('a kept offer of stone and light', () => {
         expect(after.map(units)).toEqual(requests.map(units));
       }
     }
-    expect(checked).toBeGreaterThan(20);
+    expect(checked).toBeGreaterThanOrEqual(20);
   });
 
   it('leaves a test-out, a remediation and a card of due reviews in their workshop', async () => {
-    const seen = await play(keepOnly, PATHS);
-    const found = seen.find(({ menu, done }) => {
-      const was = menu.planned.requests;
-      const moved = (r: PlannedRequest, i: number) =>
-        r.residentId !== was[i]?.residentId && !menu.planned.pier?.includes(r.id);
-      return done.plan.requests.some(moved);
-    });
+    const seen = await play(keepOnly, PATHS, atLeast(1, isKept));
+    const found = seen.find(isKept);
     if (!found) throw new Error('no menu with a moved card');
     const { menu } = found;
     const shorts = shortCards(menu.engine, { ...menu.family, facts: await factsOf(menu) });
@@ -340,7 +360,7 @@ describe('a family that goes by a suggestion', () => {
 describe('a guest visit', () => {
   it('moves one pier card to an unlocked workshop that is not built, with the same practice', async () => {
     let visits = 0;
-    for (const { menu, done } of await play(visitOnly, PATHS)) {
+    for (const { menu, done } of await play(visitOnly, PATHS, atLeast(20, isVisit))) {
       const { planned, family } = menu;
       const cards = await cardsOf(menu);
       const moved = done.plan.requests.filter(
@@ -366,11 +386,15 @@ describe('a guest visit', () => {
         expect(units(r)).toBe(units(planned.requests.find((o) => o.id === r.id) ?? r));
       }
     }
-    expect(visits).toBeGreaterThan(20);
+    expect(visits).toBeGreaterThanOrEqual(20);
   });
 
   it('has no destination when every workshop is locked or stands, or the pier does not dominate', async () => {
-    const seen = await play(visitOnly, ['g2-advanced/solo']);
+    const seen = await play(
+      visitOnly,
+      ['g2-advanced/solo'],
+      (all) => atLeast(1, isVisit)(all) && atLeast(6, (one) => !isVisit(one))(all),
+    );
     let none = 0;
     let found: MenuInput | null = null;
     for (const { menu, done } of seen) {
@@ -399,7 +423,7 @@ describe('a guest visit', () => {
 
   it('counts the cards played at the pier, also one that was planned for a workshop', async () => {
     let checked = 0;
-    for (const { menu, done } of await play(visitOnly, ['g2-advanced/solo'])) {
+    for (const { menu, done } of await play(visitOnly, ['g2-advanced/solo'], atLeast(6, isVisit))) {
       const cards = await cardsOf(menu);
       const visited = guestVisit(menu, cards);
       const own = menu.planned.requests.find((r) => r.id === visited?.id);
@@ -420,49 +444,40 @@ describe('a guest visit', () => {
   });
 
   it('is over when its request ends: it pays once, builds nothing, and the next plan has no such workshop', async () => {
-    const plans: { standing: Set<string>; workshops: string[] }[] = [];
-    const { events } = await playFamily({
-      content,
-      scenario: scenarioById('g2-advanced/solo'),
-      seed: 1,
-      days: 14,
-      intervention: {
-        ...visitOnly,
-        menu: (app) => async (menu) => {
-          plans.push({
-            standing: new Set(Object.values(menu.family.island.buildings).map((b) => b.buildingId)),
-            workshops: menu.planned.requests.map((r) => r.workshopId),
-          });
-          return (visitOnly.menu?.(app) ?? app)(menu);
-        },
-      },
-    });
+    // Not every visit on offer is picked, so many are asked for.
+    const logs: FamilyRun['events'][] = [];
+    const seen = await play(visitOnly, ['g2-advanced/solo'], atLeast(40, isVisit), logs);
     const { buildings } = content.gameData;
     const buildingOf = (workshopId: string) =>
       buildings.find((b) => b.workshopId === workshopId)?.id ?? '';
     // Before the visit is offered and after it is over, the plan knows only what stands.
-    for (const { standing, workshops } of plans)
-      for (const w of workshops) expect(standing).toContain(buildingOf(w));
+    for (const { menu } of seen) {
+      const stands = Object.values(menu.family.island.buildings).map((b) => b.buildingId);
+      for (const r of menu.planned.requests) expect(stands).toContain(buildingOf(r.workshopId));
+    }
 
-    const standing = new Set<string>();
-    let visit: string | null = null;
-    let paid = 0;
     let visits = 0;
-    for (const e of events) {
-      if (isEvent(e, 'request.accepted')) {
-        const { requestId, workshopId } = e.payload;
-        visit = standing.has(buildingOf(workshopId)) ? null : requestId;
-        paid = 0;
-      } else if (isEvent(e, 'building.placed')) {
-        expect(visit).toBeNull();
-        standing.add(e.payload.buildingId);
-      } else if (isEvent(e, 'building.upgraded')) expect(visit).toBeNull();
-      else if (isEvent(e, 'material.produced') && visit && e.payload.requestId === visit) paid += 1;
-      else if (isEvent(e, 'request.completed') && visit) {
-        expect(e.payload.requestId).toBe(visit);
-        expect(paid).toBeLessThanOrEqual(1);
-        visits += 1;
-        visit = null;
+    for (const events of logs) {
+      const standing = new Set<string>();
+      let visit: string | null = null;
+      let paid = 0;
+      for (const e of events) {
+        if (isEvent(e, 'request.accepted')) {
+          const { requestId, workshopId } = e.payload;
+          visit = standing.has(buildingOf(workshopId)) ? null : requestId;
+          paid = 0;
+        } else if (isEvent(e, 'building.placed')) {
+          expect(visit).toBeNull();
+          standing.add(e.payload.buildingId);
+        } else if (isEvent(e, 'building.upgraded')) expect(visit).toBeNull();
+        else if (isEvent(e, 'material.produced') && visit && e.payload.requestId === visit)
+          paid += 1;
+        else if (isEvent(e, 'request.completed') && visit) {
+          expect(e.payload.requestId).toBe(visit);
+          expect(paid).toBeLessThanOrEqual(1);
+          visits += 1;
+          visit = null;
+        }
       }
     }
     expect(visits).toBeGreaterThan(5);
