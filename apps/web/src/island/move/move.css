@@ -61,7 +61,7 @@
 /* No other place: a dashed edge, as the kit's keys that do nothing now, and a pale picture. */
 .ni-move__key[data-state="none"] {
   box-shadow: none;
-  outline: 3px dashed rgb(58 45 41 / 0.5);
+  outline: 3px dashed var(--color-ink-soft);
   outline-offset: 0;
 }
 .ni-move__key[data-state="none"] > span:first-child {
@@ -69,7 +69,7 @@
 }
 /* Tapped before its places are known. */
 .ni-move__key[data-waits] {
-  box-shadow: 0 0 0 5px var(--color-ink);
+  box-shadow: 0 0 0 5px var(--color-sea-dark);
 }
 .ni-move__key:focus-visible,
 .ni-move__panel:focus-visible {

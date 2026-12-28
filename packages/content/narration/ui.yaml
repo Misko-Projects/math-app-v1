@@ -297,7 +297,7 @@ ui.move.away:
   text: "This is back with your things."
   level: K
 ui.move.away.more:
-  text: "These are back with your things."
+  text: "They are back with your things."
   level: K
 # The time limit (05 §8), as ui.decor.closed says it.
 ui.move.closed:

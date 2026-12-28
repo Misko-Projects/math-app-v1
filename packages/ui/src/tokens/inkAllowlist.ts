@@ -845,6 +845,20 @@ export const INK_ALLOWLIST: readonly InkAllowed[] = [
   },
   // ---------- State rings: the app's focus ring and picked ring (and their local copies), the guide's counting marks, drop-target and disabled states. Ink because they must read on every surface (>= 3:1) and never by colour alone.
   {
+    file: 'apps/web/src/island/move/move.css',
+    where: '.ni-move__key:focus-visible, .ni-move__panel:focus-visible',
+    category: 'state-ring',
+    hits: 1,
+    reason: 'keyboard focus: the app focus ring (4 px ink, clear of the control)',
+  },
+  {
+    file: 'apps/web/src/island/move/move.css',
+    where: '.ni-move__key[data-state="none"]',
+    category: 'state-ring',
+    hits: 1,
+    reason: 'no other place: the app unlifted piece (dashed ink-soft edge, >= 3:1)',
+  },
+  {
     file: 'apps/web/src/app/picker/PicturePad.tsx',
     where: 'PicturePad',
     category: 'state-ring',
