@@ -24,9 +24,12 @@ import type {
   IslandState,
   MaterialId,
   PlannedRequest,
+  SkillGraph,
   WorkshopCapability,
 } from '@number-island/shared';
+import type { DataStore } from '@/data/store';
 import { workshopCapabilities } from '@/workshops/registry';
+import { familyFacts, loadFamilyLearners } from './building/familyFacts';
 import { helpersFor, lackedBy } from './building/helpFor';
 import { type BuildCard, buildCards } from './building/rules';
 import { type IslandPlan, isRemediation } from './planRequests';
@@ -151,6 +154,17 @@ export function askForShortage(
     if (asked) return asked;
   }
   return requests;
+}
+
+/** What the unlock rules read, now: every living child's learner state (`familyFacts`). */
+export async function familyFactsNow(
+  engine: Pick<typeof EngineModule, 'learnerModelFor'>,
+  store: Pick<DataStore, 'allProfiles' | 'skillStates' | 'everSkillStates' | 'now'>,
+  graph: SkillGraph,
+  island: IslandState,
+): Promise<UnlockFacts> {
+  const family = (await store.allProfiles()).filter((p) => p.deletedAt === undefined);
+  return familyFacts(engine, graph, island, await loadFamilyLearners(store, family), store.now());
 }
 
 /**

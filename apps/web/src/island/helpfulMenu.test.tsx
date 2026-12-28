@@ -1,7 +1,7 @@
 // The island's menu when the planner's own cards make nothing the family is short of (04 §6.3;
 // Refs #362): one friend at the pier asks for it, and once a menu shows, nothing changes a card.
 import './island.test-support';
-import type { PlannedRequest } from '@number-island/shared';
+import { defaultChildSettings, type PlannedRequest, settingsKey } from '@number-island/shared';
 import {
   act,
   cleanup,
@@ -213,6 +213,38 @@ describe('the menu of an island that is short of light (#362)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close this' }));
     expect(await cards()).toEqual(shown);
     expect(vi.mocked(planIslandRequests).mock.calls.length).toBe(plans);
+  });
+
+  it('a grown-up changes this child’s grade and minutes: the cards stay, and the next menu is planned with them', async () => {
+    const { app, router } = await renderIsland({ stone: 200 });
+    const shown = await cards();
+    await settle();
+    const plans = vi.mocked(planIslandRequests).mock.calls.length;
+    await act(async () => {
+      await app.store.putProfile({ ...profile(CHILD_K, '2', 'Mia'), advanced: true, updatedAt: 9 });
+      await app.store.putSettings({
+        key: settingsKey(CHILD_K),
+        value: { ...defaultChildSettings('K'), sessionMinutes: 15 },
+      });
+    });
+    await settle();
+    expect(await cards()).toEqual(shown);
+    expect(vi.mocked(planIslandRequests).mock.calls.length).toBe(plans);
+    fireEvent.click(document.querySelector('button[data-request]') as Element);
+    await waitFor(async () =>
+      expect((await app.store.events()).map((e) => e.type)).toContain('request.accepted'),
+    );
+    await act(async () => {
+      await router.navigate(-1);
+    });
+    await waitFor(() =>
+      expect(vi.mocked(planIslandRequests).mock.calls.length).toBeGreaterThan(plans),
+    );
+    expect(vi.mocked(planIslandRequests).mock.calls.at(-1)?.[1].child).toMatchObject({
+      grade: '2',
+      advanced: true,
+      settings: { sessionMinutes: 15 },
+    });
   });
 
   it('a sibling who spends while a request is played changes nothing of it; the next menu follows', async () => {

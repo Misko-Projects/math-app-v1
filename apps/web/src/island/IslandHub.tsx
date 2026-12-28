@@ -577,18 +577,17 @@ export function IslandHub({
   useWindDownHere(onWindDown);
 
   // The plan: when the island opens, and again after each request (`planKey` changes). What it says
-  // is decided once, before it shows: no change of the Storehouse, no write of a profile by another
-  // tablet and no new drawing plans again, so a card never changes its friend or what it makes.
+  // is decided once, before it shows: no change of the Storehouse and no write of a profile plans
+  // again, so a card never changes its friend or what it makes while the child looks at it.
   const planKey = `${hub.result?.requestId ?? ''}:${builds}`;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: planKey re-plans after a request or a build; of the child, only what a plan reads
+  // biome-ignore lint/correctness/useExhaustiveDependencies: planKey re-plans after a request or a build; the child's profile is read as it is then
   useEffect(() => {
     if (!idle || sessionId === '') return;
     let alive = true;
     (async () => {
-      const [engine, { offerHelpful }, { familyFacts, loadFamilyLearners }] = await Promise.all([
+      const [engine, { familyFactsNow, offerHelpful }] = await Promise.all([
         import('@number-island/engine'),
         import('./askingFriend'),
-        import('./building/familyFacts'),
       ]);
       const ctx = childContext(child, await store.childSettings(child.id));
       // The starting level from the profile's grade, written before the first plan (04 §5).
@@ -647,11 +646,7 @@ export function IslandHub({
             island: onIsland,
             inventory: stock,
             check: placement?.requestId ?? null,
-            facts: async () => {
-              const family = (await store.allProfiles()).filter((p) => p.deletedAt === undefined);
-              const learners = await loadFamilyLearners(store, family);
-              return familyFacts(engine, graph, onIsland, learners, store.now());
-            },
+            facts: () => familyFactsNow(engine, store, graph, onIsland),
           });
       if (!alive) return;
       setVerifying([...checks].sort());
@@ -673,8 +668,6 @@ export function IslandHub({
     sessionId,
     budgetMinutes,
     child.id,
-    child.grade,
-    child.advanced,
     store,
     graph,
     gameData,
