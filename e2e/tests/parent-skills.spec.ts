@@ -279,14 +279,16 @@ test('a skill on hold names what it waits for and a next step; Back returns to t
 
   await test.step('the last link that led away has the focus: the path’s, Back, or the header’s', async () => {
     await openFrom('CNT.14');
-    const skill = page.url();
+    const title = page.getByRole('heading', { level: 2, name: /^Each number is one more/ });
+    await expect(title).toBeVisible();
     const overview = page.locator('header').getByRole('link', { name: 'Overview', exact: true });
     for (const link of [path.getByRole('link'), back, overview]) {
       await link.click();
-      await expect(page).not.toHaveURL(skill);
+      // The header stays while pages change, so its link keeps the focus until the page has gone
+      // and is there again.
+      await expect(title).toBeHidden();
       await page.goBack();
-      // The header stays while pages change, so its link keeps the focus until the page is there.
-      await expect(evidence).toBeVisible();
+      await expect(title).toBeVisible();
       await expect(link).toBeFocused();
       await expect(link).toBeInViewport({ ratio: 1 });
       expect(await scrolled()).toBe(0);
