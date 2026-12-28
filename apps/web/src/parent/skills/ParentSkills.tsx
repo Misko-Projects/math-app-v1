@@ -145,7 +145,14 @@ export function ParentSkills() {
                 : `Reading ${child?.name}’s skills on this device…`}
             </p>
           ) : skill && strand ? (
-            <SkillPage input={input} id={skill} from={from} leave={leave} onOverride={override} />
+            <SkillPage
+              key={skill}
+              input={input}
+              id={skill}
+              from={from}
+              leave={leave}
+              onOverride={override}
+            />
           ) : strand ? (
             <StrandPage input={input} strand={strand} entry={key} leave={leave} />
           ) : (

@@ -114,6 +114,18 @@ describe('<ParentSkills> a skill’s page', () => {
     expect(document.activeElement?.isConnected).toBe(true);
   });
 
+  it('what was said about one skill does not follow to the next skill’s page', async () => {
+    await renderSkill('/parent/skills/CNT/CNT.02');
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark as learned' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as learned' }));
+    await screen.findByText('Marked as learned.');
+    const path = screen.getByRole('list', { name: /^The path/ });
+    fireEvent.click(await within(path).findByRole('link', { name: /^The last number counted/ }));
+    await screen.findByRole('heading', { level: 2, name: /^The last number counted/ });
+    expect(screen.queryByText('Marked as learned.')).toBeNull();
+  });
+
   it('an untouched skill offers no "Start again"', async () => {
     await renderSkill('/parent/skills/CNT/CNT.02');
     await screen.findByRole('button', { name: 'Mark as learned' });
