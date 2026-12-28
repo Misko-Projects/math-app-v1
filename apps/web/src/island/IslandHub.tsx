@@ -531,7 +531,11 @@ export function IslandHub({
     () => (about ? [about, line] : line === arrived[0] ? arrived : [line]).map((key) => ({ key })),
     [about, line, arrived],
   );
-  const sayLine = () => void sayLines(audio, said);
+  const sayLine = useCallback(async () => {
+    for (const part of said) if ((await sayThrough(audio, part)) === 'cut') return;
+    // Explained once: cut off by something else that speaks, it is still owed on the next visit.
+    if (about && undone) markDisplacedTold([undone.eventId]);
+  }, [audio, said, about, undone]);
 
   // The guide speaks once per visit: that a building has to be placed again, what the request
   // just made, the island's name, or the greeting. Back from a request that laid a road stone
@@ -575,13 +579,12 @@ export function IslandHub({
       return;
     }
     // A sibling's first build: welcomed to the island by its name first (05 §10 step 3).
-    const lines = target && welcome ? [{ key: welcome.welcome }, { key: line }] : said;
+    const both = target && welcome && [{ key: welcome.welcome }, { key: line }];
     const greeting = inTurn(audio, () => {
       // Told once its turn comes: dropped before (the home left), it is still owed.
       if (welcome && (target || line === welcome.welcome)) markWelcomed(child.id, welcome);
       if (displaced.length > 0) markDisplacedTold(displaced);
-      else if (undone && about) markDisplacedTold([undone.eventId]);
-      return sayLines(audio, lines);
+      return both ? sayLines(audio, both) : sayLine();
     });
     greetings.current.push(greeting);
   }, [
@@ -593,13 +596,11 @@ export function IslandHub({
     line,
     child.id,
     laid,
-    said,
+    sayLine,
     lateThings,
     countOn,
     audio,
     target,
-    undone,
-    about,
   ]);
 
   // The first run's sheets open by themselves, as the guide says what they are for: the name

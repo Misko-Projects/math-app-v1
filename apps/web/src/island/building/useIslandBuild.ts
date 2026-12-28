@@ -5,6 +5,8 @@
 //   offered are the ones that leave a place for every building still to come (#357), read from the
 //   island as it is: when another tablet's building arrives meanwhile they are worked out again,
 //   and a plot that is refused all the same costs nothing and leaves the child choosing.
+// - A building that was free (paid for already, #358) and has a price again while its plot is being
+//   chosen goes back to the sheet: the child has not agreed to the price yet.
 // - A build or an upgrade is in the log before the construction step starts, so leaving during it
 //   loses nothing; the step ends on the build clock or when the child skips it.
 // - A road stone: written, then the walk counts on along the last stones to the new one, aloud.
@@ -129,12 +131,18 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
     () => (island && facts ? growthHint(gameData, island, facts, sites ?? undefined) : null),
     [gameData, island, facts, sites],
   );
+  // The card as it is now: a sync may have made the building free, or no longer so.
+  const now = chosen && cards.find((c) => c.building.id === chosen.building.id && !c.instanceId);
+  const priced = chosen?.paid === true && now?.paid === false;
   const placing = useMemo(() => {
-    if (!chosen || !sites) return null;
-    // The card as it is now: a sync may have made the building free, or no longer so.
-    const now = cards.find((c) => c.building.id === chosen.building.id && !c.instanceId);
+    if (!chosen || !sites || priced) return null;
     return { ...(now ?? chosen), anchors: [...sites.offers(chosen.building.id)] };
-  }, [chosen, sites, cards]);
+  }, [chosen, sites, now, priced]);
+  useEffect(() => {
+    if (!priced) return;
+    setPlacing(null);
+    setSheetOpen(true);
+  }, [priced]);
   // The last place went to another tablet's building while the child was choosing.
   const noneLeft = placing?.anchors.length === 0;
   useEffect(() => {

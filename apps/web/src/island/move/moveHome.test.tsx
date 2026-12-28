@@ -61,9 +61,12 @@ const OTHER_TABLET = '019a0000-0000-7000-8000-00000000d0b2';
 async function home({
   buildings = SEVEN,
   before = async () => {},
+  speak = () => ({ done: Promise.resolve(), cancel: () => {} }),
 }: {
   buildings?: readonly Placed[];
   before?: (app: AppServices, device: ReturnType<typeof testDevice>) => Promise<unknown>;
+  /** The voice. Its lines end at once: a reading of two lines goes on to the second. */
+  speak?: (text: string) => { done: Promise<void>; cancel: () => void };
 } = {}) {
   const device = testDevice();
   restore = device.enableLiveQueries();
@@ -80,7 +83,6 @@ async function home({
   };
   const app = await device.boot({
     session: { timers, visibility: { visible: () => true, subscribe: () => () => {} } },
-    // A voice whose lines end at once: a reading of two lines goes on to the second.
     createAudio: (content) =>
       createAudioManager({
         narration: content.narration,
@@ -89,7 +91,7 @@ async function home({
         warn: () => {},
         speech: {
           available: true,
-          speak: () => ({ done: Promise.resolve(), cancel: () => {} }),
+          speak,
           cancel: () => {},
           prime: () => {},
         },
@@ -338,6 +340,36 @@ describe('leaving', () => {
       });
 });
 
+describe('the cross while the move is being written', () => {
+  it('goes back at once; one move is written, and the screen says so when it is there', async () => {
+    const { store, away, moves } = await home();
+    await away(6 * MINUTE);
+    await openMove();
+    await choose('lantern-grove');
+    let go = () => {};
+    const held = new Promise<void>((resolve) => {
+      go = resolve;
+    });
+    const append = store.appendBatch.bind(store);
+    vi.spyOn(store, 'appendBatch').mockImplementation(async (...args) => {
+      await held;
+      return append(...args);
+    });
+    fireEvent.click(button('move-yes'));
+    fireEvent.click(button('move-back'));
+    expect(step()).toBe('choose');
+    // Another building cannot be moved before the answer is there.
+    fireEvent.click(keyOf('puzzle-tower'));
+    expect(step()).toBe('choose');
+    expect(await moves()).toHaveLength(0);
+    await act(async () => go());
+    await waitFor(() => expect(step()).toBe('done'));
+    expect((await moves()).map((e) => e.payload)).toEqual([
+      { moves: [{ instanceId: 'lantern-grove', from: [4, 1], to: [4, 0] }] },
+    ]);
+  });
+});
+
 describe('the time limit (05 §8)', () => {
   it('before anything was played, an island without a repair keeps it closed and says when it opens', async () => {
     const { log, say } = await home({ buildings: SEVEN.slice(0, 2) });
@@ -521,15 +553,51 @@ describe('what the family sees afterwards', () => {
     expect(undoneMove(island, OTHER_TABLET)).toBeUndefined();
   });
 
+  it('its explanation cut off by something else is still owed, and not said again once heard', async () => {
+    let endless = true;
+    const { app, say, away } = await home({
+      before: crossed,
+      // The building's name goes on until something else is said.
+      speak: (text) => {
+        let cancel = () => {};
+        const done =
+          endless && /storehouse/i.test(text)
+            ? new Promise<void>((resolve) => {
+                cancel = resolve;
+              })
+            : Promise.resolve();
+        return { done, cancel: () => cancel() };
+      },
+    });
+    const said = () => say.mock.calls.map(([key]) => key);
+    await waitFor(() => expect(said()).toContain('game.building.storehouse'));
+    await act(async () => void (await app.audio.say('ui.island.hello')));
+    expect(said()).not.toContain('ui.move.undone');
+    endless = false;
+    say.mockClear();
+    await away(MINUTE);
+    await waitFor(() => expect(said()).toContain('ui.move.undone'));
+    say.mockClear();
+    await away(MINUTE);
+    await waitFor(() => expect(say).toHaveBeenCalled());
+    expect(said()).not.toContain('ui.move.undone');
+  });
+
   /** The other tablet's earlier building has the plots of one this family paid for. */
   const displacedBy =
-    (id: BuildingId, plot: Plot, spent: Record<string, number>, kind: 'build' | 'project') =>
+    (
+      id: BuildingId,
+      plot: Plot,
+      spent: Record<string, number>,
+      kind: 'build' | 'project',
+      [payer, other] = [CHILD_K, CHILD_G2],
+    ) =>
     async (app: AppServices, device: ReturnType<typeof testDevice>) => {
       const { store } = app;
       const { familyId } = await store.device();
       const ts = device.clock.now() + 1000;
       device.clock.advance(10_000);
-      const by = { childId: CHILD_K };
+      const by = { childId: payer };
       await store.append(
         'building.placed',
         { instanceId: id, buildingId: id, plot: [plot[0], plot[1]] },
@@ -539,7 +607,7 @@ describe('what the family sees afterwards', () => {
       const event = {
         id: '019b0000-00d2-7000-8000-0000000000fe',
         familyId,
-        childId: CHILD_G2,
+        childId: other,
         deviceId: OTHER_TABLET,
         ts,
         type: 'building.placed',
@@ -575,4 +643,38 @@ describe('what the family sees afterwards', () => {
       expect((await store.inventory()).materials).toEqual(stock.materials);
       act(() => clock.advance(CONSTRUCTION_MS));
     });
+
+  it('one that has a price again while its plot is chosen goes back to the sheet, and costs nothing', async () => {
+    const { log, store } = await home({
+      buildings: TWO,
+      before: displacedBy('puzzle-tower', [2, 1], { stone: 5 }, 'build', [CHILD_G2, CHILD_K]),
+    });
+    await openSheet();
+    await waitFor(() => expect(cardOf('puzzle-tower').dataset.state).toBe('ready'));
+    expect(cardOf('puzzle-tower').querySelectorAll('li[data-material]')).toHaveLength(0);
+    fireEvent.click(within(cardOf('puzzle-tower')).getByRole('button', { name: 'Build it' }));
+    await screen.findByTestId('plot-targets');
+    // The child who had paid for it is removed, and their payment with them.
+    const { familyId } = await store.device();
+    const tombstone = {
+      id: '019b0000-00d2-7000-8000-0000000000fd',
+      familyId,
+      childId: null,
+      deviceId: familyId,
+      ts: store.now(),
+      type: 'child.deleted',
+      v: 1,
+      payload: { childId: CHILD_G2 },
+      contentVersion: 'server',
+    } as unknown as AnyEventEnvelope;
+    await act(async () => void (await store.ingest([tombstone], { source: 'server' })));
+    await waitFor(() =>
+      expect(screen.getByTestId('build-sheet').closest('dialog')?.open).toBe(true),
+    );
+    expect(screen.queryByTestId('plot-targets')).toBeNull();
+    expect(cardOf('puzzle-tower').querySelectorAll('li[data-material]').length).toBeGreaterThan(0);
+    const written = (await log()).map((e) => e.type);
+    expect(written).not.toContain('material.spent');
+    expect((await store.island()).buildings['puzzle-tower']).toBeUndefined();
+  });
 });

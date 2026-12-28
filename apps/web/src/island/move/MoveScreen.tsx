@@ -37,8 +37,8 @@ import { trayIconWidth } from '../decorate/DecorTray';
 import { decorItems } from '../decorate/rules';
 import { landBox, roomCrop, useIslandRoom } from '../layout';
 import { MoveMap } from './MoveMap';
-import { canRepair, movedTo, samePlot } from './rules';
-import { canLook, canMove, madeRoomFor, shownLines } from './state';
+import { movedTo, samePlot } from './rules';
+import { canLook, canMove, madeRoomFor, shownLines, wanted } from './state';
 import { useMove } from './useMove';
 import './move.css';
 
@@ -221,7 +221,7 @@ function Screen({
                 // Gone since the keys were shown: its key stays empty, the others where they are.
                 if (!b || !def) return <li key={id} />;
                 const none = places[id]?.length === 0;
-                const mends = canRepair(places[id]);
+                const mends = wanted(state, id);
                 return (
                   <li key={id}>
                     <button

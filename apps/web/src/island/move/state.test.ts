@@ -146,6 +146,31 @@ describe('the keys', () => {
     expect(madeRoomFor(run(s, choose('lantern-grove')))).toBe('garden-terraces');
   });
 
+  it('opened from a card: every place both arrows show makes room for that one', () => {
+    for (const by of [1, -1] as const) {
+      let s = run(survey(open(BLOCKED, { forBuilding: 'lighthouse' })), choose('puzzle-tower'));
+      // The tower has places that make no room for the Lighthouse, or none at all.
+      const all = s.places['puzzle-tower'] ?? [];
+      expect(all.length).toBeGreaterThan(offered(s).length);
+      for (const _ of all) {
+        expect(lookedAt(s)?.helps).toContain('lighthouse');
+        expect(madeRoomFor(s)).toBe('lighthouse');
+        s = run(s, { type: 'look', by });
+      }
+    }
+  });
+
+  it('opened from a card, a sync takes the reason away: no other building is put in its stead', () => {
+    const s = run(survey(open(BLOCKED, { forBuilding: 'lighthouse' })), choose('lantern-grove'));
+    const next: MoveState = {
+      ...s,
+      places: { 'lantern-grove': [{ plot: [4, 0], helps: ['garden-terraces'], whole: false }] },
+    };
+    expect(madeRoomFor(next)).toBeNull();
+    expect(linesOf(next)).toEqual(['ui.move.place']);
+    expect(canMove(next)).toBe(true);
+  });
+
   it('opened from a card whose building got a place meanwhile: every building, never nothing', () => {
     const s = survey(open(PLANNED, { forBuilding: 'lighthouse' }));
     expect(s.left).toBeNull();
@@ -237,12 +262,37 @@ describe('the move', () => {
   const looking = run(survey(open(BLOCKED)), choose('lantern-grove'));
   const writing = run(looking, { type: 'write' });
 
-  it('is written once, and nothing else can be pressed meanwhile', () => {
+  it('is written once, and no other move can begin meanwhile', () => {
     expect(canMove(looking)).toBe(true);
     expect(canMove(writing)).toBe(false);
     expect(canLook(writing)).toBe(false);
-    for (const e of [{ type: 'write' }, NEXT, { type: 'back' }, choose('puzzle-tower')] as const)
+    for (const e of [{ type: 'write' }, NEXT, choose('puzzle-tower')] as const)
       expect(run(writing, e)).toBe(writing);
+  });
+
+  it('the cross goes back at once while it is written, and its answer is still told', () => {
+    const back = run(writing, { type: 'back' });
+    expect(back).toMatchObject({ chosen: null, to: null, left: null, say: ['ui.move.pick'] });
+    // No second move until the answer of the first is there.
+    for (const e of [choose('puzzle-tower'), { type: 'write' }, { type: 'back' }] as const)
+      expect(run(back, e)).toBe(back);
+    // It was made: the screen says so, with what came back to the tray.
+    expect(run(back, { type: 'wrote', refusal: null, away: ['kite-1'] })).toMatchObject({
+      done: { instanceId: 'lantern-grove', to: [4, 0], away: ['kite-1'] },
+      writing: null,
+    });
+    // It was not: the child is where they went, and nothing is said about it.
+    for (const e of [
+      { type: 'wrote', refusal: 'taken', away: [] },
+      { type: 'wrote', refusal: 'stale', away: [] },
+      { type: 'failed' },
+    ] as const) {
+      const s = run(back, e);
+      expect(s).toMatchObject({ chosen: null, writing: null, done: null, said: back.said });
+      expect(run(s, choose('puzzle-tower')).to).not.toBeNull();
+    }
+    // The limit came meanwhile: the screen is over with the answer.
+    expect(run(back, LIMIT, { type: 'failed' }).left).toBe('limit');
   });
 
   it('says it is done, whether the island or the answer comes first', () => {
@@ -268,7 +318,7 @@ describe('the move', () => {
   it('refused, it asks for another place and does not offer that one again', () => {
     for (const refusal of ['taken', 'held'] as const) {
       const s = run(writing, { type: 'wrote', refusal, away: [] });
-      expect(s).toMatchObject({ to: null, lost: true, writing: false, say: ['ui.move.look'] });
+      expect(s).toMatchObject({ to: null, lost: true, writing: null, say: ['ui.move.look'] });
       expect(canMove(s)).toBe(false);
       expect(plotsOf(s)).toEqual(['4,2']);
       expect(run(s, NEXT).to).toEqual([4, 2]);
@@ -388,6 +438,26 @@ describe('the time limit (05 §8)', () => {
     expect(none).toMatchObject({ left: 'limit', keys: null });
   });
 
+  it('opened after it, a sync takes a repair away: a building chosen before that is known waits', () => {
+    const s = survey(open(BLOCKED, { limited: true }));
+    // Another tablet moved the Yard: moving the Grove gives nothing a place any more.
+    const synced = sync(s, movedTo(BLOCKED, 'builders-yard', [6, 0]));
+    const waits = run(synced, choose('lantern-grove'));
+    expect(waits).toMatchObject({ chosen: { instanceId: 'lantern-grove' }, to: null });
+    expect(canMove(waits)).toBe(false);
+    expect(canLook(waits)).toBe(false);
+    expect(run(waits, { type: 'write' })).toBe(waits);
+    const known = survey(waits);
+    expect(known).toMatchObject({ left: 'limit', to: null, done: null });
+  });
+
+  it('a sync while a repair is looked at: the arrows wait until the other places are known', () => {
+    const s = sync(run(repair, LIMIT), movedTo(BLOCKED, 'builders-yard', [6, 0]));
+    expect(canMove(s)).toBe(true);
+    expect(canLook(s)).toBe(false);
+    expect(run(s, NEXT)).toBe(s);
+  });
+
   it('reached before anything is shown: as if it had been opened after it', () => {
     expect(survey(run(open(BLOCKED), LIMIT)).keys).toHaveLength(4);
     expect(survey(run(open(PLANNED), LIMIT)).left).toBe('limit');
@@ -502,6 +572,19 @@ describe('any order of everything that can happen', () => {
               const waited = h.do === 'survey' && was.chosen !== null && !was.lost;
               expect(h.do === 'press' || h.do === 'press key' || waited).toBe(true);
             }
+            // Where only repairs are offered, a new place is one on the island as it is now.
+            if (s.to && String(s.to) !== String(was.to) && (s.forBuilding || s.limit !== 'no')) {
+              const { to, forBuilding: card } = s;
+              const fact = factsOf(s.island).find(
+                (f) => f.kind === 'building' && f.instanceId === s.chosen?.instanceId,
+              );
+              const place =
+                fact?.kind === 'building' ? fact.places.find((p) => samePlot(p.plot, to)) : null;
+              expect(place && (card ? place.helps.includes(card) : isRepair(place))).toBe(true);
+              reached.add(card ? 'for the card' : 'past the limit');
+            }
+            // The cross works at once, whatever is going on.
+            if (h.do === 'press' && h.event.type === 'back' && !s.done) expect(s.chosen).toBeNull();
             if (s.chosen && !s.writing) {
               // The building in hand stands where the child took it, and the place is free.
               const b = s.island.buildings[s.chosen.instanceId];
@@ -542,6 +625,14 @@ describe('any order of everything that can happen', () => {
       ),
       { numRuns: 1500 },
     );
-    expect([...reached].sort()).toEqual(['casual', 'done', 'left limit', 'lost', 'repair']);
+    expect([...reached].sort()).toEqual([
+      'casual',
+      'done',
+      'for the card',
+      'left limit',
+      'lost',
+      'past the limit',
+      'repair',
+    ]);
   });
 });

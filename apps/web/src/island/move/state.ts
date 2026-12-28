@@ -12,11 +12,15 @@
 // - The limit closes the screen, unless the place looked at is a required repair: that one stays
 //   until it is moved or left, also when a sync takes the reason for it away. Opened after the
 //   limit, the screen offers repairs only; without any it does not open.
+// - Opened from the card of a blocked building, it offers only what makes room for that building.
+// - Where only repairs are offered, a place is put before the child only when the survey says it is
+//   one on the island as it is now: after a sync the choice waits for the new answer.
+// - The cross goes back at once at every step. A move that is being written is not stopped by it:
+//   the screen says so when it was made, and says nothing when it was not.
 
 import type { BuildingId, NarrationKey, Plot } from '@number-island/shared';
 import { buildingName } from '../building/rules';
 import {
-  canRepair,
   freePlaces,
   isRepair,
   type MoveData,
@@ -32,6 +36,8 @@ export interface MoveState {
   island: MoveIsland;
   /** What is known of it: where each building may go. None: not known yet. */
   places: Readonly<Record<string, readonly MovePlace[]>>;
+  /** The buildings whose places are known from before the last change of the island only. */
+  old: readonly string[];
   /** Whether a move can repair it; null while that is not known. */
   repairable: boolean | null;
   /** Every building's places are known. */
@@ -50,8 +56,8 @@ export interface MoveState {
   to: Plot | null;
   /** The place looked at was lost: the child is asked to look for another one. */
   lost: boolean;
-  /** The move is being written. */
-  writing: boolean;
+  /** The move that is being written: also after the child has gone back to the buildings. */
+  writing: { instanceId: string; to: Plot } | null;
   /** The move that was made, with the decorations it sent back to the tray. */
   done: { instanceId: string; to: Plot; away: readonly string[] } | null;
   /** The screen is over: the child left, or the limit ended it. */
@@ -87,6 +93,7 @@ export function openMove(
   return {
     island,
     places: {},
+    old: [],
     repairable: null,
     settled: false,
     waited: false,
@@ -96,7 +103,7 @@ export function openMove(
     chosen: null,
     to: null,
     lost: false,
-    writing: false,
+    writing: null,
     done: null,
     left: null,
     say: [],
@@ -107,19 +114,25 @@ export function openMove(
 /** Whether only what repairs the island is offered. */
 const repairsOnly = (s: MoveState) => s.forBuilding !== null || s.limit !== 'no';
 
-/** Whether a building repairs what this opening is about. */
-const wanted = (s: MoveState, id: string) =>
-  s.forBuilding === null
-    ? canRepair(s.places[id])
-    : s.places[id]?.some((p) => p.helps.includes(s.forBuilding as BuildingId)) === true;
+/** Whether a place repairs what this opening is about: the island, or the building of the card. */
+const mends = ({ forBuilding }: MoveState, p: MovePlace) =>
+  forBuilding === null ? isRepair(p) : p.helps.includes(forBuilding);
 
-/** The places the arrows step through: past the limit the repairs, and the one looked at. */
+/** Whether a building does. */
+export const wanted = (s: MoveState, id: string) => s.places[id]?.some((p) => mends(s, p)) === true;
+
+/**
+ * The places the arrows step through: all of them, or where only repairs are offered those the
+ * survey knows of on the island as it is now, and the one looked at.
+ */
 export function offered(s: MoveState): readonly MovePlace[] {
   if (!s.chosen) return [];
-  const all = s.places[s.chosen.instanceId] ?? [];
   const { to } = s;
-  if (s.limit === 'no') return all;
-  return all.filter((p) => isRepair(p) || (to !== null && samePlot(p.plot, to)));
+  const { instanceId } = s.chosen;
+  const all = s.places[instanceId] ?? [];
+  if (!repairsOnly(s)) return all;
+  const known = !s.old.includes(instanceId);
+  return all.filter((p) => (known && mends(s, p)) || (to !== null && samePlot(p.plot, to)));
 }
 
 /** The place looked at, with what it repairs. */
@@ -128,8 +141,8 @@ export const lookedAt = (s: MoveState): MovePlace | null =>
 
 /** The building that gets a place by the move looked at: the one the panel shows. */
 export function madeRoomFor(s: MoveState): BuildingId | null {
-  const helps = lookedAt(s)?.helps ?? [];
-  return s.forBuilding && helps.includes(s.forBuilding) ? s.forBuilding : (helps[0] ?? null);
+  const place = lookedAt(s);
+  return place && mends(s, place) ? (s.forBuilding ?? place.helps[0] ?? null) : null;
 }
 
 /** Whether the arrows have another place to show. */
@@ -169,11 +182,15 @@ const none = { chosen: null, to: null, lost: false } as const;
 const noneWanted = (s: MoveState) =>
   repairsOnly(s) && !Object.keys(s.places).some((id) => wanted(s, id));
 
-/** Back to the buildings; past the limit that ended the choosing, the screen is over. */
-function choosing(s: MoveState, data: MoveData): MoveState {
+/**
+ * Back to the buildings; past the limit that ended the choosing, the screen is over. `there`: the
+ * child is at the buildings already, and nothing is said again.
+ */
+function choosing(s: MoveState, data: MoveData, there = false): MoveState {
   if (s.limit === 'during') return leave(s, 'limit');
   const next = { ...s, ...none };
-  return s.settled && noneWanted(next) ? nothingToOffer(next, data) : saying(next);
+  if (s.settled && noneWanted(next)) return nothingToOffer(next, data);
+  return there ? next : saying(next);
 }
 
 /**
@@ -198,19 +215,29 @@ function nothingToOffer(s: MoveState, data: MoveData): MoveState {
   return withKeys({ ...s, forBuilding: null }, data);
 }
 
+/** The guide's answer when the building in hand has nothing to offer here. */
+function whyNone(s: MoveState): NarrationKey {
+  if (!s.places[s.chosen?.instanceId ?? '']?.length) return 'ui.build.noroom';
+  // It has places, but they are no repair: they come back with the next request, or it is
+  // another building that makes room for the one of the card.
+  return s.limit === 'no' ? 'ui.move.pick' : 'ui.move.closed';
+}
+
 /** The building in hand has no place left to look at. */
-function exhausted(s: MoveState): MoveState {
+function exhausted(s: MoveState, data: MoveData): MoveState {
   if (s.limit !== 'no') return leave(s, 'limit');
-  return saying({ ...s, ...none }, ['ui.build.noroom']);
+  const next = { ...s, ...none };
+  if (s.settled && noneWanted(next)) return nothingToOffer(next, data);
+  return saying(next, [whyNone(s)]);
 }
 
 /**
  * The place looked at went away. `fresh`: what is known of the building's places is of the island
  * as it is now. If not, a place may have become free too, and only the survey says there is none.
  */
-function losing(s: MoveState, fresh: boolean): MoveState {
+function losing(s: MoveState, fresh: boolean, data: MoveData): MoveState {
   const lost = { ...s, to: null, lost: true };
-  return fresh && offered(lost).length === 0 ? exhausted(lost) : saying(lost);
+  return fresh && offered(lost).length === 0 ? exhausted(lost, data) : saying(lost);
 }
 
 /** The building in hand stands where the child took it. */
@@ -237,14 +264,15 @@ function onIsland(s: MoveState, island: MoveIsland, data: MoveData): MoveState {
             .filter((id) => !s.keys?.includes(id)),
         ]
       : s.keys;
-  const next: MoveState = { ...s, island, places, keys, settled: false };
+  const old = Object.keys(places);
+  const next: MoveState = { ...s, island, places, old, keys, settled: false };
   // This move itself may be what changed it: the answer of the write says so.
   if (s.done || s.writing || !s.chosen) return next;
   if (!standsStill(next)) return choosing(next, data);
   const { to } = s;
   if (!to || freePlaces(data, island, s.chosen.instanceId).some((p) => samePlot(p, to)))
     return next;
-  return losing(next, false);
+  return losing(next, false, data);
 }
 
 function onFact(s: MoveState, fact: MoveFact, data: MoveData): MoveState {
@@ -255,7 +283,11 @@ function onFact(s: MoveState, fact: MoveFact, data: MoveData): MoveState {
     return repairsOnly(next) ? nothingToOffer(next, data) : withKeys(next, data);
   }
   const { instanceId } = fact;
-  const next: MoveState = { ...s, places: { ...s.places, [instanceId]: fact.places } };
+  const next: MoveState = {
+    ...s,
+    places: { ...s.places, [instanceId]: fact.places },
+    old: s.old.filter((id) => id !== instanceId),
+  };
   if (repairsOnly(next) && wanted(next, instanceId)) {
     // The keys are shown already, or are late: this one goes last.
     if (next.keys === null) return next.waited ? withKeys(next, data) : next;
@@ -263,8 +295,8 @@ function onFact(s: MoveState, fact: MoveFact, data: MoveData): MoveState {
   }
   if (s.done || s.writing || s.chosen?.instanceId !== instanceId) return next;
   const { to } = s;
-  if (to) return fact.places.some((p) => samePlot(p.plot, to)) ? next : losing(next, true);
-  if (s.lost) return offered(next).length === 0 ? exhausted(next) : next;
+  if (to) return fact.places.some((p) => samePlot(p.plot, to)) ? next : losing(next, true, data);
+  if (s.lost) return offered(next).length === 0 ? exhausted(next, data) : next;
   return looking(next, data);
 }
 
@@ -273,11 +305,7 @@ function looking(s: MoveState, data: MoveData): MoveState {
   const [first] = offered(s);
   const b = s.chosen && s.island.buildings[s.chosen.instanceId];
   if (!b) return choosing(s, data);
-  if (!first) {
-    // Past the limit it may have places that are no repair: they come back with the next request.
-    const more = s.limit !== 'no' && (s.places[s.chosen?.instanceId ?? '']?.length ?? 0) > 0;
-    return saying({ ...s, ...none }, [more ? 'ui.move.closed' : 'ui.build.noroom']);
-  }
+  if (!first) return saying({ ...s, ...none }, [whyNone(s)]);
   const next = { ...s, to: first.plot };
   return saying(next, [buildingName(b.buildingId), ...linesOf(next)]);
 }
@@ -295,7 +323,7 @@ export function moveReducer(data: MoveData) {
       case 'settled': {
         const next = { ...s, settled: true };
         if (s.done || s.writing) return next;
-        if (s.chosen) return s.lost && offered(next).length === 0 ? exhausted(next) : next;
+        if (s.chosen) return s.lost && offered(next).length === 0 ? exhausted(next, data) : next;
         if (noneWanted(next)) return nothingToOffer(next, data);
         return next.keys === null ? withKeys(next, data) : next;
       }
@@ -316,7 +344,8 @@ export function moveReducer(data: MoveData) {
         const b = s.island.buildings[e.instanceId];
         if (s.done || s.writing || s.to || s.lost || !b) return s;
         const next = { ...s, ...none, chosen: { instanceId: e.instanceId, from: b.plot } };
-        return s.places[e.instanceId] ? looking(next, data) : next;
+        const known = s.places[e.instanceId] && !(repairsOnly(s) && s.old.includes(e.instanceId));
+        return known ? looking(next, data) : next;
       }
       case 'look': {
         const places = offered(s);
@@ -329,27 +358,28 @@ export function moveReducer(data: MoveData) {
         return linesOf(next).join() === linesOf(s).join() ? next : saying(next);
       }
       case 'back':
-        return s.done || s.writing || !s.chosen ? s : choosing(s, data);
+        return s.done || !s.chosen ? s : choosing(s, data);
       case 'write':
-        return canMove(s) ? { ...s, writing: true } : s;
+        return canMove(s) && s.chosen && s.to
+          ? { ...s, writing: { instanceId: s.chosen.instanceId, to: s.to } }
+          : s;
       case 'failed':
-        return s.writing ? choosing({ ...s, writing: false }, data) : s;
+        return s.writing ? choosing({ ...s, writing: null }, data, !s.chosen) : s;
       case 'wrote': {
-        const { chosen, to } = s;
-        if (!s.writing || !chosen || !to) return s;
-        const next = { ...s, writing: false };
+        const { chosen, writing } = s;
+        if (!writing) return s;
+        const next = { ...s, writing: null };
         if (e.refusal === null)
-          return saying({
-            ...next,
-            ...none,
-            done: { instanceId: chosen.instanceId, to, away: e.away },
-          });
+          return saying({ ...next, ...none, done: { ...writing, away: e.away } });
+        // The child has gone back meanwhile: there is nothing to explain.
+        if (!chosen) return choosing(next, data, true);
+        const { to } = writing;
         // Also when a sync has moved the building between the refusal and its answer.
         if (e.refusal === 'stale' || !standsStill(next)) return choosing(next, data);
         // Not free any more: not offered again, whether the island is read again yet or not.
         const left = (s.places[chosen.instanceId] ?? []).filter((p) => !samePlot(p.plot, to));
         const places = { ...s.places, [chosen.instanceId]: left };
-        return losing({ ...next, places }, s.settled);
+        return losing({ ...next, places }, s.settled, data);
       }
     }
   };
