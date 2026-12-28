@@ -775,6 +775,13 @@ function verificationNow(
     .slice(0, limit);
 }
 
+/**
+ * The number a plan's turns start from (`residentId` below), read off one of its requests: every
+ * request id begins with it. For a choice made on a finished plan that is to follow the same turn.
+ */
+export const turnOf = (request: Pick<PlannedRequest, 'id'>): number =>
+  Number.parseInt(request.id.slice(0, 8), 16);
+
 export function planSession(input: PlanSessionInput, opts: PlanOptions = {}): SessionPlan {
   const P = opts.params ?? PARAMS;
   const { child, state, graph, now, minutes } = input;

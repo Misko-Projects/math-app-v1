@@ -8,6 +8,7 @@ export {
   planSession,
   type RankedSkill,
   rankNewSkills,
+  turnOf,
 } from './plan';
 export { targetDifficulty, targetSuccess } from './target';
 export {

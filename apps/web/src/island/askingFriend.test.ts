@@ -34,6 +34,9 @@ import { type BuildCard, buildCards } from './building/rules';
 import { planIslandRequests } from './planRequests';
 
 const PIER = 'practice-pier';
+/** A request's id as the planner writes it: it begins with the number the plan's turns start from. */
+const at = (turn: number, i: number) => `${turn.toString(16).padStart(8, '0')}-0-r${i}`;
+const [R0, R1, R2] = [at(0, 0), at(0, 1), at(0, 2)] as const;
 
 const cap = (workshopId: string, product: MaterialId | null, residents: string[]) =>
   ({
@@ -80,11 +83,11 @@ const ask = (requests: PlannedRequest[], shorts: Shortages, free = requests.map(
 describe('askForShortage: one pier card gets the next friend who asks for what is short', () => {
   it('a menu without what the closest recipe lacks: the next friend in turn, the same amount, the words that name them', () => {
     const menu = [
-      request('r0', 'ann', { stone: 3 }),
-      request('r1', 'cy', { stone: 4 }, { workshopId: 'a-road' }),
+      request(R0, 'ann', { stone: 3 }),
+      request(R1, 'cy', { stone: 4 }, { workshopId: 'a-road' }),
     ];
     const before = structuredClone(menu);
-    const asked = ask(menu, shortages(short('home', 'light')), ['r0']);
+    const asked = ask(menu, shortages(short('home', 'light')), [R0]);
     expect(asked).toEqual([
       {
         ...menu[0],
@@ -96,31 +99,51 @@ describe('askForShortage: one pier card gets the next friend who asks for what i
     ]);
     expect(menu).toEqual(before);
   });
-  it('the turn goes on from the friend whose turn it was, and round to the first', () => {
-    const from = (who: string) =>
-      ask([request('r0', who, { plank: 2 })], shortages(short('home', 'stone')))[0]?.residentId;
-    expect(from('bo')).toBe('cy');
-    expect(from('di')).toBe('ann');
+  it('the friends who ask for it take turns: each comes up as often, whoever the plan had asked', () => {
+    // On a real island: eight who may ask, light from three of them, whose names stand anywhere.
+    const real = [
+      cap('lantern-grove', 'light', ['bimi', 'kesi', 'tuck']),
+      cap('road-crew', 'stone', ['fig', 'nib', 'wim']),
+      cap('ten-boat-dock', 'plank', ['hobb', 'seela']),
+    ];
+    const pool = ['bimi', 'fig', 'hobb', 'kesi', 'nib', 'seela', 'tuck', 'wim'];
+    const product = (who: string) => real.find((c) => c.residents.includes(who))?.produces[0];
+    const asked: Record<string, number> = {};
+    const after: Record<string, Set<string>> = {};
+    for (let turn = 0; turn < 8 * 30; turn += 1) {
+      const who = pool[turn % 8] as string;
+      if (product(who) === 'light') continue;
+      const menu = [request(at(turn, 0), who, { [product(who) as MaterialId]: 3 })];
+      const [card] = askForShortage(engine, {
+        requests: menu,
+        free: [at(turn, 0)],
+        shorts: shortages(short('home', 'light')),
+        caps: real,
+        island,
+      });
+      const friend = card?.residentId as string;
+      asked[friend] = (asked[friend] ?? 0) + 1;
+      after[who] = (after[who] ?? new Set()).add(friend);
+    }
+    expect(asked).toEqual({ bimi: 50, kesi: 50, tuck: 50 });
+    for (const who of Object.keys(after)) expect(after[who]?.size, who).toBe(3);
   });
   it('a friend who is on the menu already is not asked twice', () => {
-    const menu = [
-      request('r0', 'ann', { stone: 3 }),
-      request('r1', 'bo', {}, { workshopId: 'tower' }),
-    ];
-    expect(ask(menu, shortages(short('home', 'light')), ['r0'])[0]?.residentId).toBe('ed');
+    const menu = [request(R0, 'ann', { stone: 3 }), request(R1, 'bo', {}, { workshopId: 'tower' })];
+    expect(ask(menu, shortages(short('home', 'light')), [R0])[0]?.residentId).toBe('ed');
   });
   it('a card that already pays some of it: the same menu', () => {
-    const menu = [request('r0', 'ann', { stone: 3 }), request('r1', 'di', { plank: 3 })];
+    const menu = [request(R0, 'ann', { stone: 3 }), request(R1, 'di', { plank: 3 })];
     expect(ask(menu, shortages(short('home', 'light', 'plank')))).toBe(menu);
   });
   it('nothing short, no friend who asks for it, or no pier card free to change: the same menu', () => {
-    const menu = [request('r0', 'ann', { stone: 3 })];
+    const menu = [request(R0, 'ann', { stone: 3 })];
     expect(ask(menu, shortages())).toBe(menu);
     expect(ask(menu, shortages(short('home', 'gem')))).toBe(menu);
     expect(ask(menu, shortages(short('home', 'light')), [])).toBe(menu);
   });
   it('nobody makes what the closest recipe lacks: what the next ones lack, unless a card pays some of that', () => {
-    const menu = [request('r0', 'ann', { stone: 3 })];
+    const menu = [request(R0, 'ann', { stone: 3 })];
     const shorts = shortages(short('home', 'gem'), short('two', 'plank'), short('three', 'light'));
     expect(ask(menu, shorts)[0]?.reward.materials).toEqual({ plank: 3 });
     expect(ask(menu, shortages(short('home', 'gem'), short('two', 'light', 'stone')))).toBe(menu);
@@ -133,9 +156,9 @@ describe('askForShortage: one pier card gets the next friend who asks for what i
     const lacksLight = short('home', 'light');
     it('the first whose material another card also pays', () => {
       const menu = [
-        request('r0', 'di', { plank: 3 }),
-        request('r1', 'ann', { stone: 3 }),
-        request('r2', 'cy', { stone: 3 }),
+        request(R0, 'di', { plank: 3 }),
+        request(R1, 'ann', { stone: 3 }),
+        request(R2, 'cy', { stone: 3 }),
       ];
       const asked = ask(menu, shortages(lacksLight, short('two', 'plank', 'stone')));
       expect(asked.map((r) => Object.keys(r.reward.materials)[0])).toEqual([
@@ -145,14 +168,14 @@ describe('askForShortage: one pier card gets the next friend who asks for what i
       ]);
     });
     it('or whose material nothing short lacks', () => {
-      const menu = [request('r0', 'di', { plank: 3 }), request('r1', 'ann', { stone: 3 })];
+      const menu = [request(R0, 'di', { plank: 3 }), request(R1, 'ann', { stone: 3 })];
       const asked = ask(menu, shortages(lacksLight, short('two', 'plank')));
       expect(asked.map((r) => r.residentId)).toEqual(['di', 'bo']);
     });
     it('else the first', () => {
-      const menu = [request('r0', 'di', { plank: 3 }), request('r1', 'ann', { stone: 3 })];
+      const menu = [request(R0, 'di', { plank: 3 }), request(R1, 'ann', { stone: 3 })];
       const asked = ask(menu, shortages(lacksLight, short('two', 'plank', 'stone')));
-      expect(asked.map((r) => r.residentId)).toEqual(['ed', 'ann']);
+      expect(asked.map((r) => r.residentId)).toEqual(['bo', 'ann']);
     });
   });
 
@@ -160,7 +183,7 @@ describe('askForShortage: one pier card gets the next friend who asks for what i
     const tasks = [{ mode: 'item', context: 'challenge' }] as unknown as PlannedRequest['tasks'];
     const reward = { materials: { stone: 2 }, decor: ['telescope'] };
     const [asked] = ask(
-      [request('r0', 'ann', {}, { tasks, reward })],
+      [request(R0, 'ann', {}, { tasks, reward })],
       shortages(short('home', 'light')),
     );
     expect(asked?.tasks).toBe(tasks);
@@ -271,19 +294,19 @@ describe('shortCards: the Build sheet’s own short cards, in its order', () => 
 });
 
 describe('offerHelpful: the finished plan, over the real game data', () => {
-  const at = islandWith({ 'shell-cottage': 1 });
+  const home = islandWith({ 'shell-cottage': 1 });
   // Everybody who asks at the pier on this island makes stone or light.
   const lightShort = { stone: 200, light: 0 };
   const stoneMenu = () => [
-    request('r0', 'nib', { stone: 4 }, { narration: 'req.idea' }),
-    request('r1', 'wim', { stone: 3 }),
-    request('r2', 'fig', { stone: 5 }),
+    request(R0, 'nib', { stone: 4 }, { narration: 'req.idea' }),
+    request(R1, 'wim', { stone: 3 }),
+    request(R2, 'fig', { stone: 5 }),
   ];
   const offer = (
     requests: PlannedRequest[],
     {
       materials = lightShort as Recipe,
-      on = at,
+      on = home,
       pier = requests.map((r) => r.id),
       check = '',
     } = {},
@@ -302,25 +325,25 @@ describe('offerHelpful: the finished plan, over the real game data', () => {
 
   it('changes a pier card that is neither the remediation’s nor the strand check’s', async () => {
     const requests = stoneMenu();
-    const offered = await offer(requests, { check: 'r1' }).done;
+    const offered = await offer(requests, { check: R1 }).done;
     expect(pays(offered.requests)).toEqual(['stone', 'stone', 'light']);
     expect(offered.requests.slice(0, 2)).toEqual(requests.slice(0, 2));
   });
   it('a card planned for a workshop is never changed, also when it is played on the pier', async () => {
-    const { plan, known, done } = offer(stoneMenu(), { pier: ['r0'] });
+    const { plan, known, done } = offer(stoneMenu(), { pier: [R0] });
     expect(await done).toBe(plan);
     // Nothing to change: nothing is worked out either.
     expect(known).not.toHaveBeenCalled();
   });
   it('a plan that does not say which cards are the pier’s stays as it is', async () => {
-    const { facts, ...state } = stateOf(at, lightShort);
+    const { facts, ...state } = stateOf(home, lightShort);
     const plan = { requests: stoneMenu(), warmup: null };
     expect(
       await offerHelpful(engine, plan, { ...state, facts: async () => facts, check: null }),
     ).toBe(plan);
   });
   it('a menu of tower cards only, or one that pays nothing, stays as it is', async () => {
-    const tower = ['r0', 'r1'].map((id) =>
+    const tower = [R0, R1].map((id) =>
       request(
         id,
         'nib',
@@ -328,7 +351,7 @@ describe('offerHelpful: the finished plan, over the real game data', () => {
         { workshopId: 'puzzle-tower', reward: { materials: {}, decor: ['x'] } },
       ),
     );
-    for (const pier of [[], ['r0', 'r1']]) {
+    for (const pier of [[], [R0, R1]]) {
       const { plan, done } = offer(tower, { pier });
       expect(await done).toBe(plan);
     }
@@ -340,20 +363,20 @@ describe('offerHelpful: the finished plan, over the real game data', () => {
   });
   it('after it, the hint points at the changed card for the sheet’s first short card', async () => {
     const offered = await offer(stoneMenu()).done;
-    const state = stateOf(at, lightShort);
+    const state = stateOf(home, lightShort);
     const sheet = buildCards(
       gameData,
-      at,
+      home,
       state.inventory,
       state.facts,
-      engine.surveySites(gameData, at),
+      engine.surveySites(gameData, home),
     );
     const goal = sheet.find((c) => c.state === 'short') ?? null;
     expect(helpersFor(goal, stoneMenu())).toEqual([]);
-    expect(helpersFor(goal, offered.requests)).toEqual(['r1']);
+    expect(helpersFor(goal, offered.requests)).toEqual([R1]);
   });
   it('a road laid with the stones: the family is short of stone again, and the menu follows', async () => {
-    const lit = () => [request('r0', 'tuck', { light: 4 }), request('r1', 'bimi', { light: 3 })];
+    const lit = () => [request(R0, 'tuck', { light: 4 }), request(R1, 'bimi', { light: 3 })];
     const { plan, done } = offer(lit(), { materials: { stone: 200, light: 200 } });
     const rich = await done;
     expect(pays(rich.requests)).not.toContain('stone');
@@ -362,7 +385,7 @@ describe('offerHelpful: the finished plan, over the real game data', () => {
     expect(pays(laid.requests)).toContain('stone');
   });
   it('the friend is one of those who ask at the pier on this island', async () => {
-    const pool = workshopCapabilities(gameData, at).flatMap((c) => c.residents);
+    const pool = workshopCapabilities(gameData, home).flatMap((c) => c.residents);
     const offered = await offer(stoneMenu()).done;
     for (const r of offered.requests) expect(pool).toContain(r.residentId);
     expect(new Set(offered.requests.map((r) => r.residentId)).size).toBe(3);

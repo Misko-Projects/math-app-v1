@@ -9,8 +9,8 @@
 // - What is short is the Build sheet's own answer (`buildCards`): the first short card first, as
 //   #284's hint has it, then what the other short ones lack. Whether a request helps is
 //   `helpersFor`, the hint's own rule, so the menu and the hint cannot disagree.
-// - The friend is the next in the pier's rotation, from the one whose turn it was, who asks for
-//   something short and is not on this menu yet.
+// - The friend is one who asks for something short and is not on this menu yet. When several are,
+//   they take turns by the plan's own number (`turnOf`), so each comes up as often. No draw is made.
 // - A menu that helps already, or that nobody on the island can make help, stays as it is. So do
 //   the card of a remediation, that of a strand check, and every card planned for a workshop.
 //
@@ -72,7 +72,10 @@ export function shortCards(
   };
 }
 
-type PierEngine = Pick<typeof EngineModule, 'practicePier' | 'residentPool' | 'requestProducts'>;
+type PierEngine = Pick<
+  typeof EngineModule,
+  'practicePier' | 'residentPool' | 'requestProducts' | 'turnOf'
+>;
 
 const productOf = (request: PlannedRequest) =>
   (Object.keys(request.reward.materials) as MaterialId[]).find(
@@ -116,23 +119,28 @@ export function askForShortage(
 
   const pier = engine.practicePier(caps);
   const pool = engine.residentPool(pier, caps, island);
-  const turn = pool.indexOf(card.residentId);
-  const inTurn = pool.map((_, i) => pool[(turn + 1 + i) % pool.length] as string);
+  // The turn number within the pool says who the plan asked. Those who ask for what is short stand
+  // anywhere in the pool, so they go by its whole rounds, which do not depend on where it stopped.
+  const round = Math.floor(engine.turnOf(card) / pool.length);
   const shown = new Set(requests.map((r) => r.residentId));
   const askFor = (wanted: readonly MaterialId[]): PlannedRequest[] | null => {
-    for (const who of inTurn) {
+    const friends = pool.flatMap((who) => {
       const [material] = engine.requestProducts(pier, who, caps);
-      if (shown.has(who) || material === undefined || !wanted.includes(material)) continue;
-      const units = card.reward.materials[productOf(card) as MaterialId] as number;
-      const asked: PlannedRequest = {
-        ...card,
-        residentId: who,
-        reward: { ...card.reward, materials: { [material]: units } },
-        vars: { ...card.vars, who, material },
-      };
-      return requests.map((r) => (r === card ? asked : r));
-    }
-    return null;
+      return shown.has(who) || material === undefined || !wanted.includes(material)
+        ? []
+        : [{ who, material }];
+    });
+    const friend = friends[round % friends.length];
+    if (!friend) return null;
+    const { who, material } = friend;
+    const units = card.reward.materials[productOf(card) as MaterialId] as number;
+    const asked: PlannedRequest = {
+      ...card,
+      residentId: who,
+      reward: { ...card.reward, materials: { [material]: units } },
+      vars: { ...card.vars, who, material },
+    };
+    return requests.map((r) => (r === card ? asked : r));
   };
 
   const forGoal = askFor(lackedBy(goal));
