@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
-import { seedLocalChild, seedLocalEvents } from '../fixtures/localChild';
+import { type LocalChild, seedLocalChild, seedLocalEvents } from '../fixtures/localChild';
 import { quietNarration } from '../fixtures/quietNarration';
 import { ADA, BEN, STANDING, sharedIslandEvents } from '../fixtures/sharedIsland';
 import { expectNoAxeViolations, WCAG_AA_TAGS } from '../support/axe';
@@ -194,17 +196,64 @@ async function targets(page: Page): Promise<{ what: string; w: number; h: number
 /** Kindergarten's approved cost of the row at 960 × 600 (its 92 px tiles under Home). */
 const MIN_K = 0.82;
 
-/** Closes the cards that open by themselves on arrival (a newcomer, a reached chest). */
-async function closeArrivalCards(page: Page) {
-  for (let i = 0; i < 4; i += 1) {
-    const card = page.locator('[data-testid="arrival"], [data-testid="milestone-card"]');
-    if ((await card.count()) === 0) {
-      await page.waitForTimeout(0);
-      break;
-    }
+/** The parcel's and the chest's own part in this run's build (`/assets/<name>.js`). */
+function homeTreatsPart(): string {
+  const manifest = JSON.parse(
+    readFileSync(
+      fileURLToPath(new URL('../../apps/web/dist/.vite/manifest.json', import.meta.url)),
+      'utf8',
+    ),
+  ) as Record<string, { file: string }>;
+  const part = manifest['src/island/treats/HomeTreats.tsx'];
+  if (!part) throw new Error('HomeTreats is not a part of its own in this build');
+  return `/${part.file}`;
+}
+
+/** The milestones whose card has shown to this child on this device (`treats.ts`). */
+const milestonesSeen = (page: Page, child: LocalChild) =>
+  page.evaluate(
+    (id) => JSON.parse(localStorage.getItem(`ni.milestoneSeen.${id}`) ?? '[]') as string[],
+    child.id,
+  );
+
+/**
+ * Closes a newcomer's card whenever one stands in the way, from here to the end of the test. The
+ * first opening of the seeded island brings one (Marlo, with the dock). The home shows one card at
+ * a time and never interrupts one that shows (`homeMoments.ts`), so the newcomer's card may come
+ * before the reached chest's, after it, or not at all (#373). Returns the cards in the order they
+ * came: `openedChest` adds the chest's.
+ */
+async function closeNewcomers(page: Page): Promise<string[]> {
+  const cards: string[] = [];
+  await page.addLocatorHandler(page.getByTestId('arrival'), async () => {
+    cards.push('newcomer');
     await page.keyboard.press('Escape');
-    await expect(card).toHaveCount(0);
-  }
+  });
+  return cards;
+}
+
+/**
+ * The reached chest's own card, whichever card came first: it shows, is marked seen for the child
+ * who plays and for nobody else, and is closed.
+ */
+async function openedChest(page: Page, child: LocalChild, cards: string[]) {
+  const sibling = child === ADA ? BEN : ADA;
+  const siblingSaw = await milestonesSeen(page, sibling);
+  const card = page.getByTestId('milestone-card');
+  await expect(card).toBeVisible();
+  cards.push('chest');
+  await expect(page.getByTestId('milestone-card-words')).toContainText('Pancake breakfast');
+  await expect.poll(() => milestonesSeen(page, child)).toEqual(['ms-reached']);
+  expect(await milestonesSeen(page, sibling), `${sibling.name} saw nothing`).toEqual(siblingSaw);
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+}
+
+/** Keeps which card came first, for the record. */
+function record(cards: string[]) {
+  const line = cards.join(', then ');
+  test.info().annotations.push({ type: 'cards', description: line });
+  console.log(`cards ${test.info().title}: ${line}`);
 }
 
 /** The island's land on screen, in CSS px (the map's main thing; the row must not shrink it much). */
@@ -244,7 +293,6 @@ for (const child of [ADA, BEN]) {
       await page.getByTestId('tap-to-start').click();
       await page.getByRole('button', { name: child.name, exact: true }).click();
       await expect(page.getByTestId('child-home')).toBeVisible();
-      await closeArrivalCards(page);
       await expect(page.getByTestId('home-treats')).toHaveCount(0);
       await expect.poll(() => landWidth(page)).toBeGreaterThan(0);
       const bare = await landWidth(page);
@@ -254,14 +302,10 @@ for (const child of [ADA, BEN]) {
       await page.getByTestId('tap-to-start').click();
       await page.getByRole('button', { name: child.name, exact: true }).click();
       await expect(page.getByTestId('child-home')).toBeVisible();
-      // Cards that open by themselves on arrival (a newcomer, the reached chest) go first. The
-      // reached chest opens once its milestone settles: it has shown (marked seen) before they close.
-      await expect
-        .poll(() =>
-          page.evaluate((id) => localStorage.getItem(`ni.milestoneSeen.${id}`) ?? '', child.id),
-        )
-        .toContain('ms-reached');
-      await closeArrivalCards(page);
+      // Cards that open by themselves on arrival (a newcomer, the reached chest) go first.
+      const cards = await closeNewcomers(page);
+      await openedChest(page, child, cards);
+      record(cards);
       await expect(page.getByTestId('gift-parcel')).toBeVisible();
       // The land settles once the row is measured: the row takes its room from the land's, so the
       // land narrows (where it was as tall as its room allowed) or, bound by its width, keeps it
@@ -305,6 +349,34 @@ for (const child of [ADA, BEN]) {
   }
 }
 
+/** Starts the app and picks the child, whose home then shows. */
+async function openIsland(page: Page, child: LocalChild) {
+  await page.getByTestId('tap-to-start').click();
+  await page.getByRole('button', { name: child.name, exact: true }).click();
+  await expect(page.getByTestId('child-home')).toBeVisible();
+}
+
+/** The waiting chest is tapped, the tablet turned if asked, and its words are measured. */
+async function wordsClearOfTheColumn(page: Page, turned: boolean) {
+  await page.getByTestId('milestone-chest').click();
+  const words = page.getByTestId('milestone-words');
+  await expect(words).toBeVisible();
+  if (turned) {
+    await page.setViewportSize({ width: 800, height: 1280 });
+    await expect(words).toBeVisible();
+  }
+  const column = await page.getByTestId('home-column').boundingBox();
+  const store = await page.getByTestId('storehouse-open').boundingBox();
+  await expect
+    .poll(async () => {
+      const w = await words.boundingBox();
+      return w && column ? Math.round(column.x - (w.x + w.width)) : -1;
+    }, "px between the chest's words and the column")
+    .toBeGreaterThanOrEqual(12);
+  const w = await words.boundingBox();
+  expect(w && store && w.x + w.width <= store.x, 'the words end before the Storehouse').toBe(true);
+}
+
 // Portrait (#236): the column stands beside the parcel and the chest, so the chest's words wrap
 // 12 px clear of it instead of running under the Storehouse: opened in portrait, and opened in
 // landscape with the tablet then turned while they show.
@@ -319,33 +391,83 @@ for (const child of [ADA, BEN]) {
       );
       await seedLocalChild(page, ADA, BEN);
       await seedLocalEvents(page, [...sharedIslandEvents, ...TREATS]);
-      await page.getByTestId('tap-to-start').click();
-      await page.getByRole('button', { name: child.name, exact: true }).click();
-      await expect(page.getByTestId('child-home')).toBeVisible();
-      await expect
-        .poll(() =>
-          page.evaluate((id) => localStorage.getItem(`ni.milestoneSeen.${id}`) ?? '', child.id),
-        )
-        .toContain('ms-reached');
-      await closeArrivalCards(page);
-      await page.getByTestId('milestone-chest').click();
-      const words = page.getByTestId('milestone-words');
-      await expect(words).toBeVisible();
-      if (turned) {
-        await page.setViewportSize({ width: 800, height: 1280 });
-        await expect(words).toBeVisible();
-      }
-      const column = await page.getByTestId('home-column').boundingBox();
-      const store = await page.getByTestId('storehouse-open').boundingBox();
-      await expect
-        .poll(async () => {
-          const w = await words.boundingBox();
-          return w && column ? Math.round(column.x - (w.x + w.width)) : -1;
-        }, "px between the chest's words and the column")
-        .toBeGreaterThanOrEqual(12);
-      const w = await words.boundingBox();
-      expect(w && store && w.x + w.width <= store.x, 'the words end before the Storehouse').toBe(
-        true,
-      );
+      await openIsland(page, child);
+      const cards = await closeNewcomers(page);
+      await openedChest(page, child, cards);
+      await wordsClearOfTheColumn(page, turned);
+      record(cards);
     });
 }
+
+/** A voice that ends each line at once, but never a newcomer's hello: their card stays for it. */
+async function endlessHello(page: Page) {
+  await page.addInitScript(() => {
+    const voice = { name: 'Test', lang: 'en-US', localService: true, voiceURI: 'test' };
+    // A plain utterance: the browser's own refuses a voice that is not its.
+    Object.assign(window, { SpeechSynthesisUtterance: class {} });
+    const greeting = () => document.querySelector('[data-testid="arrival"]') !== null;
+    window.speechSynthesis.getVoices = () => [voice as SpeechSynthesisVoice];
+    window.speechSynthesis.speak = (line) => {
+      if (!greeting()) setTimeout(() => line.onend?.(new Event('end') as SpeechSynthesisEvent));
+    };
+  });
+}
+
+// #373: the parcel and the chest are a part of their own, loaded after the home. A newcomer's card
+// that shows before they are in is never interrupted: the reached chest waits behind it, and opens
+// (and is marked seen) only once it has gone. That is 4 s at least, and as long as its hello line
+// lasts: a spec that waits for the chest without closing the newcomer's card may look too early.
+// Here the part is held until the newcomer's card shows, and the hello does not end, so this order
+// comes every time and the card stays until it is closed (or the app gives the voice up).
+test.describe("the newcomer's card before the reached chest's", () => {
+  // The page itself asks for the part, so it can be held.
+  test.use({ serviceWorkers: 'block' });
+
+  for (const child of [ADA, BEN])
+    test(`turned while they show: ${child.name} still sees the chest open, once`, async ({
+      page,
+    }) => {
+      await quietNarration(page);
+      await endlessHello(page);
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const part = homeTreatsPart();
+      await page.route(
+        (url) => url.pathname === part,
+        async (route) => {
+          await held;
+          await route.continue();
+        },
+      );
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await seedLocalChild(page, ADA, BEN);
+      await seedLocalEvents(page, [...sharedIslandEvents, ...TREATS]);
+      await openIsland(page, child);
+      await expect(page.getByTestId('arrival')).toBeVisible();
+      release();
+      // The part is in, and the chest's card waits: the newcomer's still shows.
+      await expect(page.getByTestId('milestone-chest')).toBeVisible();
+      await expect(page.getByTestId('arrival')).toBeVisible();
+      expect(await milestonesSeen(page, child)).toEqual([]);
+
+      const cards = await closeNewcomers(page);
+      await openedChest(page, child, cards);
+      expect(cards).toEqual(['newcomer', 'chest']);
+      await wordsClearOfTheColumn(page, true);
+      record(cards);
+
+      // Once for this child: the next visit opens nothing. The parcel shows after the part has
+      // queued what this child has not seen.
+      await page.goto('/');
+      await openIsland(page, child);
+      await expect(page.getByTestId('gift-parcel')).toBeVisible();
+      await expect(page.getByTestId('milestone-card')).toHaveCount(0);
+      // The sibling's own first visit opens it for them.
+      await page.goto('/');
+      const sibling = child === ADA ? BEN : ADA;
+      await openIsland(page, sibling);
+      await openedChest(page, sibling, cards);
+    });
+});
