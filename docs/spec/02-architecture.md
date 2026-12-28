@@ -644,6 +644,7 @@ export interface ResidentDef {
   id: ResidentId; name: string; species: string; number: number | null; // quantity shown in the shell (05 §5)
   family?: 'tens' | 'hundreds' | 'fraction' | 'clock' | 'coin';
   palette: string; lines: NarrationKey[];  affinity: WorkshopId[];
+  thanksAt?: WorkshopId[];          // where the friend's own `thanks` line is true of every request; absent = anywhere, [] = nowhere (#365)
   arrival: { via: 'start' | 'home' | 'ferry'; home?: BuildingId; unlock: UnlockRule };
   starterBuddy: boolean;
 }

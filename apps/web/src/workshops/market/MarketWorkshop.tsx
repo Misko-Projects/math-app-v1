@@ -43,6 +43,7 @@ export default function MarketWorkshop({ request, runner, onExit }: AppWorkshopP
   return (
     <RequestPlay
       runner={runner}
+      request={request}
       scene={scene}
       onLeave={(summary) =>
         onExit(

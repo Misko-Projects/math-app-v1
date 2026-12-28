@@ -10,6 +10,10 @@
 #   when a home is built or upgraded (`via: home`) or on the ferry (`via: ferry`), in step with the
 #   island (05 §5 Arrival). A building level that brings a resident names it (`resident:<id>`).
 # - `affinity`: the workshops the resident makes requests for (04 §6.3).
+# - `thanksAt`: only for a `thanks` line that claims a result ("The boat is full now"): the
+#   workshops where that is true of EVERY request played to its end ([]: none). In any other place
+#   the resident says the shared `req.thanks`. Without it the line is true anywhere: a wish, a
+#   number fact or plain praise (#365, 02 §5.6 "The friend's thanks").
 
 residents:
   - id: nib
@@ -19,6 +23,7 @@ residents:
     palette: coral
     lines: [res.nib.hello, res.nib.likes, res.nib.dislikes, res.nib.home, res.nib.thanks]
     affinity: [road-crew]
+    thanksAt: []
     arrival: { via: start, unlock: { start: true } }
     starterBuddy: true
   - id: tuck
@@ -28,6 +33,7 @@ residents:
     palette: leaf
     lines: [res.tuck.hello, res.tuck.likes, res.tuck.dislikes, res.tuck.home, res.tuck.thanks]
     affinity: [lantern-grove]
+    thanksAt: []
     arrival: { via: start, unlock: { start: true } }
     starterBuddy: true
   - id: bimi
@@ -55,6 +61,7 @@ residents:
     palette: sea
     lines: [res.seela.hello, res.seela.likes, res.seela.dislikes, res.seela.home, res.seela.thanks]
     affinity: [ten-boat-dock, lantern-grove]
+    thanksAt: [ten-boat-dock]
     arrival: { via: start, unlock: { start: true } }
     starterBuddy: true
   - id: kesi
@@ -82,6 +89,7 @@ residents:
     palette: sun
     lines: [res.marlo.hello, res.marlo.likes, res.marlo.dislikes, res.marlo.home, res.marlo.thanks]
     affinity: [ten-boat-dock]
+    thanksAt: [ten-boat-dock]
     arrival: { via: ferry, unlock: { building: ten-boat-dock } }
     starterBuddy: false
   - id: hobb
@@ -127,6 +135,7 @@ residents:
     palette: coral
     lines: [res.niva.hello, res.niva.likes, res.niva.dislikes, res.niva.home, res.niva.thanks]
     affinity: [ten-boat-dock, treasure-beach]
+    thanksAt: []
     arrival: { via: home, home: driftwood-hut, unlock: { building: driftwood-hut, level: 2 } }
     starterBuddy: false
   - id: tenley
@@ -170,6 +179,7 @@ residents:
     lines:
       [res.wendle.hello, res.wendle.likes, res.wendle.dislikes, res.wendle.home, res.wendle.thanks]
     affinity: [treasure-beach, weigh-station]
+    thanksAt: []
     arrival: { via: home, home: burrow-house, unlock: { building: burrow-house, level: 2 } }
     starterBuddy: false
   - id: mavi
@@ -180,6 +190,7 @@ residents:
     palette: sky
     lines: [res.mavi.hello, res.mavi.likes, res.mavi.dislikes, res.mavi.home, res.mavi.thanks]
     affinity: [brick-factory, builders-yard]
+    thanksAt: []
     arrival: { via: home, home: burrow-house, unlock: { building: burrow-house, level: 3 } }
     starterBuddy: false
   - id: sefa
@@ -200,6 +211,7 @@ residents:
     palette: coral
     lines: [res.brin.hello, res.brin.likes, res.brin.dislikes, res.brin.home, res.brin.thanks]
     affinity: [brick-factory, weigh-station]
+    thanksAt: []
     arrival: { via: home, home: reef-house, unlock: { building: reef-house, level: 2 } }
     starterBuddy: false
   - id: pom
@@ -220,6 +232,7 @@ residents:
     palette: sand
     lines: [res.kibo.hello, res.kibo.likes, res.kibo.dislikes, res.kibo.home, res.kibo.thanks]
     affinity: [ten-boat-dock, brick-factory]
+    thanksAt: []
     arrival: { via: ferry, unlock: { building: ten-boat-dock, level: 2 } }
     starterBuddy: false
   - id: zinna
@@ -280,6 +293,7 @@ residents:
     palette: leaf
     lines: [res.vina.hello, res.vina.likes, res.vina.dislikes, res.vina.home, res.vina.thanks]
     affinity: [garden-terraces, rhythm-orchard]
+    thanksAt: []
     arrival: { via: ferry, unlock: { roadLength: 60 } }
     starterBuddy: false
   - id: delo
@@ -371,6 +385,7 @@ residents:
     palette: sky
     lines: [res.minna.hello, res.minna.likes, res.minna.dislikes, res.minna.home, res.minna.thanks]
     affinity: [clock-tower]
+    thanksAt: [clock-tower]
     arrival: { via: ferry, unlock: { building: clock-tower } }
     starterBuddy: false
   - id: horo
@@ -381,6 +396,7 @@ residents:
     palette: sea
     lines: [res.horo.hello, res.horo.likes, res.horo.dislikes, res.horo.home, res.horo.thanks]
     affinity: [clock-tower]
+    thanksAt: []
     arrival: { via: ferry, unlock: { building: clock-tower, level: 2 } }
     starterBuddy: false
   - id: sundy

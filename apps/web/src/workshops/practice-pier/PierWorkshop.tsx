@@ -57,6 +57,7 @@ export default function PierWorkshop({ request, runner, onExit }: AppWorkshopPro
   return (
     <RequestPlay
       runner={runner}
+      request={request}
       scene={scene}
       onLeave={(summary) =>
         onExit(

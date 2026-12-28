@@ -13,7 +13,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { AudioManifest, NarrationJson } from '../packages/shared/src/index';
+import type { AudioManifest, GameData, NarrationJson } from '../packages/shared/src/index';
 import {
   type AudioEvent,
   createAudioManager,
@@ -230,6 +230,20 @@ describe('stub render → A01 AudioManager', () => {
 
 describe('the committed render (apps/web/public/audio)', () => {
   const dir = join(ROOT, 'apps/web/public/audio');
+
+  it("has a clip for every friend's thanks, and for the one they share (#365)", () => {
+    const committed = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as AudioManifest;
+    const game = JSON.parse(
+      readFileSync(join(ROOT, 'packages/content/dist/game.json'), 'utf8'),
+    ) as GameData;
+    expect(game.residents.length).toBeGreaterThan(40);
+    const keys = ['req.thanks', ...game.residents.map((r) => `res.${r.id}.thanks`)];
+    const missing = keys.filter((key) => {
+      const clips = narration[key]?.clips ?? [];
+      return clips.length === 0 || clips.some((clip) => !committed.clips[clip]);
+    });
+    expect(missing).toEqual([]);
+  });
 
   it('is a valid manifest whose clip files all exist, with no orphan files', async () => {
     const committed = await loadAudioManifest(

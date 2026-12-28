@@ -26,6 +26,7 @@ const services = vi.hoisted(() => ({
     content: {
       store: {
         gameData: {
+          residents: [],
           decor: [{ id: 'moon-lamp', art: 'decor/moon-lamp', footprint: [1, 1], source: 'puzzle' }],
         },
       },
