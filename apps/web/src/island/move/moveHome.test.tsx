@@ -28,7 +28,13 @@ import { CHILD_G2, CHILD_K, profile } from '@/data/store.test-support';
 import { buildClock, CONSTRUCTION_MS, manualClock } from '../building/clock';
 import { ChildHomePage } from '../ChildHomePage';
 import { PlayLayout } from '../PlayLayout';
+import { type IslandPlan, planIslandRequests } from '../planRequests';
 import { undoneMove } from '../shared/family';
+
+vi.mock('../planRequests', async (original) => {
+  const actual = await original<typeof import('../planRequests')>();
+  return { ...actual, planIslandRequests: vi.fn(actual.planIslandRequests) };
+});
 
 configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });
@@ -367,6 +373,124 @@ describe('the cross while the move is being written', () => {
     expect((await moves()).map((e) => e.payload)).toEqual([
       { moves: [{ instanceId: 'lantern-grove', from: [4, 1], to: [4, 0] }] },
     ]);
+  });
+});
+
+describe('the menu and the Build hint afterwards (#362)', () => {
+  /** Planks are asked for only on an island whose Lantern Grove stands at (4,0). */
+  const menuByIsland = async () => {
+    const actual = await vi.importActual<typeof import('../planRequests')>('../planRequests');
+    vi.mocked(planIslandRequests).mockImplementation((engine, input): IslandPlan => {
+      const { requests, warmup } = actual.planIslandRequests(engine, input);
+      const moved = String(input.island.buildings['lantern-grove']?.plot) === '4,0';
+      const reward = (i: number) => ({ materials: { [moved && i === 0 ? 'plank' : 'stone']: 4 } });
+      return { requests: requests.map((q, i) => ({ ...q, reward: reward(i) })), warmup };
+    });
+  };
+  afterEach(() => void vi.mocked(planIslandRequests).mockReset());
+  const noPlanks = (app: AppServices) =>
+    app.store.append(
+      'material.spent',
+      { materials: { plank: 160 }, purpose: { kind: 'build', ref: 'storehouse' } },
+      { childId: CHILD_K },
+    );
+  const menu = () =>
+    [...screen.getByTestId('requests').querySelectorAll('[data-request]')].map((b) =>
+      b.getAttribute('aria-label'),
+    );
+  const planks = () => menu().filter((says) => /plank/i.test(says ?? ''));
+  const plans = () => vi.mocked(planIslandRequests).mock.calls.length;
+
+  it('a finished move plans it again, and the hint points at the friend of the new one', async () => {
+    await menuByIsland();
+    const { away, plot } = await home({ before: noPlanks });
+    await away(6 * MINUTE);
+    await waitFor(() => expect(menu().length).toBeGreaterThan(0));
+    expect(planks()).toHaveLength(0);
+    await openMove();
+    await choose('lantern-grove');
+    fireEvent.click(button('move-yes'));
+    await waitFor(() => expect(step()).toBe('done'));
+    expect(await plot('lantern-grove')).toEqual([4, 0]);
+    fireEvent.click(button('move-okay'));
+    await gone();
+    await waitFor(() => expect(planks()).toHaveLength(1));
+    // The Lighthouse has a place now and is short of planks: the sheet's hint finds who makes them.
+    await openSheet();
+    await waitFor(() => expect(cardOf('lighthouse').dataset.state).toBe('short'));
+    fireEvent.click(screen.getByRole('button', { name: 'Close this' }));
+    const friend = [...screen.getByTestId('requests').querySelectorAll('[data-request]')].find(
+      (b) => /plank/i.test(b.getAttribute('aria-label') ?? ''),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('help-hand').getAttribute('data-points-at')).toBe(
+        friend?.getAttribute('data-request'),
+      ),
+    );
+  });
+
+  it('left while the move is being written: the menu follows it all the same', async () => {
+    await menuByIsland();
+    const { store, away } = await home();
+    await away(6 * MINUTE);
+    await openMove();
+    await choose('lantern-grove');
+    let go = () => {};
+    const held = new Promise<void>((resolve) => {
+      go = resolve;
+    });
+    const append = store.appendBatch.bind(store);
+    vi.spyOn(store, 'appendBatch').mockImplementation(async (...args) => {
+      await held;
+      return append(...args);
+    });
+    fireEvent.click(button('move-yes'));
+    fireEvent.click(button('move-home'));
+    await gone();
+    expect(planks()).toHaveLength(0);
+    await act(async () => go());
+    await waitFor(() => expect(planks()).toHaveLength(1));
+  });
+
+  it('a sync under the open screen plans it again; one the child sees stays as it is', async () => {
+    await menuByIsland();
+    const { away, arrives } = await home();
+    await away(6 * MINUTE);
+    await openMove();
+    const before = plans();
+    await arrives(
+      'building.moved',
+      { moves: [{ instanceId: 'lantern-grove', from: [4, 1], to: [4, 0] }] },
+      null,
+    );
+    // Made while the screen covers the menu, not when it closes.
+    await waitFor(() => expect(plans()).toBeGreaterThan(before));
+    fireEvent.click(button('move-home'));
+    await gone();
+    await waitFor(() => expect(planks()).toHaveLength(1));
+    const [shown, planned] = [menu(), plans()];
+    await arrives(
+      'building.moved',
+      { moves: [{ instanceId: 'lantern-grove', from: [4, 0], to: [4, 1] }] },
+      null,
+    );
+    await act(async () => void (await new Promise((done) => setTimeout(done, 400))));
+    expect(menu()).toEqual(shown);
+    expect(plans()).toBe(planned);
+  });
+
+  it('looked at and left: the menu stays the one it was', async () => {
+    const { away } = await home();
+    await away(6 * MINUTE);
+    await waitFor(() => expect(menu().length).toBeGreaterThan(0));
+    await openMove();
+    await choose('lantern-grove');
+    const [shown, planned] = [menu(), plans()];
+    fireEvent.click(button('move-home'));
+    await gone();
+    await act(async () => void (await new Promise((done) => setTimeout(done, 400))));
+    expect(menu()).toEqual(shown);
+    expect(plans()).toBe(planned);
   });
 });
 

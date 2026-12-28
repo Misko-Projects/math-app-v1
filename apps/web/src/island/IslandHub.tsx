@@ -319,15 +319,13 @@ export function IslandHub({
   const [moveCapped, setMoveCapped] = useState(false);
   const decorate = useDecorate(child);
   const [naming, setNaming] = useState<'closed' | 'open' | 'used'>('closed');
-  // Counts the builds of this visit: the island plans again after each (a new workshop or a new
-  // resident changes what the planner may use).
+  // Counts the builds of this visit, and what the Move screen changes: the island plans again after
+  // each (a new workshop or a new resident changes what the planner may use, a building that has a
+  // place again what the family is short of).
   const [builds, setBuilds] = useState(0);
+  const planAgain = useCallback(() => setBuilds((n) => n + 1), []);
   const hint = useState<Hint | null>(null);
-  const build = useIslandBuild(
-    child,
-    useCallback(() => setBuilds((n) => n + 1), []),
-    hint[0] !== null,
-  );
+  const build = useIslandBuild(child, planAgain, hint[0] !== null);
   const sceneBox = useRef<HTMLDivElement>(null);
   const home = useRef<HTMLDivElement>(null);
   const corner = useRef<HTMLDivElement>(null);
@@ -1553,6 +1551,7 @@ export function IslandHub({
             child={child}
             forBuilding={moving === 'any' ? null : moving}
             tray={<FlowerIcon />}
+            onChange={planAgain}
             onClose={(limit) => {
               setMoving(null);
               setMoveCapped(limit);

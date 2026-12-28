@@ -150,18 +150,14 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
     if (!chosen || !sites || priced) return null;
     return { ...(now ?? chosen), anchors: [...sites.offers(chosen.building.id)] };
   }, [chosen, sites, now, priced]);
+  // Or the last place went to another tablet's building while the child was choosing.
+  const over = priced || placing?.anchors.length === 0;
   useEffect(() => {
-    if (!priced) return;
+    if (!over) return;
     setPlacing(null);
-    setSheetOpen(true);
-  }, [priced]);
-  // The last place went to another tablet's building while the child was choosing.
-  const noneLeft = placing?.anchors.length === 0;
-  useEffect(() => {
-    if (!noneLeft) return;
-    setPlacing(null);
-    say('ui.build.noroom');
-  }, [noneLeft, say]);
+    if (priced) setSheetOpen(true);
+    else say('ui.build.noroom');
+  }, [over, priced, say]);
   const next = useMemo(() => (island ? nextStone(gameData, island) : null), [gameData, island]);
 
   // The residents this tablet's own build, upgrade or stone brought: the ones the settle pass after

@@ -33,6 +33,7 @@ export function useMove(
   island: IslandState,
   collection: CollectionState,
   forBuilding: BuildingId | null,
+  onChange: () => void,
   onClose: (limit: boolean) => void,
 ) {
   const { store, content, audio } = useAppServices();
@@ -57,8 +58,14 @@ export function useMove(
   // The island as it is: before it is painted, so the keys never act on a building that has gone.
   const key = surveyKey(island);
   const seen = useRef(key);
+  const changed = useRef(onChange);
+  changed.current = onChange;
   useLayoutEffect(() => {
-    if (seen.current !== key) send({ type: 'island', island: live.current });
+    if (seen.current !== key) {
+      send({ type: 'island', island: live.current });
+      // The menu is covered now: the next one is ready when the child sees it.
+      changed.current();
+    }
     seen.current = key;
     return runSurvey(
       gameData,
@@ -117,12 +124,14 @@ export function useMove(
   useEffect(() => {
     if (said > 0) speak(now.current.say);
   }, [said, speak]);
-  useEffect(
-    () => () => {
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
       turn.current += 1;
-    },
-    [],
-  );
+    };
+  }, []);
 
   const close = useRef(onClose);
   close.current = onClose;
@@ -148,6 +157,8 @@ export function useMove(
     moveBuilding(store, gameData, chosen.instanceId, chosen.from, to)
       .then((r) => {
         if (!r.ok) return send({ type: 'wrote', refusal: r.reason, away: [] });
+        // The child left before it was written: this screen does not see the island change any more.
+        if (gone.current) return changed.current();
         // The decorations that stood where the building stands now are in the tray again.
         const standing = (i: IslandState) =>
           decorItems(gameData, i, collection).filter((d) => d.pos !== null);
