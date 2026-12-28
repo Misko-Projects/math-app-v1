@@ -1452,7 +1452,8 @@ export function IslandHub({
               requests={cards}
               recommended={recommended}
               screenHeight={layout?.size.h ?? 800}
-              lead={festivalLead}
+              // The whole menu goes while the one after a move is planned: a festival's sign as well.
+              lead={moved && !plan ? undefined : festivalLead}
               // "2 more" from recorded clips: the number, then the word.
               sayMore={(n) => {
                 audio.cancelSpeech();

@@ -427,6 +427,19 @@ describe('the menu and the Build hint afterwards (#362)', () => {
       return seen;
     };
   };
+  /** What is written waits until the function this gives is called. */
+  const holdWrites = (store: AppServices['store']) => {
+    let go = () => {};
+    const held = new Promise<void>((resolve) => {
+      go = resolve;
+    });
+    const append = store.appendBatch.bind(store);
+    vi.spyOn(store, 'appendBatch').mockImplementation(async (...args) => {
+      await held;
+      return append(...args);
+    });
+    return () => act(async () => go());
+  };
   const planks = () => menu().filter((says) => /plank/i.test(says ?? ''));
   const plans = () => vi.mocked(planIslandRequests).mock.calls.length;
 
@@ -463,19 +476,20 @@ describe('the menu and the Build hint afterwards (#362)', () => {
 
   it('left while the move is being written: the menu follows it all the same', async () => {
     await menuByIsland();
-    const { store, away } = await home();
+    const { store, away } = await home({
+      before: ({ store: s, content }) => {
+        const { id: festivalId, kind } = content.store.gameData.festivals[0] ?? {};
+        return s.append('festival.started', { festivalId, kind, occurrence: 1 } as never, {
+          childId: CHILD_K,
+        });
+      },
+    });
     await away(6 * MINUTE);
+    const sign = () => screen.queryByTestId('festival-sign');
+    await waitFor(() => expect(sign()).not.toBeNull());
     await openMove();
     await choose('lantern-grove');
-    let go = () => {};
-    const held = new Promise<void>((resolve) => {
-      go = resolve;
-    });
-    const append = store.appendBatch.bind(store);
-    vi.spyOn(store, 'appendBatch').mockImplementation(async (...args) => {
-      await held;
-      return append(...args);
-    });
+    const go = holdWrites(store);
     fireEvent.click(button('move-yes'));
     const seen = watchMenus();
     fireEvent.click(button('move-home'));
@@ -483,8 +497,10 @@ describe('the menu and the Build hint afterwards (#362)', () => {
     // Not known yet where the building stands: no menu, rather than one that changes.
     await act(async () => void (await new Promise((done) => setTimeout(done, 200))));
     expect(menu()).toEqual([]);
-    await act(async () => go());
+    expect(sign()).toBeNull();
+    await go();
     await waitFor(() => expect(planks()).toHaveLength(1));
+    await waitFor(() => expect(sign()).not.toBeNull());
     expect(seen()).toEqual([menu().join(' | ')]);
   });
 
@@ -576,6 +592,51 @@ describe('the menu and the Build hint afterwards (#362)', () => {
     expect(menu()).toEqual([]);
     await act(async () => fail());
     await waitFor(() => expect(menu().length).toBeGreaterThan(0));
+    expect(await moves()).toHaveLength(0);
+  });
+
+  it('looked at and left while only the road grew: the menu stays the one it was', async () => {
+    const { away, arrives, store } = await home();
+    await away(6 * MINUTE);
+    await waitFor(() => expect(menu().length).toBeGreaterThan(0));
+    await openMove();
+    const [shown, planned] = [menu(), plans()];
+    const { buildings, roadLength } = await store.island();
+    await arrives('road.extended', { to: roadLength + 10 });
+    // The screen has heard of it.
+    await waitFor(() => expect(late.last?.roadLength).toBe(roadLength + 10));
+    expect((await store.island()).buildings).toEqual(buildings);
+    const seen = watchMenus();
+    fireEvent.click(button('move-home'));
+    await gone();
+    expect(menu()).toEqual(shown);
+    await act(async () => void (await new Promise((done) => setTimeout(done, 400))));
+    expect(seen()).toEqual([shown.join(' | ')]);
+    expect(plans()).toBe(planned);
+  });
+
+  it('refused, and no building changed: the menu stays the one it was', async () => {
+    const { store, away, moves } = await home();
+    await away(6 * MINUTE);
+    await waitFor(() => expect(menu().length).toBeGreaterThan(0));
+    await openMove();
+    await choose('lantern-grove');
+    const [shown, planned] = [menu(), plans()];
+    const now = await store.island();
+    // The land is not open any more for the check in the transaction.
+    const append = store.appendBatch.bind(store);
+    vi.spyOn(store, 'appendBatch').mockImplementationOnce(async (events, opts) => {
+      vi.spyOn(store, 'island').mockResolvedValueOnce({ ...now, ringsUnlocked: 0 });
+      return append(events, opts);
+    });
+    fireEvent.click(button('move-yes'));
+    await waitFor(() => expect(moveScreen()?.textContent).toContain('We need that place.'));
+    const seen = watchMenus();
+    fireEvent.click(button('move-home'));
+    await gone();
+    await act(async () => void (await new Promise((done) => setTimeout(done, 400))));
+    expect(seen()).toEqual([shown.join(' | ')]);
+    expect(plans()).toBe(planned);
     expect(await moves()).toHaveLength(0);
   });
 
@@ -896,6 +957,36 @@ describe('what the family sees afterwards', () => {
       act(() => clock.advance(CONSTRUCTION_MS));
     });
 
+  /** The child who paid for a building is removed, and the payment with them. */
+  const payerGone = async (store: AppServices['store']) => {
+    const { familyId } = await store.device();
+    const tombstone = {
+      id: '019b0000-00d2-7000-8000-0000000000fd',
+      familyId,
+      childId: null,
+      deviceId: familyId,
+      ts: store.now(),
+      type: 'child.deleted',
+      v: 1,
+      payload: { childId: CHILD_G2 },
+      contentVersion: 'server',
+    } as unknown as AnyEventEnvelope;
+    await act(async () => void (await store.ingest([tombstone], { source: 'server' })));
+  };
+  /** The next write waits, before its check, until the function this gives is called. */
+  const holdWrite = (store: AppServices['store']) => {
+    let go = () => {};
+    const held = new Promise<void>((resolve) => {
+      go = resolve;
+    });
+    const append = store.appendBatch.bind(store);
+    vi.spyOn(store, 'appendBatch').mockImplementationOnce(async (...args) => {
+      await held;
+      return append(...args);
+    });
+    return () => act(async () => go());
+  };
+
   it.each([
     ['the island shows it', true],
     ['only the write finds out', false],
@@ -912,20 +1003,7 @@ describe('what the family sees afterwards', () => {
       fireEvent.click(within(cardOf('puzzle-tower')).getByRole('button', { name: 'Build it' }));
       await screen.findByTestId('plot-targets');
       late.on = !shown;
-      // The child who had paid for it is removed, and their payment with them.
-      const { familyId } = await store.device();
-      const tombstone = {
-        id: '019b0000-00d2-7000-8000-0000000000fd',
-        familyId,
-        childId: null,
-        deviceId: familyId,
-        ts: store.now(),
-        type: 'child.deleted',
-        v: 1,
-        payload: { childId: CHILD_G2 },
-        contentVersion: 'server',
-      } as unknown as AnyEventEnvelope;
-      await act(async () => void (await store.ingest([tombstone], { source: 'server' })));
+      await payerGone(store);
       expect(screen.queryByTestId('build-sheet')).toBeNull();
       fireEvent.click(screen.getByTestId('plot-targets').querySelector('button') as Element);
       await waitFor(() =>
@@ -959,4 +1037,65 @@ describe('what the family sees afterwards', () => {
       expect((await store.island()).buildings['puzzle-tower']).toBeUndefined();
     },
   );
+
+  it('the price comes back and the last place goes while it is written: the sheet, not "no place"', async () => {
+    // The Grove stands where the Lighthouse has a place, until another tablet moves it.
+    const { log, store, say, arrives } = await home({
+      buildings: SEVEN.filter(([id]) => id !== 'storehouse').map(([id, at]) =>
+        id === 'lantern-grove' ? [id, [4, 0]] : [id, at],
+      ),
+      before: displacedBy('lighthouse', [2, 1], { stone: 5 }, 'project', [CHILD_G2, CHILD_K]),
+    });
+    await openSheet();
+    await waitFor(() => expect(cardOf('lighthouse').dataset.state).toBe('ready'));
+    fireEvent.click(within(cardOf('lighthouse')).getByRole('button', { name: 'Build it' }));
+    const plot = (await screen.findByTestId('plot-targets')).querySelector('button') as Element;
+    const go = holdWrite(store);
+    fireEvent.click(plot);
+    await payerGone(store);
+    await arrives(
+      'building.moved',
+      { moves: [{ instanceId: 'lantern-grove', from: [4, 0], to: [4, 1] }] },
+      null,
+    );
+    // The home has heard of both: no place is left to tap.
+    await waitFor(() =>
+      expect(screen.queryByTestId('plot-targets')?.querySelector('button') ?? null).toBeNull(),
+    );
+    await act(async () => void (await new Promise((done) => setTimeout(done, 200))));
+    expect(screen.queryByTestId('build-sheet')).toBeNull();
+    await go();
+    await waitFor(() =>
+      expect(screen.getByTestId('build-sheet').closest('dialog')?.open).toBe(true),
+    );
+    const said = say.mock.calls.map(([key]) => key);
+    expect(said).not.toContain('ui.build.noroom');
+    expect(said).not.toContain('ui.build.other');
+    expect((await store.island()).buildings.lighthouse).toBeUndefined();
+    expect((await log()).map((e) => e.type)).not.toContain('material.spent');
+  });
+
+  it('a late answer about the price leaves another building in hand alone', async () => {
+    const { store } = await home({
+      buildings: TWO,
+      before: displacedBy('puzzle-tower', [2, 1], { stone: 5 }, 'build', [CHILD_G2, CHILD_K]),
+    });
+    const take = async (id: string) => {
+      await openSheet();
+      await waitFor(() => expect(cardOf(id).dataset.state).toBe('ready'));
+      fireEvent.click(within(cardOf(id)).getByRole('button', { name: 'Build it' }));
+      return screen.findByTestId('plot-targets');
+    };
+    const targets = await take('puzzle-tower');
+    const go = holdWrite(store);
+    fireEvent.click(targets.querySelector('button') as Element);
+    await payerGone(store);
+    fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
+    await waitFor(() => expect(screen.queryByTestId('plot-targets')).toBeNull());
+    await take('lantern-grove');
+    await go();
+    await act(async () => void (await new Promise((done) => setTimeout(done, 200))));
+    expect(screen.queryByTestId('build-sheet')).toBeNull();
+    expect(screen.queryByTestId('plot-targets')).not.toBeNull();
+  });
 });

@@ -42,16 +42,18 @@ export async function sayThrough(audio: AudioManager, line: SpokenLineRequest): 
     if (e.type === 'line-start' && mine === null) mine = e.lineId;
     else if (e.type === 'line-end' && e.lineId === mine) ended = e.reason;
   });
-  // A line stopped before it began reports no event: its promise tells (`Line.resolve`).
-  let how: unknown;
+  let how: SaidHow | undefined;
   try {
-    how = await audio.say(line.key, line.vars).catch(() => {});
+    how = (await audio.say(line.key, line.vars).catch(() => {})) as SaidHow | undefined;
   } finally {
     off();
   }
+  // The app's own manager says how this line ended (`Line.resolve`): one that is queued starts after
+  // another, and one stopped before it began reports no event.
+  if (how) return how;
   if (ended === 'done') return 'done';
   // Cut while it was being said, or pushed aside before it began: someone else is speaking.
-  return ended === 'cancelled' || how === 'cancelled' || audio.speaking ? 'cut' : 'unheard';
+  return ended === 'cancelled' || audio.speaking ? 'cut' : 'unheard';
 }
 
 /**

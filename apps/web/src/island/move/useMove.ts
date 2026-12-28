@@ -21,7 +21,7 @@ import { useHub } from '../hub';
 import { moveBuilding } from './actions';
 import { movedTo } from './rules';
 import { canMove, type MoveEvent, moveReducer, openMove, shownLines } from './state';
-import { runSurvey, surveyKey } from './survey';
+import { buildingsKey, runSurvey, surveyKey } from './survey';
 
 /**
  * How long the keys wait for the survey on an island a move may repair, so the repairs can stand
@@ -56,7 +56,6 @@ export function useMove(
 
   // The island as it is: before it is painted, so the keys never act on a building that has gone.
   const key = surveyKey(island);
-  const opened = useRef(key);
   const seen = useRef(key);
   useLayoutEffect(() => {
     if (seen.current !== key) send({ type: 'island', island: live.current });
@@ -128,20 +127,21 @@ export function useMove(
   const close = useRef(onClose);
   close.current = onClose;
   const over = state.left;
-  /** The last write, settled when it has ended. */
+  const [opened] = useState(() => buildingsKey(island));
+  /** The last write, settled when it has ended; null when it changed nothing. */
   const written = useRef<Promise<unknown> | null>(null);
   useLayoutEffect(() => {
     if (!over) return;
     turn.current += 1;
     audio.cancelSpeech();
     // A move counts from its press: this screen may close before it hears that the island changed.
-    const synced = surveyKey(live.current) !== opened.current;
+    const synced = buildingsKey(live.current) !== opened;
     close.current(over === 'limit', written.current ?? (synced ? Promise.resolve() : null));
     // Opened from the Build sheet, which has closed: the focus goes back to that sheet's button.
     requestAnimationFrame(() =>
       document.querySelector<HTMLElement>('[data-testid="build-open"]')?.focus(),
     );
-  }, [over, audio]);
+  }, [over, audio, opened]);
 
   /** Set in the press itself: a second press in the same moment finds it. */
   const writing = useRef(false);
@@ -152,7 +152,11 @@ export function useMove(
     send({ type: 'write' });
     written.current = moveBuilding(store, gameData, chosen.instanceId, chosen.from, to)
       .then((r) => {
-        if (!r.ok) return send({ type: 'wrote', refusal: r.reason, away: [] });
+        if (!r.ok) {
+          // Refused for a road or a land that came meanwhile: the menu stays the one it was.
+          if (buildingsKey(r.before) === opened) written.current = null;
+          return send({ type: 'wrote', refusal: r.reason, away: [] });
+        }
         // The decorations that stood where the building stands now are in the tray again.
         const standing = (i: IslandState) =>
           decorItems(gameData, i, collection).filter((d) => d.pos !== null);
@@ -170,7 +174,7 @@ export function useMove(
       .finally(() => {
         writing.current = false;
       });
-  }, [store, gameData, collection, raise]);
+  }, [store, gameData, collection, raise, opened]);
 
   return {
     state,

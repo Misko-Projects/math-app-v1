@@ -32,14 +32,13 @@ export function runSurvey(
   return () => clearTimeout(timer);
 }
 
+/** The buildings that stand, and where: the same as long as none came, went, grew or moved. */
+export const buildingsKey = (i: Pick<IslandState, 'buildings'>) =>
+  JSON.stringify(Object.entries(i.buildings).map(([id, b]) => [id, b.buildingId, b.level, b.plot]));
+
 /** What the survey reads of an island: the same key, the same answers. */
 export const surveyKey = (i: Pick<IslandState, keyof MoveIsland>) =>
-  JSON.stringify([
-    i.ringsUnlocked,
-    i.roadLength,
-    Object.entries(i.buildings).map(([id, b]) => [id, b.buildingId, b.level, b.plot]),
-    Object.keys(i.residents),
-  ]);
+  JSON.stringify([i.ringsUnlocked, i.roadLength, buildingsKey(i), Object.keys(i.residents)]);
 
 /** The buildings without a place that one move would give one, while `on` (the Build sheet's cards). */
 export function useMendable(

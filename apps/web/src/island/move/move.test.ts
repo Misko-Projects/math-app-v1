@@ -82,6 +82,7 @@ async function expectRefused(
   expect(await moveBuilding(store, gameData, id, from, to), `${id} to ${to}`).toEqual({
     ok: false,
     reason: why,
+    before: island,
   });
   expect(await count(store)).toBe(before);
   expect(await store.island()).toEqual(island);

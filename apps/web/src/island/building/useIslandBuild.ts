@@ -53,6 +53,8 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
   const [sheetUsed, setSheetUsed] = useState(false);
   /** `asks`: the write found that its price is not the one the child agreed to. */
   const [chosen, setPlacing] = useState<(BuildCard & { asks?: boolean }) | null>(null);
+  /** From the start of a write until its answer, and the residents it brought, are known. */
+  const [writingNow, setWritingNow] = useState(false);
   /** The plot the child tapped was refused: the guide's line asks for another one. */
   const [refused, setRefused] = useState(false);
   const [engine, setEngine] = useState<typeof EngineModule | null>(null);
@@ -154,8 +156,9 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
     setPlacing(null);
     setSheetOpen(true);
   }, [asks]);
-  // The last place went to another tablet's building while the child was choosing.
-  const noneLeft = placing?.anchors.length === 0;
+  // The last place went to another tablet's building while the child was choosing. The answer of a
+  // write comes first: it may be about the price.
+  const noneLeft = placing?.anchors.length === 0 && !writingNow && !asks;
   useEffect(() => {
     if (!noneLeft) return;
     setPlacing(null);
@@ -170,7 +173,6 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
   const bring = useCallback((id: string) => {
     brought.current.add(id);
   }, []);
-  const [writingNow, setWritingNow] = useState(false);
   const write = useCallback(
     (fn: () => Promise<void>) => {
       if (writing.current) return;
@@ -230,7 +232,12 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
       if (!card) return;
       write(async () => {
         const r = await placeBuilding(store, child.id, gameData, card, plot, bring);
-        if (!r.ok && r.reason === 'price') return setPlacing((c) => c && { ...c, asks: true });
+        if (!r.ok && r.reason === 'price') {
+          // Another building may be in hand by now, or none: then there is nothing to go back to.
+          return setPlacing((c) =>
+            c?.building.id === card.building.id ? { ...c, asks: true } : c,
+          );
+        }
         // Refused only because of the plot: nothing was written, and the child picks another one.
         if (!r.ok && (r.reason === 'taken' || r.reason === 'held')) {
           setRefused(true);

@@ -722,6 +722,36 @@ describe('cancel and queue semantics (06 §5)', () => {
     expect(events.some((e) => e.type === 'line-start')).toBe(false);
   });
 
+  it('sayThrough: a queued line cancelled while it loads is cut, though the line before it was said', async () => {
+    const gate = new Promise<void>(() => {});
+    const { manager, ctx, events } = await setup({
+      fetchClip: async (url) => {
+        const id = url.replace(/^\/audio\//, '').replace(/\.opus$/, '');
+        if (id.startsWith('fb.')) await gate;
+        return fakeEncodedClip(id, 1);
+      },
+    });
+    const says = vi.spyOn(manager, 'say');
+    void manager.say('game.guide.welcome');
+    const waiting = sayThrough(manager, { key: 'fb.retry' });
+    await flush();
+    ctx.advance(5);
+    await flush();
+    // The prompt was said to its end; the feedback loads and never starts.
+    expect(events.filter((e) => e.type === 'line-start' || e.type === 'line-end')).toHaveLength(2);
+    manager.stop();
+    expect(await waiting).toBe('cut');
+
+    void manager.say('game.guide.welcome');
+    const reading = sayLines(manager, [{ key: 'fb.retry' }, { key: 'p.count.how-many' }]);
+    await flush();
+    ctx.advance(5);
+    await flush();
+    manager.stop();
+    expect(await reading).toBe('cut');
+    expect(says.mock.calls.map(([key]) => key)).not.toContain('p.count.how-many');
+  });
+
   it('sayThrough: a line that fails without a start is unheard, nobody cancelled it', async () => {
     // No such line in the narration: there is nothing to play.
     const { manager, events } = await setup();
