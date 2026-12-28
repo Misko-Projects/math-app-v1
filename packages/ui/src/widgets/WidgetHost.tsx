@@ -28,8 +28,8 @@ import type { WidgetLoader, WidgetProps, WidgetRegistry } from './types';
 type AnyWidget = ComponentType<WidgetProps<WidgetConfig>>;
 
 /**
- * One lazy component per loader. A load that failed stays failed until the page loads again: the
- * bundler asks for a part's stylesheet only once, so a second try would show the widget unstyled.
+ * One lazy component per loader, so a widget keeps its state across renders. A load that failed
+ * stays failed until the page loads again.
  */
 const lazyCache = new WeakMap<WidgetLoader, LazyExoticComponent<AnyWidget>>();
 
