@@ -1,0 +1,281 @@
+// The trials of issue #366: what a suggestion and a kept offer may change in a menu, and what a family
+// that goes by a suggestion does. Checked on every menu of simulated families of each path.
+
+import { islandFacts, surveySites } from '@number-island/engine';
+import type { PlannedRequest } from '@number-island/shared';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { offerHelpful, shortCards } from '@/island/askingFriend';
+import { helpersFor } from '@/island/building/helpFor';
+import type { BuildCard } from '@/island/building/rules';
+import { buildCards } from '@/island/building/rules';
+import { isRemediation } from '@/island/planRequests';
+import { type BenchmarkContent, bindContent, loadBenchmarkContent } from '../content';
+import { playFamily } from '../family';
+import { fittingWorkshop, keepBasics, keepOnly, suggestWorkshop } from '../fittingWorkshop';
+import type { FinishedMenu, FinishMenu, Intervention, MenuInput } from '../intervention';
+import { following, type IslandView } from '../policy';
+import { scenarioById } from '../scenarios';
+
+const PIER = 'practice-pier';
+let content: BenchmarkContent;
+beforeAll(() => {
+  content = loadBenchmarkContent();
+  bindContent(content);
+});
+
+const factsOf = async ({ family }: MenuInput) => ({
+  ...(await family.facts()),
+  ...islandFacts(family.island),
+});
+const cardsOf = async (menu: MenuInput) => {
+  const { gameData, island, inventory } = menu.family;
+  return buildCards(gameData, island, inventory, await factsOf(menu));
+};
+const units = (r: PlannedRequest) =>
+  Object.values(r.reward.materials).reduce<number>((n, v) => n + (v ?? 0), 0);
+/** What no trial may change: everything but the friend, the material and the place. */
+const practice = (r: PlannedRequest) => ({
+  id: r.id,
+  tasks: r.tasks,
+  narration: r.narration,
+  decor: r.reward.decor,
+  count: r.vars?.count,
+});
+
+type Seen = { menu: MenuInput; done: FinishedMenu };
+/** Every menu of these families, with what the trial made of it. */
+async function play(trial: Intervention, scenarios: readonly string[], seed = 1): Promise<Seen[]> {
+  const seen: Seen[] = [];
+  const watched: Intervention = {
+    ...trial,
+    menu:
+      (app: FinishMenu): FinishMenu =>
+      async (menu) => {
+        const done = await (trial.menu?.(app) ?? app)(menu);
+        seen.push({ menu, done });
+        return done;
+      },
+  };
+  for (const id of scenarios)
+    await playFamily({
+      content,
+      scenario: scenarioById(id),
+      seed,
+      days: 14,
+      intervention: watched,
+    });
+  return seen;
+}
+const PATHS = ['g2-advanced/solo', 'g2-on-level/sibling', 'k-advanced/saver', 'k-on-level/solo'];
+
+describe('a suggested workshop', () => {
+  it('is one the playing child can use and the family can build, only while the pier dominates', async () => {
+    const seen = await play(suggestWorkshop('half', { keep: false }), PATHS);
+    const suggested = seen.filter((s) => s.done.suggested !== null);
+    expect(suggested.length).toBeGreaterThan(20);
+    for (const { menu, done } of suggested) {
+      const { gameData, island, check } = menu.family;
+      const card = (await cardsOf(menu)).find((c) => c.building.id === done.suggested);
+      expect(card?.instanceId).toBeNull();
+      expect(['ready', 'short']).toContain(card?.state);
+      expect(card?.building.workshopId).not.toBe('puzzle-tower');
+      expect(surveySites(gameData, island).state(card?.building.id ?? '')).toBe('open');
+      const { requests } = menu.planned;
+      const pier = requests.filter((r) => r.workshopId === PIER || r.id === check).length;
+      expect(pier * 2).toBeGreaterThan(requests.length);
+      const missing = card?.needs.reduce((n, x) => n + x.missing, 0) ?? Number.NaN;
+      expect(missing).toBeLessThanOrEqual(3 * Math.max(...requests.map(units)));
+    }
+  });
+
+  it('changes at most who asks at the pier; without one the menu is the app’s own', async () => {
+    const seen = await play(suggestWorkshop('half', { keep: false }), PATHS);
+    for (const { menu, done } of seen) {
+      const own = await offerHelpful(menu.engine, menu.planned, menu.family);
+      if (done.suggested === null) expect(done.plan).toEqual(own);
+      expect(done.plan.requests.map(practice)).toEqual(menu.planned.requests.map(practice));
+      done.plan.requests.forEach((r, i) => {
+        const was = menu.planned.requests[i] as PlannedRequest;
+        expect(r.workshopId).toBe(was.workshopId);
+        expect(units(r)).toBe(units(was));
+        if (r.residentId !== was.residentId) expect(menu.planned.pier).toContain(r.id);
+      });
+    }
+  });
+
+  it('is none when no workshop is unlocked, has a place, is near enough or fits', async () => {
+    const [found] = (await play(suggestWorkshop('never', { keep: false }), ['g2-advanced/solo']))
+      .filter((s) => s.done.suggested !== null)
+      .slice(-1);
+    if (!found) throw new Error('no menu with a suggestion');
+    const { menu, done } = found;
+    const cards = await cardsOf(menu);
+    expect(fittingWorkshop(menu, cards)?.building.id).toBe(done.suggested);
+    const all = (change: (c: BuildCard) => BuildCard) => fittingWorkshop(menu, cards.map(change));
+    // Locked, also when it was open before (a failed review can lock one again).
+    expect(all((c) => ({ ...c, state: 'locked' }))).toBeNull();
+    expect(all((c) => ({ ...c, state: 'no-room' }))).toBeNull();
+    // Spent by a sibling: far from paid for.
+    expect(
+      all((c) => ({ ...c, state: 'short', needs: c.needs.map((n) => ({ ...n, missing: 90 })) })),
+    ).toBeNull();
+    // Its place is gone.
+    const engine = {
+      ...menu.engine,
+      surveySites: (() => ({ state: () => 'held' })) as unknown as typeof surveySites,
+    };
+    expect(fittingWorkshop({ ...menu, engine }, cards)).toBeNull();
+    // The plan has nothing at the pier that it would play.
+    const elsewhere = {
+      ...menu.planned,
+      requests: menu.planned.requests.map((r) => ({ ...r, workshopId: 'road-crew' })),
+    };
+    expect(fittingWorkshop({ ...menu, planned: elsewhere }, cards)).toBeNull();
+  });
+});
+
+describe('a kept offer of stone and light', () => {
+  it('moves at most one card, never the last in a workshop, and only when nothing helps', async () => {
+    const seen = await play(keepOnly, [...PATHS, 'g2-on-level/saver']);
+    let moved = 0;
+    for (const { menu, done } of seen) {
+      const was = await offerHelpful(menu.engine, menu.planned, menu.family);
+      const { requests } = done.plan;
+      expect(requests.map(practice)).toEqual(was.requests.map(practice));
+      expect(requests.map(units)).toEqual(was.requests.map(units));
+      const changed = requests.filter((r, i) => r.residentId !== was.requests[i]?.residentId);
+      expect(changed.length).toBeLessThanOrEqual(1);
+      const [card] = changed;
+      if (!card) {
+        expect(done.plan).toEqual(was);
+        continue;
+      }
+      moved += 1;
+      const goal = shortCards(menu.engine, { ...menu.family, facts: await factsOf(menu) }).at(0);
+      expect(helpersFor(goal, was.requests)).toEqual([]);
+      expect(helpersFor(goal, requests)).toEqual([card.id]);
+      expect(Object.keys(card.reward.materials)).toHaveLength(1);
+      expect(['stone', 'light']).toContain(Object.keys(card.reward.materials)[0]);
+      expect(card.workshopId).toBe(PIER);
+      expect(isRemediation(card)).toBe(false);
+      expect(card.id).not.toBe(menu.family.check);
+      expect(card.tasks.some((t) => t.context === 'lesson' || t.context === 'practice')).toBe(true);
+      const before = was.requests.filter(
+        (r) => r.workshopId !== PIER && r.id !== menu.family.check,
+      );
+      const after = requests.filter((r) => r.workshopId !== PIER && r.id !== menu.family.check);
+      if (before.length > 0) expect(after.length).toBeGreaterThan(0);
+    }
+    expect(moved).toBeGreaterThan(20);
+  });
+
+  it('leaves a test-out, a remediation and a card of due reviews in their workshop', async () => {
+    const seen = await play(keepOnly, PATHS);
+    const found = seen.find(({ menu, done }) => {
+      const was = menu.planned.requests;
+      const moved = (r: PlannedRequest, i: number) =>
+        r.residentId !== was[i]?.residentId && !menu.planned.pier?.includes(r.id);
+      return done.plan.requests.some(moved);
+    });
+    if (!found) throw new Error('no menu with a moved card');
+    const { menu } = found;
+    const shorts = shortCards(menu.engine, { ...menu.family, facts: await factsOf(menu) });
+    const kept = (change: (r: PlannedRequest) => PlannedRequest) => {
+      const requests = menu.planned.requests.map(change);
+      return (
+        keepBasics({ ...menu, planned: { ...menu.planned, requests } }, requests, shorts) ===
+        requests
+      );
+    };
+    expect(kept((r) => r)).toBe(false);
+    expect(kept((r) => ({ ...r, narration: 'req.idea' }))).toBe(true);
+    expect(
+      kept((r) => ({ ...r, tasks: r.tasks.map((t) => ({ ...t, context: 'review' as const })) })),
+    ).toBe(true);
+    expect(
+      kept((r) => {
+        const [first] = r.tasks;
+        if (!first) return r;
+        const lesson = { ...first, context: 'lesson' as const, mode: 'lesson' as const };
+        return { ...r, tasks: [{ ...first, mode: 'item' as const }, lesson, ...r.tasks] };
+      }),
+    ).toBe(true);
+  });
+});
+
+describe('a family that goes by a suggestion', () => {
+  const card = (id: string, state: BuildCard['state'], recipe: BuildCard['recipe'], have = 0) =>
+    ({
+      building: { id },
+      instanceId: id.startsWith('new') ? null : id,
+      state,
+      recipe,
+      needs: Object.entries(recipe).map(([materialId, need]) => ({
+        materialId,
+        need,
+        have,
+        missing: Math.max(0, (need ?? 0) - have),
+      })),
+    }) as unknown as BuildCard;
+  const goal = card('new-factory', 'short', { stone: 10, light: 8 });
+  const view: IslandView = {
+    cards: [
+      card('grove', 'ready', { light: 4 }, 4),
+      card('hut', 'ready', { plank: 6 }, 6),
+      goal,
+      card('new-tower', 'short', { stone: 8 }),
+    ],
+    materials: { stone: 2, light: 5, plank: 6 },
+  };
+  const ids = (v: IslandView) => v.cards.map((c) => c.building.id);
+
+  it('buys nothing that takes what the building needs, and everything else as before', () => {
+    expect(ids(following(view, 'new-factory', 'usual'))).toEqual([
+      'new-factory',
+      'hut',
+      'new-tower',
+    ]);
+    // With more light than the factory needs, the grove takes nothing from it.
+    const rich = { ...view, materials: { ...view.materials, light: 12 } };
+    expect(ids(following(rich, 'new-factory', 'usual'))).toContain('grove');
+  });
+
+  it('saves for that building and no other new one', () => {
+    expect(ids(following(view, 'new-factory', 'saver'))).toEqual(['new-factory', 'hut']);
+  });
+
+  it('does as usual once it is locked again, has no room, stands, or nothing is suggested', () => {
+    expect(following(view, null, 'usual')).toBe(view);
+    for (const gone of [
+      { ...goal, state: 'locked' as const },
+      { ...goal, state: 'no-room' as const },
+      { ...goal, instanceId: 'new-factory' },
+    ]) {
+      const now = { ...view, cards: view.cards.map((c) => (c === goal ? gone : c)) };
+      expect(following(now, 'new-factory', 'usual')).toBe(now);
+    }
+  });
+
+  it('builds like the baseline when it never does', async () => {
+    const scenario = scenarioById('g2-on-level/solo');
+    const run = async (follows?: number) =>
+      (
+        await playFamily({
+          content,
+          scenario,
+          seed: 1,
+          days: 7,
+          intervention: {
+            id: 'told',
+            version: '1',
+            summary: '',
+            menu: (app) => async (menu) => ({ ...(await app(menu)), suggested: 'brick-factory' }),
+            ...(follows === undefined ? {} : { follows }),
+          },
+        })
+      ).facts;
+    const [none, never, always] = [await run(), await run(0), await run(1)];
+    expect(never).toEqual(none);
+    expect(always.builds).not.toEqual(none.builds);
+  });
+});
