@@ -899,7 +899,10 @@ describe('building on the island (05 §6, 06 §2 Build; #22 part 2)', () => {
     );
   });
 
-  /** What each offered request makes, in the planner's order; the plan is otherwise its own. */
+  /**
+   * What each offered request makes, in the planner's order; the plan is otherwise its own. No card
+   * counts as planned for the pier, so none is asked for by another friend (#362).
+   */
   const offering = async (...materials: Record<string, number>[]) => {
     const actual = await vi.importActual<typeof import('./planRequests')>('./planRequests');
     vi.mocked(planIslandRequests).mockImplementation((engine, input) => {
@@ -910,6 +913,7 @@ describe('building on the island (05 §6, 06 §2 Build; #22 part 2)', () => {
           ...r,
           reward: { ...r.reward, materials: materials[i] ?? { gem: 1 } },
         })),
+        pier: [],
       };
     });
   };
