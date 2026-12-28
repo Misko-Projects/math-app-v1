@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import {
   type LocalEvent,
   localEvents,
@@ -15,6 +15,7 @@ import { playRequest } from '../soak/play';
 // request on the pier. While it is played the friend who asked stands at the bench with the beads,
 // and no goods are on screen, because none are written yet. The summary draws the pieces the log
 // records, going to the Storehouse, and the island shows the same number beside the Storehouse.
+// Once the summary's line is said, the friend says thank you (#365): once, and again on a tap.
 //
 // Then every way the page can go away: Home or Back after one right answer, a reload on the
 // summary, and a reload in the middle of the request. What was written is paid once and shown once;
@@ -82,6 +83,16 @@ async function play(page: Page, items?: number) {
   expect(log.end, `played (${tries}; ${log.stuck ?? ''})`).toBe(items ? 'feedback' : 'summary');
 }
 
+/** The friend who says thank you on the summary: who it is, their bubble, and its words. */
+async function thanksOn(summary: Locator) {
+  const thanks = summary.getByTestId('friend-thanks');
+  const bubble = thanks.getByRole('button');
+  // In kindergarten the bubble shows the speaker; the words are its name.
+  const words = (await bubble.getAttribute('aria-label')) ?? '';
+  expect(words).toMatch(/^Thank you/);
+  return { words, bubble, friend: await thanks.getAttribute('data-resident') };
+}
+
 test('the pier shows who asked, then what the request made and where it goes', async ({ page }) => {
   test.setTimeout(120_000);
   const errors: string[] = [];
@@ -107,9 +118,17 @@ test('the pier shows who asked, then what the request made and where it goes', a
   await expect(summary.locator('[data-piece]')).toHaveCount(made);
   await expect(summary.locator('[data-part="storehouse"]')).toBeVisible();
   await expect(summary.getByTestId('pier-parade-decor')).toHaveCount(0);
-  await expect
-    .poll(async () => (await said()).at(-1))
-    .toBe('All done! New things for the Storehouse!');
+  // The voices in their order (#365): the summary's line, then the friend's thanks, each once.
+  const { words, bubble, friend } = await thanksOn(summary);
+  expect(friend).toBe(asked);
+  const done = 'All done! New things for the Storehouse!';
+  const ending = async () => {
+    const lines = await said();
+    return lines.slice(lines.indexOf(done));
+  };
+  await expect.poll(ending).toEqual([done, words]);
+  await bubble.click();
+  await expect.poll(ending).toEqual([done, words, words]);
   await page.getByRole('button', { name: 'Okay!' }).click();
 
   // The island: the same number, beside the Storehouse.
@@ -118,6 +137,7 @@ test('the pier shows who asked, then what the request made and where it goes', a
   await expect(arrived).toHaveAttribute('data-count', String(made));
   await expect(arrived.locator('[data-arrived="stored"]')).toHaveCount(1);
   await expect(arrived.locator('[data-arrived="road"], [data-arrived="decor"]')).toHaveCount(0);
+  expect((await said()).filter((line) => line === words)).toHaveLength(2);
   expect(errors).toEqual([]);
 });
 
@@ -155,14 +175,18 @@ for (const way of ['Home', 'Back'] as const)
 test('the page reloaded on the summary: what it showed is kept, once', async ({ page }) => {
   test.setTimeout(120_000);
   await quietNarration(page);
-  await recordSpeech(page);
+  const said = await recordSpeech(page);
   const child = { id: '019c0000-0000-7000-8000-00000000e366', name: 'Lena', grade: 'K' as const };
   const picked = await openPier(page, child);
   await play(page);
   const shown = await page.getByTestId('pier-summary').locator('[data-piece]').count();
   expect(shown).toBeGreaterThan(1);
+  const { words } = await thanksOn(page.getByTestId('pier-summary'));
+  await expect.poll(said).toContain(words);
+  // The reload empties the record of what was said: the friend does not say thank you again.
   await openAgain(page, child.name);
   await expect(page.getByTestId('arrived')).toHaveCount(0);
+  expect(await said()).not.toContain(words);
   expect(produced(await localEvents(page), picked).map(sum)).toEqual([shown]);
 });
 

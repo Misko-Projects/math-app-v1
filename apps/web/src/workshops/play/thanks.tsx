@@ -19,9 +19,9 @@ export function thanksLine(
   /** The decor the request offered: granted when it ends `complete` (`../decorGrant`). */
   decor: PlannedRequest['reward']['decor'],
 ): NarrationKey | null {
-  const brought =
-    Object.values(summary.materials).some((n) => n && n > 0) || Boolean(decor?.length);
-  if (!friend || summary.reason !== 'complete' || !brought) return null;
+  if (!friend || summary.reason !== 'complete') return null;
+  const brought = decor?.length || Object.values(summary.materials).some((n) => n && n > 0);
+  if (!brought) return null;
   const own = !friend.thanksAt || friend.thanksAt.some((w) => w === workshop);
   return own ? `res.${friend.id}.thanks` : 'req.thanks';
 }
