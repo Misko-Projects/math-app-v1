@@ -38,7 +38,7 @@ import { decorItems } from '../decorate/rules';
 import { landBox, roomCrop, useIslandRoom } from '../layout';
 import { MoveMap } from './MoveMap';
 import { canRepair, movedTo, samePlot } from './rules';
-import { canLook, canMove, linesOf, madeRoomFor } from './state';
+import { canLook, canMove, madeRoomFor, shownLines } from './state';
 import { useMove } from './useMove';
 import './move.css';
 
@@ -149,7 +149,7 @@ function Screen({
   );
 
   const defOf = (id: string) => gameData.buildings.find((b) => b.id === id);
-  const lines = linesOf(state);
+  const lines = shownLines(state);
   const helped = step === 'look' ? defOf(madeRoomFor(state) ?? '') : undefined;
   const pages = Math.max(1, Math.ceil((keys?.length ?? 0) / KEYS_ON_PAGE));
   const at = Math.min(page, pages - 1);

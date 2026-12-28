@@ -290,7 +290,7 @@ ui.move.room:
   level: K
 # The place went to something else while the child was looking at it.
 ui.move.look:
-  text: "We need that place now. Look for a new one!"
+  text: "We need that place. Look for a new one!"
   level: K
 # After "We did it!": a decoration stood where the building stands now.
 ui.move.away:

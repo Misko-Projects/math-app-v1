@@ -153,6 +153,10 @@ export function linesOf(s: MoveState): readonly NarrationKey[] {
   return ['ui.move.pick'];
 }
 
+/** What the bubble shows and its speaker says again: at the buildings, why one of them cannot go. */
+export const shownLines = (s: MoveState): readonly NarrationKey[] =>
+  s.chosen || s.done || s.say.length === 0 ? linesOf(s) : s.say;
+
 const saying = (s: MoveState, say: readonly NarrationKey[] = linesOf(s)): MoveState => ({
   ...s,
   say,

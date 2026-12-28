@@ -11,8 +11,7 @@
 //
 // Allowances: 1 px for edges and sizes. Runs with the other fit checks (`web-fit`).
 
-import { surveySites } from '@number-island/engine';
-import type { BuildingId, ChildProfile, Plot } from '@number-island/shared';
+import type { BuildingId, ChildProfile, NarrationKey, Plot } from '@number-island/shared';
 import { createAudioManager } from '@number-island/ui';
 import { createRoot, type Root } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -45,6 +44,42 @@ const SEVEN: [BuildingId, Plot][] = [
   ['builders-yard', [6, 1]],
   ['brick-factory', [8, 1]],
   ['puzzle-tower', [2, 3]],
+];
+/** Every building, each on a plot the island offered it; ten of them have no other place. */
+const FULL: [BuildingId, Plot][] = [
+  ['storehouse', [2, 1]],
+  ['rhythm-orchard', [6, 2]],
+  ['east-bridge', [4, 1]],
+  ['reef-house', [5, 5]],
+  ['driftwood-hut', [8, 0]],
+  ['practice-pier', [0, 0]],
+  ['clock-tower', [4, 2]],
+  ['lantern-grove', [9, 0]],
+  ['ten-boat-dock', [2, 5]],
+  ['brick-factory', [10, 6]],
+  ['shell-cottage', [6, 0]],
+  ['road-crew', [5, 7]],
+  ['garden-terraces', [2, 3]],
+  ['builders-yard', [10, 2]],
+  ['puzzle-tower', [1, 4]],
+  ['lighthouse', [10, 4]],
+  ['treasure-beach', [3, 0]],
+  ['bakery', [7, 7]],
+  ['market', [7, 1]],
+  ['weigh-station', [3, 7]],
+  ['burrow-house', [7, 0]],
+  ['festival-stage', [8, 2]],
+];
+/** Every line the guide can show here (`shownLines`), the longest ways of putting them. */
+const LINES: NarrationKey[][] = [
+  ['ui.move.pick'],
+  ['ui.move.place'],
+  ['ui.move.here', 'ui.move.room'],
+  ['ui.move.look'],
+  ['ui.build.noroom'],
+  ['ui.move.closed'],
+  ['ui.build.done', 'ui.move.away'],
+  ['ui.build.done', 'ui.move.away.more'],
 ];
 
 let root: Root | null = null;
@@ -112,7 +147,6 @@ async function show(grade: ChildProfile['grade'], full: boolean) {
   });
   app = services;
   const { store } = services;
-  const { gameData } = services.content.store;
   const { familyId } = await store.device();
   const me: ChildProfile = {
     id: KID,
@@ -153,24 +187,7 @@ async function show(grade: ChildProfile['grade'], full: boolean) {
   const by = { childId: me.id };
   for (const skillId of ['CPS.03', 'MUL.02', 'ADD.02'])
     await store.append('skill.override', { skillId, to: 'mastered' }, by);
-  const placed = full ? [] : [...SEVEN];
-  if (full) {
-    // Every building on a plot the island offers it, the large ones first.
-    const island = {
-      ringsUnlocked: gameData.island.rings.length,
-      roadLength: 100,
-      residents: {},
-      buildings: {} as Record<string, never>,
-    };
-    const size = (b: (typeof gameData.buildings)[number]) => b.footprint[0] * b.footprint[1];
-    for (const def of [...gameData.buildings].sort((a, b) => size(b) - size(a))) {
-      const plot = surveySites(gameData, island as never).offers(def.id)[0];
-      if (!plot) throw new Error(`no room for ${def.id}`);
-      placed.push([def.id, plot]);
-      Object.assign(island.buildings, { [def.id]: { buildingId: def.id, plot, level: 1 } });
-    }
-  }
-  for (const [id, plot] of placed)
+  for (const [id, plot] of full ? FULL : SEVEN)
     await store.append(
       'building.placed',
       { instanceId: id, buildingId: id, plot: [plot[0], plot[1]] },
@@ -218,6 +235,10 @@ async function show(grade: ChildProfile['grade'], full: boolean) {
   }
   if (quiet < 6) throw new Error('the home did not come to rest');
 }
+
+/** What a line says. */
+const narrationText = (key: NarrationKey) =>
+  app?.content.narration[key]?.text ?? `no text for ${key}`;
 
 /** How many rows a bubble's words take. */
 function rows(el: Element): number {
@@ -349,6 +370,18 @@ describe('the Move screen fits at', () => {
           // The signs of a full island are known a moment later.
           await new Promise((r) => setTimeout(r, 600));
           failing.push(...problems(`${what} pick`, target));
+          if (!full) {
+            // Every line in this bubble, whichever step it belongs to.
+            const words = one('.ni-move__top .ni-bubble__text')?.firstChild as Text;
+            const was = words.data;
+            for (const line of LINES) {
+              words.data = line.map((key) => narrationText(key)).join(' ');
+              await frames(2);
+              failing.push(...problems(`${what} line`, target));
+            }
+            words.data = was;
+            await frames(2);
+          }
           const next = () => one('[data-testid="move-page-next"]') as HTMLButtonElement | null;
           const seen = new Set(all('[data-move]').map((k) => k.dataset.move));
           for (let p = 2; next()?.matches(':enabled'); p += 1) {
@@ -360,18 +393,20 @@ describe('the Move screen fits at', () => {
           if (seen.size !== standing.length)
             failing.push(`${what}: ${seen.size} keys for ${standing.length} buildings`);
           if (full && standing.length <= 12) failing.push(`${what}: not a full island`);
+          if (full) {
+            // A pale building answers too: there is no place for it.
+            if (!one('[data-move][data-state="none"]')) await tap('[data-testid="move-page-prev"]');
+            await tap('[data-move][data-state="none"]');
+            const said = one('.ni-move__top .ni-bubble__text')?.textContent;
+            if (said !== narrationText('ui.build.noroom'))
+              failing.push(`${what}: it says "${said}"`);
+            failing.push(...problems(`${what} no room`, target));
+          }
           // The first building that can go somewhere, at its first places.
           for (let p = 0; p < 4 && !one('[data-move]:not([data-state="none"])'); p += 1)
             await tap('[data-testid="move-page-prev"]');
           const free = one('[data-move]:not([data-state="none"])');
-          if (!free) {
-            // A full island may have no room at all: every building says so, and stays a key.
-            await tap('[data-move]');
-            if (!one('[data-testid="move-screen"]')?.textContent?.includes('no'))
-              failing.push(`${what}: a building without a place says nothing`);
-            failing.push(...problems(`${what} no room`, target));
-            continue;
-          }
+          if (!free) throw new Error(`${what}: no building can go anywhere`);
           await tap(`[data-move="${free.dataset.move}"]`);
           await until(() => one('[data-step="look"]') !== null, 'the map with both places');
           const places = new Set<string>();

@@ -20,7 +20,7 @@ import { decorItems, nonMathLeft } from '../decorate/rules';
 import { useHub } from '../hub';
 import { moveBuilding } from './actions';
 import { movedTo } from './rules';
-import { canMove, linesOf, type MoveEvent, moveReducer, openMove } from './state';
+import { canMove, type MoveEvent, moveReducer, openMove, shownLines } from './state';
 import { runSurvey, surveyKey } from './survey';
 
 /**
@@ -172,7 +172,7 @@ export function useMove(
     move,
     saying,
     /** The guide's words again, for the speaker. */
-    replay: () => speak(linesOf(now.current)),
+    replay: () => speak(shownLines(now.current)),
     speak,
   };
 }

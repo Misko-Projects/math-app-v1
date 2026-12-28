@@ -29,6 +29,7 @@ import {
   moveReducer,
   offered,
   openMove,
+  shownLines,
 } from './state';
 
 const { gameData } = fixtureContent();
@@ -210,6 +211,7 @@ describe('choosing and looking', () => {
     const before = survey(run(open(full), { type: 'show' }, choose('storehouse')));
     for (const s of [after, before]) {
       expect(s).toMatchObject({ chosen: null, to: null, say: ['ui.build.noroom'], left: null });
+      expect(shownLines(s)).toEqual(['ui.build.noroom']);
       expect(s.keys).toContain('storehouse');
     }
   });
@@ -527,12 +529,8 @@ describe('any order of everything that can happen', () => {
                   (h.do === 'press' && ['write', 'failed'].includes(h.event.type)),
               ).toBe(true);
             // The words on screen are the ones for what is on screen.
-            if (
-              s.said !== was.said &&
-              s.say.length > 0 &&
-              !s.say.some((k) => ['ui.build.noroom', 'ui.move.closed'].includes(k))
-            )
-              expect(s.say.slice(-linesOf(s).length)).toEqual(linesOf(s));
+            if (s.said !== was.said)
+              expect(s.say.slice(-shownLines(s).length)).toEqual(shownLines(s));
           }
           // Whatever happened, once the survey is over there is something to press, or it is over.
           if (!s.left && !s.writing) {
