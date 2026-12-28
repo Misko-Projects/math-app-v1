@@ -1,7 +1,15 @@
-// What issue #366 tried: two last steps of a menu that bring a family sooner to a workshop that fits
-// what the child is learning, or keep stone and light on offer once it stands. They are interventions
-// (docs/BENCHMARK.md "Trying a change"); the app does neither. Nothing here draws a random number,
-// writes an event or changes a task: a menu keeps its skills, items, order, lengths and ids.
+// What issue #366 tried: three last steps of a menu that bring a family sooner to a workshop that fits
+// what the child is learning, or keep stone and light on offer. They are interventions
+// (docs/BENCHMARK.md "Trying a change"); the app does none of it. Nothing here draws a random number,
+// writes an event or grants a building.
+//
+// What became of them (2026-12-28, seeds 1-20 and 21-40 against the app, 480 growing families each, the
+// limits fixed before the first run; 04 §6.3): none held, and the app kept its menu.
+// - Suggest a workshop: less at the pier, but more menus without light and fewer builds that take it.
+// - Keep stone and light on offer: far fewer menus that help nobody, but a longer wait for coins, past
+//   the limit in both sets, and no earlier access.
+// - Both: the same builds that take light come later.
+// - A guest visit: least at the pier in week one, and light builds as rare as with the suggestion.
 
 import type * as EngineModule from '@number-island/engine';
 import { islandFacts } from '@number-island/engine/shell';
@@ -140,25 +148,64 @@ export function keepBasics(
   return requests;
 }
 
-/** The last step of a menu with either or both. */
+/** What a visit keeps: the lesson and the practice, and where reviews and challenges stand. */
+const shapeOf = (r: PlannedRequest) =>
+  JSON.stringify(
+    r.tasks.map(({ context, mode, skillId }) =>
+      context === 'lesson' || context === 'practice' ? [context, mode, skillId] : [context, mode],
+    ),
+  );
+
+/**
+ * A guest visit: while the pier dominates, one card planned for it is played in a workshop that is
+ * unlocked and does not stand yet, and pays what that workshop makes. The card is the planner's own,
+ * from the same plan with the workshop standing: the same lesson and practice, in the same order and
+ * number, with reviews and challenges that workshop can show mixed in. What a visit would need on the
+ * screen (a way in, a way out) is not simulated.
+ */
+export function guestVisit(
+  { engine, planInput, planned, family }: MenuInput,
+  cards: readonly BuildCard[],
+): PlannedRequest | null {
+  const { check, island } = family;
+  const pier = planned.requests.filter((r) => planned.pier?.includes(r.id) || r.id === check);
+  if (pier.length * 2 <= planned.requests.length) return null;
+  const movable = pier.filter((r) => r.id !== check && !isRemediation(r));
+  for (const { building, instanceId, state } of cards) {
+    const { workshopId, id } = building;
+    if (workshopId === undefined || workshopId === TOWER || instanceId !== null) continue;
+    if (state === 'locked') continue;
+    const then = planIslandRequests(engine, { ...planInput, island: withBuilding(island, id) });
+    for (const r of movable) {
+      const guest = then.requests.find((o) => o.id === r.id && o.workshopId === workshopId);
+      if (guest && shapeOf(guest) === shapeOf(r)) return guest;
+    }
+  }
+  return null;
+}
+
+/** The last step of a menu with any of them. */
 const finish =
-  ({ suggest, keep }: { suggest: boolean; keep: boolean }) =>
+  ({ suggest = false, keep = false, visit = false }) =>
   (_app: FinishMenu): FinishMenu =>
   async (menu): Promise<FinishedMenu> => {
     const { engine, planned, family } = menu;
     const { gameData, island, inventory, check } = family;
     const facts = { ...(await family.facts()), ...islandFacts(island) };
-    const first = suggest
-      ? fittingWorkshop(menu, buildCards(gameData, island, inventory, facts))
-      : null;
+    const cards = buildCards(gameData, island, inventory, facts);
+    const first = suggest ? fittingWorkshop(menu, cards) : null;
+    const guest = visit ? guestVisit(menu, cards) : null;
     const shorts = startingWith(first, shortCards(engine, { gameData, island, inventory, facts }));
     // As `offerHelpful` does, but for the order of the short cards.
     const free = planned.requests
       .filter((r) => planned.pier?.includes(r.id) && !isRemediation(r) && r.id !== check)
-      .map((r) => r.id);
+      .map((r) => r.id)
+      .filter((id) => id !== guest?.id);
     const caps = workshopCapabilities(gameData, island, inventory);
     const asked = askForShortage(engine, {
-      requests: planned.requests,
+      requests: guest
+        ? planned.requests.map((r) => (r.id === guest.id ? guest : r))
+        : planned.requests,
       free,
       shorts,
       caps,
@@ -190,5 +237,13 @@ export const keepOnly: Intervention = {
   id: 'keep-basics',
   version: '1',
   summary: `No workshop is suggested; ${KEEPS}.`,
-  menu: finish({ suggest: false, keep: true }),
+  menu: finish({ keep: true }),
+};
+
+export const visitOnly: Intervention = {
+  id: 'guest-visit',
+  version: '1',
+  summary:
+    'While the pier dominates, one of its cards is played as a guest in a workshop not built yet.',
+  menu: finish({ visit: true }),
 };

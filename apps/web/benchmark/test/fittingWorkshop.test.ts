@@ -11,7 +11,13 @@ import { buildCards } from '@/island/building/rules';
 import { isRemediation } from '@/island/planRequests';
 import { type BenchmarkContent, bindContent, loadBenchmarkContent } from '../content';
 import { playFamily } from '../family';
-import { fittingWorkshop, keepBasics, keepOnly, suggestWorkshop } from '../fittingWorkshop';
+import {
+  fittingWorkshop,
+  keepBasics,
+  keepOnly,
+  suggestWorkshop,
+  visitOnly,
+} from '../fittingWorkshop';
 import type { FinishedMenu, FinishMenu, Intervention, MenuInput } from '../intervention';
 import { following, type IslandView } from '../policy';
 import { scenarioById } from '../scenarios';
@@ -277,5 +283,38 @@ describe('a family that goes by a suggestion', () => {
     const [none, never, always] = [await run(), await run(0), await run(1)];
     expect(never).toEqual(none);
     expect(always.builds).not.toEqual(none.builds);
+  });
+});
+
+describe('a guest visit', () => {
+  it('moves one pier card to an unlocked workshop that is not built, with the same practice', async () => {
+    let visits = 0;
+    for (const { menu, done } of await play(visitOnly, PATHS)) {
+      const { planned, family } = menu;
+      const cards = await cardsOf(menu);
+      const moved = done.plan.requests.filter(
+        (r, i) => r.workshopId !== planned.requests[i]?.workshopId,
+      );
+      expect(moved.length).toBeLessThanOrEqual(1);
+      const learns = (r: PlannedRequest) => [
+        r.id,
+        r.tasks.map((t) => [t.context, t.mode]),
+        r.tasks.filter((t) => t.context === 'lesson' || t.context === 'practice'),
+      ];
+      // Another workshop may show another template of the same skill.
+      const skills = (r: PlannedRequest) =>
+        JSON.stringify(learns(r), (k, v) => (k === 'templateId' || k === 'seed' ? undefined : v));
+      expect(done.plan.requests.map(skills)).toEqual(planned.requests.map(skills));
+      for (const r of moved) {
+        visits += 1;
+        const card = cards.find((c) => c.building.workshopId === r.workshopId);
+        expect(card?.instanceId).toBeNull();
+        expect(card?.state).not.toBe('locked');
+        expect(planned.pier).toContain(r.id);
+        expect(r.id).not.toBe(family.check);
+        expect(units(r)).toBe(units(planned.requests.find((o) => o.id === r.id) ?? r));
+      }
+    }
+    expect(visits).toBeGreaterThan(20);
   });
 });
