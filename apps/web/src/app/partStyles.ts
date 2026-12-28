@@ -8,6 +8,11 @@
 // stylesheet that failed gets a new address here, for the same file: a fragment, which neither the
 // server nor the service worker's file list sees. The next load asks for it again, and rejects when
 // it fails again, as for any part that cannot load (`moduleReload.ts`).
+//
+// Removing the failed tag instead is not enough, in Chromium or WebKit. The helper keeps its own
+// list of the addresses it has asked for (`seen`), out of reach from here. A failed one stays in
+// it, and is passed over before the helper looks at the tags in the page: the part opens without
+// its styles.
 
 /**
  * Call it once, before the first part is loaded. `meta` is that of the entry chunk, which holds the
