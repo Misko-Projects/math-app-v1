@@ -193,7 +193,8 @@ export function thinnedTicks(
  * way to it. Where none is left between the ends, one of its own ticks stays, the nearest to their
  * middle that has `least` px on both sides. Every one is at its own place, so where no even step fits
  * a line its gaps differ (81000, 81004, 81010), as on the short path of a 0 to 11 ruler (`CardPath`).
- * What is a tick is for `stepsBetween` to say, to the digit: 0 to 99.999999995 by tens ends at 90.
+ * What is a tick is for `stepsBetween` to say, to the digit: 0 to 99.999999995 by tens ends at 90,
+ * and a line of more steps than it lists at its very ends.
  */
 export function keptTicks(
   { min, max, ticksEvery }: LineSpec,
@@ -203,10 +204,8 @@ export function keptTicks(
 ): number[] {
   if (ticksEvery === null || every === null) return [];
   const drawn = stepsBetween(min, max, every);
-  // The line's own ticks round `v`, as `stepsBetween` has them: two steps either way hold one at least.
-  const near = (v: number) =>
-    stepsBetween(Math.max(min, v - 2 * ticksEvery), Math.min(max, v + 2 * ticksEvery), ticksEvery);
-  const [first, last] = [near(min)[0], near(max).at(-1)];
+  const own = stepsBetween(min, max, ticksEvery);
+  const [first, last] = [own[0], own.at(-1)];
   if (first === undefined || last === undefined) return drawn;
   const px = (from: number, to: number) => ((to - from) / (max - min || 1)) * length;
   const clear = (v: number, room: number) =>
@@ -218,8 +217,10 @@ export function keptTicks(
   // Halved first: two ends a number can hold may add up to more than one can.
   const middle = first / 2 + last / 2;
   const off = (v: number) => Math.abs(v - middle);
-  // Not the first and last of these: of steps it cannot count, `stepsBetween` gives its own bounds.
-  const nearest = near(middle)
+  // Its own ticks two steps either way: of more than it lists, `stepsBetween` gives the ends alone.
+  // Not the first and last of these: of steps it cannot count, it gives the bounds it was given.
+  const [from, to] = [middle - 2 * ticksEvery, middle + 2 * ticksEvery];
+  const nearest = stepsBetween(Math.max(min, from), Math.min(max, to), ticksEvery)
     .slice(1, -1)
     .sort((x, y) => off(x) - off(y))
     .find((v) => clear(v, least));

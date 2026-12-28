@@ -318,6 +318,16 @@ describe('keptTicks (#333): what a line too short for all its ticks keeps', () =
     }
   });
 
+  it('ends at its very ends, as the kit does, where it has more steps than the kit lists', () => {
+    const to = 2999.9999999995;
+    expect(stepsBetween(0, to, 1)).toEqual([0, to]);
+    expect(kept(ticks(0, to, 1), 60)).toEqual([0, 500, 1000, 1500, 2000, 2500, to]);
+    expect(kept(ticks(0.5, 3000, 1), 60)).toEqual([0.5, 500, 1000, 1500, 2000, 2500, 3000]);
+    // With a middle tick of its own, and with few enough steps to list every one.
+    expect(kept(ticks(0, 5000.5, 1), 20)).toEqual([0, 2500, 5000.5]);
+    expect(kept(ticks(0, 1999.5, 1), 60)).toEqual([0, 500, 1000, 1500, 1999]);
+  });
+
   it('keeps a middle tick where the numbers are too coarse for even steps', () => {
     // So far from 0 a number holds eighths: fifths stand 0.125 to 0.25 apart, none at the middle.
     const m = 1e15;
