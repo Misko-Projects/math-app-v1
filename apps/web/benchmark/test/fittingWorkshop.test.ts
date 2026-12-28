@@ -91,7 +91,7 @@ describe('a suggested workshop', () => {
       const pier = requests.filter((r) => r.workshopId === PIER || r.id === check).length;
       expect(pier * 2).toBeGreaterThan(requests.length);
       const missing = card?.needs.reduce((n, x) => n + x.missing, 0) ?? Number.NaN;
-      expect(missing).toBeLessThanOrEqual(3 * Math.max(...requests.map(units)));
+      expect(missing).toBeLessThanOrEqual(3 * Math.min(...requests.map(units).filter(Boolean)));
     }
   });
 
@@ -126,6 +126,26 @@ describe('a suggested workshop', () => {
     expect(
       all((c) => ({ ...c, state: 'short', needs: c.needs.map((n) => ({ ...n, missing: 90 })) })),
     ).toBeNull();
+    // Near enough is what three requests of the least paid card make: 6 with a card that pays 2.
+    const paying = (n: number) => ({ materials: { stone: n } });
+    const uneven = {
+      ...menu,
+      planned: {
+        ...menu.planned,
+        requests: menu.planned.requests.map((r, i) => ({ ...r, reward: paying(i === 0 ? 2 : 6) })),
+      },
+    };
+    const lacking = (missing: number) =>
+      fittingWorkshop(
+        uneven,
+        cards.map((c) => ({
+          ...c,
+          state: c.state === 'ready' ? 'short' : c.state,
+          needs: c.needs.slice(0, 1).map((n) => ({ ...n, missing })),
+        })),
+      );
+    expect(lacking(6)).not.toBeNull();
+    expect(lacking(7)).toBeNull();
     // Its place is gone.
     const engine = {
       ...menu.engine,
@@ -174,6 +194,36 @@ describe('a kept offer of stone and light', () => {
       if (before.length > 0) expect(after.length).toBeGreaterThan(0);
     }
     expect(moved).toBeGreaterThan(20);
+  });
+
+  it('pays as many units as before, also for a card of a workshop with two products', async () => {
+    let checked = 0;
+    for (const { menu, done } of await play(keepOnly, PATHS)) {
+      const at = done.plan.requests.findIndex(
+        (r, i) =>
+          r.residentId !== menu.planned.requests[i]?.residentId &&
+          !menu.planned.pier?.includes(r.id),
+      );
+      if (at < 0) continue;
+      const shorts = shortCards(menu.engine, { ...menu.family, facts: await factsOf(menu) });
+      for (const materials of [
+        { glass: 3, beam: 3 },
+        { rope: 4, flag: 3 },
+      ]) {
+        const requests = menu.planned.requests.map((r, i) =>
+          i === at ? { ...r, reward: { ...r.reward, materials } } : r,
+        );
+        const after = keepBasics(
+          { ...menu, planned: { ...menu.planned, requests } },
+          requests,
+          shorts,
+        );
+        if (after === requests) continue;
+        checked += 1;
+        expect(after.map(units)).toEqual(requests.map(units));
+      }
+    }
+    expect(checked).toBeGreaterThan(20);
   });
 
   it('leaves a test-out, a remediation and a card of due reviews in their workshop', async () => {
@@ -345,6 +395,28 @@ describe('a guest visit', () => {
       pier: [],
     };
     expect(guestVisit({ ...menu, planned: elsewhere }, cards)).toBeNull();
+  });
+
+  it('counts the cards played at the pier, also one that was planned for a workshop', async () => {
+    let checked = 0;
+    for (const { menu, done } of await play(visitOnly, ['g2-advanced/solo'])) {
+      const cards = await cardsOf(menu);
+      const visited = guestVisit(menu, cards);
+      const own = menu.planned.requests.find((r) => r.id === visited?.id);
+      if (!visited || !own) continue;
+      expect(done.plan.requests).toContainEqual(visited);
+      const other = (id: string, workshopId: string) => ({ ...own, id, workshopId });
+      const menuOf = (...rest: PlannedRequest[]) => ({
+        ...menu,
+        planned: { ...menu.planned, requests: [own, ...rest], pier: [own.id] },
+      });
+      checked += 1;
+      const routed = menuOf(other('routed', PIER), other('themed', 'road-crew'));
+      expect(guestVisit(routed, cards)?.id).toBe(own.id);
+      const themed = menuOf(other('one', 'road-crew'), other('two', 'road-crew'));
+      expect(guestVisit(themed, cards)).toBeNull();
+    }
+    expect(checked).toBeGreaterThan(5);
   });
 
   it('is over when its request ends: it pays once, builds nothing, and the next plan has no such workshop', async () => {

@@ -107,6 +107,13 @@ function startingWith(first: BuildCard | null, shorts: Shortages): Shortages {
   };
 }
 
+/** The card played on the pier. A friend asks for one material, so two products count as one. */
+const atPier = (r: PlannedRequest): PlannedRequest => {
+  const [first] = Object.keys(r.reward.materials) as MaterialId[];
+  const materials = first === undefined ? {} : { [first]: unitsOf(r) };
+  return { ...r, workshopId: PIER, reward: { ...r.reward, materials } };
+};
+
 /**
  * An equivalent offer for stone and light: when the first short card lacks one of them and no card of
  * the menu makes any of what it lacks, one card planned for a workshop is played on the pier instead,
@@ -138,7 +145,7 @@ export function keepBasics(
     .sort((a, b) => rank(a) - rank(b));
   for (const r of movable) {
     const asked = askForShortage(engine, {
-      requests: requests.map((o) => (o === r ? { ...r, workshopId: PIER } : o)),
+      requests: requests.map((o) => (o === r ? atPier(r) : o)),
       free: [r.id],
       shorts: { at: (i) => (i === 0 ? basic : null) },
       caps,
@@ -169,9 +176,11 @@ export function guestVisit(
   cards: readonly BuildCard[],
 ): PlannedRequest | null {
   const { check, island } = family;
-  const pier = planned.requests.filter((r) => planned.pier?.includes(r.id) || r.id === check);
-  if (pier.length * 2 <= planned.requests.length) return null;
-  const movable = pier.filter((r) => r.id !== check && !isRemediation(r));
+  const onPier = planned.requests.filter((r) => r.workshopId === PIER || r.id === check);
+  if (onPier.length * 2 <= planned.requests.length) return null;
+  const movable = planned.requests.filter(
+    (r) => planned.pier?.includes(r.id) && r.id !== check && !isRemediation(r),
+  );
   for (const { building, instanceId, state } of cards) {
     const { workshopId, id } = building;
     if (workshopId === undefined || workshopId === TOWER || instanceId !== null) continue;
@@ -228,7 +237,7 @@ export const suggestWorkshop = (
   { keep }: { keep: boolean },
 ): Intervention => ({
   id: `suggest-${keep ? 'and-keep-' : ''}${who}`,
-  version: '1',
+  version: keep ? '2' : '1',
   summary: `${SUGGESTS}${keep ? `, and ${KEEPS}` : ''}. The family goes by it: ${who}.`,
   menu: finish({ suggest: true, keep }),
   follows: FOLLOWS[who],
@@ -236,14 +245,14 @@ export const suggestWorkshop = (
 
 export const keepOnly: Intervention = {
   id: 'keep-basics',
-  version: '1',
+  version: '2',
   summary: `No workshop is suggested; ${KEEPS}.`,
   menu: finish({ keep: true }),
 };
 
 export const visitOnly: Intervention = {
   id: 'guest-visit',
-  version: '1',
+  version: '2',
   summary:
     'While the pier dominates, one of its cards is played as a guest in a workshop not built yet.',
   menu: finish({ visit: true }),
