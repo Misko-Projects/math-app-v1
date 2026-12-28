@@ -50,6 +50,8 @@ async function renderSkill(path: string, sibling = false) {
         element: (
           <>
             <header>
+              {/* Two links to one page, as the parent area's header has. */}
+              <Link to="/parent/other">Home</Link>
               <Link to="/parent/other">Other page</Link>
             </header>
             <main>

@@ -285,7 +285,8 @@ test('a skill on hold names what it waits for and a next step; Back returns to t
       await link.click();
       await expect(page).not.toHaveURL(skill);
       await page.goBack();
-      await expect(page).toHaveURL(skill);
+      // The header stays while pages change, so its link keeps the focus until the page is there.
+      await expect(evidence).toBeVisible();
       await expect(link).toBeFocused();
       await expect(link).toBeInViewport({ ratio: 1 });
       expect(await scrolled()).toBe(0);

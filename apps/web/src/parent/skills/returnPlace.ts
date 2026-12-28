@@ -11,9 +11,11 @@ interface Place {
   /**
    * The link that was opened: its address, and the part of the page it was in (`data-part`). A page
    * can name one skill twice, in its path and in its lists, and either can come or go meanwhile.
+   * `nth`: which of them it was, where one part has several (the header's two links to `/parent`).
    */
   href: string | null;
   part: string | null;
+  nth: number;
 }
 
 /** By history entry (`location.key`): the page as it was when a link on it was last opened. */
@@ -42,12 +44,13 @@ function readState(state: unknown): SkillsLocation {
 
 const partOf = (link: Element) => link.closest('[data-part]')?.getAttribute('data-part') ?? null;
 
-/** The link that was opened, or else another to the same address. */
-function findLink({ href, part }: Place): HTMLAnchorElement | undefined {
+/** The links to an address in one part of the page, or all of them when that part has none. */
+function linksTo(href: string | null, part: string | null): HTMLAnchorElement[] {
   const links = [...document.querySelectorAll<HTMLAnchorElement>('a[href]')].filter(
     (a) => a.getAttribute('href') === href,
   );
-  return links.find((a) => partOf(a) === part) ?? links[0];
+  const there = links.filter((a) => partOf(a) === part);
+  return there.length > 0 ? there : links;
 }
 
 /** Its middle is above the window, behind the sticky header, or below the window. */
@@ -81,7 +84,8 @@ export function useReturnPlace(ready: boolean) {
       return;
     }
     window.scrollTo(0, place.y);
-    const link = findLink(place);
+    const links = linksTo(place.href, place.part);
+    const link = links[place.nth] ?? links[0];
     if (!link) return;
     link.focus({ preventScroll: true });
     // The browser puts its own scroll position back after this, so the last look is a frame later.
@@ -95,9 +99,12 @@ export function useReturnPlace(ready: boolean) {
   useEffect(() => {
     if (!ready) return;
     const onClick = (e: MouseEvent) => {
-      const link = e.target instanceof Element ? e.target.closest('a[href]') : null;
+      const link =
+        e.target instanceof Element ? e.target.closest<HTMLAnchorElement>('a[href]') : null;
       if (!link || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      places.set(key, { y: window.scrollY, href: link.getAttribute('href'), part: partOf(link) });
+      const href = link.getAttribute('href');
+      const part = partOf(link);
+      places.set(key, { y: window.scrollY, href, part, nth: linksTo(href, part).indexOf(link) });
     };
     // Before the router's own handler, which changes the page.
     document.addEventListener('click', onClick, true);
