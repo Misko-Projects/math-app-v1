@@ -25,6 +25,7 @@ import type {
 } from '@number-island/shared';
 import { measuredPlacementAt, placementReset } from '@/data/placementEvents';
 import type { DataStore } from '@/data/store';
+import { practicePier } from '@/workshops/practice-pier';
 import { playableTasks } from '@/workshops/practice-pier/pierRequest';
 import { payAsPlayed, routeRequest, workshopCapabilities } from '@/workshops/registry';
 
@@ -32,6 +33,11 @@ export interface IslandPlan {
   requests: PlannedRequest[];
   /** The plan's warmup task, or null when the pier cannot show it. */
   warmup: PlannedTask | null;
+  /**
+   * The ids of the requests the planner planned for the Practice Pier, before any was routed
+   * there: only their friend may change (`askingFriend.ts`). Without it none may.
+   */
+  pier?: readonly string[];
 }
 
 export function planIslandRequests(
@@ -70,7 +76,11 @@ export function planIslandRequests(
     first && playableTasks({ ...first, tasks: [plan.warmup] }, input.graph).tasks.length > 0
       ? plan.warmup
       : null;
-  return { requests, warmup };
+  const planned = new Set(
+    plan.requests.filter((r) => r.workshopId === practicePier.id).map((r) => r.id),
+  );
+  const pier = requests.filter((r) => planned.has(r.id)).map((r) => r.id);
+  return { requests, warmup, pier };
 }
 
 /**

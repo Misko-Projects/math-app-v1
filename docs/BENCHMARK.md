@@ -84,8 +84,8 @@ The **target** is the unlocked building or level with the least missing: the fir
 build sheet that cannot be paid for yet. The **next workshop** is the same among new workshops,
 leaving out three: the pier, Road Crew and Lantern Grove. The game as shipped lets a family use those
 before they are placed. That list is fixed and only says how the reports count. If a change gives one
-of the three a price, the family has to build it before it works, and it still does not count as a new
-workshop. The target is nearly always an upgrade, so the two are counted apart.
+of the three a price, it still does not count as a new workshop. The family then has to build Road Crew
+or Lantern Grove before it works; the pier always works, whatever it costs, because the planner needs it. The target is nearly always an upgrade, so the two are counted apart.
 
 | Number | Counted | Out of |
 |---|---|---|
@@ -135,6 +135,10 @@ A number with nothing to count is a dash, not 0.
 with `--intervention <id>`; nothing of the baseline is edited. An intervention can replace the
 content (a recipe, for example), the starting materials or the plan. `example-start-with-light.ts`
 is one to copy. Raise its `version` when you change what it does.
+
+`planners-own-menu.ts` turns off the friend who asks for what the family is short of (04 §6.3). The
+benchmark plays that rule as the app does, so a run with it and one without show what it brings on
+one commit, whatever the content is by then.
 
 ```ts
 const intervention: Intervention = {
@@ -199,6 +203,11 @@ family had, a Storehouse that does not match its log, two buildings on one plot.
 then. Fix the cause; do not leave the seed out.
 
 One stop can come from recipes alone: "the boxes did not pay for shell-cottage". The boxes of the
-placement give materials in the proportions of the cottage's level 1, and a sibling builds level 2 from
-them (`apps/web/src/placement/cargo.ts`). A change that breaks that match leaves a sibling in the app
-with a first building they cannot pay for.
+placement deal out the recipe of the cottage's level 1, unit by unit and over and over, until the last
+box; a first builder gets at least as many units as the first building costs
+(`apps/web/src/placement/cargo.ts`). A sibling builds level 2 from them. If level 2 takes the same
+materials in another ratio, they can end up with a first building they cannot pay for, in the app too.
+If it takes a material that level 1 does not, the app offers no first building at all, and nothing stops.
+
+A home that has no place yet, because the island keeps its plots for another building, does not stop a
+run: the child closes the build sheet and plays on, as in the app.

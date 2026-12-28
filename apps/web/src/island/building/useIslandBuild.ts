@@ -72,30 +72,42 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
     [],
   );
 
-  // Every child's learner facts, once per visit to the island.
-  useEffect(() => {
-    let alive = true;
-    (async () => {
+  // Every child's learner facts, once per visit to the island: the sheet, its hint and the island's
+  // plan (#362) all go by this one reading.
+  const learnerFacts = useMemo(() => {
+    let reading: Promise<UnlockFacts> | null = null;
+    const read = async () => {
       // The unlock facts load with the engine, off the shell's path (02 §6a).
       const [engine, { familyFacts, loadFamilyLearners }] = await Promise.all([
         import('@number-island/engine'),
         import('./familyFacts'),
       ]);
-      if (alive) setEngine(engine);
       const profiles = (await store.allProfiles()).filter((p) => p.deletedAt === undefined);
-      const facts = familyFacts(
+      return familyFacts(
         engine,
         graph,
         await store.island(),
         await loadFamilyLearners(store, profiles),
         store.now(),
       );
+    };
+    return () => {
+      reading ??= read();
+      return reading;
+    };
+  }, [store, graph]);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const engine = await import('@number-island/engine');
+      if (alive) setEngine(engine);
+      const facts = await learnerFacts();
       if (alive) setLearners(facts);
     })().catch(raise);
     return () => {
       alive = false;
     };
-  }, [store, graph, raise]);
+  }, [learnerFacts, raise]);
 
   // Residents whose arrival rule holds move in when the island opens, and again once the
   // family's learner facts are read (a skill rule). It also makes good a build that was
@@ -292,6 +304,8 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
     /** The island and the Storehouse are read: the cards say what can be built. */
     ready: island !== undefined && inventory !== undefined && engine !== null,
     cards,
+    /** What the sheet's unlock rules read of the children: one reading for the whole visit. */
+    learnerFacts,
     growth,
     sheetOpen,
     /** True once the sheet was opened: its code is loaded then. */
