@@ -382,6 +382,8 @@ describe('a sync while the child chooses', () => {
     expect(madeRoomFor(s)).toBeNull();
     expect(linesOf(s)).toEqual(['ui.move.place']);
     expect(canMove(s)).toBe(true);
+    // The guide no longer promises a place: the new words are said, once.
+    expect(s).toMatchObject({ say: ['ui.move.place'], said: looking.said + 1 });
   });
 });
 
@@ -456,6 +458,28 @@ describe('the time limit (05 §8)', () => {
     expect(canMove(s)).toBe(true);
     expect(canLook(s)).toBe(false);
     expect(run(s, NEXT)).toBe(s);
+  });
+
+  it('reached after a sync, before the survey of it: it waits for that answer, with the tick off', () => {
+    const solved = movedTo(BLOCKED, 'builders-yard', [6, 0]);
+    const due = run(sync(repair, solved), LIMIT);
+    expect(due).toMatchObject({ left: null, to: [4, 0] });
+    expect(canMove(due)).toBe(false);
+    expect(canLook(due)).toBe(false);
+    expect(run(due, { type: 'write' })).toBe(due);
+    // No repair any more, or the place is gone, or the child goes back: it is over.
+    expect(survey(due).left).toBe('limit');
+    expect(sync(due, LIT).left).toBe('limit');
+    expect(run(due, { type: 'back' }).left).toBe('limit');
+    // A second sync asks again; the end of the survey ends the wait at the latest.
+    expect(sync(due, { ...BLOCKED })).toMatchObject({ limit: 'due', left: null });
+    expect(run(due, { type: 'settled' }).left).toBe('limit');
+    // Still a repair: it stays until it is moved or left.
+    const still = survey(run(sync(repair, { ...BLOCKED }), LIMIT));
+    expect(still).toMatchObject({ left: null, limit: 'during', to: [4, 0], said: repair.said });
+    expect(canMove(still)).toBe(true);
+    // A casual place waits for nothing, whatever the sync may make of it.
+    expect(run(sync(casual, { ...PLANNED }), LIMIT).left).toBe('limit');
   });
 
   it('reached before anything is shown: as if it had been opened after it', () => {
@@ -583,6 +607,13 @@ describe('any order of everything that can happen', () => {
               expect(place && (card ? place.helps.includes(card) : isRepair(place))).toBe(true);
               reached.add(card ? 'for the card' : 'past the limit');
             }
+            // The limit let a repair stay only when it is one on the island as it is now.
+            if (was.limit === 'due' && s.limit === 'during') {
+              const place = lookedAt(s);
+              expect(
+                place !== null && isRepair(place) && !s.old.includes(s.chosen?.instanceId ?? ''),
+              ).toBe(true);
+            }
             // The cross works at once, whatever is going on.
             if (h.do === 'press' && h.event.type === 'back' && !s.done) expect(s.chosen).toBeNull();
             if (s.chosen && !s.writing) {
@@ -595,7 +626,7 @@ describe('any order of everything that can happen', () => {
                 expect(
                   freePlaces(gameData, s.island, s.chosen.instanceId).some((p) => samePlot(p, to)),
                 ).toBe(true);
-                expect(canMove(s)).toBe(true);
+                expect(canMove(s)).toBe(s.limit !== 'due');
               }
               if (s.lost) {
                 reached.add('lost');

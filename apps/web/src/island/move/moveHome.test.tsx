@@ -6,7 +6,7 @@
 
 import '../island.test-support';
 import { unappliedMoves } from '@number-island/engine/shell';
-import type { AnyEventEnvelope, BuildingId, Plot } from '@number-island/shared';
+import type { AnyEventEnvelope, BuildingId, IslandState, Plot } from '@number-island/shared';
 import { createAudioManager } from '@number-island/ui';
 import {
   act,
@@ -31,6 +31,19 @@ import { PlayLayout } from '../PlayLayout';
 import { type IslandPlan, planIslandRequests } from '../planRequests';
 import { undoneMove } from '../shared/family';
 
+/** While `on`, no screen hears of a change of the island: the live query is late. */
+const late: { on: boolean; last: IslandState | undefined } = { on: false, last: undefined };
+vi.mock('@/data/hooks', async (original) => {
+  const actual = await original<typeof import('@/data/hooks')>();
+  return {
+    ...actual,
+    useIsland: () => {
+      const live = actual.useIsland();
+      if (!late.on) late.last = live;
+      return late.last;
+    },
+  };
+});
 vi.mock('../planRequests', async (original) => {
   const actual = await original<typeof import('../planRequests')>();
   return { ...actual, planIslandRequests: vi.fn(actual.planIslandRequests) };
@@ -43,6 +56,7 @@ const booted: AppServices[] = [];
 let restore = () => {};
 const realClock = buildClock.current;
 afterEach(() => {
+  late.on = false;
   vi.restoreAllMocks();
   cleanup();
   for (const s of booted.splice(0)) s.dispose();
@@ -395,9 +409,24 @@ describe('the menu and the Build hint afterwards (#362)', () => {
       { childId: CHILD_K },
     );
   const menu = () =>
-    [...screen.getByTestId('requests').querySelectorAll('[data-request]')].map((b) =>
+    [...(screen.queryByTestId('requests')?.querySelectorAll('[data-request]') ?? [])].map((b) =>
       b.getAttribute('aria-label'),
     );
+  /** From here on, every menu the child can see: each one that differs from the one before. */
+  const watchMenus = () => {
+    const seen: string[] = [];
+    const look = () => {
+      const now = menu().join(' | ');
+      if (!moveScreen() && now !== '' && seen.at(-1) !== now) seen.push(now);
+    };
+    const watcher = new MutationObserver(look);
+    watcher.observe(document.body, { childList: true, subtree: true, attributes: true });
+    return () => {
+      look();
+      watcher.disconnect();
+      return seen;
+    };
+  };
   const planks = () => menu().filter((says) => /plank/i.test(says ?? ''));
   const plans = () => vi.mocked(planIslandRequests).mock.calls.length;
 
@@ -412,9 +441,12 @@ describe('the menu and the Build hint afterwards (#362)', () => {
     fireEvent.click(button('move-yes'));
     await waitFor(() => expect(step()).toBe('done'));
     expect(await plot('lantern-grove')).toEqual([4, 0]);
+    const seen = watchMenus();
     fireEvent.click(button('move-okay'));
     await gone();
     await waitFor(() => expect(planks()).toHaveLength(1));
+    // The menu before the move never shows again.
+    expect(seen()).toEqual([menu().join(' | ')]);
     // The Lighthouse has a place now and is short of planks: the sheet's hint finds who makes them.
     await openSheet();
     await waitFor(() => expect(cardOf('lighthouse').dataset.state).toBe('short'));
@@ -445,29 +477,64 @@ describe('the menu and the Build hint afterwards (#362)', () => {
       return append(...args);
     });
     fireEvent.click(button('move-yes'));
+    const seen = watchMenus();
     fireEvent.click(button('move-home'));
     await gone();
-    expect(planks()).toHaveLength(0);
+    // Not known yet where the building stands: no menu, rather than one that changes.
+    await act(async () => void (await new Promise((done) => setTimeout(done, 200))));
+    expect(menu()).toEqual([]);
     await act(async () => go());
+    await waitFor(() => expect(planks()).toHaveLength(1));
+    expect(seen()).toEqual([menu().join(' | ')]);
+  });
+
+  it('closed before the screen hears that the island changed: the menu follows it all the same', async () => {
+    await menuByIsland();
+    const { away, plot } = await home();
+    await away(6 * MINUTE);
+    await openMove();
+    await choose('lantern-grove');
+    late.on = true;
+    fireEvent.click(button('move-yes'));
+    await waitFor(() => expect(step()).toBe('done'));
+    expect(await plot('lantern-grove')).toEqual([4, 0]);
+    fireEvent.click(button('move-okay'));
+    await gone();
     await waitFor(() => expect(planks()).toHaveLength(1));
   });
 
   it('a sync under the open screen plans it again; one the child sees stays as it is', async () => {
     await menuByIsland();
-    const { away, arrives } = await home();
+    const { away, arrives, store } = await home();
     await away(6 * MINUTE);
     await openMove();
-    const before = plans();
+    const before = (await store.island()).buildings['lantern-grove']?.plot;
+    expect(before).toEqual([4, 1]);
     await arrives(
       'building.moved',
       { moves: [{ instanceId: 'lantern-grove', from: [4, 1], to: [4, 0] }] },
       null,
     );
-    // Made while the screen covers the menu, not when it closes.
-    await waitFor(() => expect(plans()).toBeGreaterThan(before));
+    // The screen has heard of it: the Grove no longer makes room for another building.
+    await waitFor(() => expect(keys()).toContainEqual(['lantern-grove', 'free']));
+    const seen = watchMenus();
+    // The next plan takes its time: until it is ready there is nothing to tap.
+    let go = () => {};
+    const held = new Promise<void>((resolve) => {
+      go = resolve;
+    });
+    const profiles = store.allProfiles.bind(store);
+    vi.spyOn(store, 'allProfiles').mockImplementation(async () => {
+      await held;
+      return profiles();
+    });
     fireEvent.click(button('move-home'));
     await gone();
+    await act(async () => void (await new Promise((done) => setTimeout(done, 200))));
+    expect(menu()).toEqual([]);
+    await act(async () => go());
     await waitFor(() => expect(planks()).toHaveLength(1));
+    expect(seen()).toEqual([menu().join(' | ')]);
     const [shown, planned] = [menu(), plans()];
     await arrives(
       'building.moved',
@@ -477,6 +544,39 @@ describe('the menu and the Build hint afterwards (#362)', () => {
     await act(async () => void (await new Promise((done) => setTimeout(done, 400))));
     expect(menu()).toEqual(shown);
     expect(plans()).toBe(planned);
+  });
+
+  it('a write that is refused after the child has left: the menu is there, for the island as it is', async () => {
+    const { store, away, moves } = await home();
+    await away(6 * MINUTE);
+    await openMove();
+    await choose('lantern-grove');
+    let fail = () => {};
+    const held = new Promise<void>((resolve) => {
+      fail = resolve;
+    });
+    vi.spyOn(store, 'appendBatch').mockImplementation(async (_events, opts) => {
+      await held;
+      // Another tablet was quicker: the check in the transaction refuses.
+      const { buildings } = await store.island();
+      const elsewhere = {
+        ...buildings,
+        'lantern-grove': { ...buildings['lantern-grove'], plot: [4, 2] },
+      };
+      vi.spyOn(store, 'island').mockResolvedValueOnce({
+        ...(await store.island()),
+        buildings: elsewhere,
+      } as never);
+      await opts?.guard?.({} as never);
+      throw new Error('the guard refuses before this');
+    });
+    fireEvent.click(button('move-yes'));
+    fireEvent.click(button('move-home'));
+    await gone();
+    expect(menu()).toEqual([]);
+    await act(async () => fail());
+    await waitFor(() => expect(menu().length).toBeGreaterThan(0));
+    expect(await moves()).toHaveLength(0);
   });
 
   it('looked at and left: the menu stays the one it was', async () => {
@@ -707,6 +807,34 @@ describe('what the family sees afterwards', () => {
     expect(said()).not.toContain('ui.move.undone');
   });
 
+  it('its explanation stopped before it begins is still owed too', async () => {
+    const { say, away } = await home({
+      before: async (app, device) => {
+        await crossed(app, device);
+        // As a tap on a request does while the clip of the line is still loading.
+        const { audio } = app;
+        const ask = audio.say.bind(audio);
+        let stopped = false;
+        audio.say = (key, vars) => {
+          const said = ask(key, vars);
+          if (key === 'ui.move.undone' && !stopped) {
+            stopped = true;
+            audio.cancelSpeech();
+          }
+          return said;
+        };
+      },
+    });
+    const said = () => say.mock.calls.map(([key]) => key);
+    for (const owed of [true, true, false]) {
+      await waitFor(() => expect(say).toHaveBeenCalled());
+      if (owed) await waitFor(() => expect(said()).toContain('ui.move.undone'));
+      else expect(said()).not.toContain('ui.move.undone');
+      say.mockClear();
+      await away(MINUTE);
+    }
+  });
+
   /** The other tablet's earlier building has the plots of one this family paid for. */
   const displacedBy =
     (
@@ -768,37 +896,67 @@ describe('what the family sees afterwards', () => {
       act(() => clock.advance(CONSTRUCTION_MS));
     });
 
-  it('one that has a price again while its plot is chosen goes back to the sheet, and costs nothing', async () => {
-    const { log, store } = await home({
-      buildings: TWO,
-      before: displacedBy('puzzle-tower', [2, 1], { stone: 5 }, 'build', [CHILD_G2, CHILD_K]),
-    });
-    await openSheet();
-    await waitFor(() => expect(cardOf('puzzle-tower').dataset.state).toBe('ready'));
-    expect(cardOf('puzzle-tower').querySelectorAll('li[data-material]')).toHaveLength(0);
-    fireEvent.click(within(cardOf('puzzle-tower')).getByRole('button', { name: 'Build it' }));
-    await screen.findByTestId('plot-targets');
-    // The child who had paid for it is removed, and their payment with them.
-    const { familyId } = await store.device();
-    const tombstone = {
-      id: '019b0000-00d2-7000-8000-0000000000fd',
-      familyId,
-      childId: null,
-      deviceId: familyId,
-      ts: store.now(),
-      type: 'child.deleted',
-      v: 1,
-      payload: { childId: CHILD_G2 },
-      contentVersion: 'server',
-    } as unknown as AnyEventEnvelope;
-    await act(async () => void (await store.ingest([tombstone], { source: 'server' })));
-    await waitFor(() =>
-      expect(screen.getByTestId('build-sheet').closest('dialog')?.open).toBe(true),
-    );
-    expect(screen.queryByTestId('plot-targets')).toBeNull();
-    expect(cardOf('puzzle-tower').querySelectorAll('li[data-material]').length).toBeGreaterThan(0);
-    const written = (await log()).map((e) => e.type);
-    expect(written).not.toContain('material.spent');
-    expect((await store.island()).buildings['puzzle-tower']).toBeUndefined();
-  });
+  it.each([
+    ['the island shows it', true],
+    ['only the write finds out', false],
+  ])(
+    'one that has a price again while its plot is chosen goes back to the sheet: %s',
+    async (_, shown) => {
+      const { log, store, say } = await home({
+        buildings: TWO,
+        before: displacedBy('puzzle-tower', [2, 1], { stone: 5 }, 'build', [CHILD_G2, CHILD_K]),
+      });
+      await openSheet();
+      await waitFor(() => expect(cardOf('puzzle-tower').dataset.state).toBe('ready'));
+      expect(cardOf('puzzle-tower').querySelectorAll('li[data-material]')).toHaveLength(0);
+      fireEvent.click(within(cardOf('puzzle-tower')).getByRole('button', { name: 'Build it' }));
+      await screen.findByTestId('plot-targets');
+      late.on = !shown;
+      // The child who had paid for it is removed, and their payment with them.
+      const { familyId } = await store.device();
+      const tombstone = {
+        id: '019b0000-00d2-7000-8000-0000000000fd',
+        familyId,
+        childId: null,
+        deviceId: familyId,
+        ts: store.now(),
+        type: 'child.deleted',
+        v: 1,
+        payload: { childId: CHILD_G2 },
+        contentVersion: 'server',
+      } as unknown as AnyEventEnvelope;
+      await act(async () => void (await store.ingest([tombstone], { source: 'server' })));
+      expect(screen.queryByTestId('build-sheet')).toBeNull();
+      fireEvent.click(screen.getByTestId('plot-targets').querySelector('button') as Element);
+      await waitFor(() =>
+        expect(screen.getByTestId('build-sheet').closest('dialog')?.open).toBe(true),
+      );
+      expect(screen.queryByTestId('plot-targets')).toBeNull();
+      if (!shown) {
+        // The sheet may still offer it for nothing: the write refuses again, and nothing else is said.
+        expect(cardOf('puzzle-tower').querySelectorAll('li[data-material]')).toHaveLength(0);
+        fireEvent.click(within(cardOf('puzzle-tower')).getByRole('button', { name: 'Build it' }));
+        fireEvent.click(
+          (await screen.findByTestId('plot-targets')).querySelector('button') as Element,
+        );
+        await waitFor(() => expect(screen.queryByTestId('build-sheet')).not.toBeNull());
+        expect(screen.queryByTestId('plot-targets')).toBeNull();
+      }
+      // The child is not asked for another place.
+      expect(say.mock.calls.map(([key]) => key)).not.toContain('ui.build.other');
+      late.on = false;
+      await act(
+        async () =>
+          void (await store.append('island.named', { name: 'Reef' }, { childId: CHILD_K })),
+      );
+      await waitFor(() =>
+        expect(cardOf('puzzle-tower').querySelectorAll('li[data-material]').length).toBeGreaterThan(
+          0,
+        ),
+      );
+      const written = (await log()).map((e) => e.type);
+      expect(written).not.toContain('material.spent');
+      expect((await store.island()).buildings['puzzle-tower']).toBeUndefined();
+    },
+  );
 });

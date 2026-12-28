@@ -11,7 +11,9 @@
 //   (`to` is null, the key that moves it is off) and the child looks for another one.
 // - The limit closes the screen, unless the place looked at is a required repair: that one stays
 //   until it is moved or left, also when a sync takes the reason for it away. Opened after the
-//   limit, the screen offers repairs only; without any it does not open.
+//   limit, the screen offers repairs only; without any it does not open. When a sync came just
+//   before the limit and the survey has not said yet whether the place is still a repair, the limit
+//   is `due`: it waits for that answer with the tick off, then ends the screen or lets it stay.
 // - Opened from the card of a blocked building, it offers only what makes room for that building.
 // - Where only repairs are offered, a place is put before the child only when the survey says it is
 //   one on the island as it is now: after a sync the choice waits for the new answer.
@@ -48,8 +50,8 @@ export interface MoveState {
   keys: readonly string[] | null;
   /** The blocked building the child came from: only what makes room for it is offered. */
   forBuilding: BuildingId | null;
-  /** The time limit: reached before the screen opened, or while it is open. */
-  limit: 'no' | 'before' | 'during';
+  /** The time limit: reached before the screen opened, or while it is open (`due`: see above). */
+  limit: 'no' | 'before' | 'due' | 'during';
   /** The building in hand and where it stood when the child took it. */
   chosen: { instanceId: string; from: Plot } | null;
   /** The place looked at; null while there is none. */
@@ -150,7 +152,12 @@ export const canLook = (s: MoveState) =>
   !s.writing && offered(s).some((p) => s.to === null || !samePlot(p.plot, s.to));
 
 export const canMove = (s: MoveState) =>
-  s.chosen !== null && s.to !== null && !s.writing && s.done === null && s.left === null;
+  s.chosen !== null &&
+  s.to !== null &&
+  !s.writing &&
+  s.done === null &&
+  s.left === null &&
+  s.limit !== 'due';
 
 /** The guide's words for the state. */
 export function linesOf(s: MoveState): readonly NarrationKey[] {
@@ -187,7 +194,7 @@ const noneWanted = (s: MoveState) =>
  * child is at the buildings already, and nothing is said again.
  */
 function choosing(s: MoveState, data: MoveData, there = false): MoveState {
-  if (s.limit === 'during') return leave(s, 'limit');
+  if (s.limit === 'during' || s.limit === 'due') return leave(s, 'limit');
   const next = { ...s, ...none };
   if (s.settled && noneWanted(next)) return nothingToOffer(next, data);
   return there ? next : saying(next);
@@ -236,6 +243,7 @@ function exhausted(s: MoveState, data: MoveData): MoveState {
  * as it is now. If not, a place may have become free too, and only the survey says there is none.
  */
 function losing(s: MoveState, fresh: boolean, data: MoveData): MoveState {
+  if (s.limit === 'due') return leave(s, 'limit');
   const lost = { ...s, to: null, lost: true };
   return fresh && offered(lost).length === 0 ? exhausted(lost, data) : saying(lost);
 }
@@ -295,7 +303,14 @@ function onFact(s: MoveState, fact: MoveFact, data: MoveData): MoveState {
   }
   if (s.done || s.writing || s.chosen?.instanceId !== instanceId) return next;
   const { to } = s;
-  if (to) return fact.places.some((p) => samePlot(p.plot, to)) ? next : losing(next, true, data);
+  if (to) {
+    const place = fact.places.find((p) => samePlot(p.plot, to));
+    if (!place) return losing(next, true, data);
+    if (s.limit === 'due' && !isRepair(place)) return leave(next, 'limit');
+    const now: MoveState = s.limit === 'due' ? { ...next, limit: 'during' } : next;
+    // What the move does for another building is new: the words on screen are said.
+    return linesOf(now).join() === linesOf(s).join() ? now : saying(now);
+  }
   if (s.lost) return offered(next).length === 0 ? exhausted(next, data) : next;
   return looking(next, data);
 }
@@ -323,6 +338,7 @@ export function moveReducer(data: MoveData) {
       case 'settled': {
         const next = { ...s, settled: true };
         if (s.done || s.writing) return next;
+        if (s.limit === 'due') return leave(next, 'limit');
         if (s.chosen) return s.lost && offered(next).length === 0 ? exhausted(next, data) : next;
         if (noneWanted(next)) return nothingToOffer(next, data);
         return next.keys === null ? withKeys(next, data) : next;
@@ -338,7 +354,8 @@ export function moveReducer(data: MoveData) {
         const over: MoveState = { ...s, limit: 'during' };
         if (s.done || s.writing) return over;
         const place = lookedAt(s);
-        return place && isRepair(place) ? over : leave(over, 'limit');
+        if (!place || !isRepair(place)) return leave(over, 'limit');
+        return s.old.includes(s.chosen?.instanceId ?? '') ? { ...s, limit: 'due' } : over;
       }
       case 'choose': {
         const b = s.island.buildings[e.instanceId];

@@ -13,6 +13,7 @@ import {
   type WebAudioManagerOptions,
 } from './AudioManager';
 import { MusicPlayer } from './music/player';
+import { sayLines, sayThrough } from './sayLines';
 import type { SpeakOptions, SpeechBackend } from './speech';
 import {
   asAudioContext,
@@ -693,6 +694,41 @@ describe('cancel and queue semantics (06 §5)', () => {
     release();
     await flush();
     expect(labels(clipSources(ctx))).toEqual(['p.count.how-many#0']);
+  });
+
+  it('sayThrough: a line cancelled before it starts is cut, loading or waiting', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    const { manager, events } = await setup({
+      fetchClip: async (url) => {
+        await gate;
+        const id = url.replace(/^\/audio\//, '').replace(/\.opus$/, '');
+        return fakeEncodedClip(id, 1);
+      },
+    });
+    const loading = sayThrough(manager, { key: 'game.guide.welcome' });
+    // Feedback queues: it waits behind the line that loads.
+    const waiting = sayThrough(manager, { key: 'fb.retry' });
+    const reading = sayLines(manager, [{ key: 'fb.retry' }, { key: 'game.guide.welcome' }]);
+    await flush();
+    manager.stop();
+    expect(await loading).toBe('cut');
+    expect(await waiting).toBe('cut');
+    expect(await reading).toBe('cut');
+    release();
+    await flush();
+    expect(events.some((e) => e.type === 'line-start')).toBe(false);
+  });
+
+  it('sayThrough: a line that fails without a start is unheard, nobody cancelled it', async () => {
+    // No such line in the narration: there is nothing to play.
+    const { manager, events } = await setup();
+    const key = 'ui.no-such-line';
+    expect(await sayThrough(manager, { key })).toBe('unheard');
+    expect(await sayLines(manager, [{ key }])).toBe('cut');
+    expect(events.some((e) => e.type === 'line-start')).toBe(false);
   });
 
   it('stop() silences narration, speech and music', async () => {

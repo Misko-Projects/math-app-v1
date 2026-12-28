@@ -5,8 +5,8 @@
 //   offered are the ones that leave a place for every building still to come (#357), read from the
 //   island as it is: when another tablet's building arrives meanwhile they are worked out again,
 //   and a plot that is refused all the same costs nothing and leaves the child choosing.
-// - A building that was free (paid for already, #358) and has a price again while its plot is being
-//   chosen goes back to the sheet: the child has not agreed to the price yet.
+// - A building that was free (paid for already, #358) and has a price by the time its plot is tapped
+//   goes back to the sheet, or the other way round: the write takes only the price the child saw.
 // - A build or an upgrade is in the log before the construction step starts, so leaving during it
 //   loses nothing; the step ends on the build clock or when the child skips it.
 // - A road stone: written, then the walk counts on along the last stones to the new one, aloud.
@@ -51,7 +51,8 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
   const [learners, setLearners] = useState<UnlockFacts | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetUsed, setSheetUsed] = useState(false);
-  const [chosen, setPlacing] = useState<BuildCard | null>(null);
+  /** `asks`: the write found that its price is not the one the child agreed to. */
+  const [chosen, setPlacing] = useState<(BuildCard & { asks?: boolean }) | null>(null);
   /** The plot the child tapped was refused: the guide's line asks for another one. */
   const [refused, setRefused] = useState(false);
   const [engine, setEngine] = useState<typeof EngineModule | null>(null);
@@ -143,21 +144,23 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
     () => (island && facts ? growthHint(gameData, island, facts, sites ?? undefined) : null),
     [gameData, island, facts, sites],
   );
-  // The card as it is now: a sync may have made the building free, or no longer so.
-  const now = chosen && cards.find((c) => c.building.id === chosen.building.id && !c.instanceId);
-  const priced = chosen?.paid === true && now?.paid === false;
-  const placing = useMemo(() => {
-    if (!chosen || !sites || priced) return null;
-    return { ...(now ?? chosen), anchors: [...sites.offers(chosen.building.id)] };
-  }, [chosen, sites, now, priced]);
-  // Or the last place went to another tablet's building while the child was choosing.
-  const over = priced || placing?.anchors.length === 0;
+  const placing = useMemo(
+    () => (chosen && sites ? { ...chosen, anchors: [...sites.offers(chosen.building.id)] } : null),
+    [chosen, sites],
+  );
+  const asks = chosen?.asks;
   useEffect(() => {
-    if (!over) return;
+    if (!asks) return;
     setPlacing(null);
-    if (priced) setSheetOpen(true);
-    else say('ui.build.noroom');
-  }, [over, priced, say]);
+    setSheetOpen(true);
+  }, [asks]);
+  // The last place went to another tablet's building while the child was choosing.
+  const noneLeft = placing?.anchors.length === 0;
+  useEffect(() => {
+    if (!noneLeft) return;
+    setPlacing(null);
+    say('ui.build.noroom');
+  }, [noneLeft, say]);
   const next = useMemo(() => (island ? nextStone(gameData, island) : null), [gameData, island]);
 
   // The residents this tablet's own build, upgrade or stone brought: the ones the settle pass after
@@ -227,8 +230,9 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
       if (!card) return;
       write(async () => {
         const r = await placeBuilding(store, child.id, gameData, card, plot, bring);
+        if (!r.ok && r.reason === 'price') return setPlacing((c) => c && { ...c, asks: true });
         // Refused only because of the plot: nothing was written, and the child picks another one.
-        if (!r.ok && (r.reason === 'taken' || r.reason === 'held' || r.reason === 'price')) {
+        if (!r.ok && (r.reason === 'taken' || r.reason === 'held')) {
           setRefused(true);
           say('ui.build.other');
           return;

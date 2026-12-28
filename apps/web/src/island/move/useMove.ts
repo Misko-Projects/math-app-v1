@@ -33,8 +33,7 @@ export function useMove(
   island: IslandState,
   collection: CollectionState,
   forBuilding: BuildingId | null,
-  onChange: () => void,
-  onClose: (limit: boolean) => void,
+  onClose: (limit: boolean, changed: Promise<unknown> | null) => void,
 ) {
   const { store, content, audio } = useAppServices();
   const { controller } = useSession();
@@ -57,15 +56,10 @@ export function useMove(
 
   // The island as it is: before it is painted, so the keys never act on a building that has gone.
   const key = surveyKey(island);
+  const opened = useRef(key);
   const seen = useRef(key);
-  const changed = useRef(onChange);
-  changed.current = onChange;
   useLayoutEffect(() => {
-    if (seen.current !== key) {
-      send({ type: 'island', island: live.current });
-      // The menu is covered now: the next one is ready when the child sees it.
-      changed.current();
-    }
+    if (seen.current !== key) send({ type: 'island', island: live.current });
     seen.current = key;
     return runSurvey(
       gameData,
@@ -124,23 +118,25 @@ export function useMove(
   useEffect(() => {
     if (said > 0) speak(now.current.say);
   }, [said, speak]);
-  const gone = useRef(false);
-  useEffect(() => {
-    gone.current = false;
-    return () => {
-      gone.current = true;
+  useEffect(
+    () => () => {
       turn.current += 1;
-    };
-  }, []);
+    },
+    [],
+  );
 
   const close = useRef(onClose);
   close.current = onClose;
   const over = state.left;
+  /** The last write, settled when it has ended. */
+  const written = useRef<Promise<unknown> | null>(null);
   useLayoutEffect(() => {
     if (!over) return;
     turn.current += 1;
     audio.cancelSpeech();
-    close.current(over === 'limit');
+    // A move counts from its press: this screen may close before it hears that the island changed.
+    const synced = surveyKey(live.current) !== opened.current;
+    close.current(over === 'limit', written.current ?? (synced ? Promise.resolve() : null));
     // Opened from the Build sheet, which has closed: the focus goes back to that sheet's button.
     requestAnimationFrame(() =>
       document.querySelector<HTMLElement>('[data-testid="build-open"]')?.focus(),
@@ -154,11 +150,9 @@ export function useMove(
     if (writing.current || !canMove(now.current) || !chosen || !to) return;
     writing.current = true;
     send({ type: 'write' });
-    moveBuilding(store, gameData, chosen.instanceId, chosen.from, to)
+    written.current = moveBuilding(store, gameData, chosen.instanceId, chosen.from, to)
       .then((r) => {
         if (!r.ok) return send({ type: 'wrote', refusal: r.reason, away: [] });
-        // The child left before it was written: this screen does not see the island change any more.
-        if (gone.current) return changed.current();
         // The decorations that stood where the building stands now are in the tray again.
         const standing = (i: IslandState) =>
           decorItems(gameData, i, collection).filter((d) => d.pos !== null);
@@ -169,6 +163,7 @@ export function useMove(
         send({ type: 'wrote', refusal: null, away });
       })
       .catch((error) => {
+        written.current = null;
         send({ type: 'failed' });
         raise(error);
       })

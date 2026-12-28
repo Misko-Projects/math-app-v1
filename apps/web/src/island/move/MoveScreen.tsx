@@ -64,10 +64,11 @@ export interface MoveScreenProps {
   forBuilding: BuildingId | null;
   /** The Decorate button's picture: where a decoration waits that has no place now. */
   tray: ReactNode;
-  /** The buildings stand differently now, by this move or by a sync: the menu is planned again. */
-  onChange: () => void;
-  /** The screen is over; `limit`: the time limit ended it, or kept it closed (05 §8). */
-  onClose: (limit: boolean) => void;
+  /**
+   * The screen is over; `limit`: the time limit ended it, or kept it closed (05 §8). `changed`: the
+   * buildings stand differently since it opened, by a move or by a sync, or will when it settles.
+   */
+  onClose: (limit: boolean, changed: Promise<unknown> | null) => void;
 }
 
 export default function MoveScreen(props: MoveScreenProps) {
@@ -82,7 +83,6 @@ function Screen({
   child,
   forBuilding,
   tray,
-  onChange,
   onClose,
   island,
   collection,
@@ -97,7 +97,6 @@ function Screen({
     island,
     collection,
     forBuilding,
-    onChange,
     onClose,
   );
   const { chosen, to, lost, writing, done, keys, places } = state;

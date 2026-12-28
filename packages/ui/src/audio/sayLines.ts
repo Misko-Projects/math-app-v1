@@ -20,9 +20,9 @@ const reports = (audio: AudioManager): audio is AudioManager & Reporting =>
   typeof (audio as Partial<Reporting>).subscribe === 'function';
 
 /**
- * How a line ended. `done`: it was said to its end. `cut`: something else spoke over it.
- * `unheard`: it was never said and nothing else is being said either (narration locked, no
- * voice).
+ * How a line ended. `done`: it was said to its end. `cut`: something else spoke over it, or it was
+ * stopped, also before it began. `unheard`: it was not said and nobody stopped it (narration
+ * locked, no voice).
  */
 export type SaidHow = 'done' | 'cut' | 'unheard';
 
@@ -42,14 +42,16 @@ export async function sayThrough(audio: AudioManager, line: SpokenLineRequest): 
     if (e.type === 'line-start' && mine === null) mine = e.lineId;
     else if (e.type === 'line-end' && e.lineId === mine) ended = e.reason;
   });
+  // A line stopped before it began reports no event: its promise tells (`Line.resolve`).
+  let how: unknown;
   try {
-    await audio.say(line.key, line.vars).catch(() => {});
+    how = await audio.say(line.key, line.vars).catch(() => {});
   } finally {
     off();
   }
   if (ended === 'done') return 'done';
   // Cut while it was being said, or pushed aside before it began: someone else is speaking.
-  return ended === 'cancelled' || audio.speaking ? 'cut' : 'unheard';
+  return ended === 'cancelled' || how === 'cancelled' || audio.speaking ? 'cut' : 'unheard';
 }
 
 /**

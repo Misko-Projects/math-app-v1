@@ -377,15 +377,19 @@ describe.each(SCENARIOS)('%s in the benchmark and in the app', (id) => {
 
 describe('a build in the benchmark and in the app', () => {
   it('writes the same events when the same card is bought and the same plot is tapped', async () => {
-    const { run, menus } = trace('g2-on-level/sibling');
-    const placed = run.events.flatMap((e, i) => (e.type === 'building.placed' ? [i] : []));
     // A build of an ordinary visit: on a day with boxes the first run opens the sheet by itself.
-    const index = placed.find((i) => {
-      const since = run.events.slice(0, i);
-      const from = since.findLastIndex((e) => e.type === 'session.started');
-      return !since.slice(from).some((e) => e.type === 'placement.probe');
-    }) as number;
-    expect(index).toBeGreaterThan(0);
+    // Any narration line reseeds every plan, so which family has one is not fixed.
+    const ordinary = ({ run }: Trace) =>
+      run.events.findIndex((e, i) => {
+        if (e.type !== 'building.placed') return false;
+        const since = run.events.slice(0, i);
+        const from = since.findLastIndex((s) => s.type === 'session.started');
+        return !since.slice(from).some((s) => s.type === 'placement.probe');
+      });
+    const id = SCENARIOS.find((s) => ordinary(trace(s)) > 0) as string;
+    expect(id).toBeDefined();
+    const { run, menus } = trace(id);
+    const index = ordinary(trace(id));
     const built = run.events[index] as Extract<AnyEventEnvelope, { type: 'building.placed' }>;
     const session = run.events
       .slice(0, index)
@@ -393,7 +397,7 @@ describe('a build in the benchmark and in the app', () => {
       AnyEventEnvelope,
       { type: 'session.started' }
     >;
-    const { written } = await openHome(trace('g2-on-level/sibling'), {
+    const { written } = await openHome(trace(id), {
       ts: built.ts,
       childId: session.childId as string,
       sessionId: session.payload.sessionId,
