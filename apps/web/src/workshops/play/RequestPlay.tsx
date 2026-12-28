@@ -834,7 +834,9 @@ export function RequestPlay({
         top={
           <>
             <HomeButton onPress={leave} />
-            {friend && thanks && <FriendThanks friend={friend} say={thanks} />}
+            {friend && thanks && (
+              <FriendThanks friend={friend} say={thanks} pier={!scene?.ground} />
+            )}
           </>
         }
         testId="pier-summary"

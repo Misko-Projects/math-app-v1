@@ -26,18 +26,33 @@ export function thanksLine(
   return own ? `res.${friend.id}.thanks` : 'req.thanks';
 }
 
-/** The friend beside their words, where the question's bubble was. A tap says the words (again). */
-export function FriendThanks({ friend, say }: { friend: ResidentDef; say: NarrationKey }) {
+/**
+ * The friend beside their words, where the question's bubble was. A tap says the words (again).
+ * On the pier (`pier`) the words stand alone: its parade below already shows the friend, and they
+ * stop short of the felt sun, which only the pier's sky has (`ShoreSky`: 150 px, 8 px in from the
+ * row's end).
+ */
+export function FriendThanks({
+  friend,
+  say,
+  pier,
+}: {
+  friend: ResidentDef;
+  say: NarrationKey;
+  pier: boolean;
+}) {
   return (
     <div
-      className="flex min-w-0 flex-1 items-center gap-5"
+      className={`flex min-w-0 flex-1 items-center gap-5 ${pier ? 'pr-[170px]' : ''}`}
       data-testid="friend-thanks"
       data-resident={friend.id}
     >
-      <span role="img" aria-label={friend.name} className="flex-none leading-[0]">
-        <Pebbling {...pebblingFromResident(friend)} size={88} pose="cheer" />
-      </span>
-      <SpeechBubble say={say} tail="left" />
+      {!pier && (
+        <span role="img" aria-label={friend.name} className="flex-none leading-[0]">
+          <Pebbling {...pebblingFromResident(friend)} size={88} pose="cheer" />
+        </span>
+      )}
+      <SpeechBubble say={say} tail={pier ? 'none' : 'left'} />
     </div>
   );
 }

@@ -191,6 +191,8 @@ function show({
         }}
         scene={{
           workshop: at,
+          // Every workshop but the pier has a ground of its own.
+          ...(at === 'practice-pier' ? {} : { ground: { frame: 'frame', strip: 'strip' } }),
           done: DONE,
           bottom: () => null,
           parade: () => <p>parade</p>,
@@ -248,6 +250,15 @@ describe('who says thank you, and for what', () => {
     await v.finish();
     expect(afterFeedback(v.keys())).toEqual(line ? [DONE, line] : [DONE]);
   });
+});
+
+it.each<[WorkshopId, number]>([
+  ['treasure-beach', 1],
+  ['practice-pier', 0],
+])('%s: the friend is drawn beside their words, unless the parade shows them', async (at, n) => {
+  await toSummary(await voice(), { at });
+  expect(thanks()?.querySelectorAll('[role="img"]')).toHaveLength(n);
+  expect(thanks()?.querySelector('.ni-bubble__text')?.textContent).toBe(FIG);
 });
 
 describe('the order of voices: one at a time', () => {
