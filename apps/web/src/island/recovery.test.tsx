@@ -8,6 +8,7 @@
 import './island.test-support';
 import * as engine from '@number-island/engine';
 import { type GeneratedItem, type SkillId, weekStartOf } from '@number-island/shared';
+import type { AudioEvent } from '@number-island/ui';
 import {
   act,
   cleanup,
@@ -16,6 +17,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { StrictMode, useState } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -467,6 +469,71 @@ it('what comes in after the island greeted the child is still told: the stone co
   await pass(5000);
   expect(counted(phrases)).toEqual([1]);
   expect(said(say, 'ui.island.made')).toBe(1);
+});
+
+// Its stones reached an island at once; its decor could only be granted later (#364).
+const FIRST = { requestId: 'two-parts', materials: { stone: 2 }, decor: [] };
+const WITH_DECOR = { ...FIRST, decor: ['telescope'] };
+/** Every line that names what arrived, in the order it was said. */
+const arrivalLines = (say: { mock: { calls: unknown[][] } }) =>
+  say.mock.calls
+    .map(([key]) => key)
+    .filter((key) => key === 'ui.island.made' || key === 'ui.puzzle.card');
+
+/** The speaker beside the guide's bubble. */
+const replay = () =>
+  click(within(screen.getByTestId('island-line')).getByRole('button', { name: 'Hear it again' }));
+
+/** A voice that says every line to its end: with none, a reading stops at its first line. */
+function voice(manager: AppServices['audio']) {
+  const listeners = new Set<(event: AudioEvent) => void>();
+  const subscribe = manager.subscribe.bind(manager);
+  vi.spyOn(manager, 'subscribe').mockImplementation((listener) => {
+    listeners.add(listener);
+    const off = subscribe(listener);
+    return () => {
+      listeners.delete(listener);
+      off();
+    };
+  });
+  let lineId = 1_000_000;
+  return vi.spyOn(manager, 'say').mockImplementation(async (key) => {
+    lineId += 1;
+    for (const tell of [...listeners])
+      tell({ type: 'line-start', lineId, key, text: key, voice: 'guide', via: 'clips', clips: [] });
+    for (const tell of [...listeners]) tell({ type: 'line-end', lineId, reason: 'done' });
+  });
+}
+
+it('back from a request with goods and decor: the bubble says where the goods are, its speaker says both', async () => {
+  const app = await open();
+  await pick('Mia');
+  const say = voice(app.audio);
+  await playRequest(HOME);
+  await waitFor(() => expect(arriving()).toEqual(BOTH));
+  const both = ['ui.island.made', 'ui.puzzle.card'];
+  await waitFor(() => expect(arrivalLines(say)).toEqual(both));
+  expect(screen.getByTestId('island-line').textContent).toContain(
+    'Look! Your new things are in the Storehouse.',
+  );
+  await replay();
+  await waitFor(() => expect(arrivalLines(say)).toEqual([...both, ...both]));
+});
+
+it('decor that comes in after its materials, on the next island: it alone is shown and named', async () => {
+  const app = await open();
+  const say = vi.spyOn(app.audio, 'say');
+  await pick('Mia');
+  await act(async () => handOver(CHILD_K, FIRST));
+  await waitFor(() => expect(arrivalLines(say)).toEqual(['ui.island.made']));
+  await allDone();
+  await act(async () => handOver(CHILD_K, WITH_DECOR));
+  await pick('Mia');
+  await waitFor(() => expect(arriving()).toEqual({ materials: 0, decor: ['telescope'] }));
+  await waitFor(() => expect(arrivalLines(say)).toEqual(['ui.island.made', 'ui.puzzle.card']));
+  expect(screen.getByTestId('island-line').textContent).toContain('A new thing for your island');
+  await pass(5000);
+  expect(arrivalLines(say)).toEqual(['ui.island.made', 'ui.puzzle.card']);
 });
 
 /** Into the island's request, long enough to earn time for decorating, and home again. */
