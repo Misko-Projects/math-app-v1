@@ -69,8 +69,8 @@ export function hasSortedBox(events: readonly AnyEventEnvelope[], childId: Child
 
 /**
  * Whether the child is still on the way to their own first building: a newcomer who has built
- * nothing and has a step of the first run open, also one they left for this visit (`left`) or
- * whose turn today is over (`boxesDone`).
+ * nothing, has a first home left to build (`firstBuildTarget`) and a step of the first run open,
+ * also one they left for this visit (`left`) or whose turn today is over (`boxesDone`).
  */
 export function beforeFirstBuild({
   child,
@@ -80,6 +80,7 @@ export function beforeFirstBuild({
   log: NonNullable<FirstRunInput['log']>;
 }): boolean {
   if (hasBuilt(log.events, child.id) || !isNewcomer(log.events, child.id)) return false;
+  if (firstBuildTarget(gameData, log.island) === null) return false;
   const asked = { child, madeHere: true, log, gameData, boxesDone: false, left: false };
   return firstRunStep(asked) !== 'none';
 }

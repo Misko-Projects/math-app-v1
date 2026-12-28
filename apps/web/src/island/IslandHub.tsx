@@ -639,7 +639,7 @@ export function IslandHub({
           if (t.context === 'review' && st?.assumed && st.n === 0) checks.add(t.skillId);
         }
       // Nothing here makes what the family is short of: a friend at the pier who does may ask
-      // (#362). A child's first run has its own first things to make, until their home stands.
+      // (#362). A child with a first home still to build has its own first things to make.
       const log = { events: step.events, island: onIsland };
       const offered = beforeFirstBuild({ child: me, log, gameData })
         ? planned

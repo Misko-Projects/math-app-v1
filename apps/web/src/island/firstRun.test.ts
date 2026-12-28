@@ -220,7 +220,19 @@ describe('beforeFirstBuild', () => {
   it('does not hold without a first run, or when no first build is left', () => {
     expect(asked([], island(), true)).toBe(false); // the adventure is skipped
     expect(asked([attempt(KID, 'practice', 1)])).toBe(false); // weeks of play
-    const full = island({ name: 'Turtle Island', buildings: cottage(3) });
-    expect(asked([...sorted, measured(KID, 3)], full)).toBe(false);
+  });
+
+  it('does not hold at any step once no first home is left to build', () => {
+    // At level 2 the next level needs what the boxes do not give; at level 3 there is none.
+    const steps = [[], sorted, [measured(KID, 3)], [...sorted, measured(KID, 3)]];
+    for (const name of [null, 'Turtle Island'])
+      for (const events of steps)
+        for (const level of [2, 3] as const)
+          expect(
+            asked(events, island({ name, buildings: cottage(level) })),
+            `${name}, level ${level}, ${events.length} events`,
+          ).toBe(false);
+    // A sibling's level 1 leaves level 2 to build: still held.
+    expect(asked([], island({ name: 'Turtle Island', buildings: cottage(1) }))).toBe(true);
   });
 });
