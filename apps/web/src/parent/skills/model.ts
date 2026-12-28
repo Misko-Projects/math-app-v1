@@ -332,9 +332,7 @@ function pathView(
     ...over,
   });
   const now = (s: SkillId) =>
-    map.get(s)?.status === 'learning'
-      ? `${name} is learning this now.`
-      : `${name} can start this now.`;
+    map.get(s)?.status === 'learning' ? `${name} is learning it now.` : `${name} can start it now.`;
   const link = step && step.id !== id ? linkOf(input, map, step.id) : null;
   const strand = link?.strand ?? map.get(id)?.strand;
   const text = strand ? STRAND_IDEAS[strand] : undefined;

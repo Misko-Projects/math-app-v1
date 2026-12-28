@@ -477,9 +477,11 @@ function Path({ items, name, go }: { items: readonly PathItem[]; name: string; g
           <div className="min-w-0 flex-1">
             <h3 className="text-ink-soft">{it.title}</h3>
             {it.link ? <NextLink link={it.link} go={go} /> : null}
-            {it.kind === 'this' ? <p className="font-bold">{name}</p> : null}
+            {it.kind === 'this' ? (
+              <p className="my-1.5 flex min-h-11 items-center font-bold">{name}</p>
+            ) : null}
             {it.open.length > 0 ? (
-              <ul className="flex flex-col gap-1">
+              <ul className="my-1.5 flex flex-col gap-1">
                 {it.open.map((l) => (
                   <li key={l.id}>
                     <span className="font-bold">{l.name}</span>
@@ -515,7 +517,7 @@ function NextLink({ link, go }: { link: SkillLink; go: Go }) {
       to={skillPath(link.strand, link.id)}
       state={go.from ? { from: go.from } : undefined}
       onClick={(e) => go.leave(e.currentTarget)}
-      className="inline-flex min-h-11 min-w-11 items-center rounded font-bold underline decoration-2 underline-offset-4 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink"
+      className="my-1.5 inline-flex min-h-11 min-w-11 items-center rounded font-bold underline decoration-2 underline-offset-4 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink"
     >
       {link.name}
     </Link>

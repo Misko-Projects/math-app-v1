@@ -277,6 +277,17 @@ test('a skill on hold names what it waits for and a next step; Back returns to t
     await backAt('CNT.09', y2);
   });
 
+  await test.step('in a window of another shape, Back still shows the skill that was opened', async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const y = await openFrom('CNT.09');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await back.click();
+    await expect(row('CNT.09')).toBeFocused();
+    await expect(row('CNT.09')).toBeInViewport({ ratio: 1 });
+    // The list is shorter here: the old position is past the row, or past the list's end.
+    expect(await scrolled()).toBeLessThan(y);
+  });
+
   await test.step('with the keyboard, and after another skill of the path', async () => {
     const y = await openFrom('CNT.06');
     // From the top: the path's link, then another skill's page, then its Back link.

@@ -227,7 +227,7 @@ describe('why a skill waits, and the path to the next step', () => {
     );
     // The skill it waits for is the next step, named once and before this skill.
     expect(reads(ev)).toEqual([
-      ['Next step', '-> CNT.A', 'Ada is learning this now. This skill waits for it.'],
+      ['Next step', '-> CNT.A', 'Ada is learning it now. This skill waits for it.'],
       ['This skill'],
     ]);
     expect(ev.chance).toBe(
@@ -252,7 +252,7 @@ describe('why a skill waits, and the path to the next step', () => {
     );
     // E is one step away, G (behind F) two; the idea is for E's own area.
     expect(reads(ev)).toEqual([
-      ['Next step', '-> ADD.E', 'Ada can start this now. This skill waits for it.'],
+      ['Next step', '-> ADD.E', 'Ada can start it now. This skill waits for it.'],
       ['Also waits for', 'CNT.F On hold'],
       ['This skill'],
     ]);
@@ -280,7 +280,7 @@ describe('why a skill waits, and the path to the next step', () => {
       [
         'Next step',
         '-> CNT.A',
-        'Ada is learning this now. It comes before what this skill waits for.',
+        'Ada is learning it now. It comes before what this skill waits for.',
       ],
       ['Waits for', 'CNT.B On hold'],
       ['This skill'],
@@ -292,7 +292,7 @@ describe('why a skill waits, and the path to the next step', () => {
     expect(root.waits).toBeNull();
     expect(reads(root)).toEqual([
       ['Needs first', 'No other skill.'],
-      ['Next step: this skill', 'Ada is learning this now.'],
+      ['Next step: this skill', 'Ada is learning it now.'],
     ]);
     expect(root.path.idea?.area).toBe('Counting');
     const next = of(
@@ -301,7 +301,7 @@ describe('why a skill waits, and the path to the next step', () => {
     );
     expect(reads(next)).toEqual([
       ['Needs first', 'The skill it needs first counts as known.'],
-      ['Next step: this skill', 'Ada can start this now.'],
+      ['Next step: this skill', 'Ada can start it now.'],
     ]);
   });
 
@@ -310,7 +310,7 @@ describe('why a skill waits, and the path to the next step', () => {
     expect(reads(of(at(known), 'CNT.A'))).toEqual([
       ['Needs first', 'No other skill.'],
       ['This skill'],
-      ['Next step', '-> CNT.B', 'Ada can start this now. It builds on this skill.'],
+      ['Next step', '-> CNT.B', 'Ada can start it now. It builds on this skill.'],
     ]);
     // H builds on I and waits for E and F too: E is the nearest that can be practised.
     const i = of(
@@ -324,7 +324,7 @@ describe('why a skill waits, and the path to the next step', () => {
     expect(reads(i).at(-1)).toEqual([
       'Next step',
       '-> ADD.E',
-      'Ada can start this now. It comes before a skill that builds on this one.',
+      'Ada can start it now. It comes before a skill that builds on this one.',
     ]);
   });
 
@@ -338,7 +338,7 @@ describe('why a skill waits, and the path to the next step', () => {
     const ev = of(at({ 'CNT.B': entry('CNT.B', 'mastered', { override: 'mastered' }) }), 'CNT.B');
     expect(ev.waits).toBeNull();
     expect(reads(ev)).toEqual([
-      ['Next step', '-> CNT.A', 'Ada is learning this now. This skill builds on it.'],
+      ['Next step', '-> CNT.A', 'Ada is learning it now. This skill builds on it.'],
       ['This skill'],
     ]);
     // The same with the next step further back.
@@ -352,11 +352,7 @@ describe('why a skill waits, and the path to the next step', () => {
       'CNT.H',
     );
     expect(reads(far)).toEqual([
-      [
-        'Next step',
-        '-> CNT.G',
-        'Ada can start this now. It comes before what this skill builds on.',
-      ],
+      ['Next step', '-> CNT.G', 'Ada can start it now. It comes before what this skill builds on.'],
       ['Still to learn', 'CNT.F Not ready yet'],
       ['This skill'],
     ]);
