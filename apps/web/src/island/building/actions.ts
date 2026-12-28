@@ -10,7 +10,8 @@
 //   placement is ever checked: what the log holds, old or incoming, always applies (02 §4.3).
 //
 // - A new building: `building.placed`, `material.spent` (purpose `build`, or `project` for a
-//   shared project, whose `ref` is the building id), then `resident.arrived` for every resident
+//   shared project, whose `ref` is the building id; none for a building the family has paid for
+//   already and that lost its place, #358), then `resident.arrived` for every resident
 //   whose arrival rule now holds (a level names the ones it brings, `resident:<id>`).
 // - An upgrade: `building.upgraded`, `material.spent` (purpose `upgrade`, or `project`), then the
 //   level's residents.
@@ -30,6 +31,7 @@ import {
   type BuildCard,
   builtInstance,
   freeAnchors,
+  isPaidFor,
   nextStone,
   ROAD_MATERIAL,
   ROAD_STONE_COST,
@@ -40,7 +42,8 @@ type Store = Pick<DataStore, 'append' | 'island' | 'inventory'>;
 /** A placement is checked and written in one transaction. */
 type PlacingStore = Store & Pick<DataStore, 'appendBatch'>;
 
-export type BuildRefusal = 'short' | 'taken' | 'held' | 'stale';
+/** `price`: it became free, or stopped being free, since the child chose the card. */
+export type BuildRefusal = 'short' | 'taken' | 'held' | 'stale' | 'price';
 export type BuildResult =
   | { ok: true; instanceId: string; level: 1 | 2 | 3; plot: Plot }
   | { ok: false; reason: BuildRefusal };
@@ -140,6 +143,7 @@ export async function placeBuilding(
   const refusal = async (): Promise<BuildRefusal | null> => {
     const island = await store.island();
     if (card.level !== 1 || builtInstance(island, building.id)) return 'stale';
+    if (isPaidFor(island, building.id) !== card.paid) return 'price';
     const fits = freeAnchors(gameData, island, building.footprint).some(
       (p) => p[0] === plot[0] && p[1] === plot[1],
     );

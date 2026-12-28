@@ -31,6 +31,7 @@ import {
 import { isKnownMusic } from './music/catalog';
 import type { MusicPlayer } from './music/player';
 import { type LinePlan, planLine, planPhrases } from './narration';
+import type { SaidHow } from './sayLines';
 import {
   type AudioSettings,
   audioSettingsFromFamily,
@@ -147,7 +148,8 @@ interface Line {
    */
   fb: boolean;
   phase: 'waiting' | 'preparing' | 'playing' | 'done';
-  resolve: () => void;
+  /** `how` is for `sayThrough`: events alone do not tell which line they are about. */
+  resolve: (how?: SaidHow) => void;
   promise: Promise<void>;
   stopPlayback: (() => void) | null;
 }
@@ -408,9 +410,9 @@ export class WebAudioManager implements AudioManager {
       }
       return Promise.resolve();
     }
-    let resolve: () => void = () => {};
+    let resolve: Line['resolve'] = () => {};
     const promise = new Promise<void>((r) => {
-      resolve = r;
+      resolve = r as Line['resolve'];
     });
     const line: Line = {
       id: this.#nextLineId++,
@@ -711,7 +713,7 @@ export class WebAudioManager implements AudioManager {
     if (reason === 'cancelled') line.stopPlayback?.();
     line.stopPlayback = null;
     if (wasStarted || reason === 'done') this.#emit({ type: 'line-end', lineId: line.id, reason });
-    line.resolve();
+    line.resolve(reason === 'cancelled' ? 'cut' : wasStarted ? 'done' : 'unheard');
     if (this.#current !== line) {
       this.#queue = this.#queue.filter((l) => l !== line);
       return;
