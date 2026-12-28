@@ -948,3 +948,6 @@ built
 lots
 learning
 something
+# Moving a building (#358): it asks for nothing
+free
+moving

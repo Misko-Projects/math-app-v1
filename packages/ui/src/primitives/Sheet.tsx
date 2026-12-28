@@ -20,6 +20,8 @@ export interface SheetProps {
    * at the row's right, so the two never read as one pair (#36).
    */
   header?: ReactNode;
+  /** A key alone at the header row's left, across from the close button. */
+  lead?: ReactNode;
   className?: string;
 }
 
@@ -35,6 +37,7 @@ export function Sheet({
   placement = 'bottom',
   closeButton = true,
   header,
+  lead,
   className,
 }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -87,6 +90,7 @@ export function Sheet({
           {placement === 'bottom' ? <div className="ni-sheet__grip" aria-hidden="true" /> : null}
           {header || closeButton ? (
             <div className="ni-sheet__header">
+              {lead ? <div className="ni-sheet__header-lead">{lead}</div> : null}
               <div className="ni-sheet__header-mid">{header}</div>
               {closeButton ? (
                 // A cross (#36) named "Close this" (#284): neither its picture nor its name is
