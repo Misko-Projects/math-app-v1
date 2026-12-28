@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import {
   evidence,
   NOT_READY_REASON,
+  type PathView,
   type SkillsInput,
   strandGroups,
   strandRows,
@@ -165,7 +166,7 @@ describe('strands', () => {
     const ev = evidence(withBadge, 'CNT.C' as SkillId);
     expect(ev?.row.words).toBe('On hold (needs other skills first)');
     expect(ev?.waits).toBe(
-      'Ada reached this skill before. It waits until Ada can do the skill below; the badge stays.',
+      'Ada reached this skill before. It waits until Ada can do the skill it still needs first; the badge stays.',
     );
   });
 
@@ -207,23 +208,28 @@ describe('why a skill waits, and the path to the next step', () => {
     return ev;
   };
 
+  /** The path as it reads: title, then the link or the open skills, then the sentence. */
+  const reads = (ev: { path: PathView }) =>
+    ev.path.items.map((i) => [
+      i.title,
+      ...(i.link ? [`-> ${i.link.id}`] : []),
+      ...i.open.map((l) => `${l.id} ${l.words}`),
+      ...(i.text ? [i.text] : []),
+    ]);
+
   it('a skill on hold says why, names what it waits for, and keeps the estimate apart', () => {
     const ev = of(
       at({ 'CNT.B': entry('CNT.B', 'locked', { recent: [rated(1), rated(2)], pRef: 0.8 }) }),
       'CNT.B',
     );
     expect(ev.waits).toBe(
-      'Ada reached this skill before. It waits until Ada can do the skill below.',
+      'Ada reached this skill before. It waits until Ada can do the skill it still needs first.',
     );
-    expect(ev.path.first).toMatchObject({ title: 'Waits for', text: null });
-    expect(ev.path.first.open).toMatchObject([
-      { id: 'CNT.A', name: 'Skill CNT.A', words: 'Being learned' },
+    // The skill it waits for is the next step, named once and before this skill.
+    expect(reads(ev)).toEqual([
+      ['Next step', '-> CNT.A', 'Ada is learning this now. This skill waits for it.'],
+      ['This skill'],
     ]);
-    // The prerequisite itself is the next step.
-    expect(ev.path.next).toMatchObject({
-      skill: { id: 'CNT.A' },
-      text: 'Ada can practise this now.',
-    });
     expect(ev.chance).toBe(
       'How likely a right first answer is on a typical question: about 8 in 10.',
     );
@@ -242,14 +248,14 @@ describe('why a skill waits, and the path to the next step', () => {
       'CNT.H',
     );
     expect(ev.waits).toBe(
-      'Ada has not started this skill. It waits until Ada can do the 2 skills below.',
+      'Ada has not started this skill. It waits until Ada can do the 2 skills it still needs first.',
     );
-    expect(ev.path.first.open.map((l) => [l.id, l.words])).toEqual([
-      ['ADD.E', 'Ready to start'],
-      ['CNT.F', 'On hold'],
-    ]);
     // E is one step away, G (behind F) two; the idea is for E's own area.
-    expect(ev.path.next.skill?.id).toBe('ADD.E');
+    expect(reads(ev)).toEqual([
+      ['Next step', '-> ADD.E', 'Ada can start this now. This skill waits for it.'],
+      ['Also waits for', 'CNT.F On hold'],
+      ['This skill'],
+    ]);
     expect(ev.path.idea).toEqual({
       area: 'Addition and subtraction within 20',
       text: 'At dinner, make up a quick story: 3 forks and 2 spoons on the table, how many in all?',
@@ -270,35 +276,42 @@ describe('why a skill waits, and the path to the next step', () => {
       at({ 'CNT.B': entry('CNT.B', 'locked', held), 'CNT.C': entry('CNT.C', 'locked', held) }),
       'CNT.C',
     );
-    expect(ev.path.first.open.map((l) => l.id)).toEqual(['CNT.B']);
-    expect(ev.path.next).toMatchObject({
-      skill: { id: 'CNT.A' },
-      text: 'Ada can practise this now. It comes before the skill this one waits for.',
-    });
+    expect(reads(ev)).toEqual([
+      [
+        'Next step',
+        '-> CNT.A',
+        'Ada is learning this now. It comes before what this skill waits for.',
+      ],
+      ['Waits for', 'CNT.B On hold'],
+      ['This skill'],
+    ]);
   });
 
   it('a skill that can be practised is its own next step', () => {
     const root = of(at({}), 'CNT.A');
     expect(root.waits).toBeNull();
-    expect(root.path.first).toEqual({ title: 'Needs first', open: [], text: 'No other skill.' });
-    expect(root.path.next).toEqual({
-      skill: null,
-      text: 'This skill: Ada can practise it now.',
-    });
+    expect(reads(root)).toEqual([
+      ['Needs first', 'No other skill.'],
+      ['Next step: this skill', 'Ada is learning this now.'],
+    ]);
     expect(root.path.idea?.area).toBe('Counting');
     const next = of(
       at({ 'CNT.A': entry('CNT.A', 'mastered'), 'CNT.B': entry('CNT.B', 'ready') }),
       'CNT.B',
     );
-    expect(next.path.first.text).toBe('The skill it needs first counts as known.');
+    expect(reads(next)).toEqual([
+      ['Needs first', 'The skill it needs first counts as known.'],
+      ['Next step: this skill', 'Ada can start this now.'],
+    ]);
   });
 
   it('a known skill points at what builds on it, or at what that still needs', () => {
     const known = { 'CNT.A': entry('CNT.A', 'mastered'), 'CNT.B': entry('CNT.B', 'ready') };
-    expect(of(at(known), 'CNT.A').path.next).toMatchObject({
-      skill: { id: 'CNT.B' },
-      text: 'Ada can practise this now. It builds on this skill.',
-    });
+    expect(reads(of(at(known), 'CNT.A'))).toEqual([
+      ['Needs first', 'No other skill.'],
+      ['This skill'],
+      ['Next step', '-> CNT.B', 'Ada can start this now. It builds on this skill.'],
+    ]);
     // H builds on I and waits for E and F too: E is the nearest that can be practised.
     const i = of(
       at({
@@ -308,25 +321,45 @@ describe('why a skill waits, and the path to the next step', () => {
       }),
       'CNT.I',
     );
-    expect(i.path.next).toMatchObject({
-      skill: { id: 'ADD.E' },
-      text: 'Ada can practise this now. It comes before a skill that builds on this one.',
-    });
+    expect(reads(i).at(-1)).toEqual([
+      'Next step',
+      '-> ADD.E',
+      'Ada can start this now. It comes before a skill that builds on this one.',
+    ]);
   });
 
   it('with nothing left to practise from here it says so, and keeps the idea for its own area', () => {
     const ev = of(at({ 'CNT.J': entry('CNT.J', 'mastered') }), 'CNT.J');
-    expect(ev.path.next).toEqual({
-      skill: null,
-      text: 'No skill that builds on this one is waiting.',
-    });
+    expect(reads(ev).at(-1)).toEqual(['Next step', 'No skill that builds on this one is waiting.']);
     expect(ev.path.idea?.area).toBe('Counting');
   });
 
   it('marked as learned by the parent while a skill before it is open: that one is still to learn', () => {
     const ev = of(at({ 'CNT.B': entry('CNT.B', 'mastered', { override: 'mastered' }) }), 'CNT.B');
     expect(ev.waits).toBeNull();
-    expect(ev.path.first).toMatchObject({ title: 'Still to learn', open: [{ id: 'CNT.A' }] });
+    expect(reads(ev)).toEqual([
+      ['Next step', '-> CNT.A', 'Ada is learning this now. This skill builds on it.'],
+      ['This skill'],
+    ]);
+    // The same with the next step further back.
+    const far = of(
+      at({
+        'CNT.H': entry('CNT.H', 'mastered', { override: 'mastered' }),
+        'ADD.E': entry('ADD.E', 'mastered'),
+        'CNT.F': entry('CNT.F', 'locked'),
+        'CNT.I': entry('CNT.I', 'mastered'),
+      }),
+      'CNT.H',
+    );
+    expect(reads(far)).toEqual([
+      [
+        'Next step',
+        '-> CNT.G',
+        'Ada can start this now. It comes before what this skill builds on.',
+      ],
+      ['Still to learn', 'CNT.F Not ready yet'],
+      ['This skill'],
+    ]);
   });
 
   it('a prerequisite no longer in the game’s list is left out', () => {
@@ -335,14 +368,16 @@ describe('why a skill waits, and the path to the next step', () => {
       prereqs: { ...wide.prereqs, 'CNT.B': ['CNT.A', 'CNT.Z'] } as Record<SkillId, SkillId[]>,
     };
     const ev = of(at({}, { graph: gone }), 'CNT.B');
-    expect(ev.path.first.open.map((l) => l.id)).toEqual(['CNT.A']);
-    expect(ev.path.next.skill?.id).toBe('CNT.A');
+    expect(ev.path.items.map((i) => [i.title, i.link?.id])).toEqual([
+      ['Next step', 'CNT.A'],
+      ['This skill', undefined],
+    ]);
   });
 
   it('has no dash in any sentence', () => {
     for (const id of ids) {
       const ev = of(at({ 'CNT.H': entry('CNT.H', 'locked') }), id);
-      for (const line of [ev.waits, ev.chanceNote, ev.path.first.text, ev.path.next.text])
+      for (const line of [ev.waits, ev.chanceNote, ...ev.path.items.map((i) => i.text)])
         expect(line ?? '').not.toMatch(DASH);
     }
   });

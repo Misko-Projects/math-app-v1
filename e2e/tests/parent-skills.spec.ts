@@ -166,7 +166,7 @@ const LONG = { ...ADA, id: '019c0000-0000-7000-8000-00000000e297', name: 'Maximi
 const HELD = 'CNT.05';
 const BEFORE = 'CNT.03';
 
-/** Two weeks on a skill, mostly right; then the parent starts the skill before it again. */
+/** Two weeks on a skill and another; then the parent starts the skills before it again. */
 function onHold(now: number): LocalEvent[] {
   const mark = (skillId: string, to: string, ts: number): LocalEvent => ({
     type: 'skill.override',
@@ -176,7 +176,7 @@ function onHold(now: number): LocalEvent[] {
   });
   return [
     ...['CNT.01', 'CNT.02', BEFORE].map((s, i) => mark(s, 'mastered', now - 30 * DAY + i)),
-    ...playedWeeks({ id: LONG.id, skills: [HELD] }, now - DAY, { seed: 5, weeks: 2 }),
+    ...playedWeeks({ id: LONG.id, skills: [HELD, 'SUB.03'] }, now - DAY, { seed: 5, weeks: 2 }),
     mark('CNT.02', 'reset', now - DAY / 2),
     mark(BEFORE, 'reset', now - DAY / 2 + 1),
   ].sort((a, b) => a.ts - b.ts);
@@ -227,10 +227,10 @@ test('a skill on hold names what it waits for and a next step; Back returns to t
     await row(HELD).click();
     await expect(page.getByText('On hold (needs other skills first)')).toBeVisible();
     await expect(
-      page.getByText(`It waits until ${LONG.name} can do the skill below.`),
+      page.getByText(`It waits until ${LONG.name} can do the skill it still needs first.`),
     ).toBeVisible();
-    await expect(path.getByRole('listitem').first()).toContainText('Waits for');
-    // What it waits for waits too: the next step is the skill behind that one.
+    // What it waits for waits too: the path starts at the skill behind that one.
+    await expect(path.getByRole('heading')).toHaveText(['Next step', 'Waits for', 'This skill']);
     const step = path.getByRole('link');
     await expect(step).toHaveAttribute('href', /\/CNT\.02$/);
     expect(await frontier(page, LONG.id)).toContain('CNT.02');

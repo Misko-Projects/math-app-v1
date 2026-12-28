@@ -181,7 +181,8 @@ describe('the next step a parent sees', () => {
           continue;
         }
         const waits = status.get(id) === 'locked';
-        const dist = ways((waits ? graph.prereqs[id] : graph.dependents[id]) ?? []);
+        const back = (graph.prereqs[id] ?? []).some((p) => !known(p));
+        const dist = ways((back ? graph.prereqs[id] : graph.dependents[id]) ?? []);
         const best = [...dist]
           .filter(([s]) => frontier.has(s))
           .sort(
@@ -190,9 +191,9 @@ describe('the next step a parent sees', () => {
               Number(status.get(b) === 'learning') - Number(status.get(a) === 'learning') ||
               graph.nodes.indexOf(a as SkillId) - graph.nodes.indexOf(b as SkillId),
           )[0];
-        const kind = waits ? 'first' : best?.[1] === 0 ? 'after' : 'toward';
+        const kind = back ? 'first' : best?.[1] === 0 ? 'after' : 'toward';
         expect(step, `run ${run} ${id}`).toEqual(best ? { kind, id: best[0] } : null);
-        if (waits) expect(step, 'a skill that waits always has a step').not.toBeNull();
+        if (waits) expect(step?.kind, 'a skill that waits always has a step').toBe('first');
         seen[step ? kind : 'none'] = (seen[step ? kind : 'none'] ?? 0) + 1;
       }
     }

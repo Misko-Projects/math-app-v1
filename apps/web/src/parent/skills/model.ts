@@ -16,7 +16,7 @@ import { STRAND_TITLES, skillName, strandTitle } from '../curriculumNames';
 import { exampleText, type Rebuild } from '../overview/examples';
 import { STRAND_IDEAS } from '../summary/ideas';
 import { withName } from '../summary/template';
-import { canPractise, practicePath } from './practicePath';
+import { canPractise, type PracticePath, practicePath } from './practicePath';
 import {
   chanceWords,
   FORMAT_WORDS,
@@ -109,20 +109,19 @@ export interface TryRow {
   question: string | null;
 }
 
-/** What comes first, this skill, and the next step, for reading in that order. */
+/** One item of the path. The items stand in the order the skills come in. */
+export interface PathItem {
+  kind: 'before' | 'this' | 'next';
+  title: string;
+  /** The next step's skill, a link; null when this skill is the next step, or there is none. */
+  link: Link | null;
+  /** Skills that are not known yet, by name and status. */
+  open: Link[];
+  text: string | null;
+}
+
 export interface PathView {
-  first: {
-    title: string;
-    /** The skills it needs first that are not in place. */
-    open: Link[];
-    /** Said when none is open. */
-    text: string | null;
-  };
-  next: {
-    /** null: this skill is the next step, or there is none. */
-    skill: Link | null;
-    text: string;
-  };
+  items: PathItem[];
   /** The idea to try at home for the next step's area (07 §5), or for this skill's own. */
   idea: { area: string; text: string } | null;
 }
@@ -311,44 +310,81 @@ function linkOf(input: SkillsInput, map: Map<SkillId, SkillMapEntry>, id: SkillI
   return { id, strand: e.strand, name: skillName(input.graph, id), words: rowOf(input, e).words };
 }
 
-function pathView(input: SkillsInput, map: Map<SkillId, SkillMapEntry>, id: SkillId): PathView {
+/**
+ * The path in the order the skills come in. While something the skill needs first is not known, the
+ * next step comes first, then what else is open, then the skill; otherwise what it needs first, the
+ * skill, and the next step after it.
+ */
+function pathView(
+  input: SkillsInput,
+  map: Map<SkillId, SkillMapEntry>,
+  id: SkillId,
+  { open, step }: PracticePath,
+): PathView {
   const { graph, name } = input;
-  const links = (ids: readonly SkillId[]) =>
-    ids.map((s) => linkOf(input, map, s)).filter((l): l is Link => l !== null);
-  const { open, step } = practicePath(graph, (s) => map.get(s)?.status, id);
+  const links = open.map((s) => linkOf(input, map, s)).filter((l): l is Link => l !== null);
+  const item = (kind: PathItem['kind'], title: string, over: Partial<PathItem>): PathItem => ({
+    kind,
+    title,
+    link: null,
+    open: [],
+    text: null,
+    ...over,
+  });
+  const now = (s: SkillId) =>
+    map.get(s)?.status === 'learning'
+      ? `${name} is learning this now.`
+      : `${name} can start this now.`;
+  const link = step && step.id !== id ? linkOf(input, map, step.id) : null;
+  const strand = link?.strand ?? map.get(id)?.strand;
+  const text = strand ? STRAND_IDEAS[strand] : undefined;
+  const idea = strand && text ? { area: strandTitle(strand), text: withName(text, name) } : null;
+
+  if (step?.kind === 'first') {
+    const direct = open.includes(step.id);
+    const rest = links.filter((l) => l.id !== step.id);
+    const waits = map.get(id)?.status === 'locked';
+    const first = waits ? 'Waits for' : 'Still to learn';
+    const why = direct
+      ? waits
+        ? 'This skill waits for it.'
+        : 'This skill builds on it.'
+      : `It comes before what this skill ${waits ? 'waits for' : 'builds on'}.`;
+    return {
+      items: [
+        item('next', 'Next step', { link, text: `${now(step.id)} ${why}` }),
+        ...(rest.length > 0
+          ? [item('before', direct ? `Also ${first.toLowerCase()}` : first, { open: rest })]
+          : []),
+        item('this', 'This skill', {}),
+      ],
+      idea,
+    };
+  }
+
   const needs = (graph.prereqs[id] ?? []).length;
-  const status = map.get(id)?.status;
-  const now = `${name} can practise this now.`;
-  const text =
-    step === null
-      ? 'No skill that builds on this one is waiting.'
-      : {
-          this: `This skill: ${name} can practise it now.`,
-          first:
-            step.kind === 'first' && open.includes(step.id)
-              ? now
-              : `${now} It comes before ${open.length === 1 ? 'the skill' : 'the skills'} this one waits for.`,
-          after: `${now} It builds on this skill.`,
-          toward: `${now} It comes before a skill that builds on this one.`,
-        }[step.kind];
-  const skill = step && step.kind !== 'this' ? linkOf(input, map, step.id) : null;
-  const strand = skill?.strand ?? map.get(id)?.strand;
-  const idea = strand ? STRAND_IDEAS[strand] : undefined;
+  const before = item('before', 'Needs first', {
+    text:
+      needs === 0
+        ? 'No other skill.'
+        : needs === 1
+          ? 'The skill it needs first counts as known.'
+          : `The ${needs} skills it needs first count as known.`,
+  });
+  if (step?.kind === 'this')
+    return { items: [before, item('this', 'Next step: this skill', { text: now(id) })], idea };
   return {
-    first: {
-      title: status === 'locked' ? 'Waits for' : open.length > 0 ? 'Still to learn' : 'Needs first',
-      open: links(open),
-      text:
-        open.length > 0
-          ? null
-          : needs === 0
-            ? 'No other skill.'
-            : needs === 1
-              ? 'The skill it needs first counts as known.'
-              : `The ${needs} skills it needs first count as known.`,
-    },
-    next: { skill, text },
-    idea: strand && idea ? { area: strandTitle(strand), text: withName(idea, name) } : null,
+    items: [
+      before,
+      item('this', 'This skill', {}),
+      item('next', 'Next step', {
+        link,
+        text: step
+          ? `${now(step.id)} ${step.kind === 'after' ? 'It builds on this skill.' : 'It comes before a skill that builds on this one.'}`
+          : 'No skill that builds on this one is waiting.',
+      }),
+    ],
+    idea,
   };
 }
 
@@ -445,9 +481,9 @@ export function evidence(input: SkillsInput, id: SkillId): Evidence | null {
 
   const badge = badgeOf(input, id);
   const status = row.status;
-  const path = pathView(input, map, id);
-  const open = path.first.open.length;
-  const until = `It waits until ${name} can do the ${open === 1 ? 'skill' : `${open} skills`} below`;
+  const steps = practicePath(graph, (s) => map.get(s)?.status, id);
+  const open = steps.open.length;
+  const until = `It waits until ${name} can do the ${open === 1 ? 'skill' : `${open} skills`} it still needs first`;
   const whyWaits =
     status === 'on-hold'
       ? `${name} reached this skill before. ${until}${badge ? '; the badge stays' : ''}.`
@@ -521,7 +557,7 @@ export function evidence(input: SkillsInput, id: SkillId): Evidence | null {
     row,
     strand: e.strand,
     place,
-    path,
+    path: pathView(input, map, id, steps),
     chance: guess
       ? 'No answers yet, so this is the game’s first guess.'
       : `How likely a right first answer is on a typical question: ${chanceWords(e.pRef)}.`,

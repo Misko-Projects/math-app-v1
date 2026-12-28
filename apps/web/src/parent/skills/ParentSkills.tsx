@@ -28,7 +28,8 @@ import {
   evidence,
   hasWaiting,
   NOT_READY_REASON,
-  type PathView,
+  type PathItem,
+  type Link as SkillLink,
   type SkillsInput,
   strandGroups,
   strandRows,
@@ -37,7 +38,7 @@ import {
   UNDO_TEXT,
 } from './model';
 import { skillPath } from './paths';
-import { type FromList, useReturnPlace } from './returnPlace';
+import { type FromList, type Leave, useReturnPlace } from './returnPlace';
 import { StatusIcon } from './StatusIcon';
 
 interface ChildData {
@@ -236,7 +237,7 @@ function StrandPage({
   strand: StrandId;
   /** This list's history entry, which the skill pages opened from it lead back to. */
   entry: string;
-  leave: (href: string) => void;
+  leave: Leave;
 }) {
   const row = strandRows(input).find((r) => r.strand === strand);
   if (!row) return <NotFound />;
@@ -258,7 +259,7 @@ function StrandPage({
                   <Link
                     to={skillPath(strand, s.id)}
                     state={{ from: { strand, key: entry } }}
-                    onClick={() => leave(skillPath(strand, s.id))}
+                    onClick={(e) => leave(e.currentTarget)}
                     className={`${linkRow} flex-wrap max-[480px]:gap-x-3 max-[480px]:gap-y-0`}
                   >
                     <StatusIcon status={s.status} />
@@ -288,7 +289,7 @@ function SkillPage({
   id: SkillId;
   /** The list this visit started from; null when the page was opened some other way. */
   from: FromList | null;
-  leave: (href: string) => void;
+  leave: Leave;
   onOverride: (to: 'mastered' | 'reset') => Promise<void>;
 }) {
   const ev = evidence(input, id);
@@ -321,7 +322,7 @@ function SkillPage({
           {ev.next ? <p>{ev.next}</p> : null}
           {ev.badge ? <p>{ev.badge}</p> : null}
           {ev.waits ? <p>{ev.waits}</p> : null}
-          <Path path={ev.path} name={ev.row.name} go={go} />
+          <Path items={ev.path.items} name={ev.row.name} go={go} />
           {ev.path.idea ? (
             <p>
               <span className="font-bold">
@@ -461,83 +462,63 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 /** What a link from one skill's page to another passes on. */
 interface Go {
   from: FromList | null;
-  leave: (href: string) => void;
+  leave: Leave;
 }
 
-/**
- * What comes first, this skill and the next step: three items in reading order, side by side where
- * there is room. The arrows are decoration.
- */
-function Path({ path, name, go }: { path: PathView; name: string; go: Go }) {
-  const { first, next } = path;
-  const to = next.skill ? skillPath(next.skill.strand, next.skill.id) : null;
+/** The path, side by side where there is room, in reading order. The arrows are decoration. */
+function Path({ items, name, go }: { items: readonly PathItem[]; name: string; go: Go }) {
   return (
     <ol
-      aria-label="The path: what comes first, this skill, the next step"
+      aria-label="The path, in order"
       className="flex flex-col gap-2 rounded-xl bg-sand/40 p-3 text-base md:flex-row"
     >
-      <PathItem title={first.title} arrow>
-        {first.text ? <p>{first.text}</p> : null}
-        {first.open.length > 0 ? (
-          <ul className="flex flex-col gap-1">
-            {first.open.map((l) => (
-              <li key={l.id}>
-                <span className="font-bold">{l.name}</span>
-                <span className="text-ink-soft">, {l.words}</span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </PathItem>
-      <PathItem title="This skill" arrow>
-        <p className="font-bold">{name}</p>
-      </PathItem>
-      <PathItem title="Next step">
-        {next.skill && to ? (
-          <Link
-            to={to}
-            state={go.from ? { from: go.from } : undefined}
-            onClick={() => go.leave(to)}
-            className="inline-flex min-h-11 min-w-11 items-center rounded font-bold underline decoration-2 underline-offset-4 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink"
-          >
-            {next.skill.name}
-          </Link>
-        ) : null}
-        <p>{next.text}</p>
-      </PathItem>
+      {items.map((it, i) => (
+        <li key={it.title} className="flex min-w-0 flex-1 flex-col gap-2 md:flex-row">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-ink-soft">{it.title}</h3>
+            {it.link ? <NextLink link={it.link} go={go} /> : null}
+            {it.kind === 'this' ? <p className="font-bold">{name}</p> : null}
+            {it.open.length > 0 ? (
+              <ul className="flex flex-col gap-1">
+                {it.open.map((l) => (
+                  <li key={l.id}>
+                    <span className="font-bold">{l.name}</span>
+                    <span className="text-ink-soft">, {l.words}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {it.text ? <p>{it.text}</p> : null}
+          </div>
+          {i < items.length - 1 ? (
+            <svg
+              viewBox="0 0 12 12"
+              className="size-5 shrink-0 rotate-90 self-start md:rotate-0 md:self-center"
+              aria-hidden="true"
+            >
+              <path
+                d="M1 6h9M6.5 2.5 10 6 6.5 9.5"
+                className="fill-none stroke-current"
+                strokeWidth="1.6"
+              />
+            </svg>
+          ) : null}
+        </li>
+      ))}
     </ol>
   );
 }
 
-function PathItem({
-  title,
-  arrow = false,
-  children,
-}: {
-  title: string;
-  arrow?: boolean;
-  children: ReactNode;
-}) {
+function NextLink({ link, go }: { link: SkillLink; go: Go }) {
   return (
-    <li className="flex min-w-0 flex-1 flex-col gap-2 md:flex-row">
-      <div className="min-w-0 flex-1">
-        <h3 className="text-ink-soft">{title}</h3>
-        {children}
-      </div>
-      {arrow ? (
-        <svg
-          viewBox="0 0 12 12"
-          className="size-5 shrink-0 rotate-90 self-start md:rotate-0 md:self-center"
-          aria-hidden="true"
-        >
-          <path
-            d="M1 6h9M6.5 2.5 10 6 6.5 9.5"
-            className="fill-none stroke-current"
-            strokeWidth="1.6"
-          />
-        </svg>
-      ) : null}
-    </li>
+    <Link
+      to={skillPath(link.strand, link.id)}
+      state={go.from ? { from: go.from } : undefined}
+      onClick={(e) => go.leave(e.currentTarget)}
+      className="inline-flex min-h-11 min-w-11 items-center rounded font-bold underline decoration-2 underline-offset-4 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink"
+    >
+      {link.name}
+    </Link>
   );
 }
 
@@ -551,7 +532,7 @@ function Links({ title, links, go }: { title: string; links: Evidence['needsFirs
             <Link
               to={skillPath(l.strand, l.id)}
               state={go.from ? { from: go.from } : undefined}
-              onClick={() => go.leave(skillPath(l.strand, l.id))}
+              onClick={(e) => go.leave(e.currentTarget)}
               className={`${linkRow} min-h-12 flex-wrap`}
             >
               <span className="font-bold underline decoration-2 underline-offset-4">{l.name}</span>

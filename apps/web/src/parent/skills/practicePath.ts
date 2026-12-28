@@ -7,9 +7,10 @@ import type { SkillGraph, SkillId, SkillStatus } from '@number-island/shared';
 
 export interface PathStep {
   /**
-   * `this`: the skill itself can be practised now; `first`: it waits, and this is the nearest
-   * skill behind it that can; `after`: it is in place, and this builds directly on it; `toward`:
-   * what builds on it waits for others, and this is the nearest of those that can be practised.
+   * `this`: the skill itself can be practised now; `first`: a skill it needs first is not in
+   * place, and this is the nearest behind it that can be practised; `after`: all of that is in
+   * place, and this builds directly on it; `toward`: what builds on it waits for others, and this
+   * is the nearest of those that can be practised.
    */
   kind: 'this' | 'first' | 'after' | 'toward';
   id: SkillId;
@@ -18,7 +19,7 @@ export interface PathStep {
 export interface PracticePath {
   /** The skills it needs first that are not in place, in the curriculum's order. */
   open: SkillId[];
-  /** null: the skill is in place, and so is every skill that builds directly on it. */
+  /** null: the skill, what it needs first and what builds directly on it are all in place. */
   step: PathStep | null;
 }
 
@@ -59,11 +60,11 @@ export function practicePath(
 
   const open = inOrder(graph.prereqs[id] ?? []);
   if (canPractise(statusOf(id))) return { open, step: { kind: 'this', id } };
-  const waits = statusOf(id) === 'locked';
-  const found = nearest(waits ? open : inOrder(graph.dependents[id] ?? []));
+  const back = open.length > 0;
+  const found = nearest(back ? open : inOrder(graph.dependents[id] ?? []));
   if (!found) return { open, step: null };
   return {
     open,
-    step: { kind: waits ? 'first' : found.steps === 0 ? 'after' : 'toward', id: found.id },
+    step: { kind: back ? 'first' : found.steps === 0 ? 'after' : 'toward', id: found.id },
   };
 }

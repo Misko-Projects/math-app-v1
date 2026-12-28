@@ -134,8 +134,8 @@ describe('<ParentSkills> a skill’s page', () => {
 });
 
 describe('<ParentSkills> the path, and coming back to the list', () => {
-  /** jsdom lays nothing out: the scroll position is a number, and every link is in view. */
-  function page() {
+  /** jsdom lays nothing out: the scroll position is a number, and `place` says where links are. */
+  function page(place = () => ({ top: 100, bottom: 150 })) {
     let y = 0;
     vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => y);
     vi.spyOn(window, 'scrollTo').mockImplementation(((_x: number, to: number) => {
@@ -144,9 +144,7 @@ describe('<ParentSkills> the path, and coming back to the list', () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: Element,
     ) {
-      return (
-        this.tagName === 'HEADER' ? { top: 0, bottom: 0 } : { top: 100, bottom: 150 }
-      ) as DOMRect;
+      return (this.tagName === 'HEADER' ? { top: 0, bottom: 60 } : place()) as DOMRect;
     });
     return {
       scroll: (to: number) => {
@@ -158,21 +156,23 @@ describe('<ParentSkills> the path, and coming back to the list', () => {
   const link = (name: RegExp) => screen.findByRole('link', { name });
   const focused = () => document.activeElement?.getAttribute('href');
 
-  it('reads what comes first, this skill and the next step, in that order', async () => {
+  it('for a skill that waits: the next step, then this skill, each named once', async () => {
     await renderSkill('/parent/skills/CNT/CNT.03');
     const path = await screen.findByRole('list', { name: /^The path/ });
     expect(
       within(path)
         .getAllByRole('heading')
         .map((h) => h.textContent),
-    ).toEqual(['Waits for', 'This skill', 'Next step']);
+    ).toEqual(['Next step', 'This skill']);
     // CNT.01 is marked as learned: CNT.02 is what CNT.03 waits for, and can be practised.
     expect(
       within(path)
         .getAllByRole('link')
         .map((a) => a.getAttribute('href')),
     ).toEqual(['/parent/skills/CNT/CNT.02']);
-    expect(screen.getByText(/It waits until Mia can do the skill below\.$/)).toBeTruthy();
+    expect(
+      screen.getByText(/It waits until Mia can do the skill it still needs first\.$/),
+    ).toBeTruthy();
     expect(
       screen.getByText(/^Try this together, away from the tablet \(Counting\):$/),
     ).toBeTruthy();
@@ -214,10 +214,54 @@ describe('<ParentSkills> the path, and coming back to the list', () => {
     expect(window_.at()).toBe(900);
     expect(focused()).toBe('/parent/skills/CNT/CNT.03');
     await router.navigate(1);
+    await screen.findByRole('heading', { level: 2, name: /^The last number counted/ });
     fireEvent.click(await link(/^Back to Comparing, ordering and the number line$/));
     await screen.findByRole('heading', { level: 2, name: /^Comparing/ });
     expect(window_.at()).toBe(210);
     expect(focused()).toBe('/parent/skills/CMP/CMP.01');
+  });
+
+  it('a skill named twice on a page: focus returns to the one that was opened', async () => {
+    page();
+    const { router } = await renderSkill('/parent/skills/CNT/CNT.03');
+    const twice = () =>
+      screen
+        .getAllByRole('link')
+        .filter((a) => a.getAttribute('href') === '/parent/skills/CNT/CNT.02');
+    await screen.findByRole('heading', { name: 'Last tries counted' });
+    for (const n of [0, 1]) {
+      expect(twice()).toHaveLength(2);
+      fireEvent.click(twice()[n] as HTMLElement);
+      await screen.findByRole('heading', { level: 2, name: /^Count up to 10 objects/ });
+      await router.navigate(-1);
+      await screen.findByRole('heading', { level: 2, name: /^The last number counted/ });
+      expect(document.activeElement).toBe(twice()[n]);
+    }
+  });
+
+  it('scrolls to the opened link only when no part of it shows any more', async () => {
+    let at = { top: 100, bottom: 150 };
+    page(() => at);
+    const reveal = vi.fn();
+    Element.prototype.scrollIntoView = reveal;
+    await renderSkill('/parent/skills/CNT');
+    const visit = async () => {
+      fireEvent.click(await link(/^Count and make sets to 20/));
+      fireEvent.click(await link(/^Back to Counting$/));
+      await screen.findByRole('heading', { level: 2, name: 'Counting' });
+      await new Promise((r) => requestAnimationFrame(r));
+      return reveal.mock.calls.length;
+    };
+    expect(await visit()).toBe(0);
+    // Half behind the header (its lower edge is at 60), or half below the window: still there.
+    at = { top: 30, bottom: 80 };
+    expect(await visit()).toBe(0);
+    at = { top: window.innerHeight - 10, bottom: window.innerHeight + 40 };
+    expect(await visit()).toBe(0);
+    at = { top: -200, bottom: -150 };
+    expect(await visit()).toBe(1);
+    at = { top: window.innerHeight + 5, bottom: window.innerHeight + 55 };
+    expect(await visit()).toBe(2);
   });
 
   it('a skill opened some other way leads back to its own area, from the top', async () => {
