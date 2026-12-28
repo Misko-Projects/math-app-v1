@@ -26,9 +26,10 @@ A format with no entry renders `PlaceholderWidget`: the guide says the game is s
 "next" answers `{ kind: 'skip' }`, so a session never gets stuck. The placeholder also shows when a
 widget fails to load or throws while rendering (`WidgetHost` has an error boundary), unless the host's
 `raises(error)` answers true: then the error goes on to the page's own boundary (the app reloads a tab
-older than the last deploy, 06 §8). A load that failed is not tried again until the page loads again:
-the bundler asks for a part's stylesheet once, so a second try would show the widget unstyled. In
-development the placeholder tags the missing format.
+older than the last deploy, 06 §8). A widget that failed to load stays failed until the page
+loads again: `WidgetHost` keeps one lazy component per loader, and that keeps its error. A failed
+`preloadWidget` does not count: the widget is loaded again when it is first shown, in the app with any
+stylesheet that failed (02 §6b, #378). In development the placeholder tags the missing format.
 
 ## Props (`WidgetProps<ConfigFor<F>>`)
 
