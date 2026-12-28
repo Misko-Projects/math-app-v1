@@ -1,11 +1,11 @@
 import type { ChildId } from '@number-island/shared';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppProviders } from '@/app/AppServices';
 import type { AppServices } from '@/app/boot/boot';
 import { testDevice } from '@/app/boot/boot.test-support';
-import { CHILD_K, profile } from '@/data/store.test-support';
+import { CHILD_G2, CHILD_K, profile } from '@/data/store.test-support';
 import { ParentSkills } from './ParentSkills';
 import { StatusIcon } from './StatusIcon';
 import { STATUS_WORDS } from './words';
@@ -14,34 +14,57 @@ import { STATUS_WORDS } from './words';
 // Escape, the confirm is never the default) and the one event it writes.
 
 const booted: AppServices[] = [];
+let loads = 0;
 let restore = () => {};
 afterEach(() => {
   cleanup();
   for (const s of booted.splice(0)) s.dispose();
   restore();
+  vi.restoreAllMocks();
 });
 
-async function renderSkill(path: string) {
+async function renderSkill(path: string, sibling = false) {
   const device = testDevice();
   restore = device.enableLiveQueries();
   const app = await device.boot();
   booted.push(app);
   await app.store.putProfile({ ...profile(CHILD_K, 'K', 'Mia'), createdAt: 1 });
+  if (sibling) {
+    await app.store.putProfile({ ...profile(CHILD_G2, '2', 'Theo'), createdAt: 2 });
+    await app.store.append(
+      'skill.override',
+      { skillId: 'CNT.01', to: 'mastered' },
+      { childId: CHILD_G2 as ChildId },
+    );
+  }
   // One earlier mark, so the child has a learner projection.
   await app.store.append(
     'skill.override',
     { skillId: 'CNT.01', to: 'mastered' },
     { childId: CHILD_K as ChildId },
   );
-  const router = createMemoryRouter([{ path: '/parent/skills/*', element: <ParentSkills /> }], {
-    initialEntries: [path],
-  });
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/parent/skills/*',
+        element: (
+          <main>
+            <ParentSkills />
+          </main>
+        ),
+      },
+    ],
+    {
+      // Every test is a page load of its own: its first history entry is no other test's.
+      initialEntries: [{ pathname: path, key: `load-${++loads}` }],
+    },
+  );
   render(
     <AppProviders services={app}>
       <RouterProvider router={router} />
     </AppProviders>,
   );
-  return app;
+  return Object.assign(app, { router });
 }
 
 const overrides = async (app: AppServices) =>
@@ -95,6 +118,121 @@ describe('<ParentSkills> a skill’s page', () => {
     await renderSkill('/parent/skills/CNT/CNT.02');
     await screen.findByRole('button', { name: 'Mark as learned' });
     expect(screen.queryByRole('button', { name: 'Start again' })).toBeNull();
+  });
+});
+
+describe('<ParentSkills> the path, and coming back to the list', () => {
+  /** jsdom lays nothing out: the scroll position is a number, and every link is in view. */
+  function page() {
+    let y = 0;
+    vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => y);
+    vi.spyOn(window, 'scrollTo').mockImplementation(((_x: number, to: number) => {
+      y = to;
+    }) as typeof window.scrollTo);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      return (
+        this.tagName === 'HEADER' ? { top: 0, bottom: 0 } : { top: 100, bottom: 150 }
+      ) as DOMRect;
+    });
+    return {
+      scroll: (to: number) => {
+        y = to;
+      },
+      at: () => y,
+    };
+  }
+  const link = (name: RegExp) => screen.findByRole('link', { name });
+  const focused = () => document.activeElement?.getAttribute('href');
+
+  it('reads what comes first, this skill and the next step, in that order', async () => {
+    await renderSkill('/parent/skills/CNT/CNT.03');
+    const path = await screen.findByRole('list', { name: /^The path/ });
+    expect(
+      within(path)
+        .getAllByRole('heading')
+        .map((h) => h.textContent),
+    ).toEqual(['Waits for', 'This skill', 'Next step']);
+    // CNT.01 is marked as learned: CNT.02 is what CNT.03 waits for, and can be practised.
+    expect(
+      within(path)
+        .getAllByRole('link')
+        .map((a) => a.getAttribute('href')),
+    ).toEqual(['/parent/skills/CNT/CNT.02']);
+    expect(screen.getByText(/It waits until Mia can do the skill below\.$/)).toBeTruthy();
+    expect(
+      screen.getByText(/^Try this together, away from the tablet \(Counting\):$/),
+    ).toBeTruthy();
+  });
+
+  it('Back, the page’s own or the browser’s, returns to the same place in the list', async () => {
+    const window_ = page();
+    const { router } = await renderSkill('/parent/skills/CNT');
+    window_.scroll(640);
+    fireEvent.click(await link(/^Count and make sets to 20/));
+    await screen.findByRole('heading', { name: 'Last tries counted' });
+    expect(window_.at(), 'a skill opens at its top').toBe(0);
+    fireEvent.click(await link(/^Back to Counting$/));
+    await screen.findByRole('heading', { level: 2, name: 'Counting' });
+    expect(window_.at()).toBe(640);
+    expect(focused()).toBe('/parent/skills/CNT/CNT.06');
+
+    window_.scroll(300);
+    fireEvent.click(await link(/^Make a set of N objects/));
+    await screen.findByRole('heading', { name: 'Last tries counted' });
+    await router.navigate(-1);
+    await screen.findByRole('heading', { level: 2, name: 'Counting' });
+    expect(window_.at()).toBe(300);
+    expect(focused()).toBe('/parent/skills/CNT/CNT.04');
+  });
+
+  it('after another skill, in another area, Back still leads to the list the visit started from', async () => {
+    const window_ = page();
+    const { router } = await renderSkill('/parent/skills/CMP');
+    window_.scroll(210);
+    fireEvent.click(await link(/^Compare two groups up to 10/));
+    window_.scroll(900);
+    fireEvent.click(await link(/^The last number counted tells how many.*Not ready yet$/));
+    await screen.findByRole('heading', { level: 2, name: /^The last number counted/ });
+    expect(window_.at()).toBe(0);
+    // The browser's Back: the first skill's page, where it was left.
+    await router.navigate(-1);
+    await screen.findByRole('heading', { level: 2, name: /^Compare two groups/ });
+    expect(window_.at()).toBe(900);
+    expect(focused()).toBe('/parent/skills/CNT/CNT.03');
+    await router.navigate(1);
+    fireEvent.click(await link(/^Back to Comparing, ordering and the number line$/));
+    await screen.findByRole('heading', { level: 2, name: /^Comparing/ });
+    expect(window_.at()).toBe(210);
+    expect(focused()).toBe('/parent/skills/CMP/CMP.01');
+  });
+
+  it('a skill opened some other way leads back to its own area, from the top', async () => {
+    const window_ = page();
+    await renderSkill('/parent/skills/CNT/CNT.06');
+    fireEvent.click(await link(/^Back to Counting$/));
+    await screen.findByRole('heading', { level: 2, name: 'Counting' });
+    expect(window_.at()).toBe(0);
+    expect(focused()).toBeNull();
+  });
+
+  it('takes the place once: choosing another child afterwards moves neither focus nor scroll', async () => {
+    const window_ = page();
+    await renderSkill('/parent/skills/CNT', true);
+    window_.scroll(640);
+    fireEvent.click(await link(/^Count and make sets to 20/));
+    fireEvent.click(await link(/^Back to Counting$/));
+    await screen.findByRole('heading', { level: 2, name: 'Counting' });
+    expect(window_.at()).toBe(640);
+    window_.scroll(20);
+    const theo = screen.getByRole('radio', { name: 'Theo' });
+    theo.focus();
+    fireEvent.click(theo);
+    await screen.findByText(/^Reading Theo/);
+    await screen.findByRole('heading', { level: 2, name: 'Counting' });
+    expect(window_.at()).toBe(20);
+    expect(document.activeElement).toBe(theo);
   });
 });
 
