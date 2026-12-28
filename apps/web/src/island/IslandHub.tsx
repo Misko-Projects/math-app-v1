@@ -37,7 +37,6 @@ import {
   IslandScene,
   icons,
   islandRoadPlan,
-  materialArtFor,
   Pebbling,
   PlacedBuilding,
   pebblingFromResident,
@@ -81,6 +80,7 @@ import { remediationQueue } from '@/runner/remediationQueue';
 import { loadRunner, useRaise } from '@/runner/useRequestRunner';
 import { workshopFor } from '@/workshops/registry';
 import { ArrivalCard, useArrivals } from './ArrivalCard';
+import { ArrivedThings, arrivedLines } from './ArrivedThings';
 import { BookIcon } from './book/BookIcon';
 import { HammerIcon, StoneChip, StorehouseIcon } from './building/BuildIcons';
 import { offeredPlots, PlotTargets, plotRects, useSceneMap } from './building/PlotTargets';
@@ -446,6 +446,12 @@ export function IslandHub({
   useEffect(() => {
     if (island && displaced === null) setDisplaced(displacedFor(island, child.id));
   }, [island, displaced, child.id]);
+  // What the request brought, each kind said for where it is: the bubble shows the first line, and
+  // its speaker says them all again.
+  const arrived = useMemo(
+    () => arrivedLines(made.length, earned.length),
+    [made.length, earned.length],
+  );
   // A friend who can help with what the Build sheet's card is short of (#284): never while a
   // moment's card shows, and not before it is known that none is on its way: in the queue, in a
   // result that came in late or is being read, or a newcomer's.
@@ -481,8 +487,8 @@ export function IslandHub({
                   ? 'ui.island.name.pick'
                   : target
                     ? 'ui.firstrun.build'
-                    : made.length > 0
-                      ? 'ui.island.made'
+                    : arrived[0]
+                      ? arrived[0]
                       : welcome
                         ? welcome.welcome
                         : 'ui.island.hello';
@@ -529,7 +535,10 @@ export function IslandHub({
       return;
     }
     // A sibling's first build: welcomed to the island by its name first (05 §10 step 3).
-    const lines = target && welcome ? [{ key: welcome.welcome }, { key: line }] : [{ key: line }];
+    // Back from a request, what it brought is named, each kind for where it is (#364).
+    const keys =
+      target && welcome ? [welcome.welcome, line] : line === arrived[0] ? arrived : [line];
+    const lines = keys.map((key) => ({ key }));
     const greeting = inTurn(audio, () => {
       // Told once its turn comes: dropped before (the home left), it is still owed.
       if (welcome && (target || line === welcome.welcome)) markWelcomed(child.id, welcome);
@@ -546,6 +555,7 @@ export function IslandHub({
     line,
     child.id,
     laid,
+    arrived,
     lateThings,
     countOn,
     audio,
@@ -701,7 +711,6 @@ export function IslandHub({
     navigate(`/play/${child.id}/workshop/${request.workshopId}`);
   };
 
-  const materialOf = (id: string) => gameData.materials.find((m) => m.id === id);
   const hear = (request: PlannedRequest) => {
     const names = rewardWords(request.reward, gameData);
     // A Ten Turtle family's number is its name, on its tag: said once, first.
@@ -1014,11 +1023,6 @@ export function IslandHub({
     ],
   );
 
-  const picture = (id: string, key: string | number, size: number) => {
-    const Icon = materialArtFor(materialOf(id)?.art ?? '');
-    return Icon ? <Icon key={key} size={size} /> : null;
-  };
-
   return (
     <div
       ref={home}
@@ -1070,7 +1074,15 @@ export function IslandHub({
             {/* A long line wraps in its bubble; the speaker keeps its size beside it, at the top
                 like All done and the column's buttons: their centres share one line (#36). */}
             <span className="flex shrink-0 self-start">
-              <ReplayButton onPress={() => say(line)} />
+              <ReplayButton
+                onPress={() => {
+                  if (line !== arrived[0] || arrived.length < 2) return say(line);
+                  void sayLines(
+                    audio,
+                    arrived.map((key) => ({ key })),
+                  );
+                }}
+              />
             </span>
           </div>
         </div>
@@ -1276,31 +1288,14 @@ export function IslandHub({
               <FamilyAvatars members={members} playing={child.id} compact={crowd.level > 0} />
             </span>
           )}
-          {/* Out of the row, above its start: however many things it shows, the row never wraps.
-              It is a room of its own, so the land is drawn above it and it covers nothing. While
-              the requests step aside or a moment's card shows it is hidden, its room kept (the
-              map does not move). */}
-          {made.length + earned.length > 0 ? (
-            <div
-              // Above the family's own line when it has one (styles.css, `.ni-home-family`).
-              className="absolute bottom-full left-0 mb-3 flex w-max max-w-[15rem] flex-wrap items-center gap-1 rounded-[20px] bg-paper/95 px-3 py-2 shadow-soft ring-4 ring-sunshine data-[hidden=true]:invisible"
-              role="img"
-              aria-label={text('ui.island.made')}
-              aria-hidden={aside || moments.current !== null || undefined}
-              data-hidden={String(aside || moments.current !== null)}
-              data-room="bottom"
-              data-testid="arrived"
-              data-count={made.length}
-              data-decor={earned.join(' ')}
-            >
-              {made.map((id, i) => picture(id, i, 40))}
-              {/* A piece of decor earned: it waits in decorate mode's tray. */}
-              {earned.map((id, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: the same decor can be earned twice
-                <FlowerIcon key={`${id}-${i}`} size={40} />
-              ))}
-            </div>
-          ) : null}
+          {/* Out of the row, above its start: however many things it shows, the row never wraps. */}
+          <ArrivedThings
+            stored={made}
+            laid={laid}
+            decor={earned}
+            gameData={gameData}
+            hidden={aside || moments.current !== null}
+          />
           {devFlag() && (
             <Link
               to={`/play/${child.id}/pier?browse`}
