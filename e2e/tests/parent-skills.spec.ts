@@ -240,7 +240,7 @@ test('a skill on hold names what it waits for and a next step; Back returns to t
     // The estimate stands with the tries it comes from, not beside the hold.
     const tries = page.locator('main section').filter({ has: evidence });
     await expect(tries).toContainText('How likely a right first answer is');
-    await expect(tries).toContainText('The wait is about the skills before this one');
+    await expect(tries).toContainText('The wait is about the skills before it');
     await expectNoAxeViolations(page, 'Skills: a skill on hold');
   });
 

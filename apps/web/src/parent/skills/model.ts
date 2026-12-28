@@ -561,7 +561,7 @@ export function evidence(input: SkillsInput, id: SkillId): Evidence | null {
       : `How likely a right first answer is on a typical question: ${chanceWords(e.pRef)}.`,
     chanceNote:
       whyWaits !== null && !guess
-        ? `This is an estimate of today’s answers. The wait is about the skills before this one, not about ${name}’s answers here.`
+        ? `This estimates how ${name} would do on this skill today. The wait is about the skills before it, not about ${name}’s answers here.`
         : null,
     tries,
     triesEmpty:

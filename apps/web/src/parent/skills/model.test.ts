@@ -234,7 +234,7 @@ describe('why a skill waits, and the path to the next step', () => {
       'How likely a right first answer is on a typical question: about 8 in 10.',
     );
     expect(ev.chanceNote).toBe(
-      'This is an estimate of today’s answers. The wait is about the skills before this one, not about Ada’s answers here.',
+      'This estimates how Ada would do on this skill today. The wait is about the skills before it, not about Ada’s answers here.',
     );
   });
 
