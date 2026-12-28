@@ -28,6 +28,7 @@ import type {
   BuildingId,
   ChildId,
   ChildProfile,
+  NarrationKey,
   PlannedRequest,
   Recipe,
 } from '@number-island/shared';
@@ -148,6 +149,10 @@ import { jarCount, WeeklyJar } from './WeeklyJar';
 export type IslandFirstRun =
   | { kind: 'name'; onNamed: () => void; onLeave: () => void }
   | { kind: 'build'; target: FirstBuildTarget };
+
+/** A line, with what is said before it. */
+const linesFor = (before: NarrationKey | false | undefined, line: NarrationKey) =>
+  (before ? [before, line] : [line]).map((key) => ({ key }));
 
 const BuildSheet = lazy(() => import('./building/BuildSheet'));
 const HelpHand = lazy(() => import('./building/HelpHand'));
@@ -314,7 +319,7 @@ export function IslandHub({
   const [storehouseOpen, setStorehouseOpen] = useState(false);
   const [bookOpen, setBookOpen] = useState(false);
   /** The Move screen is open: for any building, or to make room for one. */
-  const [moving, setMoving] = useState<{ for: BuildingId | null } | null>(null);
+  const [moving, setMoving] = useState<BuildingId | 'any' | null>(null);
   /** The time limit closed it, or kept it closed. */
   const [moveCapped, setMoveCapped] = useState(false);
   const decorate = useDecorate(child);
@@ -465,15 +470,10 @@ export function IslandHub({
     const lost = displacedFor(island, child.id);
     // Only then is there more to read before the guide speaks.
     if (unappliedMoves(island).length === 0) return setDisplaced(lost);
-    let alive = true;
     store.device().then(({ deviceId }) => {
-      if (!alive) return;
       setUndone(undoneMove(island, deviceId));
       setDisplaced(lost);
     }, raise);
-    return () => {
-      alive = false;
-    };
   }, [island, displaced, child.id, store, raise]);
   // A friend who can help with what the Build sheet's card is short of (#284): never while a
   // moment's card shows, and not before it is known that none is on its way: in the queue, in a
@@ -502,7 +502,7 @@ export function IslandHub({
               : 'ui.decor.all'
           : help.line
             ? 'ui.build.point'
-            : (decorate.capped || moveCapped) && !news
+            : (moveCapped || decorate.capped) && !news
               ? moveCapped
                 ? 'ui.move.closed'
                 : 'ui.decor.closed'
@@ -522,10 +522,9 @@ export function IslandHub({
 
   // The building the line is about, named before it.
   const about =
-    line === 'ui.move.undone' && undone
-      ? buildingName(island?.buildings[undone.instanceId]?.buildingId ?? undone.instanceId)
-      : null;
-  const sayLine = () => (about ? void sayLines(audio, [{ key: about }, { key: line }]) : say(line));
+    line === 'ui.move.undone' &&
+    buildingName(island?.buildings[undone?.instanceId ?? '']?.buildingId ?? '');
+  const sayLine = () => void sayLines(audio, linesFor(about, line));
 
   // The guide speaks once per visit: that a building has to be placed again, what the request
   // just made, the island's name, or the greeting. Back from a request that laid a road stone
@@ -569,13 +568,13 @@ export function IslandHub({
       return;
     }
     // A sibling's first build: welcomed to the island by its name first (05 §10 step 3).
-    const lines = target && welcome ? [{ key: welcome.welcome }, { key: line }] : [{ key: line }];
+    const lines = linesFor(target && welcome ? welcome.welcome : about, line);
     const greeting = inTurn(audio, () => {
       // Told once its turn comes: dropped before (the home left), it is still owed.
       if (welcome && (target || line === welcome.welcome)) markWelcomed(child.id, welcome);
       if (displaced.length > 0) markDisplacedTold(displaced);
-      else if (undone && line === 'ui.move.undone') markDisplacedTold([undone.eventId]);
-      return sayLines(audio, about ? [{ key: about }, ...lines] : lines);
+      else if (undone && about) markDisplacedTold([undone.eventId]);
+      return sayLines(audio, lines);
     });
     greetings.current.push(greeting);
   }, [
@@ -1530,15 +1529,12 @@ export function IslandHub({
         <Suspense fallback={null}>
           <MoveScreen
             child={child}
-            forBuilding={moving.for}
+            forBuilding={moving === 'any' ? null : moving}
             tray={<FlowerIcon />}
             onClose={(limit) => {
               setMoving(null);
               setMoveCapped(limit);
               if (limit) say('ui.move.closed');
-              requestAnimationFrame(() =>
-                document.querySelector<HTMLElement>('[data-testid="build-open"]')?.focus(),
-              );
             }}
           />
         </Suspense>
@@ -1597,7 +1593,7 @@ export function IslandHub({
             onMove={(id) => {
               build.closeSheet();
               setLateBefore(lateThings);
-              setMoving({ for: id });
+              setMoving(id ?? 'any');
             }}
             {...(target ? { highlight: target.building.id } : {})}
           />

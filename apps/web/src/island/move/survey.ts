@@ -47,7 +47,7 @@ export function useMendable(
   island: IslandState | undefined,
   on: boolean,
 ): ReadonlySet<BuildingId> {
-  const [found, setFound] = useState<{ key: string; ids: ReadonlySet<BuildingId> } | null>(null);
+  const [found, setFound] = useState(NONE);
   const key = on && island ? surveyKey(island) : null;
   const now = useRef(island);
   now.current = island;
@@ -59,9 +59,11 @@ export function useMendable(
       fact: (f) => {
         if (f.kind === 'building') for (const p of f.places) for (const id of p.helps) ids.add(id);
       },
-      settled: () => setFound({ key, ids }),
+      settled: () => setFound(ids),
     });
   }, [data, key]);
-  return found !== null && found.key === key ? found.ids : NONE;
+  // On a changed island the last answer stands until the new one is known: the cards do not flicker,
+  // and the screen itself says what is there to move.
+  return key === null ? NONE : found;
 }
 const NONE: ReadonlySet<BuildingId> = new Set();

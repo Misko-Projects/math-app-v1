@@ -1,7 +1,8 @@
 // A reachable site for every building (05 §6 and 02 §5.6, "A place for every building"; #357).
-// Buildings never move, so a legal plot can still be a trap: seven buildings on legal plots once left the
-// Lighthouse no 2 × 2 site, and with it no way to the land beyond. This says, before a building
-// is placed, which plots leave a place for everything still to come.
+// A family can move a building (#358) but should never have to, so a legal plot can be a trap:
+// seven buildings on legal plots once left the Lighthouse no 2 × 2 site, and with it no way to the
+// land beyond. This says, before a building is placed, which plots leave a place for everything
+// still to come.
 //
 // - **What counts as possible.** Everything but the plots is taken to come in time: the road gets
 //   as long as its open land allows, every skill is reached, residents move in, materials are

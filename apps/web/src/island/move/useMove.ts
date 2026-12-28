@@ -132,6 +132,10 @@ export function useMove(
     turn.current += 1;
     audio.cancelSpeech();
     close.current(over === 'limit');
+    // Opened from the Build sheet, which has closed: the focus goes back to that sheet's button.
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>('[data-testid="build-open"]')?.focus(),
+    );
   }, [over, audio]);
 
   /** Set in the press itself: a second press in the same moment finds it. */
