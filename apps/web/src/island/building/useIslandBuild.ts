@@ -233,10 +233,8 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
       write(async () => {
         const r = await placeBuilding(store, child.id, gameData, card, plot, bring);
         if (!r.ok && r.reason === 'price') {
-          // Another building may be in hand by now, or none: then there is nothing to go back to.
-          return setPlacing((c) =>
-            c?.building.id === card.building.id ? { ...c, asks: true } : c,
-          );
+          // The child may have gone back meanwhile, and chosen again: that choice is not asked about.
+          return setPlacing((c) => (c && c === chosen ? { ...c, asks: true } : c));
         }
         // Refused only because of the plot: nothing was written, and the child picks another one.
         if (!r.ok && (r.reason === 'taken' || r.reason === 'held')) {
@@ -249,7 +247,7 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
         else say(r.reason === 'short' ? 'ui.build.short.wait' : 'ui.build.noroom');
       });
     },
-    [placing, store, child.id, gameData, say, write, startConstruction, bring],
+    [placing, chosen, store, child.id, gameData, say, write, startConstruction, bring],
   );
 
   const walk = useCallback(

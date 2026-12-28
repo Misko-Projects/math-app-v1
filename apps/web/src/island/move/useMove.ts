@@ -128,7 +128,7 @@ export function useMove(
   close.current = onClose;
   const over = state.left;
   const [opened] = useState(() => buildingsKey(island));
-  /** The last write, settled when it has ended; null when it changed nothing. */
+  /** The last write, settled when it has ended; refused, something here is not as it was shown. */
   const written = useRef<Promise<unknown> | null>(null);
   useLayoutEffect(() => {
     if (!over) return;
@@ -152,11 +152,7 @@ export function useMove(
     send({ type: 'write' });
     written.current = moveBuilding(store, gameData, chosen.instanceId, chosen.from, to)
       .then((r) => {
-        if (!r.ok) {
-          // Refused for a road or a land that came meanwhile: the menu stays the one it was.
-          if (buildingsKey(r.before) === opened) written.current = null;
-          return send({ type: 'wrote', refusal: r.reason, away: [] });
-        }
+        if (!r.ok) return send({ type: 'wrote', refusal: r.reason, away: [] });
         // The decorations that stood where the building stands now are in the tray again.
         const standing = (i: IslandState) =>
           decorItems(gameData, i, collection).filter((d) => d.pos !== null);
@@ -174,7 +170,7 @@ export function useMove(
       .finally(() => {
         writing.current = false;
       });
-  }, [store, gameData, collection, raise, opened]);
+  }, [store, gameData, collection, raise]);
 
   return {
     state,

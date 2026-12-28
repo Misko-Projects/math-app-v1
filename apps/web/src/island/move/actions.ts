@@ -17,8 +17,8 @@ import { endsPlan, freePlaces, type MoveData, movedTo, samePlot } from './rules'
  */
 export type MoveRefusal = 'stale' | 'taken' | 'held';
 export type MoveResult =
-  /** `before`: the island it was written to, or the one it was refused on. */
-  { before: IslandState } & ({ ok: true } | { ok: false; reason: MoveRefusal });
+  /** Written. `before`: the island it was written to. */
+  { ok: true; before: IslandState } | { ok: false; reason: MoveRefusal };
 
 /** Moves the building that stands at `from` to `to`. */
 export async function moveBuilding(
@@ -32,11 +32,11 @@ export async function moveBuilding(
     const before = await store.island();
     const stands = before.buildings[instanceId];
     if (!stands || !samePlot(stands.plot, from) || samePlot(from, to))
-      return { ok: false, reason: 'stale', before };
+      return { ok: false, reason: 'stale' };
     if (!freePlaces(data, before, instanceId).some((p) => samePlot(p, to)))
-      return { ok: false, reason: 'taken', before };
+      return { ok: false, reason: 'taken' };
     if (endsPlan(surveySites, data, before, movedTo(before, instanceId, to)))
-      return { ok: false, reason: 'held', before };
+      return { ok: false, reason: 'held' };
     return { ok: true, before };
   };
   const checked: MoveResult[] = [];

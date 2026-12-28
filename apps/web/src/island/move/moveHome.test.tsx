@@ -615,15 +615,15 @@ describe('the menu and the Build hint afterwards (#362)', () => {
     expect(plans()).toBe(planned);
   });
 
-  it('refused, and no building changed: the menu stays the one it was', async () => {
-    const { store, away, moves } = await home();
+  it('refused, then a sync the screen has not heard of: the menu follows it', async () => {
+    await menuByIsland();
+    const { store, away, moves, arrives } = await home();
     await away(6 * MINUTE);
     await waitFor(() => expect(menu().length).toBeGreaterThan(0));
     await openMove();
     await choose('lantern-grove');
-    const [shown, planned] = [menu(), plans()];
     const now = await store.island();
-    // The land is not open any more for the check in the transaction.
+    // The land is not open any more for the check in the transaction; no building changed.
     const append = store.appendBatch.bind(store);
     vi.spyOn(store, 'appendBatch').mockImplementationOnce(async (events, opts) => {
       vi.spyOn(store, 'island').mockResolvedValueOnce({ ...now, ringsUnlocked: 0 });
@@ -631,13 +631,18 @@ describe('the menu and the Build hint afterwards (#362)', () => {
     });
     fireEvent.click(button('move-yes'));
     await waitFor(() => expect(moveScreen()?.textContent).toContain('We need that place.'));
+    expect(await moves()).toHaveLength(0);
+    late.on = true;
+    await arrives(
+      'building.moved',
+      { moves: [{ instanceId: 'lantern-grove', from: [4, 1], to: [4, 0] }] },
+      null,
+    );
     const seen = watchMenus();
     fireEvent.click(button('move-home'));
     await gone();
-    await act(async () => void (await new Promise((done) => setTimeout(done, 400))));
-    expect(seen()).toEqual([shown.join(' | ')]);
-    expect(plans()).toBe(planned);
-    expect(await moves()).toHaveLength(0);
+    await waitFor(() => expect(planks()).toHaveLength(1));
+    expect(seen()).toEqual([menu().join(' | ')]);
   });
 
   it('looked at and left: the menu stays the one it was', async () => {
@@ -1072,6 +1077,44 @@ describe('what the family sees afterwards', () => {
     expect(said).not.toContain('ui.build.noroom');
     expect(said).not.toContain('ui.build.other');
     expect((await store.island()).buildings.lighthouse).toBeUndefined();
+    expect((await log()).map((e) => e.type)).not.toContain('material.spent');
+  });
+
+  it('a late answer about the price leaves the same building, chosen again at its price, alone', async () => {
+    const { log, store, say, arrives } = await home({
+      buildings: SEVEN.filter(([id]) => id !== 'storehouse').map(([id, at]) =>
+        id === 'lantern-grove' ? [id, [4, 0]] : [id, at],
+      ),
+      before: displacedBy('lighthouse', [2, 1], { stone: 5 }, 'project', [CHILD_G2, CHILD_K]),
+    });
+    const take = async () => {
+      await openSheet();
+      await waitFor(() => expect(cardOf('lighthouse').dataset.state).toBe('ready'));
+      return within(cardOf('lighthouse')).getByRole('button', { name: 'Build it' });
+    };
+    fireEvent.click(await take());
+    const plot = (await screen.findByTestId('plot-targets')).querySelector('button') as Element;
+    const go = holdWrite(store);
+    fireEvent.click(plot);
+    await payerGone(store);
+    fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
+    const build = await take();
+    // The price shows now, and the child takes it at that price.
+    await waitFor(() =>
+      expect(cardOf('lighthouse').querySelectorAll('li[data-material]').length).toBeGreaterThan(0),
+    );
+    fireEvent.click(build);
+    await screen.findByTestId('plot-targets');
+    await arrives(
+      'building.moved',
+      { moves: [{ instanceId: 'lantern-grove', from: [4, 0], to: [4, 1] }] },
+      null,
+    );
+    await go();
+    await waitFor(() => expect(say.mock.calls.map(([key]) => key)).toContain('ui.build.noroom'));
+    await act(async () => void (await new Promise((done) => setTimeout(done, 200))));
+    expect(screen.queryByTestId('build-sheet')).toBeNull();
+    expect(screen.queryByTestId('plot-targets')).toBeNull();
     expect((await log()).map((e) => e.type)).not.toContain('material.spent');
   });
 
