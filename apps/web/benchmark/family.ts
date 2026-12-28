@@ -32,6 +32,7 @@ import {
 import { familyFacts, loadFamilyLearners } from '@/island/building/familyFacts';
 import { type BuildCard, buildCards, freeAnchors, nextStone } from '@/island/building/rules';
 import {
+  beforeFirstBuild,
   type FirstBuildTarget,
   firstBuildTarget,
   firstRunStep,
@@ -458,13 +459,16 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
         state,
       }) ?? null;
     // As the island does before the menu shows: a friend may ask for what the family lacks.
-    const offered = await offerHelpful(engine, planned, {
-      gameData,
-      island,
-      inventory,
-      check: mini?.requestId ?? null,
-      facts: async () => ({ ...learners, ...islandFacts(island) }),
-    });
+    const log = { events: step.events, island };
+    const offered = beforeFirstBuild({ child: child.profile, log, gameData })
+      ? planned
+      : await offerHelpful(engine, planned, {
+          gameData,
+          island,
+          inventory,
+          check: mini?.requestId ?? null,
+          facts: async () => learners,
+        });
     return { planned: offered, mini, remediation };
   };
 

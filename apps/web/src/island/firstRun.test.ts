@@ -4,7 +4,13 @@ import type { AnyEventEnvelope, ChildId, IslandState } from '@number-island/shar
 import { describe, expect, it } from 'vitest';
 import { fixtureContent } from '@/data/store.test-support';
 import { adventurePlacementId } from '@/placement/adventure';
-import { type FirstRunInput, firstBuildTarget, firstRunStep, isNewcomer } from './firstRun';
+import {
+  beforeFirstBuild,
+  type FirstRunInput,
+  firstBuildTarget,
+  firstRunStep,
+  isNewcomer,
+} from './firstRun';
 
 const { gameData } = fixtureContent();
 const KID = '019a0000-0000-7000-8000-0000000026b1' as ChildId;
@@ -186,5 +192,35 @@ describe('firstBuildTarget', () => {
       recipe: { stone: 5, light: 3 },
       residentId: 'hobb',
     });
+  });
+});
+
+describe('beforeFirstBuild', () => {
+  const asked = (
+    events: AnyEventEnvelope[],
+    on = island({ name: 'Turtle Island' }),
+    skip = false,
+  ) =>
+    beforeFirstBuild({
+      child: { ...base().child, ...(skip ? { skipPlacement: true as const } : {}) },
+      log: { events, island: on },
+      gameData,
+    });
+  const sorted = [attempt(KID, 'placement', 1), probe(KID, 1, 2)];
+
+  it('holds at every step until the child has built, whether or not they left the step', () => {
+    expect(asked([], island())).toBe(true); // the name sheet
+    expect(asked([])).toBe(true); // the boxes
+    expect(asked(sorted)).toBe(true); // boxes left for another day
+    expect(asked([...sorted, measured(KID, 3)])).toBe(true); // the first home
+    expect(asked([...sorted, placed(SIB, 'shell-cottage', 3)])).toBe(true);
+    expect(asked([...sorted, placed(KID, 'shell-cottage', 3)])).toBe(false);
+  });
+
+  it('does not hold without a first run, or when no first build is left', () => {
+    expect(asked([], island(), true)).toBe(false); // the adventure is skipped
+    expect(asked([attempt(KID, 'practice', 1)])).toBe(false); // weeks of play
+    const full = island({ name: 'Turtle Island', buildings: cottage(3) });
+    expect(asked([...sorted, measured(KID, 3)], full)).toBe(false);
   });
 });

@@ -17,19 +17,16 @@
 // Loaded on demand with the plan, off the shell's path (02 §6a): the island hands in the engine.
 
 import type * as EngineModule from '@number-island/engine';
-import type { UnlockFacts } from '@number-island/engine/shell';
+import { islandFacts, type UnlockFacts } from '@number-island/engine/shell';
 import type {
   GameData,
   InventoryState,
   IslandState,
   MaterialId,
   PlannedRequest,
-  SkillGraph,
   WorkshopCapability,
 } from '@number-island/shared';
-import type { DataStore } from '@/data/store';
 import { workshopCapabilities } from '@/workshops/registry';
-import { familyFacts, loadFamilyLearners } from './building/familyFacts';
 import { helpersFor, lackedBy } from './building/helpFor';
 import { type BuildCard, buildCards } from './building/rules';
 import { type IslandPlan, isRemediation } from './planRequests';
@@ -156,17 +153,6 @@ export function askForShortage(
   return requests;
 }
 
-/** What the unlock rules read, now: every living child's learner state (`familyFacts`). */
-export async function familyFactsNow(
-  engine: Pick<typeof EngineModule, 'learnerModelFor'>,
-  store: Pick<DataStore, 'allProfiles' | 'skillStates' | 'everSkillStates' | 'now'>,
-  graph: SkillGraph,
-  island: IslandState,
-): Promise<UnlockFacts> {
-  const family = (await store.allProfiles()).filter((p) => p.deletedAt === undefined);
-  return familyFacts(engine, graph, island, await loadFamilyLearners(store, family), store.now());
-}
-
 /**
  * The plan as the island shows it. With no pier card that may change, nothing is worked out and
  * `facts` is not asked for.
@@ -175,7 +161,7 @@ export async function offerHelpful(
   engine: PierEngine & Pick<typeof EngineModule, 'surveySites'>,
   plan: IslandPlan,
   family: Family & {
-    /** What the unlock rules read, as the Build sheet has it (`familyFacts`). */
+    /** What the unlock rules read of the children: the Build sheet's own reading. */
     facts: () => Promise<UnlockFacts>;
     /** The request that opens a strand check, or null: its friend stays. */
     check: string | null;
@@ -187,7 +173,8 @@ export async function offerHelpful(
     .filter((r) => productOf(r) !== undefined)
     .map((r) => r.id);
   if (free.length === 0) return plan;
-  const facts = await family.facts();
+  // The island's own facts as they are now, like the sheet's.
+  const facts = { ...(await family.facts()), ...islandFacts(island) };
   const requests = askForShortage(engine, {
     requests: plan.requests,
     free,

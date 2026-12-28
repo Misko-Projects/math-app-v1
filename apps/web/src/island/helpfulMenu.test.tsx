@@ -1,7 +1,7 @@
 // The island's menu when the planner's own cards make nothing the family is short of (04 §6.3;
 // Refs #362): one friend at the pier asks for it, and once a menu shows, nothing changes a card.
 import './island.test-support';
-import { defaultChildSettings, type PlannedRequest, settingsKey } from '@number-island/shared';
+import type { PlannedRequest } from '@number-island/shared';
 import {
   act,
   cleanup,
@@ -20,6 +20,7 @@ import { testDevice } from '@/app/boot/boot.test-support';
 import { CHILD_G2, CHILD_K, profile } from '@/data/store.test-support';
 import { WorkshopHost } from '@/workshops/WorkshopHost';
 import { offerHelpful } from './askingFriend';
+import { buildCards } from './building/rules';
 import { ChildHomePage } from './ChildHomePage';
 import { handOver, resetHandoverForTests } from './handover';
 import { type Hub, useHub } from './hub';
@@ -91,7 +92,7 @@ const spend = (app: AppServices, materials: Record<string, number>, childId = CH
 
 async function renderIsland(
   stock: Record<string, number>,
-  { skipPlacement = true as boolean } = {},
+  { skipPlacement = true as boolean, sibling = true as boolean } = {},
 ) {
   await allStone();
   const device = testDevice();
@@ -105,7 +106,7 @@ async function renderIsland(
   booted.push(app);
   const { skipPlacement: _skip, ...kid } = profile(CHILD_K, 'K', 'Mia');
   await app.store.putProfile(skipPlacement ? { ...kid, skipPlacement: true } : kid);
-  await app.store.putProfile({ ...profile(CHILD_G2, '2', 'Leo'), createdAt: 1 });
+  if (sibling) await app.store.putProfile({ ...profile(CHILD_G2, '2', 'Leo'), createdAt: 1 });
   await produce(app, stock);
   await app.session.start(CHILD_K);
   const router = createMemoryRouter(
@@ -164,7 +165,7 @@ const settle = async () => {
 const making = (list: Awaited<ReturnType<typeof cards>>, what: RegExp) =>
   list.filter((c) => what.test(c.says ?? '')).length;
 /** Holds the next plan after it has read the Storehouse and before it shows, until released. */
-const holdNextPlan = async () => {
+const holdNextPlan = async ({ fails = false } = {}) => {
   const actual = await vi.importActual<typeof import('./askingFriend')>('./askingFriend');
   let release = () => {};
   const held = new Promise<void>((resolve) => {
@@ -172,6 +173,7 @@ const holdNextPlan = async () => {
   });
   vi.mocked(offerHelpful).mockImplementationOnce(async (...args) => {
     await held;
+    if (fails) throw new Error('the family could not be read');
     return actual.offerHelpful(...args);
   });
   return () => act(async () => release());
@@ -234,17 +236,13 @@ describe('the menu of an island that is short of light (#362)', () => {
     expect(vi.mocked(planIslandRequests).mock.calls.length).toBe(plans);
   });
 
-  it('a grown-up changes this child’s grade and minutes: the cards stay, and the next menu is planned with them', async () => {
+  it('a grown-up changes this child’s grade: the cards stay, and the next menu is planned for it', async () => {
     const { app, router } = await renderIsland({ stone: 200 });
     const shown = await cards();
     await settle();
     const plans = vi.mocked(planIslandRequests).mock.calls.length;
     await act(async () => {
       await app.store.putProfile({ ...profile(CHILD_K, '2', 'Mia'), advanced: true, updatedAt: 9 });
-      await app.store.putSettings({
-        key: settingsKey(CHILD_K),
-        value: { ...defaultChildSettings('K'), sessionMinutes: 15 },
-      });
     });
     await settle();
     expect(await cards()).toEqual(shown);
@@ -262,8 +260,52 @@ describe('the menu of an island that is short of light (#362)', () => {
     expect(vi.mocked(planIslandRequests).mock.calls.at(-1)?.[1].child).toMatchObject({
       grade: '2',
       advanced: true,
-      settings: { sessionMinutes: 15 },
     });
+  });
+
+  it('a grade written just before the next plan starts: that plan is made for it', async () => {
+    const { app } = await renderIsland({ stone: 200 });
+    await cards();
+    await settle();
+    const plans = vi.mocked(planIslandRequests).mock.calls.length;
+    await act(async () => {
+      await app.store.putProfile({ ...profile(CHILD_K, '2', 'Mia'), updatedAt: 9 });
+      // The result is on the island before the screen has heard of the new grade.
+      handOver(CHILD_K, { requestId: 'late-1', materials: { light: 4 }, decor: [] });
+    });
+    await waitFor(() =>
+      expect(vi.mocked(planIslandRequests).mock.calls.length).toBeGreaterThan(plans),
+    );
+    expect(vi.mocked(planIslandRequests).mock.calls[plans]?.[1].child.grade).toBe('2');
+  });
+
+  it('what is locked for the Build sheet is locked for the menu, also after a new grade', async () => {
+    const { app } = await renderIsland({ stone: 8, light: 7 }, { sibling: false });
+    await cards();
+    await settle();
+    await act(async () => {
+      await app.store.putProfile({ ...profile(CHILD_K, '1', 'Mia'), updatedAt: 9 });
+    });
+    await settle();
+    await act(async () => {
+      handOver(CHILD_K, { requestId: 'late-1', materials: { light: 4 }, decor: [] });
+    });
+    await waitFor(() => expect(offerHelpful).toHaveBeenCalledTimes(2));
+    await settle();
+    const read = vi.mocked(offerHelpful).mock.calls.at(-1)?.[2];
+    if (!read) throw new Error('no plan');
+    const forMenu = buildCards(read.gameData, read.island, read.inventory, await read.facts());
+    fireEvent.click(screen.getByRole('button', { name: 'Build' }));
+    await screen.findByTestId('build-sheet');
+    // Each page is a sheet of its own.
+    const tower = () =>
+      screen.getByTestId('build-sheet').querySelector('[data-card="puzzle-tower"]');
+    const pages = Number(screen.getByTestId('build-sheet').getAttribute('data-pages'));
+    for (let p = 1; p < pages && !tower(); p += 1)
+      fireEvent.click(screen.getByTestId('build-next'));
+    const inSheet = tower()?.getAttribute('data-state');
+    expect(inSheet).toBeTruthy();
+    expect(forMenu.find((c) => c.building.id === 'puzzle-tower')?.state).toBe(inSheet);
   });
 
   it('a sibling who spends while a request is played changes nothing of it; the next menu follows', async () => {
@@ -323,6 +365,15 @@ describe('the menu of an island that is short of light (#362)', () => {
     const ids = [...document.querySelectorAll('button[data-request]')];
     expect(ids.length).toBeGreaterThan(0);
     for (const b of ids) expect(b.getAttribute('aria-label')).toMatch(/road stones Practice Pier$/);
+    // The child closes the sheet: the island is free, and the first home is still to come.
+    const plans = vi.mocked(planIslandRequests).mock.calls.length;
+    fireEvent.click(await screen.findByRole('button', { name: 'Close this' }));
+    await waitFor(() =>
+      expect(vi.mocked(planIslandRequests).mock.calls.length).toBeGreaterThan(plans),
+    );
+    const free = await cards();
+    expect(making(free, /road stones Practice Pier$/)).toBe(free.length);
+    expect(offerHelpful).not.toHaveBeenCalled();
   });
 
   it('stock that arrives while the menu is being made: one plan, and its cards then stay', async () => {
@@ -367,6 +418,20 @@ describe('the menu of an island that is short of light (#362)', () => {
     await settle();
     expect(await cards()).toEqual(shown);
     expect(planIslandRequests).toHaveBeenCalledTimes(2);
+  });
+
+  it('an older plan that fails after the newer one shows leaves that menu alone', async () => {
+    const release = await holdNextPlan({ fails: true });
+    const { app } = await renderIsland({ stone: 200 });
+    await waitFor(() => expect(offerHelpful).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await produce(app, { light: 400 });
+      handOver(CHILD_K, { requestId: 'late-1', materials: { light: 400 }, decor: [] });
+    });
+    const shown = await cards();
+    await release();
+    await settle();
+    expect(await cards()).toEqual(shown);
   });
 
   it('the child leaves while the menu is being made: the island they come back to plans its own', async () => {

@@ -89,7 +89,7 @@ import { useIslandBuild } from './building/useIslandBuild';
 import { DressUpBadge } from './DressUpBadge';
 import { useDecorate } from './decorate/useDecorate';
 import { firstProblem } from './firstProblem';
-import { type FirstBuildTarget, hasBuilt } from './firstRun';
+import { beforeFirstBuild, type FirstBuildTarget } from './firstRun';
 import { MovedInCard, ResidentAtDoor, useMovedIn, whenQuiet } from './firstRunMoments';
 import { type HomeMoment, type Returned, useHomeMoments } from './homeMoments';
 import { type PickedPlacement, type RequestMoments, useHub } from './hub';
@@ -566,7 +566,7 @@ export function IslandHub({
     if (namedElsewhere && naming === 'closed') onNamed?.();
   }, [namedElsewhere, naming, onNamed]);
   const buildOpened = useRef(false);
-  const { ready: buildReady, openSheet } = build;
+  const { ready: buildReady, openSheet, learnerFacts } = build;
   useEffect(() => {
     if (firstKind !== 'build' || !buildReady || buildOpened.current) return;
     buildOpened.current = true;
@@ -580,16 +580,18 @@ export function IslandHub({
   // is decided once, before it shows: no change of the Storehouse and no write of a profile plans
   // again, so a card never changes its friend or what it makes while the child looks at it.
   const planKey = `${hub.result?.requestId ?? ''}:${builds}`;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: planKey re-plans after a request or a build; the child's profile is read as it is then
+  // biome-ignore lint/correctness/useExhaustiveDependencies: planKey re-plans after a request or a build; the profile is read again for each plan
   useEffect(() => {
     if (!idle || sessionId === '') return;
     let alive = true;
     (async () => {
-      const [engine, { familyFactsNow, offerHelpful }] = await Promise.all([
+      const [engine, { offerHelpful }] = await Promise.all([
         import('@number-island/engine'),
         import('./askingFriend'),
       ]);
-      const ctx = childContext(child, await store.childSettings(child.id));
+      // As it is now: the screen may not have heard of a write that is in the store already.
+      const me = (await store.allProfiles()).find((p) => p.id === child.id) ?? child;
+      const ctx = childContext(me, await store.childSettings(me.id));
       // The starting level from the profile's grade, written before the first plan (04 §5).
       await ensureGradePlacement(engine, store, graph, ctx);
       // Strand placements (04 §5 incremental placement): the log is read once; a child with a
@@ -638,15 +640,15 @@ export function IslandHub({
         }
       // Nothing here makes what the family is short of: a friend at the pier who does may ask
       // (#362). A child's first run has its own first things to make, until their home stands.
-      const firstSteps = firstRun !== undefined && !hasBuilt(step.events, child.id);
-      const offered = firstSteps
+      const log = { events: step.events, island: onIsland };
+      const offered = beforeFirstBuild({ child: me, log, gameData })
         ? planned
         : await offerHelpful(engine, planned, {
             gameData,
             island: onIsland,
             inventory: stock,
             check: placement?.requestId ?? null,
-            facts: () => familyFactsNow(engine, store, graph, onIsland),
+            facts: learnerFacts,
           });
       if (!alive) return;
       setVerifying([...checks].sort());
@@ -658,7 +660,10 @@ export function IslandHub({
         void workshopFor(r.workshopId)
           .load()
           .catch(() => {});
-    })().catch(raise);
+    })().catch((e) => {
+      // A plan that another one replaced says nothing more, not even that it failed.
+      if (alive) raise(e);
+    });
     return () => {
       alive = false;
     };
@@ -671,6 +676,7 @@ export function IslandHub({
     store,
     graph,
     gameData,
+    learnerFacts,
     controller,
     raise,
   ]);
