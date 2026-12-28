@@ -372,7 +372,7 @@ describe('what a build writes (02 §4.3)', () => {
 });
 
 describe('a building that lost its plots to an earlier one (02 §4.3; #22 part 3)', () => {
-  it('is gone with its resident once the earlier placement arrives, and is built again for one recipe', async () => {
+  it('is gone with its resident once the earlier placement arrives, and is built again for free', async () => {
     const { env, store } = await family();
     await produce(store, { stone: 20, light: 3, plank: 20 });
     await placeBuilding(
@@ -427,10 +427,10 @@ describe('a building that lost its plots to an earlier one (02 §4.3; #22 part 3
     expect(await asking()).not.toContain('ottie');
     expect((await store.inventory()).materials).toEqual(before);
 
-    // Built again from the sheet: the same card, a free plot, exactly one more recipe.
+    // Built again from the sheet: the same card without a price (#358), a free plot, nothing spent.
     env.clock.advance(60_000);
     const again = await hut();
-    expect(again).toMatchObject({ level: 1, state: 'ready' });
+    expect(again).toMatchObject({ level: 1, state: 'ready', paid: true, needs: [] });
     const [plot] = freeAnchors(gameData, island, again.building.footprint);
     if (!plot) throw new Error('no free plot for the hut');
     expect(await placeBuilding(store, CHILD_K, gameData, again, plot)).toMatchObject({
@@ -442,10 +442,7 @@ describe('a building that lost its plots to an earlier one (02 §4.3; #22 part 3
     expect(displacedPlacements(island)).toEqual([]);
     expect(island.residents.ottie).toMatchObject({ homeInstanceId: 'driftwood-hut' });
     expect(await asking()).toContain('ottie');
-    expect((await store.inventory()).materials).toMatchObject({
-      plank: (before.plank ?? 0) - 6,
-      stone: (before.stone ?? 0) - 4,
-    });
+    expect((await store.inventory()).materials).toEqual(before);
     // Another device that gets everything in another order shows the same island.
     const other = await testEnv().open();
     open.push(other);

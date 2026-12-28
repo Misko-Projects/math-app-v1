@@ -23,7 +23,14 @@
 // Wind-down (04 §6.4, 05 §8): no item is ever in progress here, so the session ends at once with
 // the signal's reason and the sunset plays; one that came during a request plays on return.
 
-import type { ChildId, ChildProfile, PlannedRequest, Recipe } from '@number-island/shared';
+import { type UnappliedMove, unappliedMoves } from '@number-island/engine/shell';
+import type {
+  BuildingId,
+  ChildId,
+  ChildProfile,
+  PlannedRequest,
+  Recipe,
+} from '@number-island/shared';
 import {
   BAND_CREST,
   BigButton,
@@ -84,6 +91,7 @@ import { ArrivalCard, useArrivals } from './ArrivalCard';
 import { BookIcon } from './book/BookIcon';
 import { HammerIcon, StoneChip, StorehouseIcon } from './building/BuildIcons';
 import { offeredPlots, PlotTargets, plotRects, useSceneMap } from './building/PlotTargets';
+import { buildingName } from './building/rules';
 import { type Hint, useHelp } from './building/useHelp';
 import { useIslandBuild } from './building/useIslandBuild';
 import { DressUpBadge } from './DressUpBadge';
@@ -126,6 +134,7 @@ import {
   familyMembers,
   makersOf,
   markDisplacedTold,
+  undoneMove,
 } from './shared/family';
 import { useWindDownHere } from './useWindDownHere';
 import { jarCount, WeeklyJar } from './WeeklyJar';
@@ -142,6 +151,7 @@ export type IslandFirstRun =
 
 const BuildSheet = lazy(() => import('./building/BuildSheet'));
 const HelpHand = lazy(() => import('./building/HelpHand'));
+const MoveScreen = lazy(() => import('./move/MoveScreen'));
 // Paged piles (#36), loaded after the home rather than with it: the boot's JS stays in budget.
 const StorehouseSheet = lazy(() => import('./Storehouse'));
 // Decorate mode, the decor on the map and the naming step load when they are first needed.
@@ -303,6 +313,10 @@ export function IslandHub({
   const requests = plan?.requests ?? null;
   const [storehouseOpen, setStorehouseOpen] = useState(false);
   const [bookOpen, setBookOpen] = useState(false);
+  /** The Move screen is open: for any building, or to make room for one. */
+  const [moving, setMoving] = useState<{ for: BuildingId | null } | null>(null);
+  /** The time limit closed it, or kept it closed. */
+  const [moveCapped, setMoveCapped] = useState(false);
   const decorate = useDecorate(child);
   const [naming, setNaming] = useState<'closed' | 'open' | 'used'>('closed');
   // Counts the builds of this visit: the island plans again after each (a new workshop or a new
@@ -342,7 +356,8 @@ export function IslandHub({
   // for decorate mode, whose tray stands in their place.
   const aside = busy || build.counting !== null || decorate.open || moment !== null;
   // Nothing covers the island: what arrives would be seen.
-  const clear = !aside && !bookOpen && !storehouseOpen && !build.sheetOpen && naming !== 'open';
+  const clear =
+    !aside && !moving && !bookOpen && !storehouseOpen && !build.sheetOpen && naming !== 'open';
   // The arrival moment: a newcomer is shown once the home is free (never over a sheet, placing,
   // a write, construction, the stone walk or the first run's own moment at the door).
   const free = hub.picked === null && clear && target === null;
@@ -442,10 +457,24 @@ export function IslandHub({
   // This child's placements that lost their plots to an earlier one from another device (02
   // §4.3), read when the island is: said once, on this visit, and not again on this device.
   // The line stays while one of them is still displaced: built again, it gives way.
+  // In the same way a move made on this tablet that did not hold (#358): the building it is about.
   const [displaced, setDisplaced] = useState<string[] | null>(null);
+  const [undone, setUndone] = useState<UnappliedMove | undefined>();
   useEffect(() => {
-    if (island && displaced === null) setDisplaced(displacedFor(island, child.id));
-  }, [island, displaced, child.id]);
+    if (!island || displaced !== null) return;
+    const lost = displacedFor(island, child.id);
+    // Only then is there more to read before the guide speaks.
+    if (unappliedMoves(island).length === 0) return setDisplaced(lost);
+    let alive = true;
+    store.device().then(({ deviceId }) => {
+      if (!alive) return;
+      setUndone(undoneMove(island, deviceId));
+      setDisplaced(lost);
+    }, raise);
+    return () => {
+      alive = false;
+    };
+  }, [island, displaced, child.id, store, raise]);
   // A friend who can help with what the Build sheet's card is short of (#284): never while a
   // moment's card shows, and not before it is known that none is on its way: in the queue, in a
   // result that came in late or is being read, or a newcomer's.
@@ -473,19 +502,30 @@ export function IslandHub({
               : 'ui.decor.all'
           : help.line
             ? 'ui.build.point'
-            : decorate.capped && !news
-              ? 'ui.decor.closed'
+            : (decorate.capped || moveCapped) && !news
+              ? moveCapped
+                ? 'ui.move.closed'
+                : 'ui.decor.closed'
               : island && displaced?.some((key) => displacedKeys(island, child.id).includes(key))
                 ? 'ui.island.displaced'
-                : firstRun?.kind === 'name'
-                  ? 'ui.island.name.pick'
-                  : target
-                    ? 'ui.firstrun.build'
-                    : made.length > 0
-                      ? 'ui.island.made'
-                      : welcome
-                        ? welcome.welcome
-                        : 'ui.island.hello';
+                : undone
+                  ? 'ui.move.undone'
+                  : firstRun?.kind === 'name'
+                    ? 'ui.island.name.pick'
+                    : target
+                      ? 'ui.firstrun.build'
+                      : made.length > 0
+                        ? 'ui.island.made'
+                        : welcome
+                          ? welcome.welcome
+                          : 'ui.island.hello';
+
+  // The building the line is about, named before it.
+  const about =
+    line === 'ui.move.undone' && undone
+      ? buildingName(island?.buildings[undone.instanceId]?.buildingId ?? undone.instanceId)
+      : null;
+  const sayLine = () => (about ? void sayLines(audio, [{ key: about }, { key: line }]) : say(line));
 
   // The guide speaks once per visit: that a building has to be placed again, what the request
   // just made, the island's name, or the greeting. Back from a request that laid a road stone
@@ -534,7 +574,8 @@ export function IslandHub({
       // Told once its turn comes: dropped before (the home left), it is still owed.
       if (welcome && (target || line === welcome.welcome)) markWelcomed(child.id, welcome);
       if (displaced.length > 0) markDisplacedTold(displaced);
-      return sayLines(audio, lines);
+      else if (undone && line === 'ui.move.undone') markDisplacedTold([undone.eventId]);
+      return sayLines(audio, about ? [{ key: about }, ...lines] : lines);
     });
     greetings.current.push(greeting);
   }, [
@@ -550,6 +591,8 @@ export function IslandHub({
     countOn,
     audio,
     target,
+    undone,
+    about,
   ]);
 
   // The first run's sheets open by themselves, as the guide says what they are for: the name
@@ -1030,11 +1073,15 @@ export function IslandHub({
             >
               <Guide guide={child.guide} mood="talk" height={96} bob />
             </button>
-            <SpeechBubble say={line} tail="left" showText />
+            {about ? (
+              <SpeechBubble words={`${text(about)}: ${text(line)}`} onPress={sayLine} tail="left" />
+            ) : (
+              <SpeechBubble say={line} tail="left" showText />
+            )}
             {/* A long line wraps in its bubble; the speaker keeps its size beside it, at the top
                 like All done and the column's buttons: their centres share one line (#36). */}
             <span className="flex shrink-0 self-start">
-              <ReplayButton onPress={() => say(line)} />
+              <ReplayButton onPress={sayLine} />
             </span>
           </div>
         </div>
@@ -1151,6 +1198,7 @@ export function IslandHub({
             onPress={() => {
               if (decorate.open) return decorate.done();
               setLateBefore(lateThings);
+              setMoveCapped(false);
               decorate.start();
             }}
             data={{ 'data-testid': 'decor-open', 'data-capped': String(decorate.capped) }}
@@ -1478,6 +1526,23 @@ export function IslandHub({
           />
         </Suspense>
       ) : null}
+      {moving ? (
+        <Suspense fallback={null}>
+          <MoveScreen
+            child={child}
+            forBuilding={moving.for}
+            tray={<FlowerIcon />}
+            onClose={(limit) => {
+              setMoving(null);
+              setMoveCapped(limit);
+              if (limit) say('ui.move.closed');
+              requestAnimationFrame(() =>
+                document.querySelector<HTMLElement>('[data-testid="build-open"]')?.focus(),
+              );
+            }}
+          />
+        </Suspense>
+      ) : null}
       {/* Loaded when it is first opened, and kept: closing returns the focus as any sheet does. */}
       {naming !== 'closed' ? (
         <Suspense fallback={null}>
@@ -1529,6 +1594,11 @@ export function IslandHub({
             gameData={gameData}
             mode={child.grade === 'K' ? 'ten-frames' : 'base-ten'}
             onBuy={build.buy}
+            onMove={(id) => {
+              build.closeSheet();
+              setLateBefore(lateThings);
+              setMoving({ for: id });
+            }}
             {...(target ? { highlight: target.building.id } : {})}
           />
         </Suspense>

@@ -129,10 +129,12 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
     () => (island && facts ? growthHint(gameData, island, facts, sites ?? undefined) : null),
     [gameData, island, facts, sites],
   );
-  const placing = useMemo(
-    () => (chosen && sites ? { ...chosen, anchors: [...sites.offers(chosen.building.id)] } : null),
-    [chosen, sites],
-  );
+  const placing = useMemo(() => {
+    if (!chosen || !sites) return null;
+    // The card as it is now: a sync may have made the building free, or no longer so.
+    const now = cards.find((c) => c.building.id === chosen.building.id && !c.instanceId);
+    return { ...(now ?? chosen), anchors: [...sites.offers(chosen.building.id)] };
+  }, [chosen, sites, cards]);
   // The last place went to another tablet's building while the child was choosing.
   const noneLeft = placing?.anchors.length === 0;
   useEffect(() => {
@@ -210,7 +212,7 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
       write(async () => {
         const r = await placeBuilding(store, child.id, gameData, card, plot, bring);
         // Refused only because of the plot: nothing was written, and the child picks another one.
-        if (!r.ok && (r.reason === 'taken' || r.reason === 'held')) {
+        if (!r.ok && (r.reason === 'taken' || r.reason === 'held' || r.reason === 'price')) {
           setRefused(true);
           say('ui.build.other');
           return;

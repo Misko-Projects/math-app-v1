@@ -17,11 +17,12 @@
 // when a request on the island makes one of them (`helpFor.ts`), and closing the sheet tells the
 // island which card that was. Nothing here writes: the island does.
 
-import type { GameData, NarrationKey, PlannedRequest } from '@number-island/shared';
+import type { BuildingId, GameData, NarrationKey, PlannedRequest } from '@number-island/shared';
 import {
   BigButton,
   BuildingArtView,
   buildingArtFor,
+  IconButton,
   type ItemArt,
   icons,
   materialArtFor,
@@ -35,11 +36,14 @@ import {
 } from '@number-island/ui';
 import { type ReactNode, useState } from 'react';
 import { useAppServices } from '@/app/AppServices';
+import { useIsland } from '@/data/hooks';
 import { InkFit } from '../book/InkFit';
+import { MoveIcon } from '../move/MoveIcon';
+import { useMendable } from '../move/survey';
 import type { PileMode } from '../Storehouse';
 import { FootprintIcon, HammerIcon, StoneChip } from './BuildIcons';
 import { cardInQuestion, helpersFor } from './helpFor';
-import type { BuildCard, RecipeNeed, RuleHint } from './rules';
+import { type BuildCard, buildingName, type RecipeNeed, type RuleHint } from './rules';
 
 export const CARDS_PER_PAGE = 2;
 
@@ -86,8 +90,6 @@ type ArtId = Parameters<typeof BuildingArtView>[0]['id'];
 export function artIdOf(art: string): ArtId | null {
   return buildingArtFor(art) ? (art.replace(/^building\//, '') as ArtId) : null;
 }
-
-export const buildingName = (id: string) => `game.building.${id}` as NarrationKey;
 
 function LockIcon({ size = 44 }: { size?: number }) {
   return (
@@ -329,6 +331,7 @@ function Card({
   alone,
   helped,
   onAsk,
+  onMove,
 }: {
   card: BuildCard;
   /** What makes the island bigger next. */
@@ -342,6 +345,8 @@ function Card({
   helped: boolean;
   /** The child asked about this card: its picture or its speaker. */
   onAsk: (card: BuildCard) => void;
+  /** It has no place, and moving one building gives it one (#358): null when that is not so. */
+  onMove: (() => void) | null;
   /** The first run points here: a sunshine ring around the card's build key (still under reduced motion). */
   highlighted?: boolean;
 }) {
@@ -370,7 +375,9 @@ function Card({
           ? 'ui.build.short'
           : 'ui.build.short.wait'
         : card.noRoom
-          ? NO_ROOM_LINE[card.noRoom]
+          ? onMove
+            ? 'ui.build.blocked.move'
+            : NO_ROOM_LINE[card.noRoom]
           : hint
             ? HINT_LINE[hint.kind]
             : null;
@@ -407,9 +414,17 @@ function Card({
       </>
     ) : card.noRoom === 'held' && growth ? (
       <Hint hint={growth} gameData={gameData} />
-    ) : card.noRoom === 'blocked' ? (
+    ) : onMove ? null : card.noRoom === 'blocked' ? (
       <FootprintIcon footprint={building.footprint} />
     ) : null;
+  const makeRoom = onMove ? (
+    <IconButton
+      label="ui.move.open"
+      icon={<MoveIcon />}
+      onPress={onMove}
+      data={{ 'data-testid': 'move-for' }}
+    />
+  ) : null;
   const speaker = why ? (
     <ReplayButton
       caption={false}
@@ -458,6 +473,7 @@ function Card({
       <>
         {unlocks}
         {speaker}
+        {makeRoom}
       </>,
     )
   ) : null;
@@ -596,6 +612,7 @@ export default function BuildSheet({
   gameData,
   mode,
   onBuy,
+  onMove,
   highlight,
   requests,
   recommended,
@@ -613,6 +630,8 @@ export default function BuildSheet({
   mode: PileMode;
   /** The child chose a card that can be bought now. */
   onBuy: (card: BuildCard) => void;
+  /** The child wants to move a building that stands: any, or one that makes room for this one. */
+  onMove: (forBuilding: BuildingId | null) => void;
   /** The building the first run points at (05 §10 step 5): the sheet opens on its page. */
   highlight?: string;
   /** The requests the island offers now, in the planner's order. */
@@ -621,6 +640,16 @@ export default function BuildSheet({
   recommended: number;
 }) {
   const { textLabels } = useUiPreferences();
+  const { content } = useAppServices();
+  const island = useIsland();
+  // The first run has one thing to do here, and nothing stands before the first building.
+  const canMove = highlight === undefined && Object.keys(island?.buildings ?? {}).length > 0;
+  const mendable = useMendable(
+    content.store.gameData,
+    island,
+    open && canMove && cards.some((c) => c.noRoom === 'blocked'),
+  );
+  const mends = (c: BuildCard) => c.noRoom === 'blocked' && mendable.has(c.building.id);
   const plan = pagesOf(cards, textLabels);
   const pointed = Math.max(
     0,
@@ -647,6 +676,16 @@ export default function BuildSheet({
       onClose={() => onClose(cardInQuestion(cards, plan[at] ?? [], asked))}
       label="ui.build.open"
       placement="center"
+      lead={
+        canMove ? (
+          <IconButton
+            label="ui.move.open"
+            icon={<MoveIcon />}
+            onPress={() => onMove(null)}
+            data={{ 'data-testid': 'move-open' }}
+          />
+        ) : undefined
+      }
       header={<SheetPager at={at} pages={pages} onPage={setPage} testId="build" />}
     >
       {open ? (
@@ -655,7 +694,7 @@ export default function BuildSheet({
           measureKey={`${mode} ${textLabels} ${cards
             .map(
               (c) =>
-                `${c.building.id}:${c.state}:${c.noRoom}:${c.level}:${c.needs.map((n) => `${n.need}-${n.missing}`)}`,
+                `${c.building.id}:${c.state}:${c.noRoom}:${mends(c)}:${c.level}:${c.needs.map((n) => `${n.need}-${n.missing}`)}`,
             )
             .join(' ')}`}
           pages={plan.map((shown, p) => (
@@ -678,6 +717,7 @@ export default function BuildSheet({
                   alone={shown.length === 1}
                   helped={helpersFor(card, requests, recommended).length > 0}
                   onAsk={(c) => setAsked(c.building.id)}
+                  onMove={mends(card) ? () => onMove(card.building.id) : null}
                 />
               ))}
             </ul>
