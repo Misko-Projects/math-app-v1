@@ -136,6 +136,10 @@ with `--intervention <id>`; nothing of the baseline is edited. An intervention c
 content (a recipe, for example), the starting materials or the plan. `example-start-with-light.ts`
 is one to copy. Raise its `version` when you change what it does.
 
+`planners-own-menu.ts` turns off the friend who asks for what the family is short of (04 §6.3). The
+benchmark plays that rule as the app does, so a run with it and one without show what it brings on
+one commit, whatever the content is by then.
+
 ```ts
 const intervention: Intervention = {
   id: 'cheaper-bakery',
