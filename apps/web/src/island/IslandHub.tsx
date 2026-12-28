@@ -471,7 +471,8 @@ export function IslandHub({
     // Only then is there more to read before the guide speaks.
     if (unappliedMoves(island).length === 0) return setDisplaced(lost);
     store.device().then(({ deviceId }) => {
-      setUndone(undoneMove(island, deviceId));
+      // Read again meanwhile (the island changed): what was found, and maybe told, stays.
+      setUndone((found) => found ?? undoneMove(island, deviceId));
       setDisplaced(lost);
     }, raise);
   }, [island, displaced, child.id, store, raise]);
