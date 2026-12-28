@@ -48,9 +48,12 @@ async function renderSkill(path: string, sibling = false) {
       {
         path: '/parent/skills/*',
         element: (
-          <main>
-            <ParentSkills />
-          </main>
+          <>
+            <header />
+            <main>
+              <ParentSkills />
+            </main>
+          </>
         ),
       },
     ],
@@ -135,7 +138,7 @@ describe('<ParentSkills> a skill’s page', () => {
 
 describe('<ParentSkills> the path, and coming back to the list', () => {
   /** jsdom lays nothing out: the scroll position is a number, and `place` says where links are. */
-  function page(place = () => ({ top: 100, bottom: 150 })) {
+  function page(place = () => ({ top: 100, bottom: 150 }), bar = () => 60) {
     let y = 0;
     vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => y);
     vi.spyOn(window, 'scrollTo').mockImplementation(((_x: number, to: number) => {
@@ -144,7 +147,7 @@ describe('<ParentSkills> the path, and coming back to the list', () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: Element,
     ) {
-      return (this.tagName === 'HEADER' ? { top: 0, bottom: 60 } : place()) as DOMRect;
+      return (this.tagName === 'HEADER' ? { top: bar() - 60, bottom: bar() } : place()) as DOMRect;
     });
     return {
       scroll: (to: number) => {
@@ -239,9 +242,13 @@ describe('<ParentSkills> the path, and coming back to the list', () => {
     }
   });
 
-  it('scrolls to the opened link only when no part of it shows any more', async () => {
+  it('scrolls to the opened link only when its middle does not show any more', async () => {
     let at = { top: 100, bottom: 150 };
-    page(() => at);
+    let bar = 60;
+    page(
+      () => at,
+      () => bar,
+    );
     const reveal = vi.fn();
     Element.prototype.scrollIntoView = reveal;
     await renderSkill('/parent/skills/CNT');
@@ -253,15 +260,23 @@ describe('<ParentSkills> the path, and coming back to the list', () => {
       return reveal.mock.calls.length;
     };
     expect(await visit()).toBe(0);
-    // Half behind the header (its lower edge is at 60), or half below the window: still there.
-    at = { top: 30, bottom: 80 };
+    // Partly behind the header (its lower edge is at 60), or partly below the window: still there.
+    at = { top: 40, bottom: 90 };
     expect(await visit()).toBe(0);
-    at = { top: window.innerHeight - 10, bottom: window.innerHeight + 40 };
+    at = { top: window.innerHeight - 30, bottom: window.innerHeight + 20 };
     expect(await visit()).toBe(0);
-    at = { top: -200, bottom: -150 };
+    // Only an edge of it shows, or nothing.
+    at = { top: 20, bottom: 70 };
     expect(await visit()).toBe(1);
-    at = { top: window.innerHeight + 5, bottom: window.innerHeight + 55 };
+    at = { top: window.innerHeight - 10, bottom: window.innerHeight + 40 };
     expect(await visit()).toBe(2);
+    at = { top: -200, bottom: -150 };
+    expect(await visit()).toBe(3);
+    // The header has scrolled away with the page, far above the link.
+    bar = -500;
+    expect(await visit()).toBe(4);
+    at = { top: -20, bottom: 30 };
+    expect(await visit()).toBe(4);
   });
 
   it('a skill opened some other way leads back to its own area, from the top', async () => {

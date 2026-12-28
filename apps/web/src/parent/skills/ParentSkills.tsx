@@ -477,9 +477,7 @@ function Path({ items, name, go }: { items: readonly PathItem[]; name: string; g
           <div className="min-w-0 flex-1">
             <h3 className="text-ink-soft">{it.title}</h3>
             {it.link ? <NextLink link={it.link} go={go} /> : null}
-            {it.kind === 'this' ? (
-              <p className="my-1.5 flex min-h-11 items-center font-bold">{name}</p>
-            ) : null}
+            {it.kind === 'this' ? <p className="my-1.5 font-bold">{name}</p> : null}
             {it.open.length > 0 ? (
               <ul className="my-1.5 flex flex-col gap-1">
                 {it.open.map((l) => (

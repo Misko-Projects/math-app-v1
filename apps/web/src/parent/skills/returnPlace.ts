@@ -43,11 +43,13 @@ const linksTo = (href: string | null) =>
     (a) => a.getAttribute('href') === href,
   );
 
-/** Above the window or behind the sticky header, or below the window: no part of it shows. */
+/** Its middle is above the window, behind the sticky header, or below the window. */
 function hidden(link: Element): boolean {
   const r = link.getBoundingClientRect();
   const bar = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
-  return r.bottom <= bar || r.top >= window.innerHeight;
+  const middle = (r.top + r.bottom) / 2;
+  // The header can have scrolled away: then the window's own top counts.
+  return middle <= Math.max(0, bar) || middle >= window.innerHeight;
 }
 
 export type Leave = (link: HTMLAnchorElement) => void;
@@ -55,8 +57,8 @@ export type Leave = (link: HTMLAnchorElement) => void;
 /**
  * `ready`: the section's content is on the page. A page opened by a link starts at its top. One a
  * parent comes back to takes its place again, once: the same scroll position, and focus on the
- * link that was opened. When no part of that link shows there (the window has another shape, or the
- * lines above it have changed), the page scrolls to the link instead.
+ * link that was opened. When the middle of that link does not show there (the window has another
+ * shape, or the lines above it have changed), the page scrolls to the link instead.
  */
 export function useReturnPlace(ready: boolean) {
   const { key, state } = useLocation();
