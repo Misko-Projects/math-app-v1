@@ -16,8 +16,9 @@ import { requestPlace } from '@/island/requestCards';
 export const PIER = 'practice-pier';
 /**
  * The workshops that the game as shipped lets a family use from the first day. The list says how the
- * reports count, not what the app does: a change may give one of them a price, so that the family has
- * to build it first, and "a new workshop" must still mean the same in both reports.
+ * reports count, not what the app does: a change may give one of them a price, and "a new workshop"
+ * must still mean the same in both reports. A family then has to build Road Crew or Lantern Grove
+ * before it works; the pier always works, because the planner needs it (`practicePier`).
  */
 export const STARTER_WORKSHOPS: readonly string[] = [PIER, 'road-crew', 'lantern-grove'];
 const STONE: MaterialId = 'stone';
@@ -250,7 +251,7 @@ export const RUN_DEFINITIONS = {
   target:
     'The first card of the build sheet that is unlocked and short: the recipe with the least missing. Its missing materials are what a "match" brings.',
   workshopTarget:
-    'The next workshop: the unlocked new workshop with the least missing. New is every workshop but `starterWorkshops`, a fixed list that says how this report counts: the game as shipped lets a family use those before they are placed. When a change gives one of them a price, the family has to build it first, and it still does not count as new. Counted beside the target because upgrades are nearly always the closest recipe.',
+    'The next workshop: the unlocked new workshop with the least missing. New is every workshop but `starterWorkshops`, a fixed list that says how this report counts: the game as shipped lets a family use those before they are placed. When a change gives one of them a price, it still does not count as new, though the family has to build Road Crew or Lantern Grove before it works; the pier always works. Counted beside the target because upgrades are nearly always the closest recipe.',
   pick: 'One card picked from one menu. Menus are planned again after every request and every build; only the menu a card was picked from counts.',
   builds:
     'Every building and level built, with the day, the family requests and the active minutes played before it. `cost` is the materials it took. `waited` is the requests the family played between first seeing the recipe unlocked and building it; the mean wait leaves out what costs nothing.',

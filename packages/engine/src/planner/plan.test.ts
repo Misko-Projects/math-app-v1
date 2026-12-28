@@ -33,7 +33,7 @@ import {
   syntheticGraph,
 } from '../learner/synthetic.test-support';
 import { DAY_MS, PARAMS } from '../params';
-import { neededTemplates, type PlanOptions, planSession, rankNewSkills } from './plan';
+import { neededTemplates, type PlanOptions, planSession, rankNewSkills, turnOf } from './plan';
 import { targetDifficulty } from './target';
 import { PRACTICE_PIER, PUZZLE_TOWER, RHYTHM_ORCHARD } from './workshops';
 
@@ -1601,5 +1601,23 @@ describe('evidence templates and needed variety (04 §3, §6.3, §7a)', () => {
     expect(
       plan(input({ state: done, workshopsAvailable: [COUNTER] })).requests[0]?.workshopId,
     ).toBe('count-hall');
+  });
+});
+
+describe('turnOf: the number a plan’s turns start from (04 §6.3; Refs #362)', () => {
+  it('is read off a request, and says whose turn it was at the Practice Pier', () => {
+    const pool = ['ann', 'bo', 'cy', 'di', 'ed'];
+    // Hosts no format, so every request is planned for the pier, where its residents ask.
+    const idle = cap('idle-works', [], { residents: pool, produces: ['stone'] });
+    const seen = new Set<string>();
+    for (let i = 0; i < 20; i += 1) {
+      const p = plan(input({ now: NOW + i * 60_000, workshopsAvailable: [idle] }));
+      p.requests.forEach((r, n) => {
+        expect(r.workshopId).toBe(PRACTICE_PIER);
+        expect(r.residentId).toBe(pool[(turnOf(r) + n) % pool.length]);
+        seen.add(r.residentId);
+      });
+    }
+    expect(seen.size).toBe(5);
   });
 });

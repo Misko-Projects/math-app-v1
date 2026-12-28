@@ -22,6 +22,7 @@ import {
 } from '@number-island/shared';
 import { ensureGradePlacement } from '@/data/gradePlacement';
 import { currentAdventureId } from '@/data/placementEvents';
+import { offerHelpful } from '@/island/askingFriend';
 import {
   layNextStone,
   placeBuilding,
@@ -31,6 +32,7 @@ import {
 import { familyFacts, loadFamilyLearners } from '@/island/building/familyFacts';
 import { type BuildCard, buildCards, freeAnchors, nextStone } from '@/island/building/rules';
 import {
+  beforeFirstBuild,
   type FirstBuildTarget,
   firstBuildTarget,
   firstRunStep,
@@ -420,7 +422,7 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
   };
 
   /** The island's plan, in the order `IslandHub`'s plan effect makes it. */
-  const planMenu = async (child: Player, session: PlaySession) => {
+  const planMenu = async (child: Player, session: PlaySession, learners: UnlockFacts) => {
     const id = child.profile.id;
     await ensureGradePlacement(engine, store, graph, child.context);
     const step = await strandStep(
@@ -432,14 +434,16 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
     const state = await store.skillStates(id);
     if (!state) throw new BenchmarkError(`no learner state for ${id}`);
     const remediation = world.remediation.peek(id);
+    const island = await islandNow();
+    const inventory = await inventoryNow();
     const planned = plan(engine, {
       placedAt: step.placedAt,
       child: child.context,
       state,
       graph,
       gameData,
-      island: await islandNow(),
-      inventory: await inventoryNow(),
+      island,
+      inventory,
       now,
       minutes: Math.max(1, Math.ceil((session.budgetMs - session.elapsedMs()) / 60_000)),
       ...(remediation ? { remediation } : {}),
@@ -454,7 +458,18 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
         child: child.context,
         state,
       }) ?? null;
-    return { planned, mini, remediation };
+    // As the island does before the menu shows: a friend may ask for what the family lacks.
+    const log = { events: step.events, island };
+    const offered = beforeFirstBuild({ child: child.profile, log, gameData })
+      ? planned
+      : await offerHelpful(engine, planned, {
+          gameData,
+          island,
+          inventory,
+          check: mini?.requestId ?? null,
+          facts: async () => learners,
+        });
+    return { planned: offered, mini, remediation };
   };
 
   // ---------- one session ----------
@@ -533,7 +548,7 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
    */
   const openBehindSheet = async (child: Player, session: PlaySession): Promise<UnlockFacts> => {
     const learners = await open(child);
-    await planMenu(child, session);
+    await planMenu(child, session, learners);
     return learners;
   };
 
@@ -563,25 +578,33 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
       } else if (next === 'build' && evolving) {
         const target = firstBuildTarget(gameData, await store.island());
         if (!target || session.windingDown()) return session.windingDown();
-        await firstBuild(child, target, await openBehindSheet(child, session));
-        return true;
+        // Without a place for the home the child closes the sheet, and the island is free.
+        if (await firstBuild(child, target, await openBehindSheet(child, session))) return true;
+        return session.windingDown();
       } else return session.windingDown();
       if (session.windingDown()) return true;
     }
     throw new BenchmarkError(`${scenario.id}: the first run never ends`);
   };
 
-  const firstBuild = async (child: Player, target: FirstBuildTarget, learners: UnlockFacts) => {
+  /** The first build, or false when the home has no place now (05 §6): then nothing is built. */
+  const firstBuild = async (
+    child: Player,
+    target: FirstBuildTarget,
+    learners: UnlockFacts,
+  ): Promise<boolean> => {
     const view = await viewNow(learners);
     see(view.cards);
     const card = view.cards.find(
       (c) => c.building.id === target.building.id && c.level === target.level,
     );
+    if (card?.state === 'no-room') return false;
     if (card?.state !== 'ready')
       throw new BenchmarkError(
-        `the boxes did not pay for ${target.building.id} level ${target.level}: they give what level 1 takes, in its proportions`,
+        `the boxes did not pay for ${target.building.id} level ${target.level}: they deal out what level 1 takes, over and over, and stop with the last box`,
       );
     await build(child, card);
+    return true;
   };
 
   /** Today's boxes of the placement adventure (`PlacementScreen`). */
@@ -613,7 +636,7 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
       step();
       const learners = await visit(child, session.windingDown);
       if (session.windingDown()) return;
-      const { planned, mini, remediation } = await planMenu(child, session);
+      const { planned, mini, remediation } = await planMenu(child, session, learners);
       const menu = planned.requests;
       const view = await viewNow(learners);
       const onPier = pierCards(gameData, mini);
