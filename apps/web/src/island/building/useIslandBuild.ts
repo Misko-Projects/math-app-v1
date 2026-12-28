@@ -5,6 +5,8 @@
 //   offered are the ones that leave a place for every building still to come (#357), read from the
 //   island as it is: when another tablet's building arrives meanwhile they are worked out again,
 //   and a plot that is refused all the same costs nothing and leaves the child choosing.
+// - A building that was free (paid for already, #358) and has a price by the time its plot is tapped
+//   goes back to the sheet, or the other way round: the write takes only the price the child saw.
 // - A build or an upgrade is in the log before the construction step starts, so leaving during it
 //   loses nothing; the step ends on the build clock or when the child skips it.
 // - A road stone: written, then the walk counts on along the last stones to the new one, aloud.
@@ -49,7 +51,10 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
   const [learners, setLearners] = useState<UnlockFacts | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetUsed, setSheetUsed] = useState(false);
-  const [chosen, setPlacing] = useState<BuildCard | null>(null);
+  /** `asks`: the write found that its price is not the one the child agreed to. */
+  const [chosen, setPlacing] = useState<(BuildCard & { asks?: boolean }) | null>(null);
+  /** From the start of a write until its answer, and the residents it brought, are known. */
+  const [writingNow, setWritingNow] = useState(false);
   /** The plot the child tapped was refused: the guide's line asks for another one. */
   const [refused, setRefused] = useState(false);
   const [engine, setEngine] = useState<typeof EngineModule | null>(null);
@@ -145,8 +150,15 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
     () => (chosen && sites ? { ...chosen, anchors: [...sites.offers(chosen.building.id)] } : null),
     [chosen, sites],
   );
-  // The last place went to another tablet's building while the child was choosing.
-  const noneLeft = placing?.anchors.length === 0;
+  const asks = chosen?.asks;
+  useEffect(() => {
+    if (!asks) return;
+    setPlacing(null);
+    setSheetOpen(true);
+  }, [asks]);
+  // The last place went to another tablet's building while the child was choosing. The answer of a
+  // write comes first: it may be about the price.
+  const noneLeft = placing?.anchors.length === 0 && !writingNow && !asks;
   useEffect(() => {
     if (!noneLeft) return;
     setPlacing(null);
@@ -161,7 +173,6 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
   const bring = useCallback((id: string) => {
     brought.current.add(id);
   }, []);
-  const [writingNow, setWritingNow] = useState(false);
   const write = useCallback(
     (fn: () => Promise<void>) => {
       if (writing.current) return;
@@ -221,6 +232,10 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
       if (!card) return;
       write(async () => {
         const r = await placeBuilding(store, child.id, gameData, card, plot, bring);
+        if (!r.ok && r.reason === 'price') {
+          // The child may have gone back meanwhile, and chosen again: that choice is not asked about.
+          return setPlacing((c) => (c && c === chosen ? { ...c, asks: true } : c));
+        }
         // Refused only because of the plot: nothing was written, and the child picks another one.
         if (!r.ok && (r.reason === 'taken' || r.reason === 'held')) {
           setRefused(true);
@@ -232,7 +247,7 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
         else say(r.reason === 'short' ? 'ui.build.short.wait' : 'ui.build.noroom');
       });
     },
-    [placing, store, child.id, gameData, say, write, startConstruction, bring],
+    [placing, chosen, store, child.id, gameData, say, write, startConstruction, bring],
   );
 
   const walk = useCallback(

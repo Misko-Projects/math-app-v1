@@ -9,13 +9,19 @@
 //   place where its footprint fits: open land, off every plot the road will ever use, clear of
 //   what stands. A built one buys its next level (to 3) with that level's recipe; a building that
 //   stands never locks again.
-// - Buildings never move, so of the plots where one fits only those are offered that leave a place
-//   for every building still to come (05 §6; #357). The engine works that out (`surveySites`, in
+// - Of the plots where a new one fits only those are offered that leave a place for every building
+//   still to come (05 §6; #357): a building can be moved later (`../move`; #358), but a family
+//   should never have to. The engine works that out (`surveySites`, in
 //   its full entry, so it is no part of the shell); `buildCards` takes its answer as `sites`.
 // - The road: the next stone costs `ROAD_STONE_COST` of `ROAD_MATERIAL` and must lie on open land.
 
 import type { SiteState, SiteSurvey } from '@number-island/engine';
-import { evaluateUnlock, type UnlockFacts } from '@number-island/engine/shell';
+import {
+  displacedPlacements,
+  type EngineIslandState,
+  evaluateUnlock,
+  type UnlockFacts,
+} from '@number-island/engine/shell';
 import type {
   BuildingDef,
   BuildingId,
@@ -23,10 +29,13 @@ import type {
   InventoryState,
   IslandState,
   MaterialId,
+  NarrationKey,
   Plot,
   Recipe,
   UnlockRule,
 } from '@number-island/shared';
+
+export const buildingName = (id: BuildingId) => `game.building.${id}` as NarrationKey;
 
 /** The material a road stone is made of (05 §4: the Road Crew's product). */
 export const ROAD_MATERIAL: MaterialId = 'stone';
@@ -174,7 +183,18 @@ export interface BuildCard {
   anchors: Plot[];
   /** Why it has no place now (null unless `no-room`). */
   noRoom: Exclude<SiteState, 'open'> | null;
+  /** Paid for, but it lost its place (`isPaidFor`): it asks for nothing. */
+  paid: boolean;
 }
+
+/**
+ * Whether the family has paid for this building and it stands nowhere: its plots went to an earlier
+ * one from another tablet (02 §4.3). Whoever placed it, it is put up again for free (#358).
+ */
+export const isPaidFor = (
+  island: Pick<EngineIslandState, 'buildings' | '_displaced'>,
+  id: BuildingId,
+) => displacedPlacements(island as EngineIslandState).some((d) => d.buildingId === id);
 
 const ORDER: Record<BuildCardState, number> = { ready: 0, short: 1, 'no-room': 2, locked: 3 };
 
@@ -189,7 +209,7 @@ const ORDER: Record<BuildCardState, number> = { ready: 0, short: 1, 'no-room': 2
  */
 export function buildCards(
   gameData: Pick<GameData, 'buildings' | 'materials' | 'island'>,
-  island: Pick<IslandState, 'ringsUnlocked' | 'buildings'>,
+  island: Pick<EngineIslandState, 'ringsUnlocked' | 'buildings' | '_displaced'>,
   inventory: Pick<InventoryState, 'materials'>,
   facts: UnlockFacts,
   sites?: Pick<SiteSurvey, 'state'>,
@@ -200,20 +220,24 @@ export function buildCards(
     const level = built ? built.level + 1 : 1;
     const def = building.levels.find((l) => l.level === level);
     if (!def) continue;
-    const needs = recipeNeeds(gameData, def.recipe, inventory);
+    // Built before and paid for: no price, and no rule to meet again.
+    const paid = !built && isPaidFor(island, building.id);
+    const recipe = paid ? {} : def.recipe;
+    const needs = recipeNeeds(gameData, recipe, inventory);
     const base = {
       building,
       instanceId: built?.instanceId ?? null,
       level: def.level,
-      recipe: def.recipe,
+      recipe,
       needs,
       noRoom: null,
+      paid,
     };
     if (built) {
       cards.push({ ...base, state: affordable(needs) ? 'ready' : 'short', hints: [], anchors: [] });
       continue;
     }
-    const hints = unmetHints(building.unlock, facts);
+    const hints = paid ? [] : unmetHints(building.unlock, facts);
     if (hints.length > 0) {
       cards.push({ ...base, state: 'locked', hints, anchors: [] });
       continue;
