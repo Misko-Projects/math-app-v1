@@ -7,6 +7,7 @@ import * as engine from '@number-island/engine';
 import {
   type BuildingId,
   defaultChildSettings,
+  type GeneratedItem,
   type IslandState,
   type MaterialId,
   type PlannedRequest,
@@ -23,8 +24,11 @@ import {
   testEnv,
 } from '@/data/store.test-support';
 import { childContext } from '@/runner/childContext';
+import { createTaskRunner } from '@/runner/TaskRunner';
+import { pierPlayable } from '@/workshops/practice-pier/pierRequest';
 import { workshopCapabilities } from '@/workshops/registry';
 import { askForShortage, offerHelpful, type Shortages, shortCards } from './askingFriend';
+import { familyFacts, loadFamilyLearners } from './building/familyFacts';
 import { helpersFor } from './building/helpFor';
 import { type BuildCard, buildCards } from './building/rules';
 import { planIslandRequests } from './planRequests';
@@ -451,5 +455,145 @@ describe('over the real planner: only who asks at the pier, and for what, may di
     // The rule had something to do, and did not do it everywhere.
     expect(changed).toBeGreaterThan(5);
     expect(changed).toBeLessThan(menus - 5);
+  });
+
+  /** One child alone, short of light, with a menu where a friend was asked to make it. */
+  async function aloneShortOfLight() {
+    const env = testEnv();
+    const store = await env.open();
+    const kid = profile(CHILD_G2, '2', 'Ben');
+    await store.putProfile(kid);
+    await store.ingest(
+      replayEvents().filter((e) => e.childId === CHILD_G2),
+      { source: 'backup' },
+    );
+    env.clock.set(Math.max(...replayEvents().map((e) => e.ts)) + 1);
+    const { light = 0 } = (await store.inventory()).materials;
+    if (light > 0)
+      await store.append(
+        'material.spent',
+        { materials: { light }, purpose: { kind: 'build', ref: 'storehouse' } },
+        { childId: CHILD_G2 },
+      );
+    const child = childContext(kid, defaultChildSettings('2'));
+    /** The menu of this moment, as the island makes it. */
+    const menu = async () => {
+      const state = await store.skillStates(CHILD_G2);
+      if (!state) throw new Error('no learner state');
+      const [onIsland, inventory] = [await store.island(), await store.inventory()];
+      const learners = await loadFamilyLearners(store, [kid]);
+      const facts = familyFacts(engine, graph, onIsland, learners, store.now());
+      const plan = planIslandRequests(engine, {
+        child,
+        state,
+        graph,
+        gameData,
+        island: onIsland,
+        inventory,
+        now: store.now(),
+        minutes: 10,
+      });
+      const family = { gameData, island: onIsland, inventory };
+      const offered = await offerHelpful(engine, plan, {
+        ...family,
+        facts: async () => facts,
+        check: null,
+      });
+      const sheet = buildCards(
+        gameData,
+        onIsland,
+        inventory,
+        facts,
+        engine.surveySites(gameData, onIsland),
+      );
+      return { plan, offered, goal: sheet.find((c) => c.state === 'short') ?? null };
+    };
+    for (let i = 0; i < 200; i += 1) {
+      env.clock.advance(3_600_000);
+      const { plan, offered, goal } = await menu();
+      const request = offered.requests.find((r, n) => r !== plan.requests[n]);
+      if (request?.reward.materials.light && request.tasks.every((t) => t.mode === 'item'))
+        return { store, child, menu, request, goal };
+    }
+    throw new Error('no menu asked for light');
+  }
+  const lightMissing = (card: BuildCard | null) =>
+    card?.needs.find((n) => n.materialId === 'light')?.missing ?? 0;
+  /** Plays the first `items` items right, with `during` in the middle, and leaves. */
+  async function play(
+    { store, child }: Awaited<ReturnType<typeof aloneShortOfLight>>,
+    request: PlannedRequest,
+    items: number,
+    during = async () => {},
+  ) {
+    const made: GeneratedItem[] = [];
+    const runner = await createTaskRunner({
+      residents: [],
+      engine: {
+        ...engine,
+        generateItem: (...args) => {
+          const item = engine.generateItem(...args);
+          made.push(item);
+          return item;
+        },
+      },
+      store,
+      graph,
+      child,
+      request,
+      hosts: pierPlayable,
+      session: {
+        sessionId: 'session-1',
+        elapsedMs: () => 0,
+        budgetMs: 10 * 60_000,
+        windingDown: () => false,
+        recordMath: () => {},
+        recordItem: () => {},
+      },
+    });
+    let task = runner.current();
+    for (let i = 0; i < items && task; i += 1) {
+      if (i === 1) await during();
+      await runner.submit(engine.itemExampleCorrect(made.at(-1) as GeneratedItem), {
+        latencyMs: 2000,
+      });
+      if (i < items - 1) task = runner.next();
+    }
+    return runner.finish();
+  }
+
+  it('one child alone, a request cut short: it pays what was earned, and the sheet says what is still missing', async () => {
+    const family = await aloneShortOfLight();
+    const { store, request, goal, menu } = family;
+    const missing = lightMissing(goal);
+    expect(missing).toBeGreaterThan(2);
+    expect(request.reward.materials.light).toBeGreaterThan(2);
+    const { materials } = await play(family, request, 2);
+    expect(materials).toEqual({ light: 2 });
+    expect((await store.inventory()).materials.light).toBe(2);
+    const next = await menu();
+    expect(next.goal?.building.id).toBe(goal?.building.id);
+    expect(lightMissing(next.goal)).toBe(missing - 2);
+    // The next menu still offers a way on.
+    expect(helpersFor(next.goal, next.offered.requests)).not.toEqual([]);
+    store.close();
+  });
+
+  it('played to its end it pays no more than its card shows, whatever a sibling spends meanwhile', async () => {
+    const family = await aloneShortOfLight();
+    const { store, request } = family;
+    const card = structuredClone(request.reward.materials);
+    const { stone = 0 } = (await store.inventory()).materials;
+    expect(stone).toBeGreaterThan(0);
+    const { materials } = await play(family, request, request.tasks.length, async () => {
+      await store.append(
+        'material.spent',
+        { materials: { stone }, purpose: { kind: 'build', ref: 'storehouse' } },
+        { childId: CHILD_K },
+      );
+    });
+    expect(materials).toEqual(card);
+    expect((await store.inventory()).materials).toMatchObject({ ...card, stone: 0 });
+    store.close();
   });
 });
