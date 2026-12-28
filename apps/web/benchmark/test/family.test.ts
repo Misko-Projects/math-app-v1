@@ -4,10 +4,11 @@ import * as engine from '@number-island/engine';
 import { initIsland, islandFacts, surveySites } from '@number-island/engine';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { familyFacts, loadFamilyLearners } from '@/island/building/familyFacts';
+import { helpersFor } from '@/island/building/helpFor';
 import { buildCards } from '@/island/building/rules';
 import { type BenchmarkContent, bindContent, loadBenchmarkContent } from '../content';
-import { type FamilyRun, playFamily } from '../family';
-import { NO_INTERVENTION } from '../intervention';
+import { type FamilyRun, type MenuMoment, playFamily } from '../family';
+import { type Intervention, loadIntervention, NO_INTERVENTION } from '../intervention';
 import { scenarioById } from '../scenarios';
 
 describe('the recipes a run leaves unfinished', () => {
@@ -178,5 +179,37 @@ describe('a first home without a place', () => {
     const built = facts.builds.filter((b) => b.level === 1).map((b) => b.buildingId);
     expect(built[0]).toBe('road-crew');
     expect(built).toContain('shell-cottage');
+  });
+});
+
+describe('a friend who asks for what the family is short of (#362)', () => {
+  it('plays as with the planner’s own menu up to the first menu where one card is asked for by another friend', async () => {
+    const content = loadBenchmarkContent();
+    bindContent(content);
+    const menusWith = async (intervention: Intervention) => {
+      const menus: MenuMoment[] = [];
+      await playFamily({
+        content,
+        scenario: scenarioById('g2-on-level/saver'),
+        seed: 1,
+        days: 14,
+        intervention,
+        onMenu: (m) => menus.push(m),
+      });
+      return menus;
+    };
+    const offered = await menusWith(NO_INTERVENTION);
+    const own = await menusWith(await loadIntervention('planners-own-menu'));
+    const asks = (m: MenuMoment | undefined) => m?.plan.requests.map((r) => r.residentId);
+    const at = offered.findIndex((m, i) => String(asks(m)) !== String(asks(own[i])));
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(offered.slice(0, at).map((m) => m.plan.requests)).toEqual(
+      own.slice(0, at).map((m) => m.plan.requests),
+    );
+    const [here, was] = [offered[at], own[at]];
+    expect(here?.plan.requests.map((r) => r.tasks)).toEqual(was?.plan.requests.map((r) => r.tasks));
+    const goal = here?.cards.find((c) => c.state === 'short') ?? null;
+    expect(helpersFor(goal, was?.plan.requests ?? null)).toEqual([]);
+    expect(helpersFor(goal, here?.plan.requests ?? null)).toHaveLength(1);
   });
 });

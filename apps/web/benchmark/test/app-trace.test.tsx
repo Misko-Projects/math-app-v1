@@ -24,9 +24,9 @@ import { AppProviders } from '@/app/AppServices';
 import type { AppServices } from '@/app/boot/boot';
 import { testDevice } from '@/app/boot/boot.test-support';
 import { measuredPlacementAt } from '@/data/placementEvents';
+import { offerHelpful } from '@/island/askingFriend';
 import { ChildHomePage } from '@/island/ChildHomePage';
 import { PlayLayout } from '@/island/PlayLayout';
-import { planIslandRequests } from '@/island/planRequests';
 import { localDay } from '@/placement/adventure';
 import { markRested } from '@/placement/deviceNotes';
 import { findMiniPlacement } from '@/placement/strand';
@@ -39,14 +39,14 @@ import { pierCards } from '../metrics';
 import { scenarioById } from '../scenarios';
 import { BENCHMARK_TIMEZONE } from '../store';
 
-// Called through: the test reads the plan the island made, and names one strand check itself.
+// Called through: the test reads the plan the island shows, and names one strand check itself.
 vi.mock('@/placement/strand', async (original) => {
   const actual = await original<typeof import('@/placement/strand')>();
   return { ...actual, findMiniPlacement: vi.fn(actual.findMiniPlacement) };
 });
-vi.mock('@/island/planRequests', async (original) => {
-  const actual = await original<typeof import('@/island/planRequests')>();
-  return { ...actual, planIslandRequests: vi.fn(actual.planIslandRequests) };
+vi.mock('@/island/askingFriend', async (original) => {
+  const actual = await original<typeof import('@/island/askingFriend')>();
+  return { ...actual, offerHelpful: vi.fn(actual.offerHelpful) };
 });
 
 configure({ asyncUtilTimeout: 20_000 });
@@ -126,7 +126,7 @@ async function openAt(
   expect(started.ok).toBe(true);
   await app.store.ingest(log.slice(start + 1), { source: 'backup' });
   device.clock.set(at.ts);
-  vi.mocked(planIslandRequests).mockClear();
+  vi.mocked(offerHelpful).mockClear();
   const before = new Set((await app.store.events()).map((e) => e.id));
   const router = createMemoryRouter(
     [
@@ -344,8 +344,8 @@ describe.each(SCENARIOS)('%s in the benchmark and in the app', (id) => {
     expect(first.length + later.length).toBeGreaterThanOrEqual(4);
     for (const moment of [...first, ...later]) {
       const { cards, written } = await openHome(trace(id), moment);
-      const planned = vi.mocked(planIslandRequests).mock.results.at(-1);
-      expect(planned?.value).toEqual(moment.plan);
+      const shown = await vi.mocked(offerHelpful).mock.results.at(-1)?.value;
+      expect(shown).toEqual(moment.plan);
       expect(cards).toHaveLength(moment.plan.requests.length);
       for (const [i, request] of moment.plan.requests.entries()) {
         const asks = content.gameData.residents.find((r) => r.id === request.residentId);

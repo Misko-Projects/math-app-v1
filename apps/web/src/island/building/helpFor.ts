@@ -1,8 +1,14 @@
 // From a card that is short of things to a request that makes them (05 §6; #284). Pure: it reads
 // the plan as it stands and never changes it, reorders it or asks for another one.
 
-import type { PlannedRequest } from '@number-island/shared';
+import type { MaterialId, PlannedRequest } from '@number-island/shared';
 import type { BuildCard } from './rules';
+
+/** What a short card still misses, in the order of its recipe; nothing for a card that is not. */
+export function lackedBy(card: BuildCard | null): MaterialId[] {
+  if (card?.state !== 'short') return [];
+  return card.needs.filter((n) => n.missing > 0).map((n) => n.materialId);
+}
 
 /**
  * The ids of the offered requests that make something `card` is still short of: the recommended
@@ -13,9 +19,9 @@ export function helpersFor(
   requests: readonly Pick<PlannedRequest, 'id' | 'reward'>[] | null,
   recommended = 0,
 ): string[] {
-  if (card?.state !== 'short' || !requests) return [];
-  const short = card.needs.filter((n) => n.missing > 0).map((n) => n.materialId);
-  const helps = requests.filter((r) => short.some((id) => (r.reward.materials[id] ?? 0) > 0));
+  if (!requests) return [];
+  const lacked = lackedBy(card);
+  const helps = requests.filter((r) => lacked.some((id) => (r.reward.materials[id] ?? 0) > 0));
   const first = requests[recommended];
   return [...helps.filter((r) => r === first), ...helps.filter((r) => r !== first)].map(
     (r) => r.id,

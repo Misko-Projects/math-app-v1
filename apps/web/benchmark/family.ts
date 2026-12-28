@@ -22,6 +22,7 @@ import {
 } from '@number-island/shared';
 import { ensureGradePlacement } from '@/data/gradePlacement';
 import { currentAdventureId } from '@/data/placementEvents';
+import { offerHelpful } from '@/island/askingFriend';
 import {
   layNextStone,
   placeBuilding,
@@ -420,7 +421,7 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
   };
 
   /** The island's plan, in the order `IslandHub`'s plan effect makes it. */
-  const planMenu = async (child: Player, session: PlaySession) => {
+  const planMenu = async (child: Player, session: PlaySession, learners: UnlockFacts) => {
     const id = child.profile.id;
     await ensureGradePlacement(engine, store, graph, child.context);
     const step = await strandStep(
@@ -432,14 +433,16 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
     const state = await store.skillStates(id);
     if (!state) throw new BenchmarkError(`no learner state for ${id}`);
     const remediation = world.remediation.peek(id);
+    const island = await islandNow();
+    const inventory = await inventoryNow();
     const planned = plan(engine, {
       placedAt: step.placedAt,
       child: child.context,
       state,
       graph,
       gameData,
-      island: await islandNow(),
-      inventory: await inventoryNow(),
+      island,
+      inventory,
       now,
       minutes: Math.max(1, Math.ceil((session.budgetMs - session.elapsedMs()) / 60_000)),
       ...(remediation ? { remediation } : {}),
@@ -454,7 +457,15 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
         child: child.context,
         state,
       }) ?? null;
-    return { planned, mini, remediation };
+    // As the island does before the menu shows: a friend may ask for what the family lacks.
+    const offered = await offerHelpful(engine, planned, {
+      gameData,
+      island,
+      inventory,
+      check: mini?.requestId ?? null,
+      facts: async () => ({ ...learners, ...islandFacts(island) }),
+    });
+    return { planned: offered, mini, remediation };
   };
 
   // ---------- one session ----------
@@ -533,7 +544,7 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
    */
   const openBehindSheet = async (child: Player, session: PlaySession): Promise<UnlockFacts> => {
     const learners = await open(child);
-    await planMenu(child, session);
+    await planMenu(child, session, learners);
     return learners;
   };
 
@@ -621,7 +632,7 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
       step();
       const learners = await visit(child, session.windingDown);
       if (session.windingDown()) return;
-      const { planned, mini, remediation } = await planMenu(child, session);
+      const { planned, mini, remediation } = await planMenu(child, session, learners);
       const menu = planned.requests;
       const view = await viewNow(learners);
       const onPier = pierCards(gameData, mini);

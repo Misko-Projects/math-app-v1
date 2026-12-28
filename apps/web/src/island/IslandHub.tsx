@@ -89,7 +89,7 @@ import { useIslandBuild } from './building/useIslandBuild';
 import { DressUpBadge } from './DressUpBadge';
 import { useDecorate } from './decorate/useDecorate';
 import { firstProblem } from './firstProblem';
-import type { FirstBuildTarget } from './firstRun';
+import { type FirstBuildTarget, hasBuilt } from './firstRun';
 import { MovedInCard, ResidentAtDoor, useMovedIn, whenQuiet } from './firstRunMoments';
 import { type HomeMoment, type Returned, useHomeMoments } from './homeMoments';
 import { type PickedPlacement, type RequestMoments, useHub } from './hub';
@@ -576,14 +576,20 @@ export function IslandHub({
   // The wind-down: no item is ever in progress here, so end now and show the sunset.
   useWindDownHere(onWindDown);
 
-  // The plan: when the island opens, and again after each request (`planKey` changes).
+  // The plan: when the island opens, and again after each request (`planKey` changes). What it says
+  // is decided once, before it shows: no change of the Storehouse, no write of a profile by another
+  // tablet and no new drawing plans again, so a card never changes its friend or what it makes.
   const planKey = `${hub.result?.requestId ?? ''}:${builds}`;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: planKey re-plans after a request or a build
+  // biome-ignore lint/correctness/useExhaustiveDependencies: planKey re-plans after a request or a build; of the child, only what a plan reads
   useEffect(() => {
     if (!idle || sessionId === '') return;
     let alive = true;
     (async () => {
-      const engine = await import('@number-island/engine');
+      const [engine, { offerHelpful }, { familyFacts, loadFamilyLearners }] = await Promise.all([
+        import('@number-island/engine'),
+        import('./askingFriend'),
+        import('./building/familyFacts'),
+      ]);
       const ctx = childContext(child, await store.childSettings(child.id));
       // The starting level from the profile's grade, written before the first plan (04 §5).
       await ensureGradePlacement(engine, store, graph, ctx);
@@ -599,14 +605,16 @@ export function IslandHub({
       const state = await store.skillStates(child.id);
       if (!state) throw new Error(`Island: no learner state for ${child.id}`);
       const remediation = remediationQueue.peek(child.id);
+      const onIsland = await store.island();
+      const stock = await store.inventory();
       const planned = planIslandRequests(engine, {
         placedAt: step.placedAt,
         child: ctx,
         state,
         graph,
         gameData,
-        island: await store.island(),
-        inventory: await store.inventory(),
+        island: onIsland,
+        inventory: stock,
         now: store.now(),
         minutes: Math.max(1, Math.ceil(budgetMinutes - controller.activeMs() / 60_000)),
         ...(remediation ? { remediation } : {}),
@@ -629,10 +637,26 @@ export function IslandHub({
           const st = state.skills[t.skillId];
           if (t.context === 'review' && st?.assumed && st.n === 0) checks.add(t.skillId);
         }
+      // Nothing here makes what the family is short of: a friend at the pier who does may ask
+      // (#362). A child's first run has its own first things to make, until their home stands.
+      const firstSteps = firstRun !== undefined && !hasBuilt(step.events, child.id);
+      const offered = firstSteps
+        ? planned
+        : await offerHelpful(engine, planned, {
+            gameData,
+            island: onIsland,
+            inventory: stock,
+            check: placement?.requestId ?? null,
+            facts: async () => {
+              const family = (await store.allProfiles()).filter((p) => p.deletedAt === undefined);
+              const learners = await loadFamilyLearners(store, family);
+              return familyFacts(engine, graph, onIsland, learners, store.now());
+            },
+          });
       if (!alive) return;
       setVerifying([...checks].sort());
       setMini(placement);
-      setPlan(planned);
+      setPlan(offered);
       // Fetched ahead, so a tapped request never waits for its workshop (05 §2).
       void loadRunner().catch(() => {});
       for (const r of planned.requests)
@@ -643,7 +667,20 @@ export function IslandHub({
     return () => {
       alive = false;
     };
-  }, [idle, planKey, sessionId, budgetMinutes, child, store, graph, gameData, controller, raise]);
+  }, [
+    idle,
+    planKey,
+    sessionId,
+    budgetMinutes,
+    child.id,
+    child.grade,
+    child.advanced,
+    store,
+    graph,
+    gameData,
+    controller,
+    raise,
+  ]);
 
   const pick = (request: PlannedRequest) => {
     if (hub.picked) return;

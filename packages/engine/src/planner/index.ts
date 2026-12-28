@@ -10,4 +10,12 @@ export {
   rankNewSkills,
 } from './plan';
 export { targetDifficulty, targetSuccess } from './target';
-export { FALLBACK_RESIDENT, PRACTICE_PIER, PUZZLE_TOWER, RHYTHM_ORCHARD } from './workshops';
+export {
+  FALLBACK_RESIDENT,
+  PRACTICE_PIER,
+  PUZZLE_TOWER,
+  practicePier,
+  RHYTHM_ORCHARD,
+  requestProducts,
+  residentPool,
+} from './workshops';
