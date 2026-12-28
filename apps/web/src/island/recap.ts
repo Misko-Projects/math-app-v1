@@ -1,6 +1,7 @@
 // The wind-down recap (05 §2, 06 §2 "Wind-down"; #22 part 4): what this child made and built in
 // the session that just ended, read from the event log, and the line that says it. Framework-free.
 
+import { compareEvents } from '@number-island/engine/shell';
 import type {
   AnyEventEnvelope,
   BuildingId,
@@ -29,12 +30,25 @@ export const buildingNameKey = (id: BuildingId) => `game.building.${id}` as Narr
 
 const sameId = (a: string | null, b: string) => a !== null && a.toLowerCase() === b.toLowerCase();
 
-/** The recap of `session` for `childId`: its products, and what the child built since it began. */
+const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7/i;
+/**
+ * When this tablet wrote an event, by its clock: the time in the event's id (UUIDv7). `ts` can be
+ * later: a building's event is timed after those of a tablet whose clock is ahead (`writeTime`).
+ */
+const clockTime = ({ id, ts }: AnyEventEnvelope) =>
+  UUID_V7.test(id) ? Number.parseInt(id.replace('-', '').slice(0, 12), 16) : ts;
+
+/**
+ * The recap of `session`, played on the tablet `deviceId`, for `childId`: its products, and what
+ * the child built there from its start until `now`.
+ */
 export function sessionRecap(
   events: readonly AnyEventEnvelope[],
   gameData: Pick<GameData, 'buildings'>,
   childId: ChildId,
   session: { sessionId: string; startedAt: number },
+  deviceId: string,
+  now: number,
 ): Recap {
   const made: Record<MaterialId, number> = {};
   const built: BuildingId[] = [];
@@ -43,7 +57,7 @@ export function sessionRecap(
   const add = (id: string) => {
     if (known.has(id) && !built.includes(id)) built.push(id);
   };
-  for (const e of [...events].sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1))) {
+  for (const e of [...events].sort(compareEvents)) {
     if (!sameId(e.childId, childId)) continue;
     if (isEventOf(e, 'material.produced')) {
       if (e.payload.sessionId !== session.sessionId) continue;
@@ -51,7 +65,9 @@ export function sessionRecap(
         made[id] = (made[id] ?? 0) + (n ?? 0);
       continue;
     }
-    if (e.ts < session.startedAt) continue;
+    // Later than now: written before the clock, then far ahead, was put right.
+    const at = clockTime(e);
+    if (!sameId(e.deviceId, deviceId) || at < session.startedAt || at > now) continue;
     if (isEventOf(e, 'building.placed')) add(e.payload.buildingId);
     // The app's instance id is the building's id (02 §5.6 "Building").
     else if (isEventOf(e, 'building.upgraded')) add(e.payload.instanceId);

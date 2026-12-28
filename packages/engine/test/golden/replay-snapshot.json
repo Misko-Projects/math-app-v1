@@ -1122,6 +1122,10 @@
         "plank": 138,
         "stone": 96
       }
+    },
+    "_paid": {
+      "shell-cottage": true,
+      "ten-boat-dock": true
     }
   },
   "island": {

@@ -21,6 +21,7 @@ import {
   withSettingDefaults,
 } from '@number-island/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ProjectionRow } from './db';
 import { dataHash, PROJECTION_VERSION, skillsKey } from './projections';
 import { savedSummaryKey } from './savedSummaries';
 import type { DataStore } from './store';
@@ -322,6 +323,49 @@ describe('projection cache rebuilds', () => {
     await expectCacheEqualsFold(store);
     const { gameData } = fixtureContent();
     expect(await store.island()).toEqual(foldIsland([other, clamped], gameData));
+  });
+
+  it('a building event of the cached row’s own time folds by when it was written', async () => {
+    const { store } = await familyStore();
+    const at = 10 * DAY;
+    const building = (id: string, n: string, clientTs: number) => ({
+      ...serverEvent(
+        'building.placed',
+        { instanceId: id, buildingId: id, plot: [3, 4] },
+        at,
+        CHILD_K,
+      ),
+      ...{ id: `019c0000-0000-7000-8000-00000000000${n}`, clientTs },
+    });
+    // The server put all three at one time, and the ids tell another order than the tablet's.
+    const [first, second, third] = [
+      building('shell-cottage', '2', 12 * DAY),
+      building('road-crew', '1', 12 * DAY + 1),
+      building('storehouse', '3', 12 * DAY - 1),
+    ];
+    const standing = async () => Object.keys((await store.island()).buildings);
+    await store.ingest([first], { source: 'server' });
+    await store.ingest([second], { source: 'server' });
+    expect(await standing()).toEqual(['shell-cottage']);
+    await expectCacheEqualsFold(store);
+    // Written before both: the row is folded again.
+    await store.ingest([third], { source: 'server' });
+    expect(await standing()).toEqual(['storehouse']);
+    await expectCacheEqualsFold(store);
+  });
+
+  it('a cached row without the whole position is folded again', async () => {
+    const { store } = await familyStore();
+    await store.append('island.named', named('One'), { childId: CHILD_K });
+    const { upToWritten, ...older } = (await store.db.projections.get('island')) ?? {};
+    expect(upToWritten).toEqual(expect.any(Number));
+    // Data only a full fold puts right, under a hash that fits it.
+    const data = { ...(await store.island()), roadLength: 99 };
+    const row = { ...older, data, dataHash: dataHash(data) } as unknown as ProjectionRow;
+    await store.db.projections.put(row);
+    await store.append('island.named', named('Two'), { childId: CHILD_K });
+    expect(await store.island()).toMatchObject({ name: 'Two', roadLength: 0 });
+    await expectCacheEqualsFold(store);
   });
 
   it('a backup copy replaces a local one only per the folds preference (sortEvents)', async () => {

@@ -1,26 +1,58 @@
 // Event ordering shared by every projection (02 §4.3, 08 §4): folds are deterministic and
-// order-independent given the same set, because they sort by `ts`, then `id`.
+// order-independent given the same set, because they sort by one total order (`compareEvents`).
 
-import type { AnyEventEnvelope, EventEnvelope, EventType } from '@number-island/shared';
+import {
+  type AnyEventEnvelope,
+  type EventEnvelope,
+  type EventType,
+  isBuildingType,
+} from '@number-island/shared';
 
 /**
- * The time a fold uses for an event: its `ts`, which the server bounds (08 §4 clamps a `ts` more
- * than 24 h ahead to its receive time). `clientTs` is never trusted for ordering: a device can set
- * it, and the clamp exists to bound clock skew.
+ * The time a fold uses for an event: its `ts`, which the server bounds (08 §4, `storedTime`).
+ * `clientTs` never stands in for it: a device can set it, and the bound exists for its clock.
  */
 export const eventTime = (e: Pick<AnyEventEnvelope, 'ts'>): number => e.ts;
 
-export function compareEvents(
-  a: Pick<AnyEventEnvelope, 'ts' | 'id'>,
-  b: Pick<AnyEventEnvelope, 'ts' | 'id'>,
-): number {
-  if (a.ts !== b.ts) return a.ts - b.ts;
-  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+/** When the device wrote an event, by its own clock: the server keeps that time when it bounds one. */
+export const writtenAt = (e: Pick<AnyEventEnvelope, 'ts' | 'clientTs'>): number =>
+  e.clientTs ?? e.ts;
+
+/** An event's place in the order: compared by `ts`, then `written`, then `id`. */
+export interface EventPosition {
+  ts: number;
+  written: number;
+  id: string;
 }
 
 /**
- * A sorted copy with each event id kept once. Copies of one event differ in `ts` when the server
- * clamped it (08 §4); the server's copy (the one with `clientTs`) is kept, then the earliest `ts`
+ * The events the server bounds to one time keep the order their tablet wrote them in, when that
+ * order matters (`isBuildingType`): their own time decides between equal `ts`, and never more. A
+ * tablet times these events so that they never go back (`writeTime` in the app), whatever its
+ * clock did in between, which ids do not promise.
+ */
+export const positionOf = (
+  e: Pick<AnyEventEnvelope, 'id' | 'ts' | 'clientTs' | 'type'>,
+): EventPosition => ({
+  ts: e.ts,
+  written: isBuildingType(e.type) ? writtenAt(e) : e.ts,
+  id: e.id,
+});
+
+export function comparePositions(a: EventPosition, b: EventPosition): number {
+  if (a.ts !== b.ts) return a.ts - b.ts;
+  if (a.written !== b.written) return a.written - b.written;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+export const compareEvents = (
+  a: Parameters<typeof positionOf>[0],
+  b: Parameters<typeof positionOf>[0],
+): number => (a.ts !== b.ts ? a.ts - b.ts : comparePositions(positionOf(a), positionOf(b)));
+
+/**
+ * A sorted copy with each event id kept once. Copies of one event differ in time when the server
+ * bounded it (08 §4); the server's copy (the one with `clientTs`) is kept, then the earliest `ts`
  * (then the smaller JSON), so the choice never depends on input order.
  */
 export function sortEvents<E extends AnyEventEnvelope>(events: readonly E[]): E[] {

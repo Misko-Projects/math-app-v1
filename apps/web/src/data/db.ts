@@ -25,7 +25,8 @@ export type StoredEvent = AnyEventEnvelope & {
 };
 
 /**
- * 02 §4.3 cache row. `upToTs` mirrors the ts of `upToEventId`, so ordering needs no lookup, and
+ * 02 §4.3 cache row. `upToTs` and `upToWritten` are the place of `upToEventId` in the order
+ * (`EventPosition`), so ordering needs no lookup, and
  * `dataHash` lets the store detect a row whose data was damaged.
  */
 export interface ProjectionRow {
@@ -33,6 +34,7 @@ export interface ProjectionRow {
   version: string;
   upToEventId: EventId | null;
   upToTs: number | null;
+  upToWritten: number | null;
   data: unknown;
   /** FNV-1a 32 of the data's stable JSON; a missing or different hash marks a damaged row. */
   dataHash?: number;

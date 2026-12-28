@@ -29,7 +29,16 @@ export {
   initIsland,
   islandFacts,
 } from './island';
-export { compareEvents, eventTime, isEvent, sameId, sortEvents } from './order';
+export { type UnappliedMove, unappliedMoves } from './moves';
+export {
+  compareEvents,
+  comparePositions,
+  eventTime,
+  isEvent,
+  positionOf,
+  sameId,
+  sortEvents,
+} from './order';
 export {
   actorOf,
   childKey,

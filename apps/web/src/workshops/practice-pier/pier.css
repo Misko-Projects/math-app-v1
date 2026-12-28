@@ -1,0 +1,117 @@
+/*
+ * The Practice Pier's bench and its summary panel (#364; felt & stitch, 05 §11). Plain on purpose:
+ * the pier hosts every kind of request, so nothing here belongs to one product. Literal colours:
+ * the screen is not inside a felt scene root (as in `ten-boat-dock/dock.css`).
+ */
+.ni-pier-bench {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    #fbf6ea;
+  background-blend-mode: soft-light;
+  border: 3px solid #bfa27a;
+  border-radius: 14px;
+  /* In front of the mat's soft shadow, which reaches 16 px: the bench is 8 px below the mat. */
+  position: relative;
+}
+.ni-pier-panel {
+  /* The tallest a piece of decor is drawn: from the green up to the panel's stitching. */
+  --pier-decor-high: 64px;
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    #c3d3df;
+  background-blend-mode: soft-light;
+}
+/*
+ * A taller screen has a taller panel: its pictures grow with it (the art keeps its shape). Goods,
+ * the Storehouse and a piece of decor stand side by side, so upright (a narrow mat) they grow less.
+ */
+.ni-pier-panel [data-decor-piece] svg {
+  max-height: var(--pier-decor-high);
+}
+@media (min-height: 44rem) {
+  .ni-pier-panel {
+    --pier-decor-high: 156px;
+    --pier-friend: 96px;
+    --pier-piece: 42px;
+    --pier-decor: 84px;
+    --pier-storehouse: 5.5rem;
+  }
+  .ni-pier-panel [data-testid="pier-friend"] svg {
+    width: var(--pier-friend);
+    height: auto;
+  }
+  .ni-pier-panel [data-piece] svg {
+    width: var(--pier-piece);
+    height: auto;
+  }
+  .ni-pier-panel [data-decor-piece] svg {
+    width: var(--pier-decor);
+    height: auto;
+  }
+  .ni-pier-panel [data-part="storehouse"] {
+    height: var(--pier-storehouse);
+  }
+}
+@media (min-height: 44rem) and (min-width: 60rem) {
+  .ni-pier-panel {
+    --pier-friend: 116px;
+    --pier-piece: 50px;
+    --pier-decor: 100px;
+    --pier-storehouse: 7rem;
+  }
+}
+/* The Storehouse's countable crates stay out: only what this request made is there to count. */
+.ni-pier-panel [data-part="storehouse"] [data-part="crate"] {
+  display: none;
+}
+.ni-pier-panel::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  z-index: 1;
+  border: 1.5px dashed rgb(251 246 234 / 0.85);
+  border-radius: calc(var(--radius-card) - 8px);
+  pointer-events: none;
+}
+.ni-pier-panel__boards {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    #e9ddc4;
+  background-blend-mode: soft-light;
+  border-top: 3px solid #bfa27a;
+  /* A low panel's boards stay deep enough for all that stands on them. */
+  min-height: 2.5rem;
+}
+/* The island's green under a piece of decor: it goes to the island, not to the Storehouse. */
+.ni-pier-green::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 1.75rem;
+  border: 2.5px solid #6f8f4e;
+  border-radius: 50%;
+  background: #a9c07f;
+}
+/* What was made comes in from the friend's side, once, and never past where it rests. */
+@keyframes ni-pier-deliver {
+  0% {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+.ni-pier-deliver {
+  animation: ni-pier-deliver 800ms ease-out 1 backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ni-pier-deliver {
+    animation: none;
+  }
+}
+[data-reduced-motion="true"] .ni-pier-deliver {
+  animation: none;
+}
