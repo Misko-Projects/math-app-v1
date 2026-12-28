@@ -9,7 +9,7 @@ import {
   applyIslandEvent,
   applyLearnerEvent,
   childKey,
-  compareEvents,
+  comparePositions,
   ELO_FIRE_V1,
   type EngineCollectionState,
   type EngineIslandState,
@@ -22,6 +22,7 @@ import {
   foldLearnerState,
   type GoalSettings,
   learnerModelFor,
+  positionOf,
   sortEvents,
 } from '@number-island/engine/shell';
 import {
@@ -44,7 +45,8 @@ import { countedFamilyEvents, countedLearnerEvents, earlierEpochs } from './plac
  * or the row layout). Every cached row whose version differs is rebuilt from the full log on open.
  */
 // 12 (#367): from 2027-01-04 a K child's success offset no longer decays between sessions (04 §2.4).
-export const PROJECTION_VERSION = 12;
+// 13 (#358): buildings move, and a building's level-1 price counts once after a move.
+export const PROJECTION_VERSION = 13;
 
 export interface StoreContent {
   /** packages/content build hash; stamped on appended events and part of every row version. */
@@ -187,16 +189,30 @@ export function foldRow(
   return {
     key,
     version: expectedVersion(key, inputs),
-    upToEventId: last?.id ?? null,
-    upToTs: last?.ts ?? null,
+    ...upTo(last),
     data,
   };
 }
 
-/** True when `e` sorts strictly after the row's last applied event (02 §4.3: ts, then id). */
+/** A row's position fields, from its last applied event. */
+const upTo = (last: AnyEventEnvelope | null) => {
+  const at = last ? positionOf(last) : null;
+  return {
+    upToEventId: at?.id ?? null,
+    upToTs: at?.ts ?? null,
+    upToWritten: at?.written ?? null,
+  };
+};
+
+/**
+ * True when `e` sorts strictly after the row's last applied event (02 §4.3, `compareEvents`). A
+ * row that lacks a part of its position (an older build's) is rebuilt, so it is never true there.
+ */
 export function sortsAfter(row: ProjectionRow, e: AnyEventEnvelope): boolean {
-  if (row.upToEventId === null || row.upToTs === null) return true;
-  return compareEvents(e, { id: row.upToEventId, ts: row.upToTs }) > 0;
+  const { upToEventId: id, upToTs: ts, upToWritten: written } = row;
+  if (id === null) return true;
+  if (typeof ts !== 'number' || typeof written !== 'number') return false;
+  return comparePositions(positionOf(e), { ts, written, id }) > 0;
 }
 
 /** Applies one event that sorts after the row's position (the caller checks `sortsAfter`). */
@@ -221,7 +237,7 @@ export function applyRow(
   else if (key === 'collection') {
     data = applyCollectionEvent(row.data as EngineCollectionState, e, gameData);
   } else data = applyGoalsEvent(row.data as EngineWeeklyGoalState, e, inputs.goalSettings);
-  return { ...row, upToEventId: e.id, upToTs: e.ts, data };
+  return { ...row, ...upTo(e), data };
 }
 
 /** Integrity hash of a row's data (stable JSON, FNV-1a 32). */

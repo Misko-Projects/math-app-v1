@@ -1,5 +1,11 @@
 import { env } from 'cloudflare:workers';
-import { newId, settingsKey, syncResponseSchema, withSettingDefaults } from '@number-island/shared';
+import {
+  type AnyEventEnvelope,
+  newId,
+  settingsKey,
+  syncResponseSchema,
+  withSettingDefaults,
+} from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
 import {
   api,
@@ -115,6 +121,22 @@ describe('POST /api/sync: push and pull', () => {
     expect(res.accepted).toEqual([future.id]);
     const pulled = await syncOk(b.token);
     expect(pulled.events).toEqual([future]);
+  });
+
+  it('relays a move of buildings, and refuses one that names a building twice or a child (#358)', async () => {
+    const { family, a, b } = await twoDevices();
+    const move = { instanceId: 'lantern-grove', from: [4, 1], to: [4, 0] };
+    const moved = {
+      ...roadEvent(family.familyId, a.id),
+      type: 'building.moved',
+      payload: { moves: [move, { instanceId: 'storehouse', from: [2, 1], to: [4, 1] }] },
+    };
+    const twice = { ...moved, id: newId(), payload: { moves: [move, move] } };
+    const childs = { ...moved, id: newId(), childId: newId() };
+    const res = await syncOk(a.token, { events: [moved, twice, childs] });
+    expect(res.accepted).toEqual([moved.id]);
+    expect(res.rejected.map((r) => r.id)).toEqual([twice.id, childs.id]);
+    expect((await syncOk(b.token)).events).toEqual([moved]);
   });
 
   it('strips unknown payload fields of known types', async () => {
@@ -247,6 +269,51 @@ describe('POST /api/sync: clock skew (08 §4)', () => {
     expect(gotFar?.ts).toBeGreaterThanOrEqual(before);
     expect(gotFar?.ts).toBeLessThanOrEqual(after);
     expect(gotNear).toEqual(near); // within the bound: untouched, no clientTs
+  });
+
+  it('stores the building events 24 h ahead at most, in the order they were written', async () => {
+    const { family, a, b } = await twoDevices();
+    const child = profileFor(family.familyId);
+    await syncOk(a.token, { profiles: [child] });
+    const HOUR = 3600_000;
+    const first = Date.now() + 30 * HOUR;
+    const id = 'shell-cottage';
+    const write = (n: number, type: string, payload: unknown, childId: string | null = child.id) =>
+      ({
+        ...roadEvent(family.familyId, a.id, { ts: first + n * HOUR }),
+        childId,
+        type,
+        payload,
+      }) as AnyEventEnvelope;
+    const sent = [
+      write(0, 'building.placed', { instanceId: id, buildingId: id, plot: [3, 4] }),
+      write(1, 'resident.arrived', { residentId: 'hobb', homeInstanceId: id, via: 'home' }),
+      write(2, 'building.moved', { moves: [{ instanceId: id, from: [3, 4], to: [3, 5] }] }, null),
+      write(3, 'building.upgraded', { instanceId: id, level: 2 }),
+    ];
+    // Split over two calls: the second one's limit is later, so it never comes before the first.
+    const from = Date.now() + 24 * HOUR;
+    const price = { materials: { stone: 5 }, purpose: { kind: 'build', ref: id } };
+    const others = [write(0, 'road.extended', { to: 1 }), write(0, 'material.spent', price)];
+    await syncOk(a.token, { events: sent.slice(0, 2) });
+    await syncOk(a.token, { events: [...sent.slice(2), ...others] });
+    const to = Date.now() + 24 * HOUR;
+    const got = (await syncOk(b.token)).events;
+    expect(got.map((e) => e.clientTs)).toEqual([...sent.map((e) => e.ts), first, first]);
+    const times = got.map((e) => e.ts);
+    for (const ts of times.splice(sent.length))
+      expect(ts, 'any other event, a cost too, gets the time it was received').toBeLessThan(from);
+    expect(times).toEqual([...times].sort((x, y) => x - y));
+    expect(times[0]).toBeGreaterThanOrEqual(from);
+    expect(times.at(-1)).toBeLessThanOrEqual(to);
+    // Up to the limit nothing changes.
+    const near = {
+      ...sent[3],
+      id: roadEvent(family.familyId, a.id).id,
+      ts: Date.now() + 23 * HOUR,
+    };
+    const res = await syncOk(a.token, { events: [near as AnyEventEnvelope] });
+    expect(res.clamped).toEqual([]);
   });
 
   it('keeps the original clientTs when a relayed event is clamped again', async () => {

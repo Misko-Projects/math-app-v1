@@ -289,8 +289,8 @@ assertType<Equals<z.infer<typeof syncRejectionSchema>, SyncRejection>>(true);
 
 /**
  * The server's stored time for a pushed event whose stored copy differs in time from the pushed
- * one (02 §5.9 S3): normally the 08 §4 clamp, which moves a `ts` more than 24 h ahead to the
- * server's receive time and keeps the device's time as `clientTs`. The pull never returns a
+ * one (02 §5.9 S3): normally the 08 §4 clamp, which lowers a `ts` more than 24 h ahead
+ * (`storedTime`) and keeps the device's time as `clientTs`. The pull never returns a
  * device its own events, so this echo is how the pushing device learns the server's `ts`. The
  * client replaces its local copy's `ts` and `clientTs` with these values and rebuilds its
  * projections.

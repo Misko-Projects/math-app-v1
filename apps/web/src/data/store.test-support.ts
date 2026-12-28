@@ -119,6 +119,16 @@ export function testIds(prefix = 'e') {
   };
 }
 
+/** Ids that hold the time of `now`, as the app's own do (UUIDv7). */
+export function testClockIds(now: () => number) {
+  let n = 0;
+  return () => {
+    n += 1;
+    const time = now().toString(16).padStart(12, '0');
+    return `${time.slice(0, 8)}-${time.slice(8)}-7000-8000-${n.toString(16).padStart(12, '0')}`;
+  };
+}
+
 export interface TestEnv {
   factory: IDBFactory;
   open(name?: string, overrides?: Partial<StoreContent>): Promise<DataStore>;
@@ -127,10 +137,10 @@ export interface TestEnv {
 }
 
 /** A fresh IndexedDB (one per test) and a store opener sharing a clock and id generator. */
-export function testEnv(): TestEnv {
+export function testEnv(idsFor: (now: () => number) => () => string = () => testIds()): TestEnv {
   const factory = new IDBFactory();
   const clock = testClock();
-  const ids = testIds();
+  const ids = idsFor(clock.now);
   const db = (name = 'test') => createDb({ name, indexedDB: factory, IDBKeyRange });
   return {
     factory,

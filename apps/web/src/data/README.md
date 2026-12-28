@@ -5,7 +5,7 @@ All durable state lives in one Dexie 4 database (02 §4.4). Its tables:
 | Table | Key | Holds |
 |---|---|---|
 | `events` | `id` | The family event log. Indexes: `[familyId+ts]`, `[childId+ts]`, `type`, `synced` (0/1). Rows have local fields too: `synced`, and `_rejected` (a permanent server refusal). |
-| `projections` | `key` | The cache: `{ version, upToEventId, upToTs, data, dataHash }` |
+| `projections` | `key` | The cache: `{ version, upToEventId, upToTs, upToWritten, data, dataHash }` |
 | `profiles` | `id` | `ChildProfile` |
 | `settings` | `key` | `SettingsDocument` (`family` or `child:<id>`), LWW per whole document |
 | `device` | `'device'` | The ids this device uses, its token and `pairedAt` |
@@ -26,7 +26,7 @@ All durable state lives in one Dexie 4 database (02 §4.4). Its tables:
 
 What each method does:
 
-- **`append(type, payload, { childId })`** validates the event with the shared envelope schema, stamps it, stores it with `synced: 0`, updates the cache and notifies `onAppend` listeners. It refuses anything the server would refuse, and events for a deleted child:
+- **`append(type, payload, { childId })`** validates the event with the shared envelope schema, stamps it (a placement, a move, an upgrade or an arrival is timed after every placement, move and upgrade the device knows: 02 §4.3 "Moving a building"), stores it with `synced: 0`, updates the cache and notifies `onAppend` listeners. It refuses anything the server would refuse, and events for a deleted child:
   - `child.deleted`, because only the server creates tombstones;
   - a stored payload over 8 KB (08 §4), measured on the parsed event that is written;
   - a `type` plus `contentVersion` over 1,024 UTF-8 bytes (08 §3, `MAX_EVENT_ENVELOPE_STRING_BYTES`).
@@ -62,7 +62,7 @@ What each method does:
 Rows are maintained for every live child that has a profile or events.
 
 - **Version:** `p<PROJECTION_VERSION>|elo-fire-v1|<contentVersion>`. Skills rows add `|isK=0/1`, and the goals row adds the goal settings. A row whose stored version differs from the expected one is rebuilt from the full log, on open and after a profile or settings change. Bump `PROJECTION_VERSION` (`projections.ts`) whenever fold code changes.
-- **Incremental update:** an event is applied to a row only when it sorts after the row's `upToEventId` (ts, then id: `compareEvents`). Anything else rebuilds that row. A skills row only looks at its own child's events.
+- **Incremental update:** an event is applied to a row only when it sorts after the row's `upToEventId` (`compareEvents`: ts, for building events of one ts the time the device wrote them, then id). Anything else rebuilds that row. A skills row only looks at its own child's events.
 - **Always a full rebuild:** a replaced event (a clamped server copy, or a preferred backup copy) and a tombstone purge. The children that replaced copies name are rediscovered for the cache.
 - **Damaged rows:** every row the store writes carries `dataHash`, the FNV-1a 32 hash of its data's stable JSON. A row whose hash is missing, does not match, or cannot be computed (missing or cyclic data) is rebuilt from the log. Hashing never throws. Every row is checked on open, and a row is checked again before it takes new events. When the incremental step still throws on a row, that row is rebuilt from the log, and the write that triggered it still commits.
 - The rebuild equals the incremental result, and the tests check it. Folds order by `ts`, never `clientTs`. Row data are plain objects and arrays, so they survive IndexedDB's structured clone.

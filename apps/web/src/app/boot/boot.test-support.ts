@@ -8,7 +8,7 @@ import { createAudioManager } from '@number-island/ui';
 import Dexie from 'dexie';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { createDb } from '@/data/db';
-import { testClock, testIds } from '@/data/store.test-support';
+import { testClock, testClockIds } from '@/data/store.test-support';
 import { type BootOptions, bootApp } from './boot';
 
 let compiled: { contentVersion: string; outputs: Record<string, string> } | null = null;
@@ -126,7 +126,7 @@ export function fakeNetwork(): FakeNetwork {
 export function testDevice(net: FakeNetwork = fakeNetwork()) {
   const factory = new IDBFactory();
   const clock = testClock();
-  const ids = testIds('b');
+  const ids = testClockIds(clock.now);
   let online = true;
   const boot = (extra: Partial<BootOptions> = {}) =>
     bootApp({
