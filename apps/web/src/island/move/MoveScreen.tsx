@@ -231,7 +231,7 @@ function Screen({
                       data-waits={chosen?.instanceId === id || undefined}
                       onClick={() => send({ type: 'choose', instanceId: id })}
                     >
-                      <BuildingPicture art={def.art} level={b.level} size={68} />
+                      <BuildingPicture art={def.art} level={b.level} size={64} />
                       {mends ? <Sign /> : null}
                     </button>
                   </li>
@@ -256,7 +256,7 @@ function Screen({
                 data-named={saying === 'ui.move.room' || undefined}
                 onClick={() => speak([buildingName(helped.id)])}
               >
-                <BuildingPicture art={helped.art} level={1} size={96} />
+                <BuildingPicture art={helped.art} level={1} size={portrait ? 144 : 104} />
                 <Sign />
               </button>
             ) : done && done.away.length > 0 ? (
@@ -337,7 +337,7 @@ function Screen({
 function Sign() {
   return (
     <span className="ni-move__sign" data-sign="">
-      <icons.CheckIcon width={26} height={26} />
+      <icons.CheckIcon width={24} height={24} />
     </span>
   );
 }

@@ -48,28 +48,29 @@
   border: 0;
   border-radius: 18px;
   background: var(--color-paper);
+  /* The edge lies inside the key: the gaps between the keys stay whole. */
   box-shadow:
-    0 0 0 4px var(--color-sand-deep),
+    inset 0 0 0 4px var(--color-sand-deep),
     var(--shadow-soft);
   cursor: pointer;
 }
 .ni-move__key[data-state="mends"] {
   box-shadow:
-    0 0 0 4px var(--color-sunshine),
+    inset 0 0 0 4px var(--color-sunshine),
     var(--shadow-soft);
 }
 /* No other place: a dashed edge, as the kit's keys that do nothing now, and a pale picture. */
 .ni-move__key[data-state="none"] {
   box-shadow: none;
   outline: 3px dashed var(--color-ink-soft);
-  outline-offset: 0;
+  outline-offset: -3px;
 }
 .ni-move__key[data-state="none"] > span:first-child {
   opacity: 0.45;
 }
 /* Tapped before its places are known. */
 .ni-move__key[data-waits] {
-  box-shadow: 0 0 0 5px var(--color-sea-dark);
+  box-shadow: inset 0 0 0 5px var(--color-sea-dark);
 }
 .ni-move__key:focus-visible,
 .ni-move__panel:focus-visible {
@@ -81,11 +82,12 @@
 }
 .ni-move__sign {
   position: absolute;
-  top: 4px;
-  right: 4px;
+  /* On the key's corner, clear of the building. */
+  top: -6px;
+  right: -6px;
   display: flex;
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
