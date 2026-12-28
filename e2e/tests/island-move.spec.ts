@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { localEvents, seedLocalChild, seedLocalEvents } from '../fixtures/localChild';
+import { localEvents, seedEvents, seedLocalChild } from '../fixtures/localChild';
 
 // #358, moving a building: the issue's island, seven buildings on legal plots that leave the
 // Lighthouse no place. The Lighthouse's card leads to the Move screen, one building moves for
@@ -27,7 +27,8 @@ const by = (type: string, payload: Record<string, unknown>) => ({
 
 async function openIsland(page: Page) {
   await seedLocalChild(page, CHILD);
-  await seedLocalEvents(page, [
+  const start = Date.now() - 3_600_000;
+  const seeded = [
     by('material.produced', {
       sessionId: 'seed',
       requestId: 'seed',
@@ -41,8 +42,9 @@ async function openIsland(page: Page) {
     by('resident.arrived', { residentId: 'hobb', homeInstanceId: 'shell-cottage', via: 'home' }),
     by('road.extended', { to: 100 }),
     by('island.named', { name: 'Stone' }),
-  ]);
-  // Opened again: the skills are read from the seeded log.
+  ].map((e, i) => ({ ...e, ts: start + i * 1000 }));
+  // Every projection is folded again from the seeded log, the child's skills included.
+  await seedEvents(page, seeded, 'e2e-seed');
   await page.goto('/');
   await page.getByTestId('tap-to-start').click();
   await page.getByRole('button', { name: CHILD.name, exact: true }).click();

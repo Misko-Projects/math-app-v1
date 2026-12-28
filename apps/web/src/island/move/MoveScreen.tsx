@@ -105,7 +105,10 @@ function Screen({
   const ready = keys !== null || state.limit !== 'before';
   useLayoutEffect(() => {
     const d = ref.current;
-    if (ready && d && !d.open) d.showModal();
+    if (!ready || !d || d.open) return;
+    d.showModal();
+    // Not on the home key, which the browser picks: the step's own key takes it from here (below).
+    d.focus({ preventScroll: true });
   }, [ready]);
   // A key that goes away takes the focus with it: the keyboard goes on from the step's own key.
   // biome-ignore lint/correctness/useExhaustiveDependencies: whenever the keys change
@@ -158,7 +161,8 @@ function Screen({
   return (
     <dialog
       ref={ref}
-      className="ni-move fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-sand p-0 text-ink"
+      tabIndex={-1}
+      className="ni-move fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-sand p-0 text-ink outline-none"
       aria-label={text('ui.move.open')}
       data-testid="move-screen"
       data-step={step}

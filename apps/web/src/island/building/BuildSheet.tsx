@@ -438,7 +438,7 @@ function Card({
   const written = side && why && writesWhy(card);
   const whyNot = (parts: ReactNode) => (
     <span
-      className={`flex items-center ${written ? 'flex-wrap gap-x-3 gap-y-3' : onMove ? 'gap-3' : 'gap-2'}`}
+      className={`flex ${onMove ? 'items-start' : 'items-center'} ${written ? 'flex-wrap gap-x-3 gap-y-3' : onMove ? 'gap-3' : 'gap-2'}`}
       data-testid="card-why"
     >
       {written ? (
