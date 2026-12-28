@@ -205,10 +205,12 @@ test.describe('a workshop opens with its styles', () => {
       const broken = await failSheets(page, paths);
       await seedBaker(page);
       await failedWhileIdle(page, paths);
+      for (const path of paths) expect(broken.asked.get(path)).not.toContain('loaded');
+      // Before the island opens: it loads the Bakery again as soon as it has its plan, and the tap
+      // shares that load. Were the connection still gone then, the load could fail under the tap.
+      await broken.restore();
       const loads = pageLoads(page);
       await openIsland(page);
-      for (const path of paths) expect(broken.asked.get(path)).not.toContain('loaded');
-      await broken.restore();
 
       expect(await openBakery(page)).toBe('styled');
       await expect(page).toHaveURL(/\/workshop\/bakery$/);
