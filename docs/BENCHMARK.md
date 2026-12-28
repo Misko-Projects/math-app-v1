@@ -144,6 +144,10 @@ such a visit they put it first and spend nothing on another card that would leav
 costs (`following` in `policy.ts`). Try a suggestion with families that always, half the time and
 never follow it.
 
+`fittingWorkshop.ts` holds what #366 tried this way, none of it adopted (04 §6.3). Seeds 41 to 60
+were left unused there. They are kept for a fresh judgement of `keep-basics`; do not run it on them
+before its limits are written down.
+
 `planners-own-menu.ts` turns off the friend who asks for what the family is short of (04 §6.3). The
 benchmark plays that rule as the app does, so a run with it and one without show what it brings on
 one commit, whatever the content is by then.

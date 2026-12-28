@@ -1,7 +1,7 @@
 // The trials of issue #366: what a suggestion and a kept offer may change in a menu, and what a family
 // that goes by a suggestion does. Checked on every menu of simulated families of each path.
 
-import { islandFacts, surveySites } from '@number-island/engine';
+import { isEvent, islandFacts, surveySites } from '@number-island/engine';
 import type { PlannedRequest } from '@number-island/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { offerHelpful, shortCards } from '@/island/askingFriend';
@@ -13,6 +13,7 @@ import { type BenchmarkContent, bindContent, loadBenchmarkContent } from '../con
 import { playFamily } from '../family';
 import {
   fittingWorkshop,
+  guestVisit,
   keepBasics,
   keepOnly,
   suggestWorkshop,
@@ -316,5 +317,82 @@ describe('a guest visit', () => {
       }
     }
     expect(visits).toBeGreaterThan(20);
+  });
+
+  it('has no destination when every workshop is locked or stands, or the pier does not dominate', async () => {
+    const seen = await play(visitOnly, ['g2-advanced/solo']);
+    let none = 0;
+    let found: MenuInput | null = null;
+    for (const { menu, done } of seen) {
+      if (guestVisit(menu, await cardsOf(menu)) !== null) {
+        found = menu;
+        continue;
+      }
+      // Then the menu is the app's own.
+      none += 1;
+      expect(done.plan).toEqual(await offerHelpful(menu.engine, menu.planned, menu.family));
+    }
+    expect(none).toBeGreaterThan(5);
+    if (!found) throw new Error('no menu with a visit');
+    const menu = found;
+    const cards = await cardsOf(menu);
+    const all = (change: (c: BuildCard) => BuildCard) => guestVisit(menu, cards.map(change));
+    expect(all((c) => ({ ...c, state: 'locked' }))).toBeNull();
+    expect(all((c) => ({ ...c, instanceId: 'stands' }))).toBeNull();
+    const elsewhere = {
+      ...menu.planned,
+      requests: menu.planned.requests.map((r) => ({ ...r, workshopId: 'road-crew' })),
+      pier: [],
+    };
+    expect(guestVisit({ ...menu, planned: elsewhere }, cards)).toBeNull();
+  });
+
+  it('is over when its request ends: it pays once, builds nothing, and the next plan has no such workshop', async () => {
+    const plans: { standing: Set<string>; workshops: string[] }[] = [];
+    const { events } = await playFamily({
+      content,
+      scenario: scenarioById('g2-advanced/solo'),
+      seed: 1,
+      days: 14,
+      intervention: {
+        ...visitOnly,
+        menu: (app) => async (menu) => {
+          plans.push({
+            standing: new Set(Object.values(menu.family.island.buildings).map((b) => b.buildingId)),
+            workshops: menu.planned.requests.map((r) => r.workshopId),
+          });
+          return (visitOnly.menu?.(app) ?? app)(menu);
+        },
+      },
+    });
+    const { buildings } = content.gameData;
+    const buildingOf = (workshopId: string) =>
+      buildings.find((b) => b.workshopId === workshopId)?.id ?? '';
+    // Before the visit is offered and after it is over, the plan knows only what stands.
+    for (const { standing, workshops } of plans)
+      for (const w of workshops) expect(standing).toContain(buildingOf(w));
+
+    const standing = new Set<string>();
+    let visit: string | null = null;
+    let paid = 0;
+    let visits = 0;
+    for (const e of events) {
+      if (isEvent(e, 'request.accepted')) {
+        const { requestId, workshopId } = e.payload;
+        visit = standing.has(buildingOf(workshopId)) ? null : requestId;
+        paid = 0;
+      } else if (isEvent(e, 'building.placed')) {
+        expect(visit).toBeNull();
+        standing.add(e.payload.buildingId);
+      } else if (isEvent(e, 'building.upgraded')) expect(visit).toBeNull();
+      else if (isEvent(e, 'material.produced') && visit && e.payload.requestId === visit) paid += 1;
+      else if (isEvent(e, 'request.completed') && visit) {
+        expect(e.payload.requestId).toBe(visit);
+        expect(paid).toBeLessThanOrEqual(1);
+        visits += 1;
+        visit = null;
+      }
+    }
+    expect(visits).toBeGreaterThan(5);
   });
 });

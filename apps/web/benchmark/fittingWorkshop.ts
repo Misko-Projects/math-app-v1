@@ -7,7 +7,8 @@
 // limits fixed before the first run; 04 §6.3): none held, and the app kept its menu.
 // - Suggest a workshop: less at the pier, but more menus without light and fewer builds that take it.
 // - Keep stone and light on offer: far fewer menus that help nobody, but a longer wait for coins, past
-//   the limit in both sets, and no earlier access.
+//   the limit in both sets, and no earlier access. Seeds 41-60 were not looked at: they are kept for a
+//   fresh judgement of this one, with limits written down before it runs.
 // - Both: the same builds that take light come later.
 // - A guest visit: least at the pier in week one, and light builds as rare as with the suggestion.
 
