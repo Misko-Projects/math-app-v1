@@ -246,6 +246,8 @@ export interface PlayOptions {
   shot?: (label: string) => Promise<void>;
   /** After each item (the harness drains the probe). */
   tick?: () => Promise<void>;
+  /** Stops on the screen after this many items (default: plays the request to its end). */
+  items?: number;
 }
 
 /** Plays the request that is open until its parade (or the sunset), item by item. */
@@ -410,6 +412,10 @@ export async function playRequest(page: Page, opts: PlayOptions): Promise<Reques
     item.tries = (await attempts(page)).slice(before.length).map((a) => a.correct);
     log.items.push(item);
     await opts.tick?.();
+    if (opts.items !== undefined && answerable >= opts.items) {
+      log.end = (await nextScreen(page)) ?? 'stuck';
+      return log;
+    }
   }
   log.stuck = 'more than 120 screens in one request';
   return log;

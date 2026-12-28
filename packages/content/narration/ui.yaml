@@ -2604,6 +2604,19 @@ ui.pier.done:
   text: "All done! Great playing!"
   voice: guide
   level: K
+# What a request made and where it goes (#364): goods to the Storehouse, decor to the island.
+ui.pier.stored:
+  text: "All done! New things for the Storehouse!"
+  voice: guide
+  level: K
+ui.pier.stored-one:
+  text: "All done! A new thing for the Storehouse!"
+  voice: guide
+  level: K
+ui.pier.both:
+  text: "All done! New things for the Storehouse and your island!"
+  voice: guide
+  level: K
 ui.pier.progress:
   text: "How many are done"
   level: K

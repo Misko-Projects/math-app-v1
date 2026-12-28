@@ -1,5 +1,5 @@
 {
-  "version": "b9d9ed3359099376",
+  "version": "392266b63a5ae832",
   "clips": {
     "den.1.many#0": { "file": "b77b3b0c73a5521b.ogg", "durationMs": 724 },
     "den.1.one#0": { "file": "bb897f1a3ae57fa8.ogg", "durationMs": 599 },
@@ -5839,12 +5839,15 @@
     "ui.picture.try-again#0": { "file": "d70444e381dc9bd4.ogg", "durationMs": 1049 },
     "ui.picture.turtle#0": { "file": "10cd5fea34c79519.ogg", "durationMs": 557 },
     "ui.picture.undo#0": { "file": "b7bcb7a959fbfdbc.ogg", "durationMs": 1271 },
+    "ui.pier.both#0": { "file": "d81082dcbafe0ab1.ogg", "durationMs": 4870 },
     "ui.pier.break#0": { "file": "44beaabf9462e862.ogg", "durationMs": 3238 },
     "ui.pier.break.no#0": { "file": "e7e63a671928f611.ogg", "durationMs": 859 },
     "ui.pier.break.yes#0": { "file": "0ecede64fd2a1b5d.ogg", "durationMs": 949 },
     "ui.pier.done#0": { "file": "e9cb88db27ab867b.ogg", "durationMs": 2326 },
     "ui.pier.picture#0": { "file": "7da747a6201b2c6a.ogg", "durationMs": 1730 },
     "ui.pier.progress#0": { "file": "0c19e5cb8599f233.ogg", "durationMs": 1547 },
+    "ui.pier.stored#0": { "file": "eb630a1591b3c3f8.ogg", "durationMs": 3630 },
+    "ui.pier.stored-one#0": { "file": "4742416ad4a6cb07.ogg", "durationMs": 3800 },
     "ui.placement.done#0": { "file": "f22f477df4265108.ogg", "durationMs": 2963 },
     "ui.placement.invite#0": { "file": "dbb33254a0174c8e.ogg", "durationMs": 4164 },
     "ui.placement.invite.skip#0": { "file": "8cec87489cf84728.ogg", "durationMs": 2996 },
