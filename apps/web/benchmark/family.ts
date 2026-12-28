@@ -11,6 +11,7 @@ import { createRng, evaluateUnlock, islandFacts, type UnlockFacts } from '@numbe
 import { createLearner, PROFILES, TIMING } from '@number-island/engine/sim';
 import {
   type AnyEventEnvelope,
+  type BuildingId,
   type ChildId,
   type ChildProfile,
   type ChildSettings,
@@ -58,7 +59,7 @@ import type { QueuedRemediation } from '@/runner/TaskRunner';
 import { requestResult } from '@/workshops/requestResult';
 import type { BenchmarkContent } from './content';
 import { BenchmarkError, checkRun, LIMITS, progressGuard } from './guard';
-import type { Intervention, Plan } from './intervention';
+import type { FinishMenu, Intervention, Plan } from './intervention';
 import {
   addCounts,
   type BuildFact,
@@ -76,7 +77,7 @@ import {
   type RunFacts,
   suitableWorkshop,
 } from './metrics';
-import { ASSUMPTIONS, type IslandView, POLICIES } from './policy';
+import { ASSUMPTIONS, following, type IslandView, POLICIES } from './policy';
 import {
   type Clock,
   type PlayingChild,
@@ -149,6 +150,12 @@ interface Player extends PlayingChild {
   noCreditStreak: number;
   /** The day a frustration stop ended the adventure's mini-session (the app's device note). */
   rested: { placementId: string; day: string } | null;
+  /** The building suggested with the child's last menu (an intervention's), or null. */
+  suggested: BuildingId | null;
+  /** Whether the child goes by a suggestion on this visit to the island. */
+  going: boolean;
+  /** Draws `going` for a visit; null when the intervention assumes nothing. */
+  goes: (() => boolean) | null;
 }
 
 const uuid = (group: string, n: number) =>
@@ -265,6 +272,9 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
     };
     const base = spec.grade === 'K' ? PROFILES.K : PROFILES.G2;
     const own = root.fork(`child:${spec.role}`);
+    // Draws of their own, so the child's other choices are the baseline's.
+    const { follows } = intervention;
+    const visits = own.fork('visits');
     return {
       spec,
       profile,
@@ -290,6 +300,9 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
       noMatchStreak: 0,
       noCreditStreak: 0,
       rested: null,
+      suggested: null,
+      going: false,
+      goes: follows === undefined ? null : () => visits.bool(follows),
     };
   });
   const profiles = players.map((p) => p.profile);
@@ -303,6 +316,11 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
   const world: World = { engine, content, store, clock, remediation: createRemediationQueue() };
   const appPlan: Plan = (e, planInput) => planIslandRequests(e, planInput);
   const plan = intervention.plan?.(appPlan) ?? appPlan;
+  const appMenu: FinishMenu = async (menu) => ({
+    plan: await offerHelpful(menu.engine, menu.planned, menu.family),
+    suggested: null,
+  });
+  const finish = intervention.menu?.(appMenu) ?? appMenu;
 
   // ---------- what the family did ----------
 
@@ -396,17 +414,23 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
     return learners;
   };
 
+  /** The build sheet as this child goes by it: the suggestion first, when they follow it. */
+  const toChild = (child: Player, view: IslandView): IslandView =>
+    child.going ? following(view, child.suggested, child.spec.policy) : view;
+
   /** What a visit to the island does before the next card is picked. */
   const visit = async (child: Player, over: () => boolean): Promise<UnlockFacts> => {
     const id = child.profile.id;
     const learners = await open(child);
     if (!evolving) return learners;
     const policy = POLICIES[child.spec.policy];
+    child.going = child.goes?.() ?? false;
     const step = progressGuard(`${scenario.id}: building`, LIMITS.buildsPerVisit, clock.now);
     while (!over()) {
       step();
-      const view = await viewNow(learners);
-      see(view.cards);
+      const sheet = await viewNow(learners);
+      see(sheet.cards);
+      const view = toChild(child, sheet);
       const card = policy.build(view, child.rng);
       if (card) {
         await build(child, card);
@@ -436,7 +460,7 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
     const remediation = world.remediation.peek(id);
     const island = await islandNow();
     const inventory = await inventoryNow();
-    const planned = plan(engine, {
+    const planInput = {
       placedAt: step.placedAt,
       child: child.context,
       state,
@@ -447,7 +471,8 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
       now,
       minutes: Math.max(1, Math.ceil((session.budgetMs - session.elapsedMs()) / 60_000)),
       ...(remediation ? { remediation } : {}),
-    });
+    };
+    const planned = plan(engine, planInput);
     if (planned.requests.length === 0) throw new BenchmarkError('the plan holds nothing to play');
     if (remediation && !planned.requests.some(isRemediation)) world.remediation.take(id);
     const mini =
@@ -460,15 +485,21 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
       }) ?? null;
     // As the island does before the menu shows: a friend may ask for what the family lacks.
     const log = { events: step.events, island };
-    const offered = beforeFirstBuild({ child: child.profile, log, gameData })
-      ? planned
-      : await offerHelpful(engine, planned, {
-          gameData,
-          island,
-          inventory,
-          check: mini?.requestId ?? null,
-          facts: async () => learners,
+    const { plan: offered, suggested } = beforeFirstBuild({ child: child.profile, log, gameData })
+      ? { plan: planned, suggested: null }
+      : await finish({
+          engine,
+          planInput,
+          planned,
+          family: {
+            gameData,
+            island,
+            inventory,
+            check: mini?.requestId ?? null,
+            facts: async () => learners,
+          },
         });
+    child.suggested = suggested;
     return { planned: offered, mini, remediation };
   };
 
@@ -675,7 +706,7 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
           };
       }
 
-      const index = POLICIES[child.spec.policy].pick(menu, view, child.rng);
+      const index = POLICIES[child.spec.policy].pick(menu, toChild(child, view), child.rng);
       const picked = menu[index];
       if (!picked) throw new BenchmarkError(`the policy picked card ${index} of ${menu.length}`);
       if (isRemediation(picked)) world.remediation.take(id);

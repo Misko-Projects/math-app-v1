@@ -133,8 +133,20 @@ A number with nothing to count is a dash, not 0.
 
 **A change you only want to try.** Add a file to `apps/web/benchmark/interventions/` and run it
 with `--intervention <id>`; nothing of the baseline is edited. An intervention can replace the
-content (a recipe, for example), the starting materials or the plan. `example-start-with-light.ts`
-is one to copy. Raise its `version` when you change what it does.
+content (a recipe, for example), the starting materials, the plan, or the menu's last step (`menu`,
+where a friend asks for what is short). `example-start-with-light.ts` is one to copy. Raise its
+`version` when you change what it does.
+
+An intervention's `menu` may also name a building to suggest. Nobody in the simulation reads a hint,
+so what a family makes of it is an assumption the intervention states: `follows` is the share of
+visits to the island on which the child goes by the building suggested with their own last menu. On
+such a visit they put it first and spend nothing on another card that would leave less than it
+costs (`following` in `policy.ts`). Try a suggestion with families that always, half the time and
+never follow it.
+
+`fittingWorkshop.ts` holds what #366 tried this way, none of it adopted (04 §6.3). Seeds 41 to 60
+were left unused there. They are kept for a fresh judgement of `keep-basics`; do not run it on them
+before its limits are written down.
 
 `planners-own-menu.ts` turns off the friend who asks for what the family is short of (04 §6.3). The
 benchmark plays that rule as the app does, so a run with it and one without show what it brings on
