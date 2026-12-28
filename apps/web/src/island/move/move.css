@@ -137,18 +137,19 @@
 }
 .ni-move__act {
   display: grid;
-  grid-template-columns: auto auto;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: start;
-  justify-content: space-between;
-  gap: 16px;
+  gap: 16px 12px;
   margin-top: auto;
 }
 .ni-move__act > * {
   justify-self: center;
 }
-.ni-move__yes {
+/* The key that moves it, alone on the last row. */
+.ni-move__act > .ni-move__yes {
   display: flex;
-  grid-column: 2;
+  grid-column: 1 / -1;
+  justify-self: end;
 }
 
 .ni-move[data-portrait="true"] .ni-move__top {

@@ -3,10 +3,10 @@
 
 const C = (name: string) => `var(--color-${name})`;
 
-export function MoveIcon({ size = 48 }: { size?: number }) {
+export function MoveIcon() {
   const line = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
   return (
-    <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+    <svg viewBox="0 0 48 48" width="100%" height="100%" aria-hidden="true">
       <rect
         x={3}
         y={26}

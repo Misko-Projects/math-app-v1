@@ -34,7 +34,9 @@ async function openIsland(page: Page) {
       workshopId: 'practice-pier',
       materials: { stone: 363, light: 279, plank: 160, gem: 40, brick: 120, coin: 118 },
     }),
-    by('skill.override', { skillId: 'CPS.03', to: 'mastered' }),
+    ...['CPS.03', 'MUL.02', 'ADD.02'].map((skillId) =>
+      by('skill.override', { skillId, to: 'mastered' }),
+    ),
     ...PLACED.map(([id, plot]) => by('building.placed', { instanceId: id, buildingId: id, plot })),
     by('resident.arrived', { residentId: 'hobb', homeInstanceId: 'shell-cottage', via: 'home' }),
     by('road.extended', { to: 100 }),
@@ -105,6 +107,8 @@ test('the Lighthouse has no place: move the Lantern Grove for free, then build i
 test('from the keyboard: choose, look, go back and leave; nothing is written', async ({ page }) => {
   await openIsland(page);
   const before = await written(page);
+  // Enabled once the island is read.
+  await expect(page.getByTestId('build-open')).toBeEnabled();
   await page.getByTestId('build-open').focus();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('build-sheet')).toBeVisible();
