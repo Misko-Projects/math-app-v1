@@ -277,6 +277,23 @@ test('a skill on hold names what it waits for and a next step; Back returns to t
     await backAt('CNT.09', y2);
   });
 
+  await test.step('the last link that led away has the focus: the path’s, Back, or the header’s', async () => {
+    await openFrom('CNT.14');
+    const skill = page.url();
+    const overview = page.locator('header').getByRole('link', { name: 'Overview', exact: true });
+    for (const link of [path.getByRole('link'), back, overview]) {
+      await link.click();
+      await expect(page).not.toHaveURL(skill);
+      await page.goBack();
+      await expect(page).toHaveURL(skill);
+      await expect(link).toBeFocused();
+      await expect(link).toBeInViewport({ ratio: 1 });
+      expect(await scrolled()).toBe(0);
+    }
+    await back.click();
+    await expect(list).toBeVisible();
+  });
+
   await test.step('in a window of another shape, Back still shows the skill that was opened', async () => {
     await page.setViewportSize({ width: 390, height: 844 });
     const y = await openFrom('CNT.09');

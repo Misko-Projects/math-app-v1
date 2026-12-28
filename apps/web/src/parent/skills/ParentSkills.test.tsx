@@ -1,6 +1,6 @@
 import type { ChildId } from '@number-island/shared';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import { createMemoryRouter, Link, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppProviders } from '@/app/AppServices';
 import type { AppServices } from '@/app/boot/boot';
@@ -49,13 +49,16 @@ async function renderSkill(path: string, sibling = false) {
         path: '/parent/skills/*',
         element: (
           <>
-            <header />
+            <header>
+              <Link to="/parent/other">Other page</Link>
+            </header>
             <main>
               <ParentSkills />
             </main>
           </>
         ),
       },
+      { path: '/parent/other', element: <h2>Another page</h2> },
     ],
     {
       // Every test is a page load of its own: its first history entry is no other test's.
@@ -242,6 +245,89 @@ describe('<ParentSkills> the path, and coming back to the list', () => {
     }
   });
 
+  /** The links to CNT.02 on CNT.03's page: in its path, and in its "Needs first" list. */
+  const inPath = () =>
+    within(screen.getByRole('list', { name: /^The path/ })).queryByRole('link', {
+      name: /^Count up to 10 objects/,
+    });
+  const inLists = () => {
+    const lists = screen.getByRole('heading', { name: 'Before and after' }).closest('section');
+    return within(lists as HTMLElement).getByRole('link', { name: /^Count up to 10 objects/ });
+  };
+
+  it('focus returns to the link that was opened when another to the same skill has appeared above it', async () => {
+    page();
+    const app = await renderSkill('/parent/skills/CNT/CNT.03');
+    await app.store.append(
+      'skill.override',
+      { skillId: 'CNT.02', to: 'mastered' },
+      { childId: CHILD_K as ChildId },
+    );
+    // CNT.02 is learned: only the lists name it.
+    await waitFor(() => expect(inPath()).toBeNull());
+    fireEvent.click(inLists());
+    await screen.findByRole('heading', { level: 2, name: /^Count up to 10 objects/ });
+    fireEvent.click(screen.getByRole('button', { name: 'Start again' }));
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Start again' }),
+    );
+    await screen.findByText('Started again.');
+    await app.router.navigate(-1);
+    await screen.findByRole('heading', { level: 2, name: /^The last number counted/ });
+    await waitFor(() => expect(inPath()).toBeTruthy());
+    expect(document.activeElement).toBe(inLists());
+  });
+
+  it('the last link that led away counts: the page’s Back link, or one of the parent area', async () => {
+    const window_ = page();
+    const { router } = await renderSkill('/parent/skills/CNT');
+    fireEvent.click(await link(/^The last number counted/));
+    await screen.findByRole('heading', { level: 2, name: /^The last number counted/ });
+    window_.scroll(900);
+    fireEvent.click(inLists());
+    await screen.findByRole('heading', { level: 2, name: /^Count up to 10 objects/ });
+    await router.navigate(-1);
+    await screen.findByRole('heading', { level: 2, name: /^The last number counted/ });
+    expect(window_.at()).toBe(900);
+    // Now by its Back link, from higher up.
+    window_.scroll(40);
+    fireEvent.click(await link(/^Back to Counting$/));
+    await screen.findByRole('heading', { level: 2, name: 'Counting' });
+    await router.navigate(-1);
+    await screen.findByRole('heading', { level: 2, name: /^The last number counted/ });
+    expect(window_.at()).toBe(40);
+    expect(document.activeElement).toBe(await link(/^Back to Counting$/));
+    // And by a link of the parent area around the section.
+    window_.scroll(15);
+    fireEvent.click(await link(/^Other page$/));
+    await screen.findByRole('heading', { name: 'Another page' });
+    window_.scroll(0);
+    await router.navigate(-1);
+    await screen.findByRole('heading', { level: 2, name: /^The last number counted/ });
+    expect(window_.at()).toBe(15);
+    expect(document.activeElement).toBe(await link(/^Other page$/));
+  });
+
+  it('a link opened in another tab leaves this tab’s place alone', async () => {
+    const window_ = page();
+    const { router } = await renderSkill('/parent/skills/CNT');
+    window_.scroll(640);
+    fireEvent.click(await link(/^Count and make sets to 20/));
+    await screen.findByRole('heading', { name: 'Last tries counted' });
+    await router.navigate(-1);
+    await screen.findByRole('heading', { level: 2, name: 'Counting' });
+    window_.scroll(100);
+    const other = await link(/^Make a set of N objects/);
+    for (const key of ['ctrlKey', 'metaKey', 'shiftKey'] as const)
+      fireEvent.click(other, { [key]: true });
+    await router.navigate(1);
+    await screen.findByRole('heading', { name: 'Last tries counted' });
+    fireEvent.click(await link(/^Back to Counting$/));
+    await screen.findByRole('heading', { level: 2, name: 'Counting' });
+    expect(window_.at()).toBe(640);
+    expect(focused()).toBe('/parent/skills/CNT/CNT.06');
+  });
+
   it('scrolls to the opened link only when its middle does not show any more', async () => {
     let at = { top: 100, bottom: 150 };
     let bar = 60;
@@ -277,6 +363,24 @@ describe('<ParentSkills> the path, and coming back to the list', () => {
     expect(await visit()).toBe(4);
     at = { top: -20, bottom: 30 };
     expect(await visit()).toBe(4);
+  });
+
+  it('a link in the header itself is not behind the header', async () => {
+    page(
+      () => ({ top: 10, bottom: 54 }),
+      () => 60,
+    );
+    const reveal = vi.fn();
+    Element.prototype.scrollIntoView = reveal;
+    const { router } = await renderSkill('/parent/skills/CNT');
+    await screen.findByRole('heading', { level: 2, name: 'Counting' });
+    fireEvent.click(await link(/^Other page$/));
+    await screen.findByRole('heading', { name: 'Another page' });
+    await router.navigate(-1);
+    await screen.findByRole('heading', { level: 2, name: 'Counting' });
+    expect(document.activeElement).toBe(await link(/^Other page$/));
+    await new Promise((r) => requestAnimationFrame(r));
+    expect(reveal).not.toHaveBeenCalled();
   });
 
   it('a skill opened some other way leads back to its own area, from the top', async () => {

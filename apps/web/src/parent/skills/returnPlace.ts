@@ -1,19 +1,22 @@
-// Coming back in the Skills section (06 §3): a parent who opened a skill from a list and comes back,
-// with the page's own Back link or the browser's Back, finds the list where they left it, with
-// focus on the skill they opened. This page's memory only: a page load forgets it.
+// Coming back in the Skills section (06 §3): a parent who left a page by a link and comes back, with
+// a skill page's own Back link or the browser's Back, finds it where they left it, with focus on the
+// link they opened. This page's memory only: a page load forgets it.
 
 import type { StrandId } from '@number-island/shared';
-import { useCallback, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation, useNavigationType } from 'react-router';
 
 interface Place {
   y: number;
-  /** The link that was opened: its address, and which of the links with that address it was. */
+  /**
+   * The link that was opened: its address, and the part of the page it was in (`data-part`). A page
+   * can name one skill twice, in its path and in its lists, and either can come or go meanwhile.
+   */
   href: string | null;
-  nth: number;
+  part: string | null;
 }
 
-/** By history entry (`location.key`): where the page was scrolled when a link on it was opened. */
+/** By history entry (`location.key`): the page as it was when a link on it was last opened. */
 const places = new Map<string, Place>();
 
 /**
@@ -37,22 +40,25 @@ function readState(state: unknown): SkillsLocation {
   return typeof state === 'object' && state !== null ? (state as SkillsLocation) : {};
 }
 
-/** A page can name one skill twice (its path and its lists). */
-const linksTo = (href: string | null) =>
-  [...document.querySelectorAll<HTMLAnchorElement>('main a')].filter(
+const partOf = (link: Element) => link.closest('[data-part]')?.getAttribute('data-part') ?? null;
+
+/** The link that was opened, or else another to the same address. */
+function findLink({ href, part }: Place): HTMLAnchorElement | undefined {
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('a[href]')].filter(
     (a) => a.getAttribute('href') === href,
   );
+  return links.find((a) => partOf(a) === part) ?? links[0];
+}
 
 /** Its middle is above the window, behind the sticky header, or below the window. */
 function hidden(link: Element): boolean {
   const r = link.getBoundingClientRect();
-  const bar = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
+  const header = document.querySelector('header');
+  const bar = !header || header.contains(link) ? 0 : header.getBoundingClientRect().bottom;
   const middle = (r.top + r.bottom) / 2;
   // The header can have scrolled away: then the window's own top counts.
   return middle <= Math.max(0, bar) || middle >= window.innerHeight;
 }
-
-export type Leave = (link: HTMLAnchorElement) => void;
 
 /**
  * `ready`: the section's content is on the page. A page opened by a link starts at its top. One a
@@ -75,8 +81,7 @@ export function useReturnPlace(ready: boolean) {
       return;
     }
     window.scrollTo(0, place.y);
-    const links = linksTo(place.href);
-    const link = links[place.nth] ?? links[0];
+    const link = findLink(place);
     if (!link) return;
     link.focus({ preventScroll: true });
     // The browser puts its own scroll position back after this, so the last look is a frame later.
@@ -85,13 +90,18 @@ export function useReturnPlace(ready: boolean) {
     });
   }, [ready, key, placeOf, opened]);
 
-  /** Call when a link to a skill is opened. */
-  const leave: Leave = useCallback(
-    (link) => {
-      const href = link.getAttribute('href');
-      places.set(key, { y: window.scrollY, href, nth: linksTo(href).indexOf(link) });
-    },
-    [key],
-  );
-  return { key, from: from ?? null, leave };
+  // Any link that leaves the page counts, the parent area's own too. One opened in another tab or
+  // window (a click with a modifier key) does not leave it.
+  useEffect(() => {
+    if (!ready) return;
+    const onClick = (e: MouseEvent) => {
+      const link = e.target instanceof Element ? e.target.closest('a[href]') : null;
+      if (!link || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      places.set(key, { y: window.scrollY, href: link.getAttribute('href'), part: partOf(link) });
+    };
+    // Before the router's own handler, which changes the page.
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, [ready, key]);
+  return { key, from: from ?? null };
 }
