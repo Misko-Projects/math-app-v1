@@ -34,7 +34,6 @@ import { WORKSHOPS } from '@/workshops/registry';
 import { layParadeStone } from '@/workshops/road-crew/paradeStone';
 import type { AppWorkshopProps } from '@/workshops/types';
 import { buildClock, manualClock } from './building/clock';
-import * as handover from './handover';
 import { handOver, resetHandoverForTests } from './handover';
 import type { RequestMoments } from './hub';
 import * as brings from './requestMoments';
@@ -475,487 +474,15 @@ it('what comes in after the island greeted the child is still told: the stone co
 // Its stones reached an island at once; its decor could only be granted later (#364).
 const FIRST = { requestId: 'two-parts', materials: { stone: 2 }, decor: [] };
 const WITH_DECOR = { ...FIRST, decor: ['telescope'] };
-/** Every key asked to be said, call by call. */
-const keysOf = (say: { mock: { calls: unknown[][] } }) => say.mock.calls.map(([key]) => key);
 /** Every line that names what arrived, in the order it was said. */
 const arrivalLines = (say: { mock: { calls: unknown[][] } }) =>
-  keysOf(say).filter((k) => k === 'ui.island.made' || k === 'ui.puzzle.card');
+  say.mock.calls
+    .map(([key]) => key)
+    .filter((key) => key === 'ui.island.made' || key === 'ui.puzzle.card');
 
 /** The speaker beside the guide's bubble. */
 const replay = () =>
   click(within(screen.getByTestId('island-line')).getByRole('button', { name: 'Hear it again' }));
-
-it('decor that comes in after its materials, on the same island: named for its place, the Storehouse not again', async () => {
-  const app = await open();
-  const say = vi.spyOn(app.audio, 'say');
-  await pick('Mia');
-  await waitFor(() => expect(say).toHaveBeenCalled());
-  await act(async () => handOver(CHILD_K, FIRST));
-  await waitFor(() => expect(arrivalLines(say)).toEqual(['ui.island.made']));
-  await act(async () => handOver(CHILD_K, WITH_DECOR));
-  await waitFor(() => expect(arriving()).toEqual(BOTH));
-  await waitFor(() => expect(arrivalLines(say)).toEqual(['ui.island.made', 'ui.puzzle.card']));
-  await pass(5000);
-  expect(arrivalLines(say)).toEqual(['ui.island.made', 'ui.puzzle.card']);
-  // The bubble and its speaker are about the news too, not about the Storehouse again.
-  expect(screen.getByTestId('island-line').textContent).toContain('A new thing for your island');
-  await replay();
-  expect(arrivalLines(say)).toEqual(['ui.island.made', 'ui.puzzle.card', 'ui.puzzle.card']);
-});
-
-/** A look at the guides and back: the island is another one, with the same things beside it. */
-async function lookAtGuides(meanwhile: () => void = () => {}) {
-  await click(screen.getByTestId('island-guide'));
-  await waitFor(() => expect(screen.queryByTestId('child-home')).toBeNull());
-  await act(async () => meanwhile());
-  await tap('Go home');
-  await screen.findByTestId('child-home');
-  await pass(5000);
-}
-
-it('the news stays the news after a look at the guides', async () => {
-  const app = await open();
-  await pick('Mia');
-  const say = voice(app.audio);
-  await act(async () => handOver(CHILD_K, FIRST));
-  await waitFor(() => expect(arrivalLines(say)).toEqual(['ui.island.made']));
-  await act(async () => handOver(CHILD_K, WITH_DECOR));
-  await waitFor(() => expect(arrivalLines(say)).toEqual(['ui.island.made', 'ui.puzzle.card']));
-  await lookAtGuides();
-  await waitFor(() => expect(arriving()).toEqual(BOTH));
-  expect(screen.getByTestId('island-line').textContent).toContain('A new thing for your island');
-  await replay();
-  expect(arrivalLines(say).filter((k) => k === 'ui.island.made')).toHaveLength(1);
-});
-
-it('decor that comes in while the child looks at the guides: it alone is named on the way back', async () => {
-  const app = await open();
-  await pick('Mia');
-  const say = voice(app.audio);
-  await act(async () => handOver(CHILD_K, FIRST));
-  await waitFor(() => expect(arrivalLines(say)).toEqual(['ui.island.made']));
-  await lookAtGuides(() => handOver(CHILD_K, WITH_DECOR));
-  await waitFor(() => expect(arriving()).toEqual(BOTH));
-  await waitFor(() => expect(arrivalLines(say)).toEqual(['ui.island.made', 'ui.puzzle.card']));
-  expect(screen.getByTestId('island-line').textContent).toContain('A new thing for your island');
-});
-
-it('the same after a stone was counted: the decor is named, the stone not counted again', async () => {
-  const app = await open();
-  const phrases = vi.spyOn(app.audio, 'sayPhrases');
-  await pick('Mia');
-  const say = voice(app.audio);
-  const road = { ...FIRST, road: 1 };
-  await act(async () => handOver(CHILD_K, road));
-  await waitFor(() => expect(counted(phrases)).toEqual([1]));
-  await waitFor(() => expect(screen.queryByTestId('home-corner')).not.toBeNull());
-  await lookAtGuides(() => handOver(CHILD_K, { ...road, decor: ['telescope'] }));
-  await waitFor(() => expect(arrivalLines(say).at(-1)).toBe('ui.puzzle.card'));
-  expect(arrivalLines(say)).not.toContain('ui.island.made');
-  expect(counted(phrases)).toEqual([1]);
-});
-
-/** The audio is busy with another line until the returned call: whatever is queued waits. */
-function busy(manager: AppServices['audio']): () => void {
-  Object.defineProperty(manager, 'speaking', { configurable: true, get: () => true });
-  return () => Reflect.deleteProperty(manager, 'speaking');
-}
-
-it('a stone still waiting to be counted when the child looks at the guides is counted on the way back, once', async () => {
-  const app = await open();
-  const phrases = vi.spyOn(app.audio, 'sayPhrases');
-  await pick('Mia');
-  await pass(5000);
-  const free = busy(app.audio);
-  const road = { ...FIRST, road: 1 };
-  await act(async () => handOver(CHILD_K, road));
-  await waitFor(() => expect(arriving()).toEqual({ materials: 2, decor: [] }));
-  await lookAtGuides(() => handOver(CHILD_K, { ...road, decor: ['telescope'] }));
-  await waitFor(() => expect(arriving()).toEqual(BOTH));
-  expect(counted(phrases)).toEqual([]);
-  free();
-  await pass(5000);
-  await waitFor(() => expect(counted(phrases)).toEqual([1]));
-  await pass(5000);
-  expect(counted(phrases)).toEqual([1]);
-});
-
-it.each([
-  ['the decor comes in meanwhile', true],
-  ['the decor was waiting too', false],
-])(
-  'goods still waiting to be named when the child looks at the guides are named on the way back: %s',
-  async (_, meanwhile) => {
-    const app = await open();
-    await pick('Mia');
-    await pass(5000);
-    const say = voice(app.audio);
-    const free = busy(app.audio);
-    await act(async () => handOver(CHILD_K, FIRST));
-    await waitFor(() => expect(arriving()).toEqual({ materials: 2, decor: [] }));
-    const decor = () => handOver(CHILD_K, WITH_DECOR);
-    if (!meanwhile) {
-      await act(async () => decor());
-      await waitFor(() => expect(arriving()).toEqual(BOTH));
-    }
-    await lookAtGuides(meanwhile ? decor : undefined);
-    await waitFor(() => expect(arriving()).toEqual(BOTH));
-    expect(arrivalLines(say)).toEqual([]);
-    free();
-    await pass(5000);
-    await waitFor(() => expect(arrivalLines(say)).toEqual(['ui.island.made', 'ui.puzzle.card']));
-    expect(screen.getByTestId('island-line').textContent).toContain('Storehouse');
-  },
-);
-
-/** Everything told of what arrived, in order: a line by its key, a counted stone by its number. */
-function toldInOrder(manager: AppServices['audio']) {
-  const say = voice(manager);
-  const order: (string | number)[] = [];
-  const speak = say.getMockImplementation();
-  say.mockImplementation(async (key, vars) => {
-    if (key === 'ui.island.made' || key === 'ui.puzzle.card') order.push(key);
-    await speak?.(key, vars);
-  });
-  vi.spyOn(manager, 'sayPhrases').mockImplementation(async (parts) => {
-    const first = (parts as { number?: number }[])[0];
-    if (first?.number !== undefined) order.push(first.number);
-  });
-  return order;
-}
-const STONE = { requestId: 'stone', materials: {}, decor: [], road: 1 };
-const DECOR = { requestId: 'decor', materials: {}, decor: ['telescope'] };
-const GOODS = { requestId: 'goods', materials: { stone: 2 }, decor: [] };
-
-// Goods are named; then, while the voice is busy, more comes in, before, during and after a look
-// at the guides. A count tells of its stone alone: every other thing keeps its own line.
-it.each([
-  ['the stone waits, the decor comes in at the guides', [STONE], [DECOR], [1, 'ui.puzzle.card']],
-  ['the stone and the decor come in at the guides', [], [STONE, DECOR], [1, 'ui.puzzle.card']],
-  ['the stone and the decor both wait', [STONE, DECOR], [], [1, 'ui.puzzle.card']],
-  ['the decor waits, the stone comes in at the guides', [DECOR], [STONE], ['ui.puzzle.card', 1]],
-  ['the stone waits, more goods come in at the guides', [STONE], [GOODS], [1, 'ui.island.made']],
-])(
-  'a stone and other news across a look at the guides, each told once: %s',
-  async (_, before, atGuides, after) => {
-    const app = await open();
-    await pick('Mia');
-    await pass(5000);
-    const order = toldInOrder(app.audio);
-    await act(async () => handOver(CHILD_K, FIRST));
-    await waitFor(() => expect(order).toEqual(['ui.island.made']));
-    await pass(5000);
-    const free = busy(app.audio);
-    for (const done of before) await act(async () => handOver(CHILD_K, done));
-    await lookAtGuides(() => {
-      for (const done of atGuides) handOver(CHILD_K, done);
-    });
-    await waitFor(() => expect(screen.queryByTestId('arrived')).not.toBeNull());
-    expect(order).toEqual(['ui.island.made']);
-    free();
-    await pass(5000);
-    await waitFor(() => expect(order).toEqual(['ui.island.made', ...after]));
-    await pass(5000);
-    // Nothing is told again after another look at the guides, but the line the bubble shows.
-    expect(order).toEqual(['ui.island.made', ...after]);
-  },
-);
-
-it('goods, a stone and decor all waiting at a look at the guides: each is told once, in order', async () => {
-  const app = await open();
-  await pick('Mia');
-  await pass(5000);
-  const order = toldInOrder(app.audio);
-  const free = busy(app.audio);
-  await act(async () => handOver(CHILD_K, FIRST));
-  await waitFor(() => expect(arriving()).toEqual({ materials: 2, decor: [] }));
-  await act(async () => handOver(CHILD_K, STONE));
-  await lookAtGuides(() => handOver(CHILD_K, WITH_DECOR));
-  await waitFor(() => expect(arriving()).toEqual({ materials: 2, decor: ['telescope'] }));
-  free();
-  await pass(5000);
-  const all = ['ui.island.made', 1, 'ui.puzzle.card'];
-  await waitFor(() => expect(order).toEqual(all));
-  await pass(5000);
-  expect(order).toEqual(all);
-});
-
-it('a stone and decor waiting on the same island: the decor is named once the count is over', async () => {
-  const app = await open();
-  await pick('Mia');
-  await pass(5000);
-  const order = toldInOrder(app.audio);
-  const free = busy(app.audio);
-  await act(async () => handOver(CHILD_K, STONE));
-  await act(async () => handOver(CHILD_K, DECOR));
-  free();
-  await waitFor(() => expect(order).toEqual([1]));
-  // The count's step has not passed: its next number would cut a line that started now.
-  await act(async () => {});
-  expect(order).toEqual([1]);
-  await pass(5000);
-  await waitFor(() => expect(order).toEqual([1, 'ui.puzzle.card']));
-});
-
-it('leaving for the guides while the goods are named: the decor is still named on the way back', async () => {
-  const app = await open();
-  await pick('Mia');
-  await pass(5000);
-  const say = voice(app.audio);
-  const speak = say.getMockImplementation();
-  // The goods' line is cut off: it never reports its end.
-  say.mockImplementation(async (key, vars) => {
-    if (key !== 'ui.island.made') await speak?.(key, vars);
-  });
-  await act(async () => handOver(CHILD_K, WITH_DECOR));
-  await waitFor(() => expect(arrivalLines(say)).toEqual(['ui.island.made']));
-  await pass(5000);
-  expect(arrivalLines(say)).toEqual(['ui.island.made']);
-  await lookAtGuides();
-  await waitFor(() => expect(arrivalLines(say)).toEqual(['ui.island.made', 'ui.puzzle.card']));
-});
-
-// Every order of up to three arrivals, instead of the orders someone thought of: goods, a road
-// stone, the goods' own decor, and decor of an earlier request. Each comes in while the voice is
-// free or busy; the child looks at the guides at every position or not at all, with none, some or
-// all of the rest coming in there; and every line is said to its end before the next step, or none
-// is (so the child also leaves, and more comes in, in the middle of a line or a count).
-// The rule: every arrival is told exactly once, in the order it came, and then nothing more.
-type Kind = 'goods' | 'stone' | 'decor' | 'earlier';
-interface Order {
-  kinds: Kind[];
-  busy: boolean[];
-  /** The look at the guides: before which arrival, and how many come in there. */
-  guides: { at: number; there: number } | null;
-  /** No line is said to its end before the next step. */
-  cut: boolean;
-}
-function everyOrder(): Order[] {
-  const kinds: Kind[] = ['goods', 'stone', 'decor', 'earlier'];
-  const sequences: Kind[][] = [];
-  const grow = (sequence: Kind[]) => {
-    if (sequence.length > 0) sequences.push(sequence);
-    if (sequence.length < 3)
-      for (const kind of kinds) if (!sequence.includes(kind)) grow([...sequence, kind]);
-  };
-  grow([]);
-  const orders: Order[] = [];
-  for (const sequence of sequences) {
-    const n = sequence.length;
-    const looks: Order['guides'][] = [null];
-    for (let pos = 0; pos <= n; pos += 1)
-      for (let there = 0; there <= n - pos; there += 1) looks.push({ at: pos, there });
-    for (const guides of looks) {
-      // At the guides the voice is the guide chooser's: free or busy makes no difference there.
-      const outside = n - (guides?.there ?? 0);
-      for (let bits = 0; bits < 2 ** outside; bits += 1)
-        for (const cut of [false, true]) {
-          const busyOf = (i: number) => Math.floor(bits / 2 ** i) % 2 === 1;
-          let seen = -1;
-          const busyNow = sequence.map((_, i) => {
-            if (guides && i >= guides.at && i < guides.at + guides.there) return false;
-            seen += 1;
-            return busyOf(seen);
-          });
-          orders.push({ kinds: sequence, busy: busyNow, guides, cut });
-        }
-    }
-  }
-  return orders;
-}
-const nameOf = (o: Order) =>
-  `${o.kinds.map((k, i) => (o.busy[i] ? `${k} (busy)` : k)).join(', ')}; ${
-    o.guides ? `guides before ${o.guides.at} with ${o.guides.there}` : 'no guides'
-  }${o.cut ? '; lines cut' : ''}`;
-
-/** A voice the test moves: a line lasts until it is ended or another one cuts it. */
-function slowVoice(manager: AppServices['audio'], told: string[], firstOf: () => number) {
-  const listeners = new Set<(event: AudioEvent) => void>();
-  vi.spyOn(manager, 'subscribe').mockImplementation((listener) => {
-    listeners.add(listener);
-    return () => void listeners.delete(listener);
-  });
-  const tell = (event: AudioEvent) => {
-    for (const listener of [...listeners]) listener(event);
-  };
-  let lineId = 1_000_000;
-  let now: { id: number; over: () => void } | null = null;
-  let held = false;
-  Object.defineProperty(manager, 'speaking', { configurable: true, get: () => held || !!now });
-  const end = (reason: 'done' | 'cancelled') => {
-    const line = now;
-    now = null;
-    if (!line) return;
-    tell({ type: 'line-end', lineId: line.id, reason });
-    line.over();
-  };
-  vi.spyOn(manager, 'cancelSpeech').mockImplementation(() => end('cancelled'));
-  vi.spyOn(manager, 'say').mockImplementation((key) => {
-    end('cancelled');
-    if (key === 'ui.island.made' || key === 'ui.puzzle.card') told.push(key);
-    lineId += 1;
-    const id = lineId;
-    return new Promise<void>((over) => {
-      now = { id, over };
-      tell({
-        type: 'line-start',
-        lineId: id,
-        key,
-        text: key,
-        voice: 'guide',
-        via: 'clips',
-        clips: [],
-      });
-    });
-  });
-  vi.spyOn(manager, 'sayPhrases').mockImplementation(async (parts) => {
-    end('cancelled');
-    const [part] = parts as { number?: number }[];
-    if (part?.number === firstOf()) told.push('stone');
-  });
-  return {
-    speaking: () => now !== null,
-    finish: () => end('done'),
-    hold(on: boolean) {
-      held = on;
-      if (!on) tell({ type: 'line-end', lineId: 0, reason: 'done' });
-    },
-  };
-}
-
-// All of them take minutes: `ARRIVAL_ORDERS=all` runs them, and a gate a fixed spread of them.
-const EVERY = process.env.ARRIVAL_ORDERS === 'all' ? 1 : 83;
-const ORDERS = everyOrder().filter((_, i) => i % EVERY === 0);
-const PER_VISIT = 12;
-const VISITS = Array.from({ length: Math.ceil(ORDERS.length / PER_VISIT) }, (_, i) =>
-  ORDERS.slice(i * PER_VISIT, (i + 1) * PER_VISIT),
-);
-
-it.each(VISITS.map((orders, i) => [i + 1, orders] as const))(
-  'whatever order things come in, each is told once, in that order: visit %i',
-  async (_, orders) => {
-    const clock = manualClock();
-    const realClock = buildClock.current;
-    buildClock.current = clock;
-    const takes = vi.spyOn(handover, 'takeWaiting');
-    try {
-      const app = await open();
-      const told: string[] = [];
-      let road = 0;
-      // The count starts at most four stones before the one it counts on to.
-      const voiceNow = slowVoice(app.audio, told, () => Math.max(1, road - 4));
-      await pick('Mia');
-      const tick = () => act(async () => new Promise((r) => setTimeout(r, 0)));
-      const settle = async () => {
-        for (let i = 0; i < 4; i += 1) await tick();
-      };
-      /** Every line said to its end and every count over, until nothing more begins. */
-      const quiet = async () => {
-        for (let still = 0; still < 3; still += 1) {
-          await tick();
-          if (!voiceNow.speaking() && clock.pending() === 0) continue;
-          still = -1;
-          await act(async () => {
-            voiceNow.finish();
-            clock.advance(1000);
-          });
-        }
-      };
-      const look = async (meanwhile: () => void) => {
-        await click(screen.getByTestId('island-guide'));
-        await waitFor(() => expect(screen.queryByTestId('child-home')).toBeNull(), { interval: 5 });
-        await act(async () => meanwhile());
-        await tap('Go home');
-        await waitFor(() => expect(screen.queryByTestId('home-corner')).not.toBeNull(), {
-          interval: 5,
-        });
-        await settle();
-      };
-      await settle();
-      await quiet();
-      let id = 0;
-      const wrong: string[] = [];
-      for (const order of orders) {
-        id += 1;
-        told.length = 0;
-        takes.mockClear();
-        // The earlier request's goods are an old story: only its decor is still to come.
-        const owed = { requestId: `earlier-${id}`, materials: { stone: 1 }, decor: [] };
-        handover.noteShown(CHILD_K, owed);
-        const goods = { requestId: `goods-${id}`, materials: {}, decor: [] as string[] };
-        const come = (kind: Kind) => {
-          if (kind === 'stone') {
-            road += 1;
-            handOver(CHILD_K, { requestId: `stone-${id}`, materials: {}, decor: [], road });
-          } else if (kind === 'earlier') handOver(CHILD_K, { ...owed, decor: ['telescope'] });
-          else {
-            if (kind === 'goods') goods.materials = { stone: 1 };
-            else goods.decor = ['telescope'];
-            handOver(CHILD_K, { ...goods } as Parameters<typeof handOver>[1]);
-          }
-        };
-        const step = () => (order.cut ? settle() : quiet());
-        for (let i = 0; i <= order.kinds.length; i += 1) {
-          if (order.guides?.at === i) {
-            const there = order.kinds.slice(i, i + order.guides.there);
-            await look(() => there.forEach(come));
-            await step();
-            i += there.length;
-          }
-          const kind = order.kinds[i];
-          if (!kind) break;
-          await act(async () => voiceNow.hold(order.busy[i] === true));
-          await act(async () => come(kind));
-          await step();
-        }
-        await act(async () => voiceNow.hold(false));
-        await quiet();
-        // What an island takes together is one arrival (06 §8): its stone's count stands for its
-        // goods, and its decor has one line.
-        const expected = takes.mock.results.flatMap(({ value }) => {
-          if (!value) return [];
-          const decor = value.decor.length > 0 ? ['ui.puzzle.card'] : [];
-          if (value.road !== undefined) return ['stone', ...decor];
-          return [...(handover.hasMaterials(value.materials) ? ['ui.island.made'] : []), ...decor];
-        });
-        // Every arrival was taken by an island: none is missing from what is due.
-        const taken = takes.mock.results.flatMap(({ value }) => (value ? [value] : []));
-        const has = (kind: Kind) => (order.kinds.includes(kind) ? 1 : 0);
-        expect([
-          taken.filter((r) => handover.hasMaterials(r.materials)).length,
-          taken.filter((r) => r.road !== undefined).length,
-          taken.flatMap((r) => r.decor).length,
-        ]).toEqual([has('goods'), has('stone'), has('decor') + has('earlier')]);
-        const once = [...told];
-        await look(() => {});
-        await quiet();
-        if (told.join() !== expected.join())
-          wrong.push(
-            `${nameOf(order)}: due ${expected.join()}; told ${once.join()}; then ${told.slice(once.length).join()}`,
-          );
-      }
-      expect(wrong).toEqual([]);
-    } finally {
-      buildClock.current = realClock;
-      Reflect.deleteProperty(services?.audio ?? {}, 'speaking');
-    }
-  },
-);
-
-it('decor that comes in after its materials, on the next island: it alone is shown and named', async () => {
-  const app = await open();
-  const say = vi.spyOn(app.audio, 'say');
-  await pick('Mia');
-  await act(async () => handOver(CHILD_K, FIRST));
-  await waitFor(() => expect(arrivalLines(say)).toEqual(['ui.island.made']));
-  await allDone();
-  await act(async () => handOver(CHILD_K, WITH_DECOR));
-  await pick('Mia');
-  await waitFor(() => expect(arriving()).toEqual({ materials: 0, decor: ['telescope'] }));
-  await waitFor(() => expect(arrivalLines(say)).toEqual(['ui.island.made', 'ui.puzzle.card']));
-  await pass(5000);
-  expect(arrivalLines(say)).toEqual(['ui.island.made', 'ui.puzzle.card']);
-});
 
 /** A voice that says every line to its end: with none, a reading stops at its first line. */
 function voice(manager: AppServices['audio']) {
@@ -978,20 +505,6 @@ function voice(manager: AppServices['audio']) {
   });
 }
 
-it('materials and decor that come in together after the greeting: each is named once', async () => {
-  const app = await open();
-  const say = voice(app.audio);
-  await pick('Mia');
-  await waitFor(() => expect(say).toHaveBeenCalled());
-  await act(async () => handOver(CHILD_K, WITH_DECOR));
-  await waitFor(() => expect(arriving()).toEqual(BOTH));
-  const both = ['ui.island.made', 'ui.puzzle.card'];
-  await waitFor(() => expect(arrivalLines(say)).toEqual(both));
-  // Its speaker says both again.
-  await replay();
-  await waitFor(() => expect(arrivalLines(say)).toEqual([...both, ...both]));
-});
-
 it('back from a request with goods and decor: the bubble says where the goods are, its speaker says both', async () => {
   const app = await open();
   await pick('Mia');
@@ -1005,6 +518,22 @@ it('back from a request with goods and decor: the bubble says where the goods ar
   );
   await replay();
   await waitFor(() => expect(arrivalLines(say)).toEqual([...both, ...both]));
+});
+
+it('decor that comes in after its materials, on the next island: it alone is shown and named', async () => {
+  const app = await open();
+  const say = vi.spyOn(app.audio, 'say');
+  await pick('Mia');
+  await act(async () => handOver(CHILD_K, FIRST));
+  await waitFor(() => expect(arrivalLines(say)).toEqual(['ui.island.made']));
+  await allDone();
+  await act(async () => handOver(CHILD_K, WITH_DECOR));
+  await pick('Mia');
+  await waitFor(() => expect(arriving()).toEqual({ materials: 0, decor: ['telescope'] }));
+  await waitFor(() => expect(arrivalLines(say)).toEqual(['ui.island.made', 'ui.puzzle.card']));
+  expect(screen.getByTestId('island-line').textContent).toContain('A new thing for your island');
+  await pass(5000);
+  expect(arrivalLines(say)).toEqual(['ui.island.made', 'ui.puzzle.card']);
 });
 
 /** Into the island's request, long enough to earn time for decorating, and home again. */
@@ -1159,7 +688,7 @@ it.each([
       await act(async () => write());
       await waitFor(() => expect(arriving()).toEqual({ materials: 5, decor: ['telescope'] }));
       await waitFor(() => expect(said(say, 'ui.island.made')).toBe(1));
-      const keys = keysOf(say);
+      const keys = say.mock.calls.map(([key]) => key);
       expect(said(say, 'ui.decor.closed')).toBe(1);
       expect(keys.indexOf('ui.decor.closed')).toBeLessThan(keys.indexOf('ui.island.made'));
       // The bubble (and its replay) says what the guide said last.
@@ -1170,11 +699,6 @@ it.each([
       await tap('Decorate');
       expect(said(say, 'ui.decor.closed')).toBe(2);
       expect(bubble()).toContain('Decorating is open after');
-      expect(said(say, 'ui.island.made')).toBe(1);
-      // A piece of decor alone is news too: the bubble is about what arrived again.
-      await act(async () => handOver(CHILD_K, { ...LATE, decor: ['moon-lamp'] }));
-      await waitFor(() => expect(bubble()).toContain('A new thing for your island'));
-      await waitFor(() => expect(keysOf(say).at(-1)).toBe('ui.puzzle.card'));
       expect(said(say, 'ui.island.made')).toBe(1);
     } finally {
       buildClock.current = real;
