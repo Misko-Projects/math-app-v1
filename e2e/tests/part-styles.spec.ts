@@ -146,13 +146,19 @@ async function openIsland(page: Page): Promise<void> {
   await pickChild(page);
 }
 
-/** Opens the Bakery's request, and says what came of it. */
+/**
+ * Opens the Bakery's request, and says what came of it. The page may load again meanwhile (the
+ * guarded reload): a look that falls into that moment finds no page, and the next one tells.
+ */
 async function openBakery(page: Page): Promise<string | null> {
   await request(page).click();
   let came: string | null = null;
   await expect
     .poll(async () => {
-      came = await state(page);
+      came = await state(page).catch((e: unknown) => {
+        if (String(e).includes('Execution context was destroyed')) return null;
+        throw e;
+      });
       return came;
     })
     .not.toBeNull();
