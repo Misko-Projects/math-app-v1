@@ -48,8 +48,10 @@ env:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    # 20, not 15 (#25 slice 4, PR #201): on main it took 14m20s; the gifts tests made it 15m06s.
-    timeout-minutes: 20
+    # 30, not 20 (PR #407): on 2026-12-28 and 29, 10 of 26 runs were cut off at 20 minutes with no
+    # failed test, while the 15 that passed took 12.4 to 18.3 minutes. This is only the cut-off for
+    # a slow GitHub machine; the target for a normal run stays 20 minutes (09 §2).
+    timeout-minutes: 30
     env:
       # 03 §9.4: the content property test runs 100 seeds per template on PRs (500 nightly).
       CONTENT_PROPERTY_N: "100"
