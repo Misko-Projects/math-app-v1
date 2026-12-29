@@ -2,7 +2,8 @@
 // the words shown (grade 1 up) and with the speaker (kindergarten): for every resident and what
 // they may say, on the pier and in a themed workshop (the dock), the row keeps its height, so the
 // summary under it has the room it had; the friend is drawn whole; and the friend, their bubble,
-// Home and the pier's sun never meet.
+// Home and the pier's sun never meet. The last test reads the painted pixels: the bubble's tail
+// stays clear of every friend, whose arms, wings and shells differ.
 //
 // Named "layout fit" so that `stories (fit K)` runs it (ci.yml FIT_K).
 // `VITE_FIT_SHOTS=thanks` saves a picture of the longest line at each size beside this file.
@@ -122,5 +123,91 @@ describe.each(
       }
     }
     expect(failing).toEqual([]);
+  });
+});
+
+/** What is painted now (anything but the white ground), asked by CSS px. */
+async function painted() {
+  await frame();
+  const shot = await page.screenshot({ base64: true, save: false });
+  const png = await (await fetch(`data:image/png;base64,${shot}`)).blob();
+  const image = await createImageBitmap(png);
+  // Vitest shrinks a page larger than its window; one picture pixel must be one CSS px here.
+  expect([image.width, image.height]).toEqual([window.innerWidth, window.innerHeight]);
+  const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d');
+  if (!canvas) throw new Error('no canvas');
+  canvas.drawImage(image, 0, 0);
+  const { data, width } = canvas.getImageData(0, 0, image.width, image.height);
+  return (x: number, y: number) => {
+    const i = (y * width + x) * 4;
+    return Math.min(data[i] ?? 255, data[i + 1] ?? 255, data[i + 2] ?? 255) < 235;
+  };
+}
+
+/** px between each friend's furthest reach and the tip of the bubble's tail, side to side. */
+async function tailGaps(mode: 'k' | 'g1-up', friends: readonly ResidentDef[]) {
+  root.render(
+    <UiProvider
+      ageMode={mode}
+      reducedMotion={false}
+      narrationText={(key, vars) => planLine(content.narration, key, vars)?.text}
+    >
+      <div className="grid h-[720px] grid-cols-3 content-start gap-x-6 gap-y-9 bg-white p-6">
+        {friends.map((friend) => (
+          <FriendThanks key={friend.id} friend={friend} say="req.thanks" pier={false} />
+        ))}
+      </div>
+    </UiProvider>,
+  );
+  for (let i = 0; i < 3; i += 1) await frame();
+  const rows = [...document.querySelectorAll<HTMLElement>('[data-testid="friend-thanks"]')];
+  const show = (what: 'friend' | 'bubble') => {
+    for (const row of rows) {
+      const [friend, bubble] = [...row.children] as HTMLElement[];
+      if (!friend || !bubble) throw new Error('no friend beside the bubble');
+      friend.style.visibility = what === 'friend' ? 'visible' : 'hidden';
+      bubble.style.visibility = what === 'bubble' ? 'visible' : 'hidden';
+    }
+  };
+  show('bubble');
+  const tailAt = await painted();
+  // The friends cheer: held at eight moments, as they are at rest and through their loops.
+  show('friend');
+  const loops = document.getAnimations();
+  expect(loops.length).toBeGreaterThan(0);
+  const friendAt: Awaited<ReturnType<typeof painted>>[] = [];
+  for (let ms = 0; ms < 2400; ms += 300) {
+    for (const loop of loops) {
+      loop.pause();
+      loop.currentTime = ms;
+    }
+    friendAt.push(await painted());
+  }
+  return rows.map((row) => {
+    const r = row.getBoundingClientRect();
+    const [left, top] = [Math.floor(r.left), Math.floor(r.top)];
+    const bubble = Math.floor((row.children[1] as HTMLElement).getBoundingClientRect().left);
+    let friend = left;
+    let tail = bubble;
+    for (let y = top - 12; y < r.bottom + 12; y += 1)
+      for (let x = left; x < bubble; x += 1) {
+        if (friendAt.some((at) => at(x, y))) friend = Math.max(friend, x + 1);
+        if (tailAt(x, y)) tail = Math.min(tail, x);
+      }
+    return { id: row.dataset.resident, gap: tail - friend, tail: bubble - tail };
+  });
+}
+
+describe.each(['k', 'g1-up'] as const)("the friend's thanks layout fit, painted, %s", (mode) => {
+  it('the tail stays at least 4 px clear of every friend', async () => {
+    await page.viewport(1280, 720);
+    const residents = content.store.gameData.residents;
+    const gaps: Awaited<ReturnType<typeof tailGaps>> = [];
+    for (let i = 0; i < residents.length; i += 15)
+      gaps.push(...(await tailGaps(mode, residents.slice(i, i + 15))));
+    expect(gaps).toHaveLength(residents.length);
+    // A tail was seen beside every bubble.
+    expect(gaps.filter((g) => g.tail < 20)).toEqual([]);
+    expect(gaps.filter((g) => g.gap < 4)).toEqual([]);
   });
 });

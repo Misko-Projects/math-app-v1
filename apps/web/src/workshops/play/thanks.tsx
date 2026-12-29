@@ -31,6 +31,7 @@ export function thanksLine(
  * On the pier (`pier`) they stop short of the felt sun, which only its sky has (`ShoreSky`: 150 px,
  * 8 px in from the row's end). Written words stand alone there, for room: the parade below shows
  * the friend. In kindergarten the bubble is only a speaker, so the friend stays: that is who talks.
+ * The gap holds the bubble's tail, which reaches 27 px out of it, clear of the friend's cheer.
  */
 export function FriendThanks({
   friend,
@@ -45,7 +46,7 @@ export function FriendThanks({
   const alone = pier && textLabels;
   return (
     <div
-      className={`flex min-w-0 flex-1 items-center gap-5 ${pier ? 'pr-[170px]' : ''}`}
+      className={`flex min-w-0 flex-1 items-center gap-10 ${pier ? 'pr-[170px]' : ''}`}
       data-testid="friend-thanks"
       data-resident={friend.id}
     >
