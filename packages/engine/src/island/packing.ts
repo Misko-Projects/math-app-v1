@@ -113,15 +113,32 @@ function atMost(land: Land, ring: Uint8Array, w: number, h: number, limit: numbe
   return Math.min(...classes);
 }
 
+/** Steps between two pauses of `packing`. */
+const PAUSE = 250;
+
+/** Finds a place for every piece, or shows that there is none, in at most `maxSteps` steps. */
+export function packPieces(land: Land, pieces: readonly Piece[], maxSteps: number): PackResult {
+  const search = packing(land, pieces, maxSteps);
+  for (;;) {
+    const { value, done } = search.next();
+    if (done) return value;
+  }
+}
+
 /**
- * Finds a place for every piece, or shows that there is none, in at most `maxSteps` steps.
+ * The search of `packPieces`, with a pause every `PAUSE` steps for a caller that shares its thread
+ * with a finger. Where it pauses changes nothing: the same steps, the same answer.
  *
  * The order is fixed: the largest pieces first, among them the ones with the least land. A piece
  * tries the latest ring it may use first (the early land is what everything needs), then the
  * places with the fewest free neighbours (it leaves the open land whole). Pieces of one group are
  * placed in the order of their anchors, so no arrangement is tried twice.
  */
-export function packPieces(land: Land, pieces: readonly Piece[], maxSteps: number): PackResult {
+export function* packing(
+  land: Land,
+  pieces: readonly Piece[],
+  maxSteps: number,
+): Generator<void, PackResult, void> {
   const { width } = land;
   const ring = land.ring.slice();
   const groups: Group[] = [];
@@ -181,15 +198,16 @@ export function packPieces(land: Land, pieces: readonly Piece[], maxSteps: numbe
     return true;
   };
 
-  const place = (g: number, done: number, from: number): boolean => {
+  function* place(g: number, done: number, from: number): Generator<void, boolean, void> {
     const group = groups[g];
     if (!group) return true;
-    if (done === group.ids.length) return place(g + 1, 0, 0);
+    if (done === group.ids.length) return yield* place(g + 1, 0, 0);
     if (steps >= maxSteps) {
       ranOut = true;
       return false;
     }
     steps += 1;
+    if (steps % PAUSE === 0) yield;
     if (!mayFit(g, done)) return false;
     const key = `${g},${done},${from}:${String.fromCharCode(...packBits(ring))}`;
     if (dead.has(key)) return false;
@@ -200,7 +218,7 @@ export function packPieces(land: Land, pieces: readonly Piece[], maxSteps: numbe
       const was = cells.map((c) => ring[c] as number);
       for (const c of cells) ring[c] = TAKEN;
       (at[g] as number[])[done] = a;
-      if (place(g, done + 1, i + 1)) return true;
+      if (yield* place(g, done + 1, i + 1)) return true;
       cells.forEach((c, k) => {
         ring[c] = was[k] as number;
       });
@@ -208,9 +226,9 @@ export function packPieces(land: Land, pieces: readonly Piece[], maxSteps: numbe
     }
     dead.add(key);
     return false;
-  };
+  }
 
-  if (place(0, 0, 0)) {
+  if (yield* place(0, 0, 0)) {
     const places = new Map<string, number>();
     groups.forEach((g, i) => {
       g.ids.forEach((id, k) => {
