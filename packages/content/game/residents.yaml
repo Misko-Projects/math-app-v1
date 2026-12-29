@@ -355,6 +355,7 @@ residents:
     lines:
       [res.halvie.hello, res.halvie.likes, res.halvie.dislikes, res.halvie.home, res.halvie.thanks]
     affinity: [bakery]
+    thanksAt: []
     arrival: { via: ferry, unlock: { building: bakery } }
     starterBuddy: false
   - id: tibo

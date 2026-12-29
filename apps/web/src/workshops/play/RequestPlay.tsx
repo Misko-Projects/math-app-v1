@@ -665,15 +665,24 @@ export function RequestPlay({
       setTask(null);
       r.finish().then((s) => {
         setSummary(s);
-        // Then the friend, once, and only if the summary's line was said to its end: a tap, the
-        // way out or a sleeping tablet that cuts it leaves the thanks to the child's own tap.
+        // Then the friend, once, and only if nothing cut the summary's line: a tap, the way out or
+        // a sleeping tablet that cuts it leaves the thanks to the child's own tap.
         void sayThrough(audio, { key: lineFor(s) }).then((how) => {
           const gone = !mounted.current || left.current || document.visibilityState === 'hidden';
-          if (how === 'done' && !gone) speak(thanksNow.current(s) ?? undefined);
+          const say = thanksNow.current(s);
+          if (how !== 'done' || gone || !say) return;
+          // A page put away stops them too, also while their clip still loads: the manager would
+          // start it in the background.
+          const hush = () => audio.cancelSpeech?.();
+          document.addEventListener('visibilitychange', hush);
+          void audio
+            .say(say)
+            .catch(() => {})
+            .finally(() => document.removeEventListener('visibilitychange', hush));
         });
       }, raise);
     },
-    [raise, speak, lineFor, span, audio],
+    [raise, lineFor, span, audio],
   );
 
   const onResponse = (response: ResponseValue) => {

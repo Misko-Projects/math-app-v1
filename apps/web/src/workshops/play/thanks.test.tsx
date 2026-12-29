@@ -398,6 +398,38 @@ describe('leaving and coming back', () => {
     expect(v.sounding()).toEqual([FIG]);
   });
 
+  it.each(['while their clip loads', 'while they speak'])(
+    'page hidden %s: the friend stops; the bubble still says it',
+    async (when) => {
+      const v = await voice();
+      await toSummary(v);
+      const state = vi.spyOn(document, 'visibilityState', 'get');
+      const hide = () => {
+        state.mockReturnValue('hidden');
+        document.dispatchEvent(new Event('visibilitychange'));
+      };
+      const say = v.manager.say.bind(v.manager);
+      vi.spyOn(v.manager, 'say').mockImplementation((key, vars) => {
+        // The line has its turn; nothing is loaded yet, so nothing sounds yet.
+        if (when === 'while their clip loads') queueMicrotask(hide);
+        return say(key, vars);
+      });
+      await v.finish();
+      if (when === 'while they speak') act(hide);
+      await settle();
+      expect(v.sounding()).toEqual([]);
+      const heard = when === 'while they speak' ? [DONE, FIG] : [DONE];
+      expect(afterFeedback(v.keys())).toEqual(heard);
+      vi.mocked(v.manager.say).mockRestore();
+      state.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      await settle();
+      expect(afterFeedback(v.keys())).toEqual(heard);
+      await press(FIG);
+      expect(v.sounding()).toEqual([FIG]);
+    },
+  );
+
   it('the same summary drawn again says nothing by itself', async () => {
     const v = await voice();
     const { rerender } = await toSummary(v);
