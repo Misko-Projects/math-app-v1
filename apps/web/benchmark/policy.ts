@@ -3,7 +3,7 @@
 // from the app. Two runs compare only under the same `POLICY_VERSION`.
 
 import type { Rng } from '@number-island/engine';
-import type { MaterialId, PlannedRequest } from '@number-island/shared';
+import type { BuildingId, MaterialId, PlannedRequest } from '@number-island/shared';
 import type { BuildCard } from '@/island/building/rules';
 import { recommendedRequest } from '@/island/requestCards';
 
@@ -71,6 +71,35 @@ export function savingFor(cards: readonly BuildCard[]): BuildCard | null {
     (best, c) => (best === null || missing(c) < missing(best) ? c : best),
     null,
   );
+}
+
+/**
+ * The build sheet to a child who goes by a suggestion: the suggested building is the first card, and
+ * what would take materials it needs is not bought before it stands. To a saver, no other new
+ * building is one to save for. The rest of what they do stays their own policy's.
+ */
+export function following(
+  view: IslandView,
+  suggested: BuildingId | null,
+  policy: ChildPolicyId,
+): IslandView {
+  const goal = view.cards.find(
+    (c) =>
+      c.building.id === suggested &&
+      c.instanceId === null &&
+      (c.state === 'ready' || c.state === 'short'),
+  );
+  if (!goal) return view;
+  const leavesEnough = (card: BuildCard) =>
+    card.needs.every(({ materialId: m, need }) => {
+      const wanted = goal.recipe[m] ?? 0;
+      return wanted === 0 || (view.materials[m] ?? 0) - need >= wanted;
+    });
+  const kept = (card: BuildCard) =>
+    card !== goal &&
+    (card.state !== 'ready' || leavesEnough(card)) &&
+    (policy !== 'saver' || card.instanceId !== null);
+  return { ...view, cards: [goal, ...view.cards.filter(kept)] };
 }
 
 const pickUsual = (requests: readonly PlannedRequest[], rng: Rng): number => {

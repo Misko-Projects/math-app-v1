@@ -9,7 +9,11 @@
 // - A placement that lost its plots to an earlier one (02 §4.3: two devices built on the same
 //   plots while offline) is said once to its child, on this device (`displacedFor`).
 
-import { displacedPlacements } from '@number-island/engine/shell';
+import {
+  displacedPlacements,
+  type UnappliedMove,
+  unappliedMoves,
+} from '@number-island/engine/shell';
 import type {
   ChildId,
   ChildProfile,
@@ -153,10 +157,21 @@ export function displacedKeys(island: IslandState, childId: ChildId): string[] {
     .map((d) => `${d.instanceId}@${d.ts}`);
 }
 
-/** The line was said: these placements (`displacedFor`) are not said again on this device. */
+/** The line was said: these placements (or moves, by event) are not said again on this device. */
 export function markDisplacedTold(keys: readonly string[]): void {
   localStorage.setItem(TOLD_KEY, JSON.stringify([...new Set([...told(), ...keys])]));
 }
+
+/**
+ * The first move made on this tablet that does not hold (02 §4.3) and was not explained yet: its
+ * building stands, elsewhere than the child put it. A building that stands nowhere is told as a
+ * placement that lost its plots (`displacedFor`).
+ */
+export const undoneMove = (island: IslandState, deviceId: string): UnappliedMove | undefined =>
+  unappliedMoves(island).find(
+    (m) =>
+      sameId(m.deviceId, deviceId) && island.buildings[m.instanceId] && !told().includes(m.eventId),
+  );
 
 /**
  * Below this size (px) a face is noise: the badge is a plain disc in the child's colour carrying

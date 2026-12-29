@@ -381,23 +381,25 @@ test.describe('pictures a child reads without a caption', { tag: '@smoke' }, () 
       expect(home.map((p) => p.name).sort()).toEqual([...REDRAWN].sort());
       wrong.push(...offRule(home, true));
 
-      // The Build sheet: its close cross and the pager's arrows; each building's picture.
+      // The Build sheet: its Move key (#358), its close cross and the pager's arrows; each
+      // building's picture.
       await page.getByTestId('build-open').click();
       await expect(page.getByTestId('build-sheet')).toBeVisible();
       const controls = await inked(page, 'dialog[open] .ni-sheet__header .ni-iconbtn');
-      expect(controls.length).toBe(3);
+      expect(controls.length).toBe(4);
+      expect(controls.map((c) => c.name)).toContain('move-open');
       wrong.push(...offRule(controls, true));
-      // Three different pictures: the close cross is not the pager's back arrow.
+      // Four different pictures: the close cross is not the pager's back arrow.
       const header = await page
         .locator('dialog[open] .ni-sheet__header .ni-iconbtn svg')
         .evaluateAll((svgs) => svgs.map((s) => s.innerHTML));
-      expect(new Set(header).size).toBe(3);
-      // The one control outside the pager is the close button, and it draws the cross.
+      expect(new Set(header).size).toBe(4);
+      // Beside the pager and the Move key stands the close button, and it draws the cross.
       const closeGlyphs = await page
         .locator('dialog[open] .ni-sheet__header .ni-iconbtn')
         .evaluateAll((btns) =>
           btns
-            .filter((b) => !b.closest('.ni-sheet__header-mid'))
+            .filter((b) => !b.closest('.ni-sheet__header-mid, .ni-sheet__header-lead'))
             .map((b) => Array.from(b.querySelectorAll('svg path'), (p) => p.getAttribute('d'))),
         );
       expect(closeGlyphs).toEqual([['m9.5 9.5 29 29m0-29-29 29']]);

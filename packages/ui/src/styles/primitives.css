@@ -860,6 +860,14 @@ button.ni-bubble:active {
   gap: var(--target-gap);
   margin-bottom: 16px;
 }
+.ni-sheet__header-lead,
+.ni-sheet__header-mid,
+.ni-sheet__header > .ni-iconbtn-wrap {
+  grid-row: 1;
+}
+.ni-sheet__header-lead {
+  grid-column: 1;
+}
 .ni-sheet__header-mid {
   grid-column: 2;
 }

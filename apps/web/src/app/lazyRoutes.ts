@@ -60,8 +60,8 @@ let warmed = false;
 
 /**
  * Fetches every lazy route's file once, when the browser is idle. A failed fetch (offline at boot)
- * is ignored here: opening that route later tries again, and shows the route error screen if it
- * still can't load.
+ * is ignored here: opening that route later tries again, its stylesheets included
+ * (`partStyles.ts`), and shows the route error screen if it still can't load.
  */
 export function warmLazyRoutes(idle: Idle = whenIdle): void {
   if (warmed) return;

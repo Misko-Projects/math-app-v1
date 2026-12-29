@@ -7,8 +7,12 @@ import './styles.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from '@/app/App';
+import { askAgainForFailedStyles } from '@/app/partStyles';
 import { loadAvatarArt } from '@/app/picker/avatarArt';
 import { launchApp } from '@/app/pwa/launch';
+
+// Before anything loads on demand: a stylesheet that fails is asked for again (#378).
+askAgainForFailedStyles();
 
 // The avatar art is its own chunk; start it now so the profile picker's first cards draw with it.
 void loadAvatarArt();

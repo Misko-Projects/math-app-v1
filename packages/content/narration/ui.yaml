@@ -264,8 +264,57 @@ ui.build.held:
 ui.build.blocked:
   text: "The places that are left are too small for it."
   level: K
+# The same, when moving one building gives it a place (#358): the card has a key for that.
+ui.build.blocked.move:
+  text: "The places left are too small. Move a building to make room!"
+  level: K
 ui.build.other:
   text: "Not there! Tap a new place."
+  level: K
+# Moving a building that stands (#358, apps/web/src/island/move; 05 §6).
+ui.move.open:
+  text: "Move"
+  level: K
+ui.move.pick:
+  text: "What do you want to move?"
+  level: K
+ui.move.place:
+  text: "Do you want it here? Moving is free!"
+  level: K
+# Two clips, said one after the other: the building that gets a place stands out with the second.
+ui.move.here:
+  text: "Put it here!"
+  level: K
+ui.move.room:
+  text: "Then this one will have a place!"
+  level: K
+# The place went to something else while the child was looking at it.
+ui.move.look:
+  text: "We need that place. Look for a new one!"
+  level: K
+# After "We did it!": a decoration stood where the building stands now.
+ui.move.away:
+  text: "This is back with your things."
+  level: K
+ui.move.away.more:
+  text: "They are back with your things."
+  level: K
+# The time limit (05 §8), as ui.decor.closed says it.
+ui.move.closed:
+  text: "Moving is open after you help a friend!"
+  level: K
+# A move that did not hold: said once, after the building's name.
+ui.move.undone:
+  text: "It is at another place now. That is okay!"
+  level: K
+ui.move.yes:
+  text: "Put it here"
+  level: K
+ui.move.prev:
+  text: "The place before"
+  level: K
+ui.move.next:
+  text: "The next place"
   level: K
 ui.build.locked.building:
   text: "Build this one first."
