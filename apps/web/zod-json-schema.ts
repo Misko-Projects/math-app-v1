@@ -3,41 +3,48 @@
 // The app checks data with zod and never turns a schema into JSON Schema. Only the API does, for
 // the AI providers' output formats (07), and this plugin does not touch the API. But zod's classic
 // schemas hand the converter to every schema they make, so tree-shaking cannot drop it: about 5 KB
-// gzip in the initial JS. This edits that one zod module as it is bundled:
+// gzip in the initial JS. This edits that one zod module as it is bundled. Out go each schema
+// type's `processJSONSchema` hook, which only the converter reads, and the two ways a schema offers
+// to convert itself: `schema.toJSONSchema()` and `schema['~standard'].jsonSchema`.
 //
-// - each schema type's `processJSONSchema` hook, which only the converter reads, goes;
-// - the two functions behind `schema.toJSONSchema()` and `schema['~standard'].jsonSchema` throw.
-//
-// Checking data runs the same code as before. The build fails, instead of quietly bundling the
-// converter again, when a new zod version no longer looks like this or when app code uses it.
+// Checking data runs the same code as before. The build fails when a new zod version no longer
+// looks like this, and when any code in the app asks for a conversion.
 
 const SCHEMAS = /\/node_modules\/zod\/v4\/classic\/schemas\.js$/;
 const CONVERTER = /\/node_modules\/zod\/v4\/core\/to-json-schema\.js$/;
 
-/** `inst._zod.processJSONSchema = (ctx, json, params) => processors.stringProcessor(inst, …);` */
-const HOOK =
-  /^[ \t]*inst\._zod\.processJSONSchema = \(ctx, json, params\) => processors\.\w+Processor\(inst, ctx, json, params\);$/gm;
+/** What goes from `v4/classic/schemas.js`; each must be there. */
+const WAYS_IN = [
+  /^[ \t]*inst\._zod\.processJSONSchema = \(ctx, json, params\) => processors\.\w+Processor\(inst, ctx, json, params\);$/gm,
+  /^import \{ createStandardJSONSchemaMethod, createToJSONSchemaMethod \} from "\.\.\/core\/to-json-schema\.js";$/gm,
+  /^ {4}toJSONSchema\(params\) \{\n {8}return createToJSONSchemaMethod\(this, \{\}\)\(params\);\n {4}\},$/gm,
+  /^ {12}jsonSchema: \{\n {16}input: createStandardJSONSchemaMethod\(this, "input"\),\n {16}output: createStandardJSONSchemaMethod\(this, "output"\),\n {12}\},$/gm,
+];
 
-const CONVERTER_IMPORT =
-  'import { createStandardJSONSchemaMethod, createToJSONSchemaMethod } from "../core/to-json-schema.js";';
+/** A conversion asked of a schema, in built code: a minifier keeps the names of properties. */
+const ASKED = /\b(?:toJSONSchema|jsonSchema)\b/;
 
-const REFUSAL =
-  'const createToJSONSchemaMethod = () => () => { throw new Error("no JSON Schema converter in the web app (zod-json-schema.ts)"); }, createStandardJSONSchemaMethod = createToJSONSchemaMethod;';
-
-type Chunk = { modules?: Record<string, { renderedLength: number }> };
+type Output = { code?: string; modules?: Record<string, { renderedLength: number }> };
 
 /** The Vite plugin hooks used here, typed locally as in `third-party-licenses.ts`. */
 export interface ZodPlugin {
   name: string;
   apply: 'build';
   transform(code: string, id: string): { code: string; map: null } | null;
-  generateBundle(options: unknown, bundle: Record<string, Chunk>): void;
+  generateBundle(options: unknown, bundle: Record<string, Output>): void;
 }
 
 /** zod's `v4/classic/schemas.js` without its ways into the converter. Throws when it finds others. */
 export function withoutJsonSchema(code: string): string {
-  const out = code.replace(HOOK, '').replace(CONVERTER_IMPORT, REFUSAL);
-  if (!out.includes(REFUSAL) || /to-json-schema|processJSONSchema|\w+Processor\b/.test(out)) {
+  let out = code;
+  let known = true;
+  for (const way of WAYS_IN) {
+    const before = out;
+    // The line breaks stay, so no line moves.
+    out = out.replace(way, (found) => found.replace(/[^\n]+/g, ''));
+    if (out === before) known = false;
+  }
+  if (!known || /JSONSchema|to-json-schema|jsonSchema:|\w+Processor\b/.test(out)) {
     throw new Error(
       "zod's schemas reach its JSON Schema converter in a way apps/web/zod-json-schema.ts does not know. Adjust it to the installed zod version (02 §6b).",
     );
@@ -53,19 +60,24 @@ export function zodWithoutJsonSchema(): ZodPlugin {
     transform(code, id) {
       if (!SCHEMAS.test(id)) return null;
       applied = true;
-      // No line moves, so a source map stays right.
       return { code: withoutJsonSchema(code), map: null };
     },
     generateBundle(_options, bundle) {
-      const bundled = Object.values(bundle).some((chunk) =>
-        Object.entries(chunk.modules ?? {}).some(
+      if (!applied) {
+        throw new Error(
+          'zod has moved the file apps/web/zod-json-schema.ts edits. Adjust it to the installed zod version (02 §6b).',
+        );
+      }
+      for (const [file, { code = '', modules = {} }] of Object.entries(bundle)) {
+        const converter = Object.entries(modules).some(
           ([id, { renderedLength }]) => CONVERTER.test(id) && renderedLength > 0,
-        ),
-      );
-      if (applied && !bundled) return;
-      throw new Error(
-        "zod's JSON Schema converter is in the web app's build, or zod has moved the file apps/web/zod-json-schema.ts edits (02 §6b).",
-      );
+        );
+        if (converter || ASKED.test(code)) {
+          throw new Error(
+            `${file} turns a zod schema into JSON Schema, which the web app is built without (apps/web/zod-json-schema.ts, 02 §6b).`,
+          );
+        }
+      }
     },
   };
 }

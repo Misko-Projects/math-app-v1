@@ -5,14 +5,13 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-type Chunks = Record<string, { modules: Record<string, { renderedLength: number }> }>;
 /** The web app's plugin, loaded by path as in `third-party-licenses.test.ts`. */
 interface PluginModule {
   withoutJsonSchema(code: string): string;
   zodWithoutJsonSchema(): {
     apply: string;
     transform(code: string, id: string): { code: string } | null;
-    generateBundle(options: unknown, bundle: Chunks): void;
+    generateBundle(options: unknown, bundle: Record<string, object>): void;
   };
 }
 const { withoutJsonSchema, zodWithoutJsonSchema } = (await import(
@@ -27,24 +26,30 @@ const zodDir = dirname(fromShared.resolve('zod/package.json'));
 const schemasFile = join(zodDir, 'v4/classic/schemas.js');
 const source = readFileSync(schemasFile, 'utf8');
 const SCHEMAS_ID = '/repo/node_modules/.pnpm/zod@4/node_modules/zod/v4/classic/schemas.js';
-const CONVERTER_ID = '/repo/node_modules/.pnpm/zod@4/node_modules/zod/v4/core/to-json-schema.js';
 
 describe('withoutJsonSchema on the installed zod', () => {
   const edited = withoutJsonSchema(source);
 
   it('takes out every way into the converter and moves no line', () => {
     expect(source).toMatch(/processors\.objectProcessor\(/);
-    expect(edited).not.toMatch(/processJSONSchema|to-json-schema/);
+    expect(edited).not.toMatch(/JSONSchema|to-json-schema/);
     expect(edited.split('\n')).toHaveLength(source.split('\n').length);
   });
 
-  it('changes nothing but the hooks and the converter import', () => {
+  it('changes nothing else', () => {
     const before = source.split('\n');
-    const changed = edited
-      .split('\n')
-      .flatMap((line, i) => (line === before[i] ? [] : [before[i]]));
-    const others = changed.filter((line) => !line?.includes('inst._zod.processJSONSchema = '));
-    expect(others).toEqual([expect.stringContaining('from "../core/to-json-schema.js"')]);
+    const gone = edited.split('\n').flatMap((line, i) => (line === before[i] ? [] : [before[i]]));
+    const others = gone.filter((line) => !line?.includes('inst._zod.processJSONSchema = '));
+    expect(others.map((line) => line?.trim())).toEqual([
+      'import { createStandardJSONSchemaMethod, createToJSONSchemaMethod } from "../core/to-json-schema.js";',
+      'jsonSchema: {',
+      'input: createStandardJSONSchemaMethod(this, "input"),',
+      'output: createStandardJSONSchemaMethod(this, "output"),',
+      '},',
+      'toJSONSchema(params) {',
+      'return createToJSONSchemaMethod(this, {})(params);',
+      '},',
+    ]);
   });
 
   it('refuses a zod that reaches the converter in another way', () => {
@@ -126,37 +131,80 @@ describe('the edited zod checks data as the installed one does', () => {
     });
   });
 
-  it('answers the length and range of a schema, and throws when asked for JSON Schema', () => {
+  it('answers the length and range of a schema, and offers no JSON Schema', () => {
     const name = edited.string().min(2).max(5);
     expect([name.minLength, name.maxLength]).toEqual([2, 5]);
     expect(edited.number().max(9).maxValue).toBe(9);
-    expect(() => real.string().toJSONSchema()).not.toThrow();
-    expect(() => name.toJSONSchema()).toThrow(/no JSON Schema converter/);
+    expect('toJSONSchema' in real.string()).toBe(true);
+    expect('toJSONSchema' in name).toBe(false);
+    expect(Object.keys(name['~standard']).sort()).toEqual(['validate', 'vendor', 'version']);
   });
 });
 
 describe('zodWithoutJsonSchema', () => {
-  const chunk = (id: string, renderedLength: number) => ({
-    'index.js': { modules: { [id]: { renderedLength } } },
+  /** Builds an entry of the web app that holds `code`, with zod as `z`; gives the built JS. */
+  async function build(code: string, minify: boolean): Promise<string> {
+    const vitePath = createRequire(new URL('../apps/web/package.json', import.meta.url)).resolve(
+      'vite',
+    );
+    const vite = (await import(pathToFileURL(vitePath).href)) as {
+      build(config: object): Promise<{ output: { code?: string }[] }>;
+    };
+    const entry = {
+      name: 'entry',
+      resolveId: (id: string) => (id.startsWith('virtual:') ? `\0${id}` : null),
+      load: (id: string) =>
+        ({
+          '\0virtual:entry': `import { z } from ${JSON.stringify(join(zodDir, 'index.js'))};\n${code}`,
+          // A part loaded on demand that converts the schema it gets.
+          '\0virtual:part': 'export const show = (s) => console.log(s.toJSONSchema());',
+        })[id] ?? null,
+    };
+    const { output } = await vite.build({
+      configFile: false,
+      publicDir: false,
+      logLevel: 'silent',
+      plugins: [entry, zodWithoutJsonSchema()],
+      build: { write: false, minify, rolldownOptions: { input: 'virtual:entry' } },
+    });
+    return output.map((file) => file.code ?? '').join('\n');
+  }
+
+  describe.each([
+    ['minified', true],
+    ['not minified', false],
+  ])('a build, %s', (_name, minify) => {
+    it('holds a schema that checks data, and no converter', async () => {
+      const js = await build(
+        "globalThis.checked = z.object({ a: z.string() }).safeParse({ a: 'b' });",
+        minify,
+      );
+      expect(js).toContain('safeParse');
+      expect(js).not.toMatch(/JSONSchema|json-schema\.org/);
+    });
+
+    it.each([
+      ['a schema', 'console.log(z.string().toJSONSchema());'],
+      ['a schema, by its standard', "console.log(z.string()['~standard'].jsonSchema);"],
+      [
+        'a schema, in a part loaded later,',
+        "import('virtual:part').then((part) => part.show(z.string()));",
+      ],
+      ['zod', 'console.log(z.toJSONSchema(z.string()));'],
+    ])('fails when code asks %s for JSON Schema', async (_who, code) => {
+      await expect(build(code, minify)).rejects.toThrow(/turns a zod schema into JSON Schema/);
+    });
   });
 
-  it('edits only that module, and only when building', () => {
+  it('works only when building', () => expect(zodWithoutJsonSchema().apply).toBe('build'));
+
+  it('leaves every other module alone', () => {
     const plugin = zodWithoutJsonSchema();
-    expect(plugin.apply).toBe('build');
     expect(plugin.transform('export const a = 1;', '/repo/apps/web/src/main.tsx')).toBeNull();
     expect(plugin.transform(source, SCHEMAS_ID)?.code).toBe(withoutJsonSchema(source));
-    expect(() => plugin.generateBundle({}, chunk(CONVERTER_ID, 0))).not.toThrow();
-  });
-
-  it('fails the build when the converter is in it after all', () => {
-    const plugin = zodWithoutJsonSchema();
-    plugin.transform(source, SCHEMAS_ID);
-    expect(() => plugin.generateBundle({}, chunk(CONVERTER_ID, 900))).toThrow(/converter is in/);
   });
 
   it('fails the build when it never saw the module', () => {
-    expect(() => zodWithoutJsonSchema().generateBundle({}, chunk(SCHEMAS_ID, 900))).toThrow(
-      /moved the file/,
-    );
+    expect(() => zodWithoutJsonSchema().generateBundle({}, {})).toThrow(/moved the file/);
   });
 });
