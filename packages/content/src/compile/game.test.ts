@@ -163,6 +163,34 @@ function available(b: BuildingDef, level: number): Set<string> {
   return out;
 }
 
+/**
+ * Every `<building>@<level>` a family can build in some order, starting from the buildings that stand
+ * from the beginning and making only what the workshops it has built so far produce. `reachable` says
+ * which rules a family can satisfy at all.
+ */
+function buildable(
+  buildings: readonly BuildingDef[],
+  reachable: (r: UnlockRule) => boolean = () => true,
+): Set<string> {
+  const built = new Set<string>();
+  const made = new Set<string>();
+  for (let more = true; more; ) {
+    more = false;
+    for (const b of buildings) {
+      if (!reachable(b.unlock)) continue;
+      for (const lv of b.levels) {
+        const key = `${b.id}@${lv.level}`;
+        if (built.has(key) || (lv.level > 1 && !built.has(`${b.id}@${lv.level - 1}`))) continue;
+        if (!Object.keys(lv.recipe).every((m) => made.has(m))) continue;
+        built.add(key);
+        for (const m of TABLE.find((w) => w.id === b.id)?.produces ?? []) made.add(m);
+        more = true;
+      }
+    }
+  }
+  return built;
+}
+
 /** Whether a K child (grade-K skills, island facts, mastery) can satisfy the rule. */
 function kReachable(r: UnlockRule, seen: ReadonlySet<string> = new Set()): boolean {
   if ('all' in r) return r.all.every((x) => kReachable(x, seen));
@@ -255,6 +283,26 @@ describe('buildings, recipes and levels (05 §6)', () => {
           expect(can.has(m), `${b.id} level ${lv.level} needs ${m}`).toBe(true);
       }
     }
+  });
+  it('no recipes wait for each other: every level can be built, in some order', () => {
+    const levels = (bs: readonly BuildingDef[]) =>
+      bs.flatMap((x) => x.levels.map((lv) => `${x.id}@${lv.level}`)).sort();
+    expect([...buildable(game.buildings)].sort()).toEqual(levels(game.buildings));
+    // a kindergarten family alone, with only the buildings its rules can open
+    const k = game.buildings.filter((x) => kReachable(x.unlock));
+    expect(k.length).toBeLessThan(game.buildings.length);
+    expect([...buildable(game.buildings, kReachable)].sort()).toEqual(levels(k));
+    // and the check sees a circle: a dock made of the planks only a dock gives
+    const circle = game.buildings.map((x) =>
+      x.id === 'ten-boat-dock'
+        ? { ...x, levels: x.levels.map((lv) => ({ ...lv, recipe: { plank: 1 } })) }
+        : x,
+    );
+    expect(buildable(circle).has('ten-boat-dock@1')).toBe(false);
+  });
+  it('the first home, which the placement boxes bring in, asks only for stone and light', () => {
+    for (const lv of def('shell-cottage').levels.slice(0, 2))
+      expect(Object.keys(lv.recipe).sort(), `level ${lv.level}`).toEqual(['light', 'stone']);
   });
   it('buildings a K child can reach cost ≤ 10 of each material; later ones may cost more', () => {
     let larger = 0;

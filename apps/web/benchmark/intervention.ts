@@ -8,6 +8,7 @@ import type { BuildingId, Recipe } from '@number-island/shared';
 import type { offerHelpful } from '@/island/askingFriend';
 import type { IslandPlan, planIslandRequests } from '@/island/planRequests';
 import type { BenchmarkContent } from './content';
+import type { IslandView } from './policy';
 import type { Scenario } from './scenarios';
 
 export type PlanInput = Parameters<typeof planIslandRequests>[1];
@@ -58,6 +59,13 @@ export interface Intervention {
    * policy.ts). Without it nobody does, and the family builds as in the baseline.
    */
   follows?: number;
+  /**
+   * An optional use for what is spare: what the family gives to the crew of the weekly event, or null
+   * for nothing. Asked on the event's day of play, after the family has built, until it gives once. The
+   * gift is spent like any price, takes no simulated time and brings nothing: what differs from the
+   * baseline can only come from the stock. That a family gives whenever it can is an assumption.
+   */
+  crew?(view: IslandView): Recipe | null;
 }
 
 /** The app as it is. */
