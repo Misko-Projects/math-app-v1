@@ -317,7 +317,22 @@ Points §2.4, §5 and §6 leave open, as the placement runner, the planner and `
     | Offset kept, and practice p\* 0.85 | 82.2 ± 2.1% | 626 | 73.9% | 14.45% | 91.0 ± 2.3% |
     | Ks held at 0.8 until `practiced` | 85.3 ± 1.3% | 615 | 72.5% | 24.0% | 87.4 ± 1.6% |
 
-    The last two were rejected on the same limits: at most 14% of sessions too hard, and first reviews passed at most 2 points less often. For p\* 0.85 the limits were fixed before the run, and it is the only value that was tried; the Ks rule had been explored first. They pass the band partly because the sessions they make too hard are among those not read. The K skills need easier first items, and a difficulty scale that tells a set of 1 from a set of 5, before the rating can move faster.
+    The last two were rejected on the same limits: at most 14% of sessions too hard, and first reviews passed at most 2 points less often. For p\* 0.85 the limits were fixed before the run, and it is the only value that was tried; the Ks rule had been explored first. They pass the band partly because the sessions they make too hard are among those not read. Easier first items and a difficulty scale that tells a set of 1 from a set of 5 were the next idea; the next point has the result.
+  - *Easier items, a finer scale and a faster rating step (tried 2026-12-28, not built).* "Easier items" show marks or a running count, use a line layout, or leave out one number. The "finer scale" makes a set below five easier by 0.375 logit per object, in ten K skills. The "faster step" holds Ks at 0.5 or more until `practiced`. Each row is the mean of eight draws of the plans with the same 20 growing K children:
+
+    | Engine | The child's true difficulty | Band, reached items | Too hard, all items | Too easy, all items | First review after `practiced` passed | Skills practised per child |
+    |---|---|---|---|---|---|---|
+    | Today's | as the engine | 74.1% | 13.3% | 16.4% | 92.9% | 14.6 |
+    | Easier items | as the engine | 72.6% | 12.0% | 18.2% | 92.1% | 14.5 |
+    | Finer scale | as the engine | 69.0% | 7.9% | 23.1% | 91.9% | 14.1 |
+    | Easier items and finer scale | as the engine | 68.3% | 7.4% | 24.7% | 91.5% | 14.1 |
+    | Both, and the faster step | as the engine | 82.3% | 13.5% | 6.7% | 89.4% | 19.8 |
+    | Control: today's | finer scale | 74.1% | 11.2% | 16.8% | 90.8% | 15.3 |
+    | Control: finer scale | today's | 59.6% | 11.9% | 29.6% | 92.8% | 12.8 |
+
+    Only the faster step passes 80%, and it fails the first-review limit (90.9%, 2 points below today's). The first five rows overstate the finer scale, because the simulated child's true difficulty moved with the engine's. With the truth held fixed, the scale takes sessions too hard from 11.2% to 7.9% when small sets really are that much easier, and from 13.3% to 11.9% when they are not. Either way more sessions become too easy and fewer skills are practised. The row with the faster step has the same flaw, and no control was run for it.
+  - *What a new attempt must bring.* Evidence from children of 4 to 6 about how much easier small sets are: the slope tried here was set below the only figures found, from one study of sixty 3-year-olds (doi 10.5964/jnc.10035), and the simulation cannot test it. A scale that a new stored parameter switches on, so that old attempts keep their exact difficulty: changing the weights directly takes a status away from 23 to 34 of 40 simulated children. For a faster step, a start date read from the event's own `ts`, as for `controller.kKeepsOffsetFromTs`.
+  - *Slow learners.* On today's engine, K children who learn at half speed have 20.7% of their sessions too hard, and at quarter speed 28.1% (all items, four draws), against 13.3% for the K profile. This is a finding of its own, whatever happens to the 80% target.
   - *Both grades, every reading* (sessions below / in / above [0.78, 0.92]; G2 is the same before and after):
 
     | Reading | K before | K after | G2 |
