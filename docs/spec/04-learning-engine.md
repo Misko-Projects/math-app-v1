@@ -327,7 +327,7 @@ Points §2.4, §5 and §6 leave open, as the placement runner, the planner and `
     | Expected, reached items (the asserted reading) | 1.4 / 43.0 / 55.5% of 834 | 2.1 / 75.1 / 22.8% of 670 | 7.8 / 90.5 / 1.8% of 1,142 |
     | Left out of that reading: no easier item / no harder item / too short | 325 / 37 / 4 | 305 / 220 / 5 | 27 / 31 / 0 |
 
-  - *Raw, and short sessions.* With the same item counts, a learner answering exactly at 0.85 would have only 59% of K sessions (18 items each) and 76% of G2 sessions (37 items) in the band. Better targeting alone cannot bring the raw reading to 80%.
+  - *Raw, and short sessions.* Averaged over the sessions' own item counts (mean 18 for K, 37 for G2), a learner answering exactly at 0.85 would have only 59% of K sessions and 76% of G2 sessions in the band. Better targeting alone cannot bring the raw reading to 80%.
 - **Review metric:** a case is the memory segment after a mastered skill's last retrieval in a session, up to the next retrieval. It counts as re-reviewed when that next retrieval is an explicit review (`review` or `transfer-probe`) before the hidden recall falls below 0.6. A segment first ended by another retrieval (warmup, practice, challenge) tests no scheduled review and is left out. So is a segment whose crossing falls after the run with nothing observed before it. Both profiles meet the metric: 99.3% of cases for K (277 of 279) and 99.9% for G2 (1022 of 1023). The suite also requires at least 10 mastered cases per profile and 100 sessions in the band reading, outside the expected failures.
 
 ## 8. Testing requirements (engine)
