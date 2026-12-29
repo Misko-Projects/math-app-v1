@@ -165,8 +165,8 @@ function available(b: BuildingDef, level: number): Set<string> {
 
 /**
  * Every `<building>@<level>` a family can build in some order, starting from the buildings that stand
- * from the beginning and making only what the workshops it has built so far produce. `reachable` says
- * which rules a family can satisfy at all.
+ * from the beginning and making only what the workshops it has built so far produce. A rule that names
+ * a building holds once that level is built; `reachable` answers every other rule.
  */
 function buildable(
   buildings: readonly BuildingDef[],
@@ -174,10 +174,15 @@ function buildable(
 ): Set<string> {
   const built = new Set<string>();
   const made = new Set<string>();
+  const holds = (r: UnlockRule): boolean => {
+    if ('all' in r) return r.all.every(holds);
+    if ('any' in r) return r.any.some(holds);
+    return 'building' in r ? built.has(`${r.building}@${r.level ?? 1}`) : reachable(r);
+  };
   for (let more = true; more; ) {
     more = false;
     for (const b of buildings) {
-      if (!reachable(b.unlock)) continue;
+      if (!holds(b.unlock)) continue;
       for (const lv of b.levels) {
         const key = `${b.id}@${lv.level}`;
         if (built.has(key) || (lv.level > 1 && !built.has(`${b.id}@${lv.level - 1}`))) continue;
@@ -292,13 +297,17 @@ describe('buildings, recipes and levels (05 §6)', () => {
     const k = game.buildings.filter((x) => kReachable(x.unlock));
     expect(k.length).toBeLessThan(game.buildings.length);
     expect([...buildable(game.buildings, kReachable)].sort()).toEqual(levels(k));
-    // and the check sees a circle: a dock made of the planks only a dock gives
-    const circle = game.buildings.map((x) =>
-      x.id === 'ten-boat-dock'
-        ? { ...x, levels: x.levels.map((lv) => ({ ...lv, recipe: { plank: 1 } })) }
-        : x,
-    );
-    expect(buildable(circle).has('ten-boat-dock@1')).toBe(false);
+    // and the check sees a circle: a dock made of the planks only a dock gives,
+    const dock = (change: Partial<BuildingDef>) =>
+      buildable(game.buildings.map((x) => (x.id === 'ten-boat-dock' ? { ...x, ...change } : x)));
+    const ofPlanks = def('ten-boat-dock').levels.map((lv) => ({ ...lv, recipe: { plank: 1 } }));
+    expect(dock({ levels: ofPlanks }).has('ten-boat-dock@1')).toBe(false);
+    // and a dock that waits for a cottage level made of planks
+    expect(def('shell-cottage').levels[2]?.recipe.plank).toBeGreaterThan(0);
+    const waiting = dock({ unlock: { building: 'shell-cottage', level: 3 } });
+    expect(waiting.has('shell-cottage@2')).toBe(true);
+    expect(waiting.has('shell-cottage@3')).toBe(false);
+    expect(waiting.has('ten-boat-dock@1')).toBe(false);
   });
   it('the first home, which the placement boxes bring in, asks only for stone and light', () => {
     for (const lv of def('shell-cottage').levels.slice(0, 2))

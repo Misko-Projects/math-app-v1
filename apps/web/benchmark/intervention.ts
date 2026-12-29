@@ -61,8 +61,8 @@ export interface Intervention {
   follows?: number;
   /**
    * An optional use for what is spare: what the family gives to the crew of the weekly event, or null
-   * for nothing. Asked on the event's day of play, after the family has built, until it gives once. The
-   * gift is spent like any price, takes no simulated time and brings nothing: what differs from the
+   * for nothing. Asked on the event's day of play, after the family has built and when a session ends,
+   * until it gives once. The gift is spent like any price, takes no simulated time and brings nothing: what differs from the
    * baseline can only come from the stock. That a family gives whenever it can is an assumption.
    */
   crew?(view: IslandView): Recipe | null;

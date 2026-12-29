@@ -7,7 +7,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { BuildCard } from '@/island/building/rules';
 import { type BenchmarkContent, bindContent, loadBenchmarkContent } from '../content';
 import { CREW_REF, type FamilyRun, playFamily } from '../family';
-import type { Intervention } from '../intervention';
+import { type Intervention, NO_INTERVENTION } from '../intervention';
+import type { IslandView } from '../policy';
 import {
   CREW_GIFT,
   ceiling,
@@ -106,48 +107,82 @@ describe('a gift to the crew of the weekly event', () => {
     expect(spareForCrew({ cards: [], materials: { stone: 90, light: 90 } })).toBeNull();
   });
 
+  const play = (intervention: Intervention, seed: number): Promise<FamilyRun> =>
+    playFamily({
+      content,
+      scenario: scenarioById('g2-on-level/sibling'),
+      seed,
+      days: 9,
+      intervention,
+    });
+  const giftsOf = ({ events }: FamilyRun) =>
+    events
+      .filter((e) => isEvent(e, 'material.spent'))
+      .filter((e) => e.payload.purpose.ref === CREW_REF);
+  const missing = (cards: readonly BuildCard[], materials: IslandView['materials']) =>
+    cards
+      .filter((c) => c.state !== 'locked')
+      .map((c) =>
+        Object.entries(c.recipe).map(([m, n]) => Math.max(0, (n ?? 0) - (materials[m] ?? 0))),
+      );
+
   it('falls on the seventh day of play, once, and leaves every open recipe as it was', async () => {
-    const scenario = scenarioById('g2-on-level/sibling');
-    const play = async (intervention: Intervention, seed: number) => {
-      const menus: { ts: number; lacks: unknown }[] = [];
-      const run: FamilyRun = await playFamily({
-        content,
-        scenario,
-        seed,
-        days: 9,
-        intervention,
-        onMenu: ({ ts, cards }) => {
-          const lacks = cards
-            .filter((c) => c.state !== 'locked')
-            .map((c) => [`${c.building.id}@${c.level}`, c.state, c.needs.map((x) => x.missing)]);
-          menus.push({ ts, lacks });
-        },
-      });
-      return { ...run, menus };
-    };
     // any content reseeds every plan, so no one family is sure to have something to spare
     let judged = 0;
     for (let seed = 1; seed <= 10 && judged < 2; seed += 1) {
-      const given = await play(festivalCrew, seed);
-      const gifts = given.events
-        .filter((e) => isEvent(e, 'material.spent'))
-        .filter((e) => e.payload.purpose.ref === CREW_REF);
+      const seen: IslandView[] = [];
+      const crew = (view: IslandView) => {
+        seen.push(view);
+        return spareForCrew(view);
+      };
+      const given = await play({ ...festivalCrew, crew }, seed);
+      const gifts = giftsOf(given);
       const [gift] = gifts;
-      if (!gift) continue;
+      const view = seen.at(-1);
+      if (!gift || !view) continue;
       expect(gifts).toHaveLength(1);
-      expect(Object.values(gift.payload.materials)).toEqual([CREW_GIFT]);
+      const [[material, n] = ['', 0]] = Object.entries(gift.payload.materials);
+      expect(n).toBe(CREW_GIFT);
+      const left = { ...view.materials, [material]: (view.materials[material] ?? 0) - CREW_GIFT };
+      expect(missing(view.cards, left)).toEqual(missing(view.cards, view.materials));
+      const at = given.events.indexOf(gift);
       const days = new Set(
         given.events
-          .filter((e) => e.type === 'session.started' && e.ts <= gift.ts)
+          .slice(0, at)
+          .filter((e) => e.type === 'session.started')
           .map((e) => Math.floor(e.ts / 86_400_000)),
       );
       expect(days.size).toBe(7);
-      const without = await play({ ...festivalCrew, crew: () => null }, seed);
-      const before = given.menus.filter((m) => m.ts < gift.ts).length;
-      // the same menus up to the gift, and the first one after it lacks nothing more
-      expect(given.menus.slice(0, before + 1)).toEqual(without.menus.slice(0, before + 1));
+      // nothing of the run differs from the app's before the gift
+      const app = await play(NO_INTERVENTION, seed);
+      expect(given.events.slice(0, at)).toEqual(app.events.slice(0, at));
       judged += 1;
     }
     expect(judged).toBe(2);
+  });
+
+  it('may be what the last request of the day brought, and takes no time', async () => {
+    let asked = 0;
+    const count = () => {
+      asked += 1;
+      return null;
+    };
+    await play({ ...festivalCrew, crew: count }, 1);
+    const last = asked;
+    expect(last).toBeGreaterThan(1);
+    asked = 0;
+    const crew = () => {
+      asked += 1;
+      return asked === last ? { stone: 1 } : null;
+    };
+    const given = await play({ ...festivalCrew, crew }, 1);
+    const app = await play(NO_INTERVENTION, 1);
+    const [gift] = giftsOf(given);
+    if (!gift) throw new Error('no gift');
+    const at = given.events.indexOf(gift);
+    expect(given.events.slice(0, at)).toEqual(app.events.slice(0, at));
+    const [ended, was] = [given.events[at + 1], app.events[at]];
+    expect(ended?.type).toBe('session.ended');
+    expect(was).toMatchObject({ type: 'session.ended', ts: ended?.ts, payload: ended?.payload });
   });
 });

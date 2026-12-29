@@ -422,10 +422,11 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
 
   /**
    * An intervention's use for what is spare (`crew`): once on each day of play a weekly event falls
-   * on. The benchmark plays no event, so the days since the last one are all days of play.
+   * on. The benchmark plays no event, so the days since the last one are all days of play. Asked after
+   * building and again when the session ends, because its last request can bring what is spare.
    */
   const supplyCrew = async (id: ChildId, learners: UnlockFacts) => {
-    if (!intervention.crew) return;
+    if (!intervention.crew || !evolving) return;
     const { daysOfPlaySinceLast: played } = (await store.island()).festival;
     const every = festivalFor(gameData, 1)?.everyDaysOfPlay;
     if (!every || played === 0 || played % every !== 0 || suppliedOn === played) return;
@@ -467,7 +468,7 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
       if (!laid.ok) break;
       clock.advance(ASSUMPTIONS.stoneMs);
     }
-    if (!over()) await supplyCrew(id, learners);
+    await supplyCrew(id, learners);
     return learners;
   };
 
@@ -567,6 +568,7 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
     );
     const ended = await firstRun(child, session);
     if (!ended) await playIsland(child, session);
+    if (intervention.crew) await supplyCrew(id, await familyLearners());
     const still = new Set(await dueAtStart());
     counts.sessions += 1;
     counts.activeMs += session.elapsedMs();

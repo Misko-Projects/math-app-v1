@@ -44,7 +44,8 @@ export const PLANKS_LATE: Recipes = {
 export const PLANKS_ALL: Recipes = { ...PLANKS_LATE, 'driftwood-hut@1': { plank: 10 } };
 /**
  * Planks for half of the stone and light in level 3 of the starting buildings. It breaks the rule that
- * a recipe takes only what can be made whenever it is open: these can be open before the dock is.
+ * a recipe takes only materials whose workshop is unlocked whenever the recipe is: these can be open
+ * while the dock is locked.
  */
 export const STARTER: Recipes = {
   'storehouse@3': { plank: 10, stone: 5, light: 5 },
