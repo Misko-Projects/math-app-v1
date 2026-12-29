@@ -310,6 +310,27 @@ describe('<ParentSkills> the path, and coming back to the list', () => {
     expect(document.activeElement).toBe(await link(/^Other page$/));
   });
 
+  it('a link opened the moment the page shows counts too', async () => {
+    const window_ = page();
+    // Runs as soon as the row is in the document, before React's effects that wait for the paint.
+    const opened = new Promise<void>((done) => {
+      new MutationObserver((_, observer) => {
+        const row = document.querySelector<HTMLElement>('a[href="/parent/skills/CNT/CNT.06"]');
+        if (!row) return;
+        observer.disconnect();
+        window_.scroll(640);
+        row.click();
+        done();
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    await renderSkill('/parent/skills/CNT');
+    await opened;
+    fireEvent.click(await link(/^Back to Counting$/));
+    await screen.findByRole('heading', { level: 2, name: 'Counting' });
+    expect(window_.at()).toBe(640);
+    expect(focused()).toBe('/parent/skills/CNT/CNT.06');
+  });
+
   it('a link opened in another tab leaves this tab’s place alone', async () => {
     const window_ = page();
     const { router } = await renderSkill('/parent/skills/CNT');

@@ -3,7 +3,7 @@
 // link they opened. This page's memory only: a page load forgets it.
 
 import type { StrandId } from '@number-island/shared';
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { useLocation, useNavigationType } from 'react-router';
 
 interface Place {
@@ -95,8 +95,9 @@ export function useReturnPlace(ready: boolean) {
   }, [ready, key, placeOf, opened]);
 
   // Any link that leaves the page counts, the parent area's own too. One opened in another tab or
-  // window (a click with a modifier key) does not leave it.
-  useEffect(() => {
+  // window (a click with a modifier key) does not leave it. A layout effect, so that no link is on
+  // the screen before it is heard.
+  useLayoutEffect(() => {
     if (!ready) return;
     const onClick = (e: MouseEvent) => {
       const link =
