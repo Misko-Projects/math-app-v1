@@ -48,6 +48,8 @@ const COUNTS = vi.hoisted(() => ({
   /** The plan's requests as look-alikes (#363), each with these items. */
   alike: null as readonly string[] | null,
   place: 'ten-boat-dock',
+  /** Where each look-alike is played, card by card; else all at `place`. */
+  places: null as readonly string[] | null,
   /** Who asks, card by card. */
   who: ['marlo'] as readonly string[],
   /** The look-alikes that are the Puzzle Tower's instead, by index: one piece of decor. */
@@ -70,7 +72,9 @@ vi.mock('./planRequests', async (original) => {
                 ...like,
                 id: `alike-${i}`,
                 residentId: COUNTS.who[i % COUNTS.who.length] as string,
-                workshopId: COUNTS.tower.includes(i) ? 'puzzle-tower' : COUNTS.place,
+                workshopId: COUNTS.tower.includes(i)
+                  ? 'puzzle-tower'
+                  : (COUNTS.places?.[i] ?? COUNTS.place),
                 reward: COUNTS.tower.includes(i)
                   ? { materials: {}, decor: ['moon-lamp'] }
                   : { materials: { plank: 7 } },
@@ -809,6 +813,18 @@ function problems(what: string, kindergarten: boolean): string[] {
   return out;
 }
 
+/** What a caption draws: its letters across, its lines down. Its own box is wider (264 px). */
+function letters(cap: HTMLElement): Box {
+  const range = document.createRange();
+  range.selectNodeContents(cap);
+  // A drawn line's rect; a collapsed space's has no width.
+  const lines = [...range.getClientRects()].filter((r) => r.width >= 1);
+  const box = rect(cap) as Box;
+  const left = Math.min(...lines.map((r) => r.left));
+  const width = Math.max(...lines.map((r) => r.right)) - left;
+  return asBox({ left, top: box.t, width, height: box.h });
+}
+
 /** A card's ticket (#363): its pictures' size, its captions whole on one line each, nothing touching. */
 function ticketProblems(li: HTMLElement, kindergarten: boolean): string[] {
   const out: string[] = [];
@@ -828,7 +844,7 @@ function ticketProblems(li: HTMLElement, kindergarten: boolean): string[] {
   const caps = all('.ni-card__place .ni-caption', li);
   if (caps.length !== (kindergarten ? 0 : 2)) out.push(`${caps.length} captions`);
   for (const cap of caps) {
-    const c = rect(cap) as Box;
+    const c = letters(cap);
     const text = cap.textContent?.trim();
     if (c.h > 1.5 * Number.parseFloat(getComputedStyle(cap).fontSize)) out.push(`"${text}" wraps`);
     const card = rect(li) as Box;
@@ -1330,11 +1346,159 @@ describe('no height shows fewer whole cards than before (#363):', () => {
       sweepCards(grade, mode, cards, column);
     }
 });
-// The tallest cards again with the browser's text enlarged (`stories (fit A)` runs these).
+// The tallest cards again with the browser's text enlarged.
 describe('larger browser text shows no fewer whole cards than before (#363):', () => {
   for (const text of [20, 24])
     for (const cards of ['ten', 'ten and a tower'])
       sweepCards('2', 'text', cards, SWEEP_CARDS[cards] as (typeof SWEEP_CARDS)[string], text);
+});
+
+/**
+ * Every place's and every activity's name, on the kinds of card that show it, set as close as the
+ * column may set it, in both orientations and with the browser's text up to twice its size (#363):
+ * the letters stay in their card, off the friend, the family's number, the tag and the speaker,
+ * and take one line at the usual size. The caption's own box, wider than its letters, stays in the
+ * card too and takes no press. The parent lock grows with the text (the column keeps 64 px for it)
+ * and can lie over a name's end; the lock, "more", the speakers and the cards still take a press on
+ * their middle, on the fullest screens too, and halfway out to each side up to 24 px text. (At 32 px
+ * the lock is 128 px wide and covers the end of "more" on small screens, as it did before, and at
+ * 960x600 the lower part of the speaker of a Ten Turtle family's card, more of which it covered.)
+ */
+describe('every caption stays in its card at every text size (#363), at', () => {
+  const WHO = ['marlo', 'tenley'];
+  const ROOMS = [
+    [960, 600],
+    [1024, 768],
+    [1280, 800],
+    [800, 1280],
+    [768, 1024],
+  ] as const;
+  for (const [w, h] of ROOMS)
+    it(`${w}x${h}, under an event’s sign: every button can be pressed`, async () => {
+      const failing: string[] = [];
+      try {
+        await page.viewport(w, h);
+        for (const who of WHO) {
+          COUNTS.alike = ['ADD.05.t2', 'DAT.02.t1', 'ADD.01.t3'];
+          COUNTS.places = ['weigh-station', 'clock-tower', 'garden-terraces'];
+          COUNTS.who = [who];
+          await show('2', { ...(SCENES[1] as Scene), counts: [10, 10, 10], festival: true });
+          for (const text of TEXT_SIZES) {
+            browserText(text);
+            await frames(4);
+            const lis = all('[data-testid="requests"] > li');
+            // Each button and what is pressed on it: a card by its bubble.
+            const presses: [name: string, button: Element | null, on: Element | null][] = [
+              ['the lock', one('[data-testid="home-gate"] button'), null],
+              ['"more"', one('[data-testid="requests-more"] button'), null],
+              ...lis.flatMap((li, i): [string, Element | null, Element | null][] => [
+                [`speaker ${i + 1}`, one('.ni-card__speaker button', li), null],
+                [`card ${i + 1}`, one('[data-request]', li), one('.ni-bubble', li)],
+              ]),
+            ];
+            for (const [name, button, on] of presses) {
+              const b = rect(on ?? button);
+              if (!button || !b) {
+                if (name !== '"more"' || lis.length < 3)
+                  failing.push(`${who}, ${text} px: no ${name}`);
+                continue;
+              }
+              const halfway: [number, number][] = [
+                [b.cx - b.w / 4, b.cy],
+                [b.cx + b.w / 4, b.cy],
+                [b.cx, b.cy - b.h / 4],
+                [b.cx, b.cy + b.h / 4],
+              ];
+              for (const [x, y] of [[b.cx, b.cy] as const, ...(text < 32 ? halfway : [])]) {
+                const hit = document.elementFromPoint(x, y)?.closest('button');
+                if (hit !== button)
+                  failing.push(
+                    `${who}, ${text} px: ${name} pressed at ${px(x)}, ${px(y)} is ${hit ? label(hit) : 'nothing'}`,
+                  );
+              }
+            }
+          }
+          browserText(null);
+        }
+      } finally {
+        browserText(null);
+        COUNTS.alike = null;
+        COUNTS.places = null;
+        COUNTS.who = ['marlo'];
+        root?.unmount();
+        root = null;
+      }
+      expect(failing).toEqual([]);
+    });
+  for (const [w, h] of ROOMS)
+    it(`${w}x${h}`, async () => {
+      const failing: string[] = [];
+      try {
+        await page.viewport(w, h);
+        await show('2', SCENES[0] as Scene);
+        const { gameData, graph } = (app as AppServices).content.store;
+        const template = new Map<string, string>();
+        for (const [id, t] of Object.entries(graph.templates)) template.set(t.format, id);
+        const items = [...template.values()];
+        const places = gameData.buildings.flatMap((b) => (b.workshopId ? [b.workshopId] : []));
+        const longest = 'weigh-station';
+        // Every place asked for by a friend up to ten and by a family, then every activity.
+        const cards = [
+          ...WHO.flatMap((who) => places.map((place, i) => ({ who, place, item: items[i] }))),
+          ...items.map((item) => ({ who: 'marlo', place: longest, item })),
+        ];
+        COUNTS.alike = cards.map((c) => c.item as string);
+        COUNTS.places = cards.map((c) => c.place);
+        COUNTS.who = cards.map((c) => c.who);
+        // Three pictures and ten in turn: a column with a card of ten may set its cards tight.
+        await show('2', { ...(SCENES[0] as Scene), counts: cards.map((_, i) => (i % 2 ? 10 : 3)) });
+        const named = new Set<string>();
+        for (const text of TEXT_SIZES) {
+          browserText(text);
+          await frames(3);
+          for (const card of all('[data-ghost]')) {
+            const box = rect(card) as Box;
+            const caps = all('.ni-card__place .ni-caption', card);
+            if (caps.length !== 2) failing.push(`${caps.length} captions`);
+            for (const cap of caps) {
+              const c = letters(cap);
+              const name = cap.textContent?.trim() ?? '';
+              named.add(name);
+              const say = (m: string) =>
+                failing.push(`${text} px, ${card.dataset.setting ?? 'roomy'}: "${name}" ${m}`);
+              if (c.l < box.l - 0.5 || c.r > box.r + 0.5) say('leaves its card');
+              const own = rect(cap) as Box;
+              if (own.l < box.l - 0.5 || own.r > box.r + 0.5) say('has a box wider than its card');
+              if (getComputedStyle(cap).pointerEvents !== 'none') say('takes presses');
+              if (text === 16 && c.h > 1.5 * 17) say('wraps');
+              for (const part of [
+                'svg[data-pebbling]',
+                '[data-family-tag]',
+                '.ni-place-tag',
+                '.ni-card__speaker button',
+              ]) {
+                const p = rect(one(part, card));
+                if (!p) continue;
+                const across = Math.min(c.r, p.r) - Math.max(c.l, p.l);
+                const down = Math.min(c.b, p.b) - Math.max(c.t, p.t);
+                if (Math.min(across, down) > 0.5)
+                  say(`lies ${px(across)} × ${px(down)} on ${part}`);
+              }
+            }
+          }
+        }
+        if (named.size !== places.length + items.length)
+          failing.push(`${named.size} names of ${places.length} places and ${items.length} items`);
+      } finally {
+        browserText(null);
+        COUNTS.alike = null;
+        COUNTS.places = null;
+        COUNTS.who = ['marlo'];
+        root?.unmount();
+        root = null;
+      }
+      expect(failing).toEqual([]);
+    });
 });
 
 describe('the island home lines up at', () => {
