@@ -271,6 +271,38 @@ describe('what counts as blocked', () => {
     expect(plan(at([0, 0]), undefined, puzzle)).toEqual({ kind: 'unsettled' });
   });
 
+  it('a building off the grid covers no plot, so lifting it frees none', () => {
+    const [def] = game.buildings;
+    const [width] = game.island.grid;
+    if (!def) throw new Error('no buildings');
+    const sizes = { off: [1, 1], tall: [1, 2], small: [1, 1], 'to-come': [2, 1] };
+    const plots: Plot[] = [
+      [0, 1],
+      [0, 2],
+      [1, 1],
+      [4, 1],
+      [6, 1],
+    ];
+    const data: GameData = {
+      ...game,
+      island: { ...game.island, rings: [{ unlock: { start: true }, plots }], road: [] },
+      buildings: Object.entries(sizes).map(([id, footprint]) => ({
+        ...def,
+        id,
+        footprint: footprint as unknown as (typeof def)['footprint'],
+        unlock: { start: true as const },
+      })),
+    };
+    const at = (id: string, plot: Plot) => ({
+      [id]: { buildingId: id, plot, level: 1 as const, placedBy: null, ts: 0 },
+    });
+    // The log takes any plot. One past the end of a row is not the first one of the next row.
+    const buildings = { ...at('off', [width, 0]), ...at('tall', [0, 1]), ...at('small', [1, 1]) };
+    const island: SiteIsland = { ringsUnlocked: 1, roadLength: 0, buildings, residents: {} };
+    expect(surveySites(data, island).outcome).toBe('impossible');
+    expect(plan(island, undefined, data)).toEqual({ kind: 'not-found' });
+  });
+
   it('a building that lost its plots needs a place too, and is never one that moves', () => {
     const f = build(DENSE, 100);
     // As another tablet placed it: on plots that were taken by then.

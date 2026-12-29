@@ -26,7 +26,7 @@ import {
 } from '../building/tablets.test-support';
 import { placeDecor } from '../decorate/actions';
 import { decorAnchors, decorItems } from '../decorate/rules';
-import { rearrangeBuildings } from './actions';
+import { moveBuilding, rearrangeBuildings } from './actions';
 
 const { gameData } = fixtureContent();
 afterEach(() => {
@@ -326,9 +326,31 @@ describe('what happened between the plan and the write', () => {
       reason: 'held',
     });
     expect(await count(store)).toBe(1);
-    // Were it written, nobody could tell.
+    // Were it written, nobody could tell. Nor is it known then that nothing needs repair.
     await move(store, cottage);
     expect(surveySites(puzzle, await store.island()).outcome).toBe('unknown');
+    const back: BuildingMove = { instanceId: 'shell-cottage', from: [0, 0], to: [5, 3] };
+    expect(await rearrangeBuildings(store, puzzle, [back])).toEqual({ ok: false, reason: 'held' });
+    expect(await count(store)).toBe(2);
+  });
+
+  it('a plan or a move changed after the call: what was asked for is what is checked and written', async () => {
+    const { a } = await dense();
+    const events = await count(a);
+    const dock = { ...DOCK, to: [12, 0] as [number, number] };
+    const refused = rearrangeBuildings(a, gameData, [dock, YARD]);
+    dock.to[0] = 6;
+    expect(await refused).toEqual({ ok: false, reason: 'taken' });
+    const to: [number, number] = [12, 0];
+    const single = moveBuilding(a, gameData, 'ten-boat-dock', [5, 0], to);
+    to[0] = 6;
+    expect(await single).toEqual({ ok: false, reason: 'taken' });
+    expect(await count(a)).toBe(events);
+
+    const written = rearrangeBuildings(a, gameData, [dock, YARD]);
+    dock.to[0] = 12;
+    expect(await written).toMatchObject({ ok: true });
+    expect(await plotOf(a, 'ten-boat-dock')).toEqual([6, 0]);
   });
 
   it('the child who built one of them was removed: stale', async () => {

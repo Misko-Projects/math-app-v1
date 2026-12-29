@@ -31,19 +31,22 @@ export const moveBuilding = (
   from: Plot,
   to: Plot,
 ): Promise<MoveResult> =>
-  writeMoves<MoveRefusal>(store, [{ instanceId, from, to }], (before) => {
+  writeMoves<MoveRefusal>(store, [{ instanceId, from, to }], (before, [move]) => {
     const stands = before.buildings[instanceId];
-    if (!stands || !samePlot(stands.plot, from) || samePlot(from, to)) return 'stale';
-    if (!freePlaces(data, before, instanceId).some((p) => samePlot(p, to))) return 'taken';
-    return endsPlan(surveySites, data, before, movedTo(before, instanceId, to)) ? 'held' : null;
+    if (!move || !stands || !samePlot(stands.plot, move.from) || samePlot(move.from, move.to))
+      return 'stale';
+    if (!freePlaces(data, before, instanceId).some((p) => samePlot(p, move.to))) return 'taken';
+    const after = movedTo(before, instanceId, move.to);
+    return endsPlan(surveySites, data, before, after) ? 'held' : null;
   });
 
 /**
  * - `stale`: a building no longer stands where the plan took it.
  * - `taken`: a place is not free once all of them have moved: a building came, or the road or land
  *   that is not open is there.
- * - `mended`: the island is not blocked any more, as far as the survey can tell.
- * - `held`: it is not proven that every building still to come would have a place.
+ * - `mended`: the island is not blocked any more: every building still to come has a place.
+ * - `held`: it is not proven that the island is blocked, or not proven that every building still to
+ *   come would have a place after the moves.
  *
  * After each of them the plan is no good and nothing was written: ask for a new one (`rearrange`)
  * on the island as it is now.
@@ -56,48 +59,52 @@ export const rearrangeBuildings = (
   data: MoveData,
   moves: readonly BuildingMove[],
 ): Promise<Written<RearrangeRefusal>> =>
-  writeMoves<RearrangeRefusal>(store, moves, (before) => {
+  writeMoves<RearrangeRefusal>(store, moves, (before, plan) => {
     const stands = ({ instanceId, from }: BuildingMove) => {
       const b = before.buildings[instanceId];
       return b !== undefined && samePlot(b.plot, from);
     };
-    if (!moves.every(stands)) return 'stale';
-    const after = moves.reduce((i, { instanceId, to }) => movedTo(i, instanceId, to), before);
+    if (!plan.every(stands)) return 'stale';
+    const after = plan.reduce((i, { instanceId, to }) => movedTo(i, instanceId, to), before);
     // Each place with all the others moved, and its own building lifted.
     const free = ({ instanceId, from, to }: BuildingMove) =>
       freePlaces(data, movedTo(after, instanceId, from), instanceId).some((p) => samePlot(p, to));
-    if (!moves.every(free)) return 'taken';
-    if (surveySites(data, before).outcome !== 'impossible') return 'mended';
+    if (!plan.every(free)) return 'taken';
+    const { outcome } = surveySites(data, before);
+    if (outcome === 'feasible') return 'mended';
+    if (outcome === 'unknown') return 'held';
     return surveySites(data, after).outcome === 'feasible' ? null : 'held';
   });
 
-/** Writes the moves as one event, unless `refusal` has a reason not to on the island as it is. */
+/**
+ * Writes the moves as one event, unless `refusal` has a reason not to on the island as it is. It is
+ * given the very moves that are written: a copy, which no caller can change while this waits.
+ */
 async function writeMoves<Refusal>(
   store: MovingStore,
   moves: readonly BuildingMove[],
-  refusal: (before: IslandState) => Refusal | null,
+  refusal: (before: IslandState, moves: readonly BuildingMove[]) => Refusal | null,
 ): Promise<Written<Refusal>> {
   const checked: Written<Refusal>[] = [];
   const plot = (p: Plot): Plot => [p[0], p[1]];
+  const written = moves.map(({ instanceId, from, to }) => ({
+    instanceId,
+    from: plot(from),
+    to: plot(to),
+  }));
   try {
     await store.appendBatch(
       [
         {
           type: 'building.moved',
-          payload: {
-            moves: moves.map(({ instanceId, from, to }) => ({
-              instanceId,
-              from: plot(from),
-              to: plot(to),
-            })),
-          },
+          payload: { moves: written },
         },
       ],
       {
         childId: null,
         guard: async () => {
           const before = await store.island();
-          const reason = refusal(before);
+          const reason = refusal(before, written);
           checked.push(reason === null ? { ok: true, before } : { ok: false, reason });
           if (reason !== null) throw new Error(`move refused: ${reason}`);
         },

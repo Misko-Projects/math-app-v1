@@ -57,7 +57,9 @@ const PAUSE = 64;
 
 /**
  * Finds the rearrangement, a little at a time: it pauses after every search and inside long ones,
- * so a page can answer a finger in between. Where it pauses changes nothing.
+ * so a page can answer a finger in between. Where it pauses changes nothing. The first turn is the
+ * survey of the island, as Build reads it: that one does not pause, and has the limits of its own
+ * (`SITE_BUDGET`).
  */
 export function* rearrange(
   data: SiteData,
@@ -71,8 +73,7 @@ export function* rearrange(
   let steps = survey.steps();
   yield;
 
-  const { width, height, ring: land } = landOf(data, island);
-  const empty = landOf(data, { ...island, buildings: {} }).ring;
+  const [width, height] = data.island.grid;
   const lastRing = data.island.rings.length - 1;
   /** The last ring that is open: a building that stands moves on open land only. */
   const open = island.ringsUnlocked - 1;
@@ -114,10 +115,9 @@ export function* rearrange(
   }
   /** The land with these buildings lifted off it. */
   const without = (lifted: readonly Standing[]): Uint8Array => {
-    const ring = land.slice();
-    for (const b of lifted)
-      for (const c of cellsAt(b.plot[1] * width + b.plot[0], b)) ring[c] = empty[c] as number;
-    return ring;
+    const gone = new Set(lifted.map((b) => b.instanceId));
+    const rest = Object.entries(island.buildings).filter(([id]) => !gone.has(id));
+    return landOf(data, { ...island, buildings: Object.fromEntries(rest) }).ring;
   };
   const clear = (ring: Uint8Array, cells: readonly number[]) =>
     cells.every((c) => (ring[c] as number) <= open);
