@@ -295,7 +295,7 @@ it('closed while no friend asks: no hand, and a line that is true', async () => 
 });
 
 it('a new building: its picture stands by the line, Escape lets it go, a tap on a place builds it', async () => {
-  const { app } = await home({
+  const { app, say, arrives } = await home({
     materials: { stone: 400, light: 100, plank: 100, gem: 40, brick: 100, coin: 100 },
   });
   const built = async () =>
@@ -308,19 +308,34 @@ it('a new building: its picture stands by the line, Escape lets it go, a tap on 
     fireEvent.click(key('build-open'));
     const sheet = () => screen.getByTestId('build-sheet');
     await waitFor(() => expect(sheet().closest('dialog')?.open).toBe(true));
-    const ready = () => sheet().querySelector<HTMLElement>('[data-card][data-state="ready"]');
+    const ready = () => within(sheet()).queryAllByRole('button', { name: 'Build it' })[0];
     while (!ready()) fireEvent.click(screen.getByTestId('build-next'));
-    fireEvent.click(within(ready() as HTMLElement).getByRole('button', { name: 'Build it' }));
+    const card = ready()?.closest('[data-card]') as HTMLElement;
+    fireEvent.click(ready() as HTMLElement);
     await waitFor(() => expect(preview()).toBeTruthy());
+    return card.dataset.card as string;
   };
   await choose();
   expect((await screen.findByTestId('in-hand')).querySelector('svg')).toBeTruthy();
   fireEvent.keyDown(document.body, { key: 'Escape' });
   await waitFor(() => expect(screen.queryByTestId('plot-targets')).toBeNull());
   expect(await built()).toEqual([]);
+
+  // Another tablet puts the same one up meanwhile: the choice ends, and nobody says that there is
+  // no place, for there are places.
+  const same = await choose();
+  const [there, other] = plots() as [string, string];
+  const plot = there.split(',').map(Number);
+  await arrives('building.placed', { instanceId: same, buildingId: same, plot });
+  await waitFor(() => expect(plots()).not.toContain(there));
+  fireEvent.click(plotKey(plots().includes(other) ? other : (plots()[0] as string)));
+  await waitFor(() => expect(screen.queryByTestId('plot-targets')).toBeNull());
+  expect(await built()).toHaveLength(1);
+  expect(say).not.toHaveBeenCalledWith('ui.build.noroom', undefined);
+
   await choose();
   const to = plots().at(-1) as string;
   fireEvent.click(plotKey(to));
-  await waitFor(async () => expect(await built()).toHaveLength(1));
-  expect(((await built())[0] as { plot: number[] }).plot.join()).toBe(to);
+  await waitFor(async () => expect(await built()).toHaveLength(2));
+  expect(((await built())[1] as { plot: number[] }).plot.join()).toBe(to);
 });

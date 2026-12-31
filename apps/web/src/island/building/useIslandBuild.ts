@@ -244,7 +244,8 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
         }
         setPlacing(null);
         if (r.ok) startConstruction({ ...r, footprint: card.building.footprint });
-        else say(r.reason === 'short' ? 'ui.build.short.wait' : 'ui.build.noroom');
+        else if (r.reason === 'short') say('ui.build.short.wait');
+        // Else another tablet has just put it up: it stands on the map, and no line is needed.
       });
     },
     [placing, chosen, store, child.id, gameData, say, write, startConstruction, bring],
