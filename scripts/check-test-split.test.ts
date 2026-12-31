@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { compareSplit, complement } from './check-test-split.mjs';
+import { compareSplit, complement, listGroups } from './check-test-split.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ci = readFileSync(join(root, '.github', 'workflows', 'ci.yml'), 'utf8');
@@ -56,5 +56,18 @@ describe('the stories split check (scripts/check-test-split.mjs)', () => {
     expect(ci).toMatch(
       /VITE_FIT_SEEDS: \$\{\{ matrix\.portrait \}\}\n(?: +#.*\n)* +VITE_FIT_ONLY: ""\n +VITE_FIT_CASES: ""\n +run: pnpm exec vitest run --project web-fit -t "\$FIT_PORTRAIT"/,
     );
+  });
+
+  it('lists every file that mocks a module apart from the others, and every file once', () => {
+    const files: Record<string, string> = {
+      a: "import { vi } from 'vitest'; vi.mocked(plan);",
+      b: "vi.mock('../planRequests', async () => ({}));",
+      c: "it('x', () => {});",
+      d: "vi.doMock<object>('../planRequests');",
+    };
+    const source = (f: string) => files[f] ?? '';
+    expect(listGroups(Object.keys(files), source)).toEqual([['a', 'c'], ['b'], ['d']]);
+    expect(listGroups(['b'], source)).toEqual([['b']]);
+    expect(listGroups([], source)).toEqual([]);
   });
 });

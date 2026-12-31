@@ -42,13 +42,46 @@ export const complement = (pattern) => `^(?!.*(${pattern}))`;
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
+/**
+ * The groups of files `vitest list` can always import together: every file that mocks a module is
+ * a group of its own, and the others are one.
+ * @param {string[]} files
+ * @param {(file: string) => string} source the text of a file
+ */
+export function listGroups(files, source) {
+  const mocks = files.filter((f) => /\bvi\s*\.\s*(?:mock|doMock)\b/.test(source(f)));
+  return [files.filter((f) => !mocks.includes(f)), ...mocks.map((f) => [f])].filter(
+    (group) => group.length > 0,
+  );
+}
+
 function list(args) {
-  const out = join(mkdtempSync(join(tmpdir(), 'split-')), 'list.json');
-  execFileSync('pnpm', ['exec', 'vitest', 'list', ...args, `--json=${out}`], {
-    cwd: root,
-    stdio: ['ignore', 'ignore', 'inherit'],
-  });
-  return JSON.parse(readFileSync(out, 'utf8')).map((t) => `${t.file} > ${t.name}`);
+  const vitest = (more) => {
+    const out = join(mkdtempSync(join(tmpdir(), 'split-')), 'list.json');
+    execFileSync('pnpm', ['exec', 'vitest', 'list', ...more, `--json=${out}`], {
+      cwd: root,
+      stdio: ['ignore', 'ignore', 'pipe'],
+      encoding: 'utf8',
+      maxBuffer: Number.POSITIVE_INFINITY,
+    });
+    return JSON.parse(readFileSync(out, 'utf8'));
+  };
+  const ids = (tests) => tests.map((t) => `${t.file} > ${t.name}`);
+  try {
+    return ids(vitest(args));
+  } catch (e) {
+    process.stderr.write(e.stderr ?? '');
+    // While it lists, Vitest leaves a module that one file mocks mocked for the files the same page
+    // imports next, and those fail (vitest#10886; a run takes the mocks away between files).
+    if (!/Mock \S+ wasn't registered/.test(e.stderr ?? '')) throw e;
+  }
+  // The same list, in groups where that cannot happen. Not always: each group starts Vitest again,
+  // and the job is near its time limit. Vitest itself says which files a shard holds.
+  console.log('a mocked module leaked while listing (vitest#10886): listing in groups instead');
+  const files = vitest([...args, '--filesOnly']).map((t) => t.file);
+  const named = args.filter((arg) => !arg.startsWith('--shard='));
+  const groups = listGroups(files, (file) => readFileSync(file, 'utf8'));
+  return ids(groups.flatMap((group) => vitest([...named, ...group])));
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
