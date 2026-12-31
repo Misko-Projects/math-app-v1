@@ -4,7 +4,7 @@
 // request's product.
 //
 // Its right side keeps one place, `POST_GAP` before the string's post, and it stands on the moss.
-// Where the page is tall (700 px and more) it is 76 px high and has one size for every number: more
+// Where the page is tall (700 px and more) it is 78 px high and has one size for every number: more
 // than the footer has, so its top stands in front of the mat's empty 24 px margin, never over the
 // widget's room. In a short page it is the footer's 50 px, and it grows to the left only once a
 // right answer needs a second ten.
@@ -29,7 +29,7 @@ interface Look {
 
 export const LOOKS = {
   short: { h: 50, top: 13, foot: 5, light: 10, gap: 4, tens: 10, second: 'beside' },
-  tall: { h: 76, top: 13, foot: 4, light: 10, gap: 4, tens: 8, second: 'below' },
+  tall: { h: 78, top: 17, foot: 5, light: 9, gap: 4, tens: 8, second: 'below' },
 } as const satisfies Record<string, Look>;
 
 /** The room between the lantern and the string's post. */
@@ -50,9 +50,10 @@ function useMedia(query: string): boolean {
 
 const FIVE = 5;
 const TEN = 10;
-/** The posts beside the glass, the air inside it. */
-const POST = 5;
-const AIR = 6;
+/** How far the roof and the base stand out, the posts beside the glass, the air inside it. */
+const EAVE = 4;
+const POST = 4;
+const AIR = 5;
 
 /** The lantern's measures: its width, its glass, and the place of each light. */
 export function catchLayout(look: Look, count: number) {
@@ -65,7 +66,7 @@ export function catchLayout(look: Look, count: number) {
   const { top } = look;
   const bottom = look.h - look.foot;
   const lightsH = below ? 2 * pair + look.tens : pair;
-  const x0 = POST + AIR;
+  const x0 = EAVE + POST + AIR;
   const y0 = top + (bottom - top - lightsH) / 2;
   const lights = Array.from({ length: count }, (_, i) => {
     const second = i >= TEN ? 1 : 0;
@@ -75,12 +76,11 @@ export function catchLayout(look: Look, count: number) {
       y: y0 + Math.floor(k / FIVE) * pitch + (below ? second * (pair + look.tens) : 0),
     };
   });
-  return { w: glassW + 2 * POST, h: look.h, top, bottom, lights };
+  return { w: glassW + 2 * (EAVE + POST), h: look.h, top, bottom, lights };
 }
 
 const WOOD = '#8e6741';
 const WOOD_EDGE = '#5f4429';
-const WOOD_LIGHT = '#c89a69';
 const LINEN = '#e9ddc4';
 const LINEN_EDGE = '#bfa27a';
 const GLOW = '#f0cb78';
@@ -88,13 +88,13 @@ const GLOW = '#f0cb78';
 /** All lights are in within this time; the light to the string leaves after it (`LightFlight`). */
 export const FILL_MS = 280;
 
-function Lantern({ view, look }: { view: CatchView; look: Look }) {
+export function Lantern({ view, look }: { view: CatchView; look: Look }) {
   const count = view.kind === 'lit' ? view.count : 0;
   const { w, h, top, bottom, lights } = catchLayout(look, count);
   const lit = view.kind === 'lit';
   const mid = w / 2;
-  const roof = Math.round(top * 0.5);
-  const glass = { x: POST, y: top, w: w - 2 * POST, h: bottom - top };
+  const cap = Math.round(top * 0.45);
+  const glass = { x: EAVE + POST, y: top, w: w - 2 * (EAVE + POST), h: bottom - top };
   const step = Math.min(35, FILL_MS / Math.max(1, count));
   const r = look.light / 2;
   return (
@@ -108,32 +108,35 @@ function Lantern({ view, look }: { view: CatchView; look: Look }) {
       data-catch={view.kind}
       data-count={lit ? count : undefined}
     >
-      {/* The handle, over the roof. */}
-      <path
-        d={`M${mid - 15} ${roof + 2}C${mid - 15} ${-1} ${mid + 15} ${-1} ${mid + 15} ${roof + 2}`}
-        fill="none"
-        stroke={WOOD_EDGE}
-        strokeWidth="3.5"
-      />
-      <path
-        d={`M${mid - 13} ${roof}H${mid + 13}L${w - 1} ${top}H1Z`}
-        fill={WOOD}
-        stroke={WOOD_EDGE}
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
       {lit ? (
         <rect
-          x={glass.x - 4}
-          y={glass.y - 3}
-          width={glass.w + 8}
-          height={glass.h + 6}
-          rx="7"
+          x="-5"
+          y={top - 8}
+          width={w + 10}
+          height={bottom - top + 12}
+          rx="14"
           fill={GLOW}
           opacity="0.35"
           data-part="catch-glow"
         />
       ) : null}
+      {/* The ring it is carried by, and a roof with eaves that falls away to both sides. */}
+      <ellipse
+        cx={mid}
+        cy={cap - 1}
+        rx={cap}
+        ry={cap - 2.5}
+        fill="none"
+        stroke={WOOD_EDGE}
+        strokeWidth="2.5"
+      />
+      <path
+        d={`M${mid - 7} ${cap}H${mid + 7}Q${mid + 12} ${top - 3} ${w - 1} ${top - 1}V${top + 2}H1V${top - 1}Q${mid - 12} ${top - 3} ${mid - 7} ${cap}Z`}
+        fill={WOOD}
+        stroke={WOOD_EDGE}
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
       <rect
         x={glass.x}
         y={glass.y}
@@ -144,30 +147,16 @@ function Lantern({ view, look }: { view: CatchView; look: Look }) {
         strokeWidth="1.5"
       />
       {view.kind === 'closed' ? (
-        // Two linen shutters, stitched, with a peg across them.
-        <>
-          <path d={`M${mid} ${top}V${bottom}`} stroke={WOOD_EDGE} strokeWidth="1.5" />
-          <path
-            d={`M${glass.x + 5} ${top + 4}H${mid - 5}V${bottom - 4}H${glass.x + 5}ZM${mid + 5} ${top + 4}H${glass.x + glass.w - 5}V${bottom - 4}H${mid + 5}Z`}
-            fill="none"
-            stroke={LINEN_EDGE}
-            strokeWidth="1.2"
-            strokeDasharray="2.4 2"
-          />
-          <rect
-            x={mid - 8}
-            y={(top + bottom) / 2 - 2.5}
-            width="16"
-            height="5"
-            rx="2.5"
-            fill={WOOD_LIGHT}
-            stroke={WOOD_EDGE}
-            strokeWidth="1.2"
-          />
-        </>
+        // Linen in a wooden lattice, as in a paper lantern: nothing shows through.
+        <path
+          d={`M${mid - 13} ${top}V${bottom}M${mid + 13} ${top}V${bottom}M${glass.x} ${(top + bottom) / 2}H${glass.x + glass.w}`}
+          fill="none"
+          stroke={LINEN_EDGE}
+          strokeWidth="2"
+        />
       ) : null}
       {view.kind === 'empty' ? (
-        // Both shutters folded back at the posts: nobody inside.
+        // Both linen doors folded back at the posts: nobody inside.
         <path
           d={`M${glass.x} ${top}L${glass.x + 11} ${top + 5}V${bottom - 3}L${glass.x} ${bottom}ZM${glass.x + glass.w} ${top}L${glass.x + glass.w - 11} ${top + 5}V${bottom - 3}L${glass.x + glass.w} ${bottom}Z`}
           fill={LINEN}
@@ -176,18 +165,16 @@ function Lantern({ view, look }: { view: CatchView; look: Look }) {
           strokeLinejoin="round"
         />
       ) : null}
-      {[1, w - POST].map((x) => (
-        <rect key={x} x={x} y={top} width={POST - 1} height={bottom - top} fill={WOOD} />
+      {[EAVE, w - EAVE - POST].map((x) => (
+        <rect key={x} x={x} y={top} width={POST} height={bottom - top} fill={WOOD} />
       ))}
-      <rect
-        x="0.8"
-        y={bottom}
-        width={w - 1.6}
-        height={h - bottom - 0.8}
-        rx="2"
+      {/* A base as wide as the eaves, on two feet. */}
+      <path
+        d={`M2 ${bottom}H${w - 2}V${bottom + 3}H${w - 5}V${h - 0.8}H${w - 15}V${bottom + 3}H15V${h - 0.8}H5V${bottom + 3}H2Z`}
         fill={WOOD}
         stroke={WOOD_EDGE}
-        strokeWidth="1.5"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
       />
       {lights.map(({ x, y }, i) => (
         <g
