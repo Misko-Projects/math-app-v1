@@ -90,6 +90,7 @@ export function TrayFlight({
   tally,
   momentKey,
   target,
+  from,
   testId,
   size = 56,
   children,
@@ -102,6 +103,11 @@ export function TrayFlight({
   momentKey: string | number;
   /** The selector of the tray's place for piece `index` (0-based), inside the play screen. */
   target: (index: number) => string;
+  /**
+   * Where the piece starts instead of the middle of the widget, when that is on screen, and how
+   * long it waits there unseen (ms). The wait is part of the flight's time.
+   */
+  from?: { selector: string; wait: number };
   testId: string;
   /** The flying piece's box, px. */
   size?: number;
@@ -123,8 +129,7 @@ export function TrayFlight({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new task stops the flight
   useEffect(() => {
-    const from = tally.lit();
-    if (earned <= from) return;
+    if (earned <= tally.lit()) return;
     // The piece is in the tray at once: whatever the child taps next (Next on the last question
     // opens the summary), what was made is shown. The flight into it is the flourish.
     tally.set({ lit: earned });
@@ -135,19 +140,27 @@ export function TrayFlight({
     const half = size / 2;
     const a = area.getBoundingClientRect();
     const t = place.getBoundingClientRect();
-    const x0 = a.width / 2 - half;
-    const y0 = a.height * 0.45 - half;
+    const s =
+      from &&
+      area.closest('[data-testid="pier"]')?.querySelector(from.selector)?.getBoundingClientRect();
+    const x0 = (s ? s.left + s.width / 2 - a.left : a.width / 2) - half;
+    const y0 = (s ? s.top + s.height / 2 - a.top : a.height * 0.45) - half;
     const x1 = t.left + t.width / 2 - a.left - half;
     const y1 = t.top + t.height * 0.55 - a.top - half;
     const mid = { x: (x0 + x1) / 2, y: Math.min(y0, y1) - 40 };
     el.style.visibility = 'visible';
     const run = el.animate(
       [
-        { transform: `translate(${x0}px, ${y0}px) scale(0.7)`, opacity: 0.5 },
+        { transform: `translate(${x0}px, ${y0}px) scale(0.7)`, opacity: s ? 0 : 0.5 },
         { transform: `translate(${mid.x}px, ${mid.y}px) scale(1.25)`, opacity: 1, offset: 0.4 },
         { transform: `translate(${x1}px, ${y1}px) scale(0.45)`, opacity: 1 },
       ],
-      { duration: FLIGHT_MS, easing: 'ease-in-out', fill: 'forwards' },
+      {
+        duration: FLIGHT_MS - (s ? from.wait : 0),
+        delay: s ? from.wait : 0,
+        easing: 'ease-in-out',
+        fill: 'both',
+      },
     );
     run.onfinish = () => {
       el.style.visibility = 'hidden';

@@ -1621,3 +1621,77 @@ describe('turnOf: the number a plan’s turns start from (04 §6.3; Refs #362)',
     expect(seen.size).toBe(5);
   });
 });
+
+// #368 tried a planner that avoids the look a skill had last time. It missed a limit fixed before
+// the run, so these pin the draw as it is (04 §6.3).
+describe('which look an item gets (04 §6.3; Refs #368)', () => {
+  /** A, B and C on the practiced track, all last answered on template `n`; C is due. */
+  const lastOn = (n: number) => {
+    const t = graph.templates[`${C}.t${n}`] as ItemTemplate;
+    const recent: RatedAttempt[] = [
+      {
+        ts: day(9),
+        sessionId: 's1',
+        correct: true,
+        hinted: false,
+        format: t.format,
+        tier: t.tier,
+        representation: t.representation ?? 'symbols',
+        latencyMs: 3_000,
+        context: 'practice',
+      },
+    ];
+    return stateWith({
+      [A]: practiced(2, NOW + 3 * DAY_MS, { recent }),
+      [B]: practiced(2, NOW + 3 * DAY_MS, { recent }),
+      [C]: practiced(2, NOW - 1, { recent }),
+      [N]: learning(0),
+    });
+  };
+  const at = (n: number, k: number, over: Partial<PlanSessionInput> = {}) =>
+    plan(input({ state: lastOn(n), now: NOW + k * 60_000, workshopsAvailable: [HALL], ...over }));
+
+  it('does not depend on the look the child had last', () => {
+    for (let k = 0; k < 20; k += 1) expect(at(1, k)).toEqual(at(3, k));
+  });
+
+  it('draws a due review and a challenge from every hosted look, the last one included', () => {
+    const review = new Map<string, number>();
+    const challenge = new Set<string>();
+    for (let k = 0; k < 200; k += 1) {
+      for (const t of at(1, k).requests.flatMap(itemsOf)) {
+        if (t.skillId === C && t.context === 'review')
+          review.set(t.templateId, (review.get(t.templateId) ?? 0) + 1);
+        if (t.skillId === A && t.context === 'challenge') challenge.add(t.templateId);
+      }
+    }
+    const all = (s: string) => [1, 2, 3, 4].map((n) => `${s}.t${n}`);
+    expect([...review.keys()].sort()).toEqual(all(C));
+    expect([...challenge].sort()).toEqual(all(A));
+    const total = [...review.values()].reduce((a, b) => a + b, 0);
+    expect((review.get(`${C}.t1`) ?? 0) / total).toBeGreaterThan(0.15);
+  });
+
+  it('keeps the review of a skill whose workshop hosts only the look it had last', () => {
+    const COUNTER = cap('count-hall', ['tap-count'], { strands: ['CNT'], produces: ['stone'] });
+    const reviews = at(1, 0, { workshopsAvailable: [COUNTER] })
+      .requests.filter((r) => r.workshopId === 'count-hall')
+      .flatMap((r) => itemsOf(r).filter((t) => t.skillId === C && t.context === 'review'));
+    expect(reviews.length).toBeGreaterThan(0);
+    for (const t of reviews) expect(t.templateId).toBe(`${C}.t1`);
+  });
+
+  it('takes turns between the looks of the skill it practises', () => {
+    let pairs = 0;
+    for (let k = 0; k < 20; k += 1) {
+      for (const r of at(1, k).requests) {
+        const mine = itemsOf(r).filter((t) => t.skillId === N && t.context === 'practice');
+        mine.slice(1).forEach((t, i) => {
+          pairs += 1;
+          expect(t.templateId).not.toBe(mine[i]?.templateId);
+        });
+      }
+    }
+    expect(pairs).toBeGreaterThan(20);
+  });
+});

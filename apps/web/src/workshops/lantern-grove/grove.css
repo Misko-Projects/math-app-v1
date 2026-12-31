@@ -147,3 +147,42 @@
   border-radius: calc(var(--radius-card) - 8px);
   pointer-events: none;
 }
+
+/* The standing lantern: its lights come on one after another, all within 280 ms. */
+@keyframes ni-grove-catch-light {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+.ni-grove-catch__light {
+  animation: ni-grove-catch-light 90ms ease-out var(--d, 0ms) 1 backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ni-grove-catch__light {
+    animation: none;
+  }
+}
+[data-reduced-motion="true"] .ni-grove-catch__light {
+  animation: none;
+}
+
+/*
+ * Nine or ten questions on a page narrower than 1100 px: the beads and the string's lanterns hang
+ * closer, so they and the standing lantern all have room. It is so for the whole request: nothing
+ * moves from one question to the next. An upright page also draws the string's lanterns smaller.
+ */
+@media (max-width: 1099px) {
+  .ni-grove-foot[data-many="true"] .ni-grove-beads [role="progressbar"],
+  .ni-grove-foot[data-many="true"] [data-testid="grove-tray"] > div {
+    gap: 3px;
+  }
+}
+@media (max-width: 899px) {
+  .ni-grove-foot[data-many="true"] .ni-grove-lantern svg {
+    width: auto;
+    height: 36px;
+  }
+}
