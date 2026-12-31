@@ -204,7 +204,12 @@
   grid-area: 1 / 1;
   z-index: 1;
 }
-button.ni-ord__card {
+/* A placed card dragged out passes over the other boxes and the tray. */
+.ni-ord__slot > .ni-ord__card[data-dragging="true"] {
+  z-index: var(--z-drag);
+}
+/* A placed card is a .ni-draggable: its touches are the drag's, never the browser's to scroll with. */
+.ni-ord__card[data-fixed="true"] {
   cursor: pointer;
   touch-action: manipulation;
 }

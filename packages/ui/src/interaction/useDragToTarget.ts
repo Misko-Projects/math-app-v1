@@ -1,4 +1,5 @@
 import {
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
@@ -7,7 +8,7 @@ import {
 } from 'react';
 import { useReducedMotion, useUiPreferences } from '../preferences/UiProvider';
 import { DRAG_START_PX, DURATION_MS } from '../tokens/tokens';
-import { findSnapTarget, rectCenter, type SnapCandidate } from './snap';
+import { distanceToRect, findSnapTarget, rectCenter, type SnapCandidate } from './snap';
 import {
   isElementDisabled,
   type PlaceItemOptions,
@@ -49,9 +50,31 @@ export interface DragItemProps extends PlaceItemProps {
   onPointerDown: (e: ReactPointerEvent) => void;
 }
 
+/** An item lying in a place that is no target while it holds it (a card in a box for one card). */
+export interface PlacedItemOptions {
+  /** The place it lies in. Carried out of it and let go in it again, the item stays. */
+  home: () => Element | null | undefined;
+  /**
+   * The item was dragged out: let go on no target that takes it. So does a drag that never leaves its
+   * place: a tap whose finger slid, which does what the tap does.
+   */
+  onOut: () => void;
+}
+
+/** Drag alone: the element keeps its own role, name and what a tap or a key on it does. */
+export interface PlacedItemProps {
+  ref: (el: HTMLElement | SVGElement | null) => void;
+  className: string;
+  'data-tap-only'?: 'true';
+  onPointerDown: (e: ReactPointerEvent) => void;
+  onClickCapture: (e: ReactMouseEvent) => void;
+}
+
 export interface DragToTarget<I extends string, T extends string>
   extends Omit<TapToPlace<I, T>, 'itemProps'> {
   itemProps: (id: I, opts: PlaceItemOptions) => DragItemProps;
+  /** Makes a placed item draggable to another target, or out. Its element handles its own taps. */
+  placedProps: (id: I, opts: PlacedItemOptions) => PlacedItemProps;
 }
 
 interface ActiveDrag<I extends string> {
@@ -67,6 +90,8 @@ interface ActiveDrag<I extends string> {
   /** The drag offset the item already had at pointerdown (non-zero only mid-glide home). */
   base: { x: number; y: number };
   dragging: boolean;
+  /** A placed item: the finger has been outside its place. */
+  left: boolean;
   over: string | null;
   cleanup: () => void;
 }
@@ -127,6 +152,7 @@ function renderedOffset(el: HTMLElement | SVGElement): { x: number; y: number } 
  *   targets lie close together the one under the finger comes first (`homeOf`).
  * - **Tap-to-place** and **keyboard**: as useTapToPlace. A press that moves less than 8 px is a tap.
  * - **Tap-only mode** (06 §7): no dragging at all.
+ * - **Placed items** (`placedProps`): dragged the same way, to another target or out of their place.
  *
  * The hook keeps no item positions: on `onPlace` the widget moves the item in its own state (and
  * through the format's state model).
@@ -144,6 +170,32 @@ export function useDragToTarget<I extends string, T extends string>(
   const { onMiss, dropArea, homeOf } = options;
   const settings = useRef({ snapRadius, tapOnly, glideMs, onMiss, dropArea, homeOf });
   settings.current = { snapRadius, tapOnly, glideMs, onMiss, dropArea, homeOf };
+
+  // Placed items are kept apart from `core.items`: the arrow keys walk only the items to place.
+  const placedEls = useRef(new Map<I, HTMLElement | SVGElement>()).current;
+  const placedOptions = useRef(new Map<I, PlacedItemOptions>()).current;
+  const elementOf = useCallback(
+    (id: I) => placedEls.get(id) ?? core.items.get(id),
+    [core.items, placedEls],
+  );
+  /** The dragged element is still there and enabled. */
+  const isDraggable = useCallback(
+    (id: I, el: HTMLElement | SVGElement) =>
+      elementOf(id) === el && el.isConnected && !isElementDisabled(el),
+    [elementOf],
+  );
+  /** Whether the finger is over the place a placed item lies in; null for an item that has none. */
+  const isOverHome = useCallback(
+    (drag: ActiveDrag<I>): boolean | null => {
+      if (!placedEls.has(drag.id)) return null;
+      const home = placedOptions.get(drag.id)?.home();
+      return (
+        Boolean(home) &&
+        distanceToRect(drag.finger, (home as Element).getBoundingClientRect()) === 0
+      );
+    },
+    [placedEls, placedOptions],
+  );
 
   const candidates = useCallback(
     (item: I): SnapCandidate<T>[] =>
@@ -168,6 +220,8 @@ export function useDragToTarget<I extends string, T extends string>(
 
   const snapTargetFor = useCallback(
     (drag: ActiveDrag<I>): T | null => {
+      // Over its own place a placed item goes nowhere else, however near the next target is.
+      if (isOverHome(drag)) return null;
       // Where the item is drawn right now (layout, widget transform and drag offset included).
       const center = rectCenter(drag.el.getBoundingClientRect());
       return findSnapTarget(
@@ -177,7 +231,7 @@ export function useDragToTarget<I extends string, T extends string>(
         settings.current.homeOf && drag.finger,
       );
     },
-    [candidates],
+    [candidates, isOverHome],
   );
 
   const finish = useCallback(
@@ -197,10 +251,7 @@ export function useDragToTarget<I extends string, T extends string>(
       // Commit only if the source is still there and enabled and dragging is still allowed: it may
       // have been removed, disabled, or tap-only mode switched on mid-drag.
       const sourceOk =
-        core.items.get(drag.id) === drag.el &&
-        core.isItemAvailable(drag.id) &&
-        !settings.current.tapOnly &&
-        !core.latest.current.disabled;
+        isDraggable(drag.id, drag.el) && !settings.current.tapOnly && !core.latest.current.disabled;
       const target = commit && sourceOk ? snapTargetFor(drag) : null;
       markOver(drag, null);
       const trace = core.latest.current.trace;
@@ -210,15 +261,23 @@ export function useDragToTarget<I extends string, T extends string>(
         setOffset(drag.el, 0, 0);
         drag.el.removeAttribute('data-dragging');
         core.place(drag.id, target, 'drag');
+        return;
+      }
+      trace?.('drop', 'none');
+      const overHome = isOverHome(drag);
+      if (commit && sourceOk && overHome !== null && !(overHome && drag.left)) {
+        // Out of its place: the widget puts it where such items go.
+        setOffset(drag.el, 0, 0);
+        drag.el.removeAttribute('data-dragging');
+        placedOptions.get(drag.id)?.onOut();
       } else {
-        trace?.('drop', 'none');
         // Mis-drop: glide home gently (instant with reduced motion), no sound penalty.
         drag.el.removeAttribute('data-dragging');
         glideHome(drag.el, renderedOffset(drag.el), settings.current.glideMs);
         settings.current.onMiss?.(drag.id);
       }
     },
-    [core, markOver, snapTargetFor],
+    [core, isDraggable, isOverHome, markOver, placedOptions, snapTargetFor],
   );
 
   // Abandon a drag in flight if the widget unmounts or interaction is switched off.
@@ -230,9 +289,7 @@ export function useDragToTarget<I extends string, T extends string>(
   // The dragged item itself can unmount (it moved or the item changed): cancel after that commit.
   useEffect(() => {
     const drag = active.current;
-    if (drag && (core.items.get(drag.id) !== drag.el || !core.isItemAvailable(drag.id))) {
-      finishRef.current(false);
-    }
+    if (drag && !isDraggable(drag.id, drag.el)) finishRef.current(false);
   });
   useEffect(() => () => finishRef.current(false), []);
 
@@ -241,7 +298,7 @@ export function useDragToTarget<I extends string, T extends string>(
       const o = core.latest.current;
       if (o.disabled || settings.current.tapOnly || active.current) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      const el = core.items.get(id);
+      const el = elementOf(id);
       if (!el || isElementDisabled(el)) return;
 
       // Hold the item where it is drawn now: if it is still gliding home from a mis-drop, the glide
@@ -257,6 +314,7 @@ export function useDragToTarget<I extends string, T extends string>(
         drag.dx = ev.clientX - drag.startX;
         drag.dy = ev.clientY - drag.startY;
         drag.finger = { x: ev.clientX, y: ev.clientY };
+        if (isOverHome(drag) === false) drag.left = true;
         if (!drag.dragging) {
           if (Math.hypot(drag.dx, drag.dy) < DRAG_START_PX) return;
           drag.dragging = true;
@@ -271,8 +329,9 @@ export function useDragToTarget<I extends string, T extends string>(
       const onUp = (ev: PointerEvent) => {
         const drag = active.current;
         if (!drag || ev.pointerId !== drag.pointerId) return;
-        // A quick finger can lift past its last move: with `homeOf` the lift counts as one more.
-        if (settings.current.homeOf) onMove(ev);
+        // A quick finger can lift past its last move: where the finger decides (`homeOf`, a placed
+        // item), the lift counts as one more.
+        if (settings.current.homeOf || placedEls.has(drag.id)) onMove(ev);
         finish(true);
       };
       const onCancel = (ev: PointerEvent) => {
@@ -298,6 +357,7 @@ export function useDragToTarget<I extends string, T extends string>(
         finger: { x: e.clientX, y: e.clientY },
         base,
         dragging: false,
+        left: false,
         over: null,
         cleanup: () => {
           window.removeEventListener('pointermove', onMove);
@@ -311,7 +371,7 @@ export function useDragToTarget<I extends string, T extends string>(
         },
       };
     },
-    [core, finish, markOver, snapTargetFor],
+    [core, elementOf, finish, isOverHome, markOver, placedEls, snapTargetFor],
   );
 
   const itemProps = useCallback(
@@ -324,13 +384,34 @@ export function useDragToTarget<I extends string, T extends string>(
     [core, onPointerDown, tapOnly],
   );
 
+  const placedProps = useCallback(
+    (id: I, opts: PlacedItemOptions): PlacedItemProps => {
+      placedOptions.set(id, opts);
+      return {
+        ref: (el) => {
+          if (el) placedEls.set(id, el);
+          else placedEls.delete(id);
+        },
+        className: 'ni-draggable',
+        'data-tap-only': tapOnly ? 'true' : undefined,
+        onPointerDown: (e) => onPointerDown(id, e),
+        onClickCapture: (e) => {
+          // The click a browser fires after a drag is not a tap on the item.
+          if (core.isClickSuppressed()) e.stopPropagation();
+        },
+      };
+    },
+    [core, onPointerDown, placedEls, placedOptions, tapOnly],
+  );
+
   return useMemo(
     () => ({
       selected: core.selected,
       select: core.select,
       itemProps,
+      placedProps,
       targetProps: core.targetProps,
     }),
-    [core.selected, core.select, core.targetProps, itemProps],
+    [core.selected, core.select, core.targetProps, itemProps, placedProps],
   );
 }
