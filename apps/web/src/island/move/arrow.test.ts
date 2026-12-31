@@ -86,6 +86,24 @@ describe('clearArrows', () => {
     expect(on([between, ...pair], arrow as ReturnType<typeof arrowPath>)).toBe(0);
   });
 
+  it('stays on the screen where the sea beside the island is narrow, and bows as ever where it is not', () => {
+    const { marks, strip } = roadBoxes(islandRoadPlan(gameData.island, 4, 400));
+    // The Garden Terraces and the pier at the east shore, as in portrait: 40 units of sea.
+    const pairs: Rect2[] = [
+      [at([8, 1], [2, 2]), at([8, 0], [2, 2])],
+      [at([8, 3], [2, 1]), at([8, 7], [2, 1])],
+    ];
+    const shore = Math.max(...pairs.map(([a]) => a.x + a.w));
+    const crop = (sea: number) => ({ x: 0, y: 0, w: shore + sea, h: 1000 });
+    const arrows = clearArrows(pairs, marks, [], strip, crop(40));
+    // Half of an arrow's width lies outside its line.
+    for (const arrow of arrows)
+      expect(Math.max(...arrowPoints(arrow).map((p) => p.x))).toBeLessThanOrEqual(shore + 40 - 8.5);
+    expect(clearArrows(pairs, marks, [], strip, crop(400))).toEqual(
+      clearArrows(pairs, marks, [], strip),
+    );
+  });
+
   it('in the plans of two, three and four: no sign, no new place and no other arrow is covered', () => {
     const size = (id: string) =>
       gameData.buildings.find((b) => b.id === id)?.footprint as unknown as Plot;

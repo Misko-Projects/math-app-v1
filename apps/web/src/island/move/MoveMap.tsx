@@ -135,9 +135,32 @@ export function arrowPoints({ from: a, bend: c, to: z }: Arrow): Point[] {
 /** Half the width an arrow is drawn with. */
 const HALF = 9;
 
+/** How many points of an arrow are not drawn whole inside the part of the scene that is seen. */
+const outside = (arrow: Arrow, crop: Rect) =>
+  arrowPoints(arrow).filter(
+    (p) =>
+      p.x < crop.x + HALF ||
+      p.x > crop.x + crop.w - HALF ||
+      p.y < crop.y + HALF ||
+      p.y > crop.y + crop.h - HALF,
+  ).length;
+
+/** An arrow, and where it would leave the screen (little sea beside the shore) also with less bow. */
+function bows(arrow: Arrow, crop: Rect | undefined): Arrow[] {
+  if (!crop || outside(arrow, crop) === 0) return [arrow];
+  const { from, bend, to } = arrow;
+  const [x, y] = [(from.x + to.x) / 2, (from.y + to.y) / 2];
+  const flat = (by: number) => ({
+    ...arrow,
+    bend: { x: x + (bend.x - x) * by, y: y + (bend.y - y) * by },
+  });
+  return [arrow, flat(0.6), flat(0.3)];
+}
+
 /**
  * One arrow for each pair of places: of the ways there are, the one that covers least of `avoid`,
- * of the places and of the arrows before it; of those that do as well, the one with least on
+ * of the places and of the arrows before it, and leaves `crop`, what is seen of the scene, least; of
+ * those that do as well, the one with least on
  * `standing`, the buildings that stay, and under `road`, which is drawn over it: what is hidden there
  * counts twice, as an arrow over a building can still be read (then the first).
  */
@@ -146,15 +169,20 @@ export function clearArrows(
   avoid: readonly Rect[],
   standing: readonly Rect[] = [],
   road: readonly Rect[] = [],
+  crop?: Rect,
 ) {
   const taken = [...avoid];
   return pairs.map(([a, z], i) => {
     const others = pairs.flatMap(([, to], k) => (k === i ? [] : [to]));
     const [best] = [arrowPath(a, z), ...waysRound(a, z)]
+      .flatMap((arrow) => bows(arrow, crop))
       .map((arrow) => ({
         arrow,
         // Its own two places it may come as near to as it is drawn.
-        first: covered(arrow, [a, z], 0) + covered(arrow, [...others, ...taken]),
+        first:
+          covered(arrow, [a, z], 0) +
+          covered(arrow, [...others, ...taken]) +
+          (crop ? outside(arrow, crop) : 0),
         second: covered(arrow, standing) + 2 * covered(arrow, road, 0),
       }))
       .sort((v, w) => v.first - w.first || v.second - w.second);
@@ -333,7 +361,7 @@ export function MoveMap({
       const stays = def && !inHand.some((m) => m.instanceId === id);
       return stays ? [plotBox(b.plot, def.footprint)] : [];
     });
-    return clearArrows(pairs, road.marks, standing, road.strip);
+    return clearArrows(pairs, road.marks, standing, road.strip, crop);
   };
   return (
     <IslandScene

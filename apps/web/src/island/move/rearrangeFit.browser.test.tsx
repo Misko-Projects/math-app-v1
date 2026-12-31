@@ -230,6 +230,11 @@ function problems(what: string, target: number, places: number, fixed: { is: str
   for (const p of plots)
     for (const el of [top, ...keys])
       if (apart(box(p), box(el)) < 0) out.push(`${what}: plot ${p.dataset.plot} is covered`);
+  for (const a of all('[data-move-arrow]', d)) {
+    const { left, right, top: over, bottom } = a.getBoundingClientRect();
+    if (left < 0 || right > window.innerWidth || over < 0 || bottom > window.innerHeight)
+      out.push(`${what}: an arrow leaves the screen, ${Math.round(left)} to ${Math.round(right)}`);
+  }
   return out;
 }
 
