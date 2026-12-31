@@ -2,10 +2,10 @@
 // (#358): the drawn curve is walked in small steps.
 
 import type { Plot } from '@number-island/shared';
-import { islandRoadPlan, plotBox, roadMarkBoxes } from '@number-island/ui';
+import { islandRoadPlan, plotBox } from '@number-island/ui';
 import { describe, expect, it } from 'vitest';
 import { fixtureContent } from '@/data/store.test-support';
-import { arrowPath, arrowPoints, clearArrows } from './MoveMap';
+import { arrowPath, arrowPoints, clearArrows, roadBoxes } from './MoveMap';
 
 type Rect = ReturnType<typeof plotBox>;
 const inside = (r: Rect, x: number, y: number) =>
@@ -42,9 +42,29 @@ describe('arrowPath', () => {
 
 describe('clearArrows', () => {
   const { gameData } = fixtureContent();
+
+  const on = (boxes: readonly Rect[], arrow?: ReturnType<typeof arrowPath>) =>
+    arrow
+      ? arrowPoints(arrow).filter((p) => boxes.some((r) => inside(r, p.x, p.y))).length
+      : Number.NaN;
+
+  it('does not lead an arrow along under the road when it can go another way', () => {
+    const pair = [plotBox([2, 3], [1, 1]), plotBox([6, 3], [1, 1])] as const;
+    const between = [plotBox([4, 3], [1, 1])];
+    const road = [2, 3, 4, 5, 6].map((x) => plotBox([x, 2], [1, 1]));
+    expect(on(road, clearArrows([pair], [], between)[0])).toBeGreaterThan(5);
+    expect(on([...road, ...between], clearArrows([pair], [], between, road)[0])).toBe(0);
+  });
+
+  it('goes higher or lower across a gap when a sign stands in the middle of it', () => {
+    const { marks, strip } = roadBoxes(islandRoadPlan(gameData.island, 4, 100));
+    // The pier goes to the other side of the Burrow House, between the road and the signs 70 and 80.
+    const pair = [plotBox([2, 5], [2, 1]), plotBox([5, 5], [2, 1])] as const;
+    const [arrow] = clearArrows([pair], marks, [plotBox([4, 5], [1, 1])], strip);
+    expect(on([...marks, ...strip, ...pair], arrow)).toBe(0);
+  });
+
   type Rect2 = readonly [Rect, Rect];
-  const on = (boxes: readonly Rect[], arrow: ReturnType<typeof arrowPath>) =>
-    arrowPoints(arrow).filter((p) => boxes.some((r) => inside(r, p.x, p.y))).length;
   const at = (plot: Plot, size: Plot = [1, 1]) => plotBox(plot, size);
 
   it('takes another way round what lies on the short one: a sign first, then a building that stays', () => {
@@ -67,13 +87,6 @@ describe('clearArrows', () => {
   });
 
   it('in the plans of two, three and four: no sign, no new place and no other arrow is covered', () => {
-    const road = (length: number) =>
-      roadMarkBoxes(islandRoadPlan(gameData.island, 4, length)).map((r) => ({
-        x: r.left,
-        y: r.top,
-        w: r.right - r.left,
-        h: r.bottom - r.top,
-      }));
     const size = (id: string) =>
       gameData.buildings.find((b) => b.id === id)?.footprint as unknown as Plot;
     const plans: [number, [string, Plot, Plot][]][] = [
@@ -104,8 +117,8 @@ describe('clearArrows', () => {
     ];
     for (const [length, moves] of plans) {
       const pairs = moves.map(([id, a, z]) => [at(a, size(id)), at(z, size(id))] as const);
-      const signs = road(length);
-      const arrows = clearArrows(pairs, signs);
+      const { marks: signs, strip } = roadBoxes(islandRoadPlan(gameData.island, 4, length));
+      const arrows = clearArrows(pairs, signs, [], strip);
       expect(arrows).toHaveLength(moves.length);
       arrows.forEach((arrow, i) => {
         const name = moves[i]?.[0];

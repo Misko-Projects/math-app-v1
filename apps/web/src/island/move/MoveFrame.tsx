@@ -35,6 +35,7 @@ export function MoveFrame({
   island,
   decor,
   moving,
+  shown,
   testId,
   step,
   ready,
@@ -49,6 +50,8 @@ export function MoveFrame({
   /** The decorations as they stand on the map. */
   decor: readonly DecorItem[];
   moving: readonly Moving[];
+  /** Changes whenever the moves are to be shown one after another again. */
+  shown?: string;
   testId: string;
   step: string;
   /** Nothing shows before. */
@@ -125,6 +128,7 @@ export function MoveFrame({
           horizon={horizon}
           roadTo={nextStone(gameData, island)?.n ?? island.roadLength}
           moving={moving}
+          shown={shown}
           title={text('ui.move.open')}
         />
       </div>

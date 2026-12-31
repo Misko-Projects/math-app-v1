@@ -2,14 +2,14 @@
 // place (05 §6 "Rearranging the island", 06 §2; #359). It opens from the card of that building and is
 // the Move screen's sibling (`MoveFrame`): the same map, words, panel and keys.
 //
-// The map shows the island as it will be after all the moves, with every old and new place at once;
-// the panel shows the building that gets a place. The tick moves them all, the cross and the house
+// The map shows the island as it will be after all the moves, with every old and new place at once
+// (three or more come in one after another, `MoveMap`); the panel shows the building that gets a place. The tick moves them all, the cross and the house
 // leave. While the search runs the map is the island as it is, and the tick is off. What happens
 // when is `rearrangeState.ts`.
 
 import type { BuildingId, ChildProfile, CollectionState, IslandState } from '@number-island/shared';
 import { BigButton, IconButton, icons } from '@number-island/ui';
-import { type ReactNode, useMemo } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { useAppServices } from '@/app/AppServices';
 import { buildingName } from '../building/rules';
 import { decorItems } from '../decorate/rules';
@@ -63,6 +63,8 @@ export function RearrangeScreen({
   const over = done !== null || found?.kind === 'place' || found?.kind === 'none';
   const def = gameData.buildings.find((b) => b.id === forBuilding);
   const news = saying === 'ui.move.all.again';
+  /** How often the child has asked to hear it again: the moves are shown again too. */
+  const [replays, setReplays] = useState(0);
 
   return (
     <MoveFrame
@@ -70,12 +72,16 @@ export function RearrangeScreen({
       island={island}
       decor={decor}
       moving={moving}
+      shown={`${state.search} ${replays}`}
       testId="rearrange-screen"
       step={step}
       ready
       focus={`${step} ${canRearrange(state)}`}
       lines={news ? ['ui.move.all.again'] : rearrangeLines(state)}
-      onReplay={replay}
+      onReplay={() => {
+        setReplays((n) => n + 1);
+        replay();
+      }}
       onHome={home}
     >
       {(portrait) => (

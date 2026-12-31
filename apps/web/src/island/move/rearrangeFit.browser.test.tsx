@@ -85,6 +85,7 @@ const islandOf = (layout: Layout, roadLength: number, ringsUnlocked = 4) =>
   ({
     ringsUnlocked,
     roadLength,
+    decor: {},
     buildings: Object.fromEntries(
       layout.map(([id, plot]) => [id, { buildingId: id, plot, level: 1, placedBy: null, ts: 0 }]),
     ),
@@ -251,6 +252,22 @@ describe('a rearrangement fits at', () => {
           show(name, islandOf(layout, places === 2 ? 100 : 400));
           await at('plan');
           check(name, places, fixed);
+          // Which goes where: three and four come in one after another, and again with the words.
+          const turns = () =>
+            all('[data-move-arrow]', screen()).map((el) =>
+              el.getAnimations().map((a) => a.effect?.getTiming().delay),
+            );
+          const inTurn =
+            places > 2 ? [200, 1200, 2200, 3200].slice(0, places).map((t) => [t]) : [[], []];
+          expect(turns()).toEqual(inTurn);
+          for (const a of screen().getAnimations({ subtree: true }))
+            if (a instanceof CSSAnimation && a.animationName === 'ni-move-turn') a.finish();
+          expect(all('[data-move-arrow]').map((el) => getComputedStyle(el).opacity)).toEqual(
+            inTurn.map(() => '1'),
+          );
+          one('.ni-move__top .ni-bubble')?.click();
+          await frames(2);
+          expect(turns()).toEqual(inTurn);
           if (places > 2) continue;
           // The same screen as the island changes under it: no way is found, or there is a place.
           show(name, { ...islandOf(FULL, 100, 3), ringsUnlocked: 3 });

@@ -7,7 +7,8 @@
 // A rearrangement (#359) shows every building of its plan like that, all at once, on the island as it
 // will be after them all. A building's faint picture is left out where another one of the plan will
 // stand, and each arrow takes the way that is clearest of the buildings, the road's numerals and the
-// other arrows (`clearArrows`).
+// other arrows (`clearArrows`). Three or more come in one after another, each new place with its
+// arrow, and then all stay (`TURNS_FROM`); with reduced motion they are all there at once.
 
 import type { GameData, IslandState, Plot } from '@number-island/shared';
 import {
@@ -21,8 +22,9 @@ import {
   plotBox,
   roadMarkBoxes,
   type TerrainKind,
+  useReducedMotion,
 } from '@number-island/ui';
-import { useMemo } from 'react';
+import { type CSSProperties, useMemo } from 'react';
 import DecorLayer from '../decorate/DecorLayer';
 import type { DecorItem } from '../decorate/rules';
 
@@ -43,6 +45,18 @@ const INSET = 6;
 /** How far the arrow keeps from a plot's edge, and how far it bows out beside plots that touch. */
 const CLEAR = 10;
 const BOW = 60;
+/** This many buildings at once are too many to tell which goes where: they come in one by one. */
+const TURNS_FROM = 3;
+
+/** Straight across the gap between two boxes, `down` their height (0 to 1); null without a gap. */
+function straight(a: Rect, z: Rect, down: number): Arrow | null {
+  const east = z.x - (a.x + a.w);
+  const west = a.x - (z.x + z.w);
+  if (Math.max(east, west) < 4 * CLEAR) return null;
+  const from = { x: east > west ? a.x + a.w + CLEAR : a.x - CLEAR, y: a.y + a.h * down };
+  const to = { x: east > west ? z.x - CLEAR : z.x + z.w + CLEAR, y: z.y + z.h * down };
+  return { from, to, bend: { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 } };
+}
 
 /**
  * The arrow from one plot box to another, outside both: across the gap between their facing sides
@@ -51,14 +65,8 @@ const BOW = 60;
 export function arrowPath(a: Rect, z: Rect): Arrow {
   const midY = (r: Rect) => r.y + r.h / 2;
   const midX = (r: Rect) => r.x + r.w / 2;
-  const east = z.x - (a.x + a.w);
-  const west = a.x - (z.x + z.w);
-  if (Math.max(east, west) >= 4 * CLEAR) {
-    const s = east > west ? 1 : -1;
-    const from = { x: midX(a) + s * (a.w / 2 + CLEAR), y: midY(a) };
-    const to = { x: midX(z) - s * (z.w / 2 + CLEAR), y: midY(z) };
-    return { from, to, bend: { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 } };
-  }
+  const across = straight(a, z, 0.5);
+  if (across) return across;
   if (Math.abs(midY(a) - midY(z)) < ISLAND_LAYOUT.cellH / 2) {
     const y = Math.max(a.y + a.h, z.y + z.h) + CLEAR;
     return {
@@ -75,7 +83,10 @@ export function arrowPath(a: Rect, z: Rect): Arrow {
   };
 }
 
-/** The other ways round two plot boxes: over them, under them, at their right and at their left. */
+/**
+ * The other ways round two plot boxes: over them, under them, at their right and at their left; and
+ * across the gap near their tops or their feet.
+ */
 function waysRound(a: Rect, z: Rect): Arrow[] {
   const midY = (r: Rect) => r.y + r.h / 2;
   const midX = (r: Rect) => r.x + r.w / 2;
@@ -102,7 +113,7 @@ function waysRound(a: Rect, z: Rect): Arrow[] {
       beside(Math.max(a.x + a.w, z.x + z.w) + CLEAR, 1),
       beside(Math.min(a.x, z.x) - CLEAR, -1),
     );
-  return ways;
+  return [...ways, ...[0.2, 0.8].flatMap((down) => straight(a, z, down) ?? [])];
 }
 
 /** Points along an arrow as it is drawn, its head's two ends included. */
@@ -126,13 +137,15 @@ const HALF = 9;
 
 /**
  * One arrow for each pair of places: of the ways there are, the one that covers least of `avoid`,
- * of the places and of the arrows before it; of those that do as well, the one that covers least of
- * `standing`, the buildings that stay (then the first).
+ * of the places and of the arrows before it; of those that do as well, the one with least on
+ * `standing`, the buildings that stay, and under `road`, which is drawn over it: what is hidden there
+ * counts twice, as an arrow over a building can still be read (then the first).
  */
 export function clearArrows(
   pairs: readonly (readonly [Rect, Rect])[],
   avoid: readonly Rect[],
   standing: readonly Rect[] = [],
+  road: readonly Rect[] = [],
 ) {
   const taken = [...avoid];
   return pairs.map(([a, z], i) => {
@@ -142,13 +155,32 @@ export function clearArrows(
         arrow,
         // Its own two places it may come as near to as it is drawn.
         first: covered(arrow, [a, z], 0) + covered(arrow, [...others, ...taken]),
-        second: covered(arrow, standing),
+        second: covered(arrow, standing) + 2 * covered(arrow, road, 0),
       }))
       .sort((v, w) => v.first - w.first || v.second - w.second);
     const { arrow } = best as { arrow: Arrow };
     taken.push(...arrowPoints(arrow).map((p) => ({ x: p.x, y: p.y, w: 0, h: 0 })));
     return arrow;
   });
+}
+
+/** The road's strip as small boxes along it, and the boxes of its numerals. */
+export function roadBoxes(plan: ReturnType<typeof islandRoadPlan>) {
+  const half = 17 * plan.scale;
+  const strip = plan.trail.flatMap((a, i): Rect[] => {
+    const z = plan.trail[i + 1] ?? a;
+    const steps = Math.max(1, Math.ceil(Math.hypot(z.x - a.x, z.y - a.y) / half));
+    return Array.from({ length: steps }, (_, k) => ({
+      x: a.x + ((z.x - a.x) * k) / steps - half,
+      y: a.y + ((z.y - a.y) * k) / steps - half,
+      w: 2 * half,
+      h: 2 * half,
+    }));
+  });
+  const marks = roadMarkBoxes(plan).map(
+    (r): Rect => ({ x: r.left, y: r.top, w: r.right - r.left, h: r.bottom - r.top }),
+  );
+  return { strip, marks };
 }
 
 /** How many points of an arrow lie on one of `boxes`, or within `near` of it. */
@@ -160,22 +192,29 @@ const covered = (arrow: Arrow, boxes: readonly Rect[], near = HALF) =>
     ),
   ).length;
 
-function MoveArrow({ arrow: { from: a, bend: c, to: z } }: { arrow: Arrow }) {
+/** What comes in at its turn, if it has one. */
+interface Turn {
+  className?: string;
+  style?: CSSProperties;
+}
+
+function MoveArrow({ arrow: { from: a, bend: c, to: z }, turn }: { arrow: Arrow; turn: Turn }) {
   const angle = Math.atan2(z.y - c.y, z.x - c.x);
-  const head = (turn: number) =>
-    `${z.x - Math.cos(angle + turn) * 24} ${z.y - Math.sin(angle + turn) * 24}`;
+  const head = (by: number) =>
+    `${z.x - Math.cos(angle + by) * 24} ${z.y - Math.sin(angle + by) * 24}`;
   const d = `M${a.x} ${a.y}Q${c.x} ${c.y} ${z.x} ${z.y}M${head(0.6)}L${z.x} ${z.y}L${head(-0.6)}`;
   return (
-    <g fill="none" strokeLinecap="round" strokeLinejoin="round" data-move-arrow="">
+    <g fill="none" strokeLinecap="round" strokeLinejoin="round" data-move-arrow="" {...turn}>
       <path d={d} stroke={paint('cloud')} strokeWidth={17} />
       <path d={d} stroke={paint('sea-dark')} strokeWidth={9} />
     </g>
   );
 }
 
-function PlotOutline({ box, plot, to }: { box: Rect; plot: Plot; to: boolean }) {
+function PlotOutline({ box, plot, to, turn }: { box: Rect; plot: Plot; to: boolean; turn?: Turn }) {
   return (
     <rect
+      {...turn}
       x={box.x + INSET}
       y={box.y + INSET}
       width={box.w - 2 * INSET}
@@ -213,6 +252,7 @@ export function MoveMap({
   horizon,
   roadTo,
   moving,
+  shown,
   title,
 }: {
   gameData: Pick<GameData, 'island' | 'buildings'>;
@@ -226,6 +266,8 @@ export function MoveMap({
   roadTo: number;
   /** The building in hand, or every building of a rearrangement. */
   moving: readonly Moving[];
+  /** Changes whenever the moves are to be shown one after another again. */
+  shown?: string;
   title: string;
 }) {
   const scene = useMemo(
@@ -246,13 +288,27 @@ export function MoveMap({
     const place = (plot: Plot | null) => plot && { plot, box: plotBox(plot, footprint) };
     return [{ instanceId, b, from: place(from), to: place(to) }];
   });
+  const reduced = useReducedMotion();
+  const inTurn = !reduced && inHand.filter((m) => m.from && m.to).length >= TURNS_FROM;
+  const turnOf = (instanceId: string): Turn =>
+    inTurn
+      ? {
+          className: 'ni-move__turn',
+          style: {
+            ['--turn' as string]: inHand.findIndex((m) => m.instanceId === instanceId),
+          },
+        }
+      : {};
+  /** A new key starts them again. */
+  const keyOf = (instanceId: string) => (inTurn ? `${instanceId} ${shown}` : instanceId);
   const drawn = Object.entries(island.buildings).flatMap(([key, b]) => {
     const { from, to } = inHand.find((m) => m.instanceId === key) ?? {};
     const faint = !!from && !!to;
     // Another one of them will stand there.
     const covered =
       faint && inHand.some((m) => m.instanceId !== key && m.to && overlap(m.to.box, from.box));
-    return covered ? [] : [{ key, id: artOf(b.buildingId), plot: b.plot, level: b.level, faint }];
+    const art = { id: artOf(b.buildingId), plot: b.plot, level: b.level };
+    return covered ? [] : [{ key, ...art, faint, turn: {} as Turn }];
   });
   for (const { instanceId, b, from, to } of inHand)
     if (from && to)
@@ -262,23 +318,23 @@ export function MoveMap({
         plot: to.plot,
         level: b.level,
         faint: false,
+        turn: turnOf(instanceId),
       });
   drawn.sort((a, b) => a.plot[1] - b.plot[1] || a.plot[0] - b.plot[0]);
-  const ways = inHand.flatMap(({ from, to }) => (from && to ? [[from.box, to.box] as const] : []));
-  const arrows =
-    ways.length > 1
-      ? clearArrows(
-          ways,
-          roadMarkBoxes(islandRoadPlan(scene, island.ringsUnlocked, island.roadLength)).map(
-            (r) => ({ x: r.left, y: r.top, w: r.right - r.left, h: r.bottom - r.top }),
-          ),
-          Object.entries(island.buildings).flatMap(([id, b]) => {
-            const def = gameData.buildings.find((d) => d.id === b.buildingId);
-            const stays = def && !inHand.some((m) => m.instanceId === id);
-            return stays ? [plotBox(b.plot, def.footprint)] : [];
-          }),
-        )
-      : ways.map(([a, z]) => arrowPath(a, z));
+  const ways = inHand.flatMap(({ instanceId, from, to }) =>
+    from && to ? [{ instanceId, pair: [from.box, to.box] as const }] : [],
+  );
+  const arrows = () => {
+    const pairs = ways.map((w) => w.pair);
+    if (pairs.length < 2) return pairs.map(([a, z]) => arrowPath(a, z));
+    const road = roadBoxes(islandRoadPlan(scene, island.ringsUnlocked, island.roadLength));
+    const standing = Object.entries(island.buildings).flatMap(([id, b]) => {
+      const def = gameData.buildings.find((d) => d.id === b.buildingId);
+      const stays = def && !inHand.some((m) => m.instanceId === id);
+      return stays ? [plotBox(b.plot, def.footprint)] : [];
+    });
+    return clearArrows(pairs, road.marks, standing, road.strip);
+  };
   return (
     <IslandScene
       className="absolute inset-0 size-full"
@@ -295,19 +351,25 @@ export function MoveMap({
         from ? <PlotOutline key={instanceId} {...from} to={false} /> : null,
       )}
       {inHand.map(({ instanceId, to }) =>
-        to ? <PlotOutline key={instanceId} {...to} to /> : null,
+        to ? <PlotOutline key={keyOf(instanceId)} {...to} to turn={turnOf(instanceId)} /> : null,
       )}
       <DecorLayer items={decor} terrain={terrain} selected={null} />
       {drawn.map((b) =>
         b.id ? (
-          <g key={b.key} opacity={b.faint ? 0.4 : undefined} data-move-building={b.key}>
+          <g
+            key={b.turn.className ? keyOf(b.key) : b.key}
+            opacity={b.faint ? 0.4 : undefined}
+            data-move-building={b.key}
+            {...b.turn}
+          >
             <PlacedBuilding id={b.id} plot={b.plot} stage={b.level} />
           </g>
         ) : null,
       )}
-      {arrows.map((arrow) => (
-        <MoveArrow key={`${arrow.from.x},${arrow.from.y}`} arrow={arrow} />
-      ))}
+      {arrows().map((arrow, i) => {
+        const { instanceId } = ways[i] as (typeof ways)[number];
+        return <MoveArrow key={keyOf(instanceId)} arrow={arrow} turn={turnOf(instanceId)} />;
+      })}
     </IslandScene>
   );
 }

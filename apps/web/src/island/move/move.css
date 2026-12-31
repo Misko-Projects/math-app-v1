@@ -159,6 +159,15 @@
   grid-column: 1 / -1;
   justify-self: end;
 }
+/* One of three or more moves: its new place, building and arrow come in at its turn and stay. */
+.ni-move__turn {
+  animation: ni-move-turn 300ms ease-out calc(var(--turn) * 1s + 200ms) both;
+}
+@keyframes ni-move-turn {
+  from {
+    opacity: 0;
+  }
+}
 
 .ni-move[data-portrait="true"] .ni-move__top {
   right: var(--move-edge);
