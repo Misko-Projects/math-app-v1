@@ -1,13 +1,14 @@
-// Decorate mode's state on the island (05 §6, §8; 06 §2 "Build / Decorate"; #22 part 4): whether
-// it is open, the piece in hand, where it may go, and the time cap that closes it.
+// Decorate mode on the island (05 §6, §8; 06 §2 "Build / Decorate"; #22 part 4, #285): the state
+// (`state.ts`) with the pieces as they stand, the time cap that closes it, and its writes.
 //
 // - Opening asks the time cap first (`nonMathLeft`): with nothing left, the mode stays closed and
 //   the guide says that decorating is open after the next request. While it is open a timer on
 //   the island's clock (`buildClock`, which tests move) ends it when the cap is reached.
 // - A piece is picked in the tray (or by pressing it on the map), then put on one of the offered
-//   plots: an event is written and the piece is no longer in hand.
+//   plots: an event is written and the piece is no longer in hand. The last change can be taken
+//   back until the mode closes.
 
-import type { ChildProfile, Plot } from '@number-island/shared';
+import type { ChildProfile, NarrationKey, Plot } from '@number-island/shared';
 import { useSpeech } from '@number-island/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppServices } from '@/app/AppServices';
@@ -16,8 +17,8 @@ import { useCollection, useIsland } from '@/data/hooks';
 import { useRaise } from '@/runner/useRequestRunner';
 import { buildClock } from '../building/clock';
 import { useHub } from '../hub';
-import { placeDecor, removeDecor } from './actions';
 import { type DecorItem, decorAnchors, decorItems, nonMathLeft } from './rules';
+import { CLOSED, type DecorEvent, decorLine, decorNext } from './state';
 
 export interface Decorate {
   /** The mode is on: the requests step aside and the tray shows. */
@@ -26,26 +27,38 @@ export interface Decorate {
   used: boolean;
   /** The cap closed the mode, or kept it closed: said until the child leaves the island. */
   capped: boolean;
-  /** The pieces are read: until then `items` is empty and no decorate line is said or shown. */
-  ready: boolean;
+  /** The guide's line while the mode is open; null until the pieces are read. */
+  line: NarrationKey | null;
   /** Every owned piece, with where it stands. */
   items: DecorItem[];
   /** The piece in hand. */
   selected: DecorItem | null;
   /** Where the piece in hand may go. */
   anchors: Plot[];
+  /** The plot that was refused for it. */
+  refused: Plot | null;
+  /** The last change can be asked back. */
+  canUndo: boolean;
   /** Whether `start` would open decorating now (the session's non-math time is not used up). */
   canOpen(): boolean;
   start(): void;
   done(): void;
-  select(instanceId: string | null): void;
+  /** Takes a piece in hand, in the tray or `onMap`; null lets it go. */
+  select(instanceId: string | null, onMap?: boolean): void;
   place(plot: Plot): void;
   putAway(): void;
+  undo(): void;
 }
 
 const NONE: DecorItem[] = [];
 
-export function useDecorate(child: ChildProfile): Decorate {
+export function useDecorate(
+  child: ChildProfile,
+  /** What the guide says when the cap closes the mode, or keeps it closed. */
+  closedLine: NarrationKey,
+  /** The cap did: the way back to a friend may show. */
+  onCapped: () => void,
+): Decorate {
   const { store, content, audio } = useAppServices();
   const { controller } = useSession();
   const { say } = useSpeech();
@@ -54,11 +67,31 @@ export function useDecorate(child: ChildProfile): Decorate {
   const island = useIsland();
   const collection = useCollection();
   const { gameData } = content.store;
-  const [open, setOpen] = useState(false);
   const [used, setUsed] = useState(false);
-  const [capped, setCapped] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const writing = useRef(false);
+  // Every event is taken on the state as it is, not as it was drawn: two presses can come before
+  // the screen is drawn again.
+  const now = useRef(CLOSED);
+  const [state, setState] = useState(CLOSED);
+  const send = useCallback(
+    (e: DecorEvent) => {
+      const was = now.current;
+      const next = decorNext(was, e);
+      now.current = next;
+      setState(next);
+      const { job } = next;
+      if (!job || was.job) return;
+      import('./actions')
+        .then(({ changeDecor }) => changeDecor(store, gameData, child.id, job))
+        .then(
+          (answer) => send({ type: 'answer', answer, at: performance.now() }),
+          (error) => {
+            send({ type: 'failed' });
+            raise(error);
+          },
+        );
+    },
+    [store, gameData, child.id, raise],
+  );
 
   const left = useCallback(() => {
     const active = controller.activeMs();
@@ -67,30 +100,31 @@ export function useDecorate(child: ChildProfile): Decorate {
   /** Whether the Decorate button would open now (the one check: `start` and the gift's line). */
   const canOpen = useCallback(() => left() >= 1, [left]);
 
-  const close = useCallback(() => {
-    setOpen(false);
-    setSelectedId(null);
-  }, []);
+  const closed = useRef(() => {});
+  closed.current = () => {
+    audio.stop();
+    say(closedLine);
+    onCapped();
+  };
 
   // The time cap ends the mode: checked when what is left has passed, and again if the session's
   // clock stood still meanwhile (the screen was hidden).
+  const { open } = state;
   useEffect(() => {
     if (!open) return;
     let cancel = () => {};
     const arm = () => {
       const ms = left();
       if (ms < 1) {
-        close();
-        setCapped(true);
-        audio.stop();
-        say('ui.decor.closed');
+        send({ type: 'cap' });
+        closed.current();
         return;
       }
       cancel = buildClock.current.after(ms, arm);
     };
     arm();
     return () => cancel();
-  }, [open, left, close, audio, say]);
+  }, [open, left, send]);
 
   const items = useMemo(
     () => (island && collection ? decorItems(gameData, island, collection) : NONE),
@@ -98,74 +132,60 @@ export function useDecorate(child: ChildProfile): Decorate {
   );
   /** The pieces are read (the island and the collection): until then `items` is empty, not "all placed". */
   const known = island !== undefined && collection !== undefined;
-  const opening = useCallback(
-    (list: DecorItem[]) => say(list.some((i) => i.pos === null) ? 'ui.decor.pick' : 'ui.decor.all'),
-    [say],
-  );
-  // Opened before the pieces were read (a fast tap as the island opens): the line comes once they
-  // are, so the guide never says everything is placed when nothing was read yet (#35).
-  const [lineDue, setLineDue] = useState(false);
   useEffect(() => {
-    if (!lineDue || !known) return;
-    setLineDue(false);
-    if (open) opening(items);
-  }, [lineDue, known, open, items, opening]);
-  const selected = items.find((i) => i.instanceId === selectedId) ?? null;
+    if (known) send({ type: 'owned', ids: items.map((i) => i.instanceId) });
+  }, [known, items, send]);
+  const selected = items.find((i) => i.instanceId === state.hand) ?? null;
   const anchors = useMemo(
     () => (island && selected ? decorAnchors(gameData, island, items, selected) : []),
     [gameData, island, items, selected],
   );
 
-  const write = useCallback(
-    (action: () => Promise<unknown>) => {
-      if (writing.current) return;
-      writing.current = true;
-      action()
-        .then(() => setSelectedId(null), raise)
-        .finally(() => {
-          writing.current = false;
-        });
-    },
-    [raise],
-  );
+  // Opened before the pieces were read (a fast tap as the island opens), the line comes once they
+  // are, so the guide never says everything is placed when nothing was read yet (#35).
+  const line =
+    open && known
+      ? decorLine(state, {
+          room: anchors.length > 0,
+          spare: items.some((i) => i.pos === null),
+        })
+      : null;
+  // Said when the child did something, and when the last plot goes, or one comes, for the piece
+  // in hand.
+  const said = useRef({ n: 0, room: true });
+  const room = selected === null || anchors.length > 0;
+  useEffect(() => {
+    if (!line) return;
+    const was = said.current;
+    said.current = { n: state.said, room };
+    if (was.n === state.said && (was.room === room || state.hand === null)) return;
+    audio.stop();
+    say(line);
+  }, [line, room, state.said, state.hand, audio, say]);
 
   return {
     open,
     used,
-    capped,
-    ready: known,
+    capped: state.capped,
+    line,
     items,
     selected,
     anchors,
+    refused: state.refused,
+    canUndo: state.last !== null,
     canOpen,
     start() {
-      if (!canOpen()) {
-        setCapped(true);
-        audio.stop();
-        say('ui.decor.closed');
-        return;
-      }
+      const free = canOpen();
+      send({ type: 'open', left: free });
+      if (!free) return closed.current();
       setUsed(true);
-      setOpen(true);
       audio.stop();
-      if (known) opening(items);
-      else setLineDue(true);
     },
-    done: close,
-    select(instanceId) {
-      setSelectedId(instanceId);
-      if (instanceId !== null) {
-        audio.stop();
-        say('ui.decor.place');
-      }
-    },
-    place(plot) {
-      if (!selected) return;
-      write(() => placeDecor(store, gameData, child.id, selected.instanceId, plot));
-    },
-    putAway() {
-      if (!selected || selected.pos === null) return;
-      write(() => removeDecor(store, child.id, selected.instanceId));
-    },
+    done: () => send({ type: 'close' }),
+    select: (instanceId, onMap) =>
+      send({ type: 'take', instanceId, ...(onMap ? { at: performance.now() } : {}) }),
+    place: (plot) => send({ type: 'put', plot }),
+    putAway: () => send({ type: 'away' }),
+    undo: () => send({ type: 'undo' }),
   };
 }

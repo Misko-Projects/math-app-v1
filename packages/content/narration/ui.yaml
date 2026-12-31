@@ -207,6 +207,16 @@ ui.decor.closed:
   text: "Decorating is open after you help a friend!"
   voice: guide
   level: K
+# The same while no friend asks for anything yet (#285).
+ui.decor.later:
+  text: "We can decorate more later!"
+  voice: guide
+  level: K
+# The last change was to be taken back, but the old place is taken or the piece has changed (#285).
+ui.decor.late:
+  text: "It can't go back now. That is okay!"
+  voice: guide
+  level: K
 # The island's name (I01 part 4, apps/web/src/island/naming; 05 §10 step 3). The names to choose
 # from and their spoken lines are game data (game/island.yaml `names`, narration/game.yaml).
 ui.island.name.open:

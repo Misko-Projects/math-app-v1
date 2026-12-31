@@ -300,16 +300,11 @@ export function FestivalScene({
             />
           ) : null;
         })}
-        <DecorLayer items={dress.family} selected={null} terrain={terrain} />
+        <DecorLayer items={dress.family} terrain={terrain} />
         {/* The festival's pieces: dim while it is on, lit when it is done. */}
-        <DecorLayer
-          items={lit}
-          selected={null}
-          terrain={terrain}
-          lighting={ended ? 'sunset' : undefined}
-        />
+        <DecorLayer items={lit} terrain={terrain} lighting={ended ? 'sunset' : undefined} />
         <g data-dress="dim" style={{ filter: 'saturate(0.35) brightness(0.92)' }}>
-          <DecorLayer items={dim} selected={null} terrain={terrain} />
+          <DecorLayer items={dim} terrain={terrain} />
         </g>
       </IslandScene>
       {storm && !ended ? <StormDress share={share} size={size} /> : null}

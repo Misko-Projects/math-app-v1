@@ -2,7 +2,8 @@ import type { DecorDef, Plot } from '@number-island/shared';
 import { DECOR_IDS } from '@number-island/ui';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { offeredPlots, type PlotTarget, plotRects, type SceneMap } from '../building/PlotTargets';
+import { offeredPlots, type PlotTarget, plotRects } from '../building/PlotTargets';
+import type { SceneMap } from '../building/sceneMap';
 import DecorTray, { dropPlot, TRAY_ICON } from './DecorTray';
 import type { DecorItem } from './rules';
 
@@ -23,7 +24,9 @@ describe('the decor tray', () => {
         selected={null}
         width={DECOR_IDS.length * 92}
         onSelect={() => {}}
+        canUndo={false}
         onPutAway={() => {}}
+        onUndo={() => {}}
         onDone={() => {}}
       />,
     );

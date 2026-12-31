@@ -13,15 +13,18 @@ export function lackedBy(card: BuildCard | null): MaterialId[] {
 /**
  * The ids of the offered requests that make something `card` is still short of: the recommended
  * one first when it is among them, then the planner's order. Empty for a card that is not short.
+ * `any`: all of them, in that order.
  */
 export function helpersFor(
-  card: BuildCard | null,
+  card: BuildCard | null | 'any',
   requests: readonly Pick<PlannedRequest, 'id' | 'reward'>[] | null,
   recommended = 0,
 ): string[] {
   if (!requests) return [];
-  const lacked = lackedBy(card);
-  const helps = requests.filter((r) => lacked.some((id) => (r.reward.materials[id] ?? 0) > 0));
+  const lacked = card === 'any' ? [] : lackedBy(card);
+  const helps = requests.filter(
+    (r) => card === 'any' || lacked.some((id) => (r.reward.materials[id] ?? 0) > 0),
+  );
   const first = requests[recommended];
   return [...helps.filter((r) => r === first), ...helps.filter((r) => r !== first)].map(
     (r) => r.id,

@@ -14,9 +14,7 @@ const piece = (id: string, pos: [number, number]): DecorItem => ({
 
 describe('the decor layer on the felt island', () => {
   it('draws in the scene palette with one lift for the layer', () => {
-    const html = renderToStaticMarkup(
-      <DecorLayer items={[]} selected={null} terrain={new Map()} />,
-    );
+    const html = renderToStaticMarkup(<DecorLayer items={[]} terrain={new Map()} />);
     expect(html).toMatch(/<g data-layer="decor" class="ni-decor-map">/);
     expect(html).not.toMatch(/ni-art/);
   });
@@ -36,7 +34,6 @@ describe('the decor layer on the felt island', () => {
           piece('round-bush', [5, 3]),
           piece('rock-pile', [6, 3]),
         ]}
-        selected={null}
         terrain={terrain}
       />,
     );

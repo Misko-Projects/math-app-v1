@@ -304,8 +304,10 @@
 .ni-help-hand {
   z-index: 25;
 }
-/* A moment's card at the column's foot (`firstRunMoments.tsx`) ends 12 px above the gate, whose
-   64 px key is centred on `--side-line` (the column ends at the bottom margin). */
+/* A moment's card at the column's foot (`firstRunMoments.tsx`), decorate mode's tray and the way
+   back from placing a building end 12 px above the gate, whose 64 px key is centred on
+   `--side-line` (the column ends at the bottom margin). */
+.ni-home-foot,
 .ni-home-column :has(> [data-testid="moved-in-card"]) {
   padding-bottom: calc(var(--side-line) + 44px - max(1rem, env(safe-area-inset-bottom)));
 }
@@ -350,8 +352,20 @@
   .ni-home .ni-home-corner {
     right: calc(max(1rem, env(safe-area-inset-right)) + 76px);
   }
+  .ni-home-foot,
   .ni-home-column :has(> [data-testid="moved-in-card"]) {
     padding-bottom: 0;
+  }
+  /* The tray and the way back stand under the map, over the corner's row, as wide as the screen
+     (#285); over the family's own line where the corner has one. */
+  .ni-home[data-under] .ni-home-foot {
+    position: absolute;
+    right: calc(1rem - var(--home-right));
+    bottom: 0;
+    width: calc(100vw - 2rem);
+  }
+  .ni-home-corner:has(> .ni-home-family) ~ .ni-home-column .ni-home-foot {
+    margin-bottom: 68px;
   }
   /* "More" ends on the column's foot, 12 px over the corner (kindergarten's is 96 px, taller than
      the foot band it keeps in landscape). */

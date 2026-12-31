@@ -809,7 +809,9 @@ describe('building on the island (05 §6, 06 §2 Build; #22 part 2)', () => {
     const plots = within(targets).getAllByRole('button');
     expect(plots.map((b) => b.getAttribute('data-plot'))).toEqual(['3,4']);
     const home = screen.getByTestId('child-home');
-    expect(home.querySelectorAll('[data-plot-marker]')).toHaveLength(1);
+    // The preview stands on it at once, a copy only; no other plot is marked.
+    expect(home.querySelector('[data-testid="placing"]')?.getAttribute('data-preview')).toBe('3,4');
+    expect(home.querySelectorAll('[data-plot-marker]')).toHaveLength(0);
     expect(home.querySelectorAll('[data-hit="next"]')).toHaveLength(0);
     await act(async () => {
       fireEvent.click(plots[0] as HTMLElement);

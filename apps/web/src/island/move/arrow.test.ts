@@ -5,7 +5,8 @@ import type { Plot } from '@number-island/shared';
 import { islandRoadPlan, plotBox } from '@number-island/ui';
 import { describe, expect, it } from 'vitest';
 import { fixtureContent } from '@/data/store.test-support';
-import { arrowPath, arrowPoints, clearArrows, roadBoxes } from './MoveMap';
+import { arrowPath } from '../placing/marks';
+import { arrowPoints, clearArrows, roadBoxes } from './MoveMap';
 
 type Rect = ReturnType<typeof plotBox>;
 const inside = (r: Rect, x: number, y: number) =>

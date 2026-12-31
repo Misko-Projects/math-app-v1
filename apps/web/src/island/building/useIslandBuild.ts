@@ -56,7 +56,7 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
   /** From the start of a write until its answer, and the residents it brought, are known. */
   const [writingNow, setWritingNow] = useState(false);
   /** The plot the child tapped was refused: the guide's line asks for another one. */
-  const [refused, setRefused] = useState(false);
+  const [refused, setRefused] = useState<Plot | null>(null);
   const [engine, setEngine] = useState<typeof EngineModule | null>(null);
   const [construction, setConstruction] = useState<Construction | null>(null);
   const [counting, setCounting] = useState<number | null>(null);
@@ -212,7 +212,7 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
       if (card.state !== 'ready') return;
       setSheetOpen(false);
       if (card.instanceId === null) {
-        setRefused(false);
+        setRefused(null);
         setPlacing(card);
         say('ui.build.place');
         return;
@@ -238,7 +238,7 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
         }
         // Refused only because of the plot: nothing was written, and the child picks another one.
         if (!r.ok && (r.reason === 'taken' || r.reason === 'held')) {
-          setRefused(true);
+          setRefused(plot);
           say('ui.build.other');
           return;
         }
@@ -324,6 +324,7 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
     placing,
     /** What the guide says while a plot is chosen (shown, and said again by its speaker). */
     placeLine: refused ? ('ui.build.other' as const) : ('ui.build.place' as const),
+    refused,
     place,
     cancelPlacing: () => setPlacing(null),
     construction,
