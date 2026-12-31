@@ -40,7 +40,7 @@ import type { useIslandBuild } from '../building/useIslandBuild';
 import DecorLayer from '../decorate/DecorLayer';
 import { DecorDrag } from '../decorate/DecorTray';
 import type { Decorate } from '../decorate/useDecorate';
-import { arrowPath, MoveArrow, PlotFill, PlotOutline, type Rect } from './marks';
+import { leadArrow, MoveArrow, PlotFill, PlotOutline, type Rect } from './marks';
 import { previewPlot, samePlot, stepPlot } from './preview';
 
 type BuildingArt = Parameters<typeof PlacedBuilding>[0]['id'];
@@ -143,7 +143,7 @@ export default function PlaceLayer({
               )
             : null}
           {from && box
-            ? createPortal(<MoveArrow arrow={arrowPath(from, box)} turn={{}} />, groups.road)
+            ? createPortal(<MoveArrow arrow={leadArrow(from, box)} turn={{}} />, groups.road)
             : null}
           {createPortal(
             <g data-testid="placing" data-preview={at?.join()}>

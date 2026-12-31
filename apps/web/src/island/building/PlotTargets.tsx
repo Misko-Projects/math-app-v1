@@ -11,6 +11,9 @@ import { MIN_TARGET_PX, plotBox, useNarrationText } from '@number-island/ui';
 import type { SceneMap } from './sceneMap';
 
 const GAP = 12;
+/** What a target leaves of its plots: a hair more than the gap, so that rounding never makes the
+ *  targets of two plots side by side seem too near. */
+const EDGE = GAP + 1 / 16;
 
 export interface PlotTarget {
   plot: Plot;
@@ -56,8 +59,8 @@ export function offeredPlots(
       continue;
     }
     const c = map.point(b.x + b.w / 2, b.y + b.h / 2);
-    const width = Math.max(size, b.w * map.scale - GAP);
-    const height = Math.max(size, b.h * map.scale - GAP);
+    const width = Math.max(size, b.w * map.scale - EDGE);
+    const height = Math.max(size, b.h * map.scale - EDGE);
     const t = { plot, left: c.left - width / 2, top: c.top - height / 2, width, height };
     const clear = out.every(
       (o) =>

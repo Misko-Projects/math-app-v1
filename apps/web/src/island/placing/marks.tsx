@@ -58,6 +58,39 @@ export function arrowPath(a: Rect, z: Rect): Arrow {
   };
 }
 
+/**
+ * The arrow from where a decoration stands to its preview (#285): it ends right beside the preview,
+ * also when that stands aslant from the piece, and never above either box, where the pictures are.
+ */
+export function leadArrow(a: Rect, z: Rect): Arrow {
+  const across = straight(a, z, 0.5);
+  if (across) return across;
+  const mid = (r: Rect) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+  const abreast = a.x + a.w <= z.x || z.x + z.w <= a.x;
+  if (abreast && (a.y + a.h <= z.y || z.y + z.h <= a.y)) {
+    // Aslant: between the foot of the upper one and the near side of the lower one.
+    const [up, low] = a.y < z.y ? [a, z] : [z, a];
+    const foot = { x: mid(up).x, y: up.y + up.h + CLEAR };
+    const side = { x: up.x < low.x ? low.x - CLEAR : low.x + low.w + CLEAR, y: mid(low).y };
+    const [from, to] = up === a ? [foot, side] : [side, foot];
+    return { from, to, bend: { x: foot.x, y: side.y } };
+  }
+  if (abreast || Math.abs(mid(a).y - mid(z).y) < ISLAND_LAYOUT.cellH / 2) {
+    const from = { x: mid(a).x, y: a.y + a.h + CLEAR };
+    const to = { x: mid(z).x, y: z.y + z.h + CLEAR };
+    return { from, to, bend: { x: (from.x + to.x) / 2, y: Math.max(from.y, to.y) + BOW } };
+  }
+  /** At the right of `r`, outside the other one. */
+  const right = (r: Rect, other: Rect) => {
+    const { y } = mid(r);
+    const x = r.x + r.w + CLEAR;
+    const inside = x < other.x + other.w && y > other.y && y < other.y + other.h;
+    return { x: inside ? other.x + other.w + CLEAR : x, y };
+  };
+  const [from, to] = [right(a, z), right(z, a)];
+  return { from, to, bend: { x: Math.max(from.x, to.x) + BOW, y: (from.y + to.y) / 2 } };
+}
+
 /** What comes in at its turn, if it has one. */
 export interface Turn {
   className?: string;

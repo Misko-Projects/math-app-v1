@@ -2,12 +2,13 @@
 // Where the preview of a piece in hand stands, and which plots are offered (#285).
 
 import type { Plot } from '@number-island/shared';
-import { MIN_TARGET_PX } from '@number-island/ui';
+import { MIN_TARGET_PX, plotBox } from '@number-island/ui';
 import { describe, expect, it } from 'vitest';
 import { fixtureContent } from '@/data/store.test-support';
 import { offeredPlots } from '../building/PlotTargets';
 import type { SceneMap } from '../building/sceneMap';
 import { landBox } from '../layout';
+import { leadArrow, type Rect } from './marks';
 import { previewPlot, samePlot, stepPlot } from './preview';
 
 const { gameData } = fixtureContent();
@@ -72,6 +73,30 @@ describe('the arrow keys', () => {
   });
 });
 
+describe('the arrow to the preview', () => {
+  /** How far a point is from a box; negative inside it. */
+  const off = (p: { x: number; y: number }, b: Rect) =>
+    Math.max(b.x - p.x, p.x - b.x - b.w, b.y - p.y, p.y - b.y - b.h);
+
+  it('starts beside the piece and ends beside the preview, in neither, wherever they stand', () => {
+    const wrong: string[] = [];
+    for (const shape of [ONE, [2, 1], [1, 2], [2, 2]] as const)
+      for (let x = 0; x < 9; x++)
+        for (let y = 0; y < 9; y++) {
+          if (x === 4 && y === 4) continue;
+          const [a, z] = [plotBox([4, 4], shape), plotBox([x, y], shape)];
+          const { from, to } = leadArrow(a, z);
+          // Two that overlap both ways: it may end on the far side of the piece.
+          const both = Math.abs(x - 4) < shape[0] && Math.abs(y - 4) < shape[1];
+          if (Math.abs(off(from, a)) > 10 || off(from, z) < 0)
+            wrong.push(`from ${shape} ${x},${y}`);
+          if ((!both && Math.abs(off(to, z)) > 10) || off(to, a) < 0)
+            wrong.push(`to ${shape} ${x},${y}`);
+        }
+    expect(wrong).toEqual([]);
+  });
+});
+
 describe('the plots offered', () => {
   const plots = gameData.island.rings.flatMap((r) => r.plots) as Plot[];
   const shapes = [ONE, [2, 1], [2, 2]] as const;
@@ -106,6 +131,10 @@ describe('the plots offered', () => {
           }
         }
       }
+    // Wide pieces end to end keep exactly the gap: at every scale each of them is offered.
+    const row: Plot[] = [0, 2, 4, 6, 8].map((x) => [x, 7]);
+    for (let scale = 0.5; scale < 1; scale += 0.0137)
+      expect(offeredPlots(row, [2, 1], at(scale), 80)).toHaveLength(row.length);
     const all = offeredPlots(plots, ONE, at(0.5), 64);
     const [first] = all;
     const some = offeredPlots(
