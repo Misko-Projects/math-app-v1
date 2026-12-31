@@ -27,7 +27,8 @@ export function useRearrange(
   forBuilding: BuildingId,
   on: {
     /**
-     * Moving one building is enough now, on `island`: after a refusal the live one may be older.
+     * Moving one building is enough now. `island`: the live one, or what a refused write read, while
+     * the live one has not changed since.
      * `written`: the last write, settled when it has ended.
      */
     one: (written: Promise<unknown> | null, island: IslandState) => void;
@@ -49,6 +50,9 @@ export function useRearrange(
     if (seen.current !== island) send({ type: 'island', island });
     seen.current = island;
   }, [island]);
+
+  /** What a refused write read, and the live island it was read after: any newer one wins. */
+  const read = useRef<{ after: IslandState; island: IslandState } | null>(null);
 
   const { search } = state;
   const searches = searching(state);
@@ -74,7 +78,10 @@ export function useRearrange(
   useLayoutEffect(() => {
     if (!over) return;
     hush();
-    if (over === 'one') then.current.one(written.current, now.current.island);
+    // The live one may have come with the answer, too late for the state.
+    const live = seen.current;
+    const known = read.current?.after === live ? read.current.island : live;
+    if (over === 'one') then.current.one(written.current, known);
     else then.current.close(written.current);
   }, [over, hush]);
 
@@ -87,7 +94,12 @@ export function useRearrange(
     send({ type: 'write' });
     written.current = rearrangeBuildings(store, gameData, moves)
       .then(async (r) => {
-        if (!r.ok) return send({ type: 'refused', island: await store.island() });
+        if (!r.ok) {
+          const after = seen.current;
+          read.current = { after, island: await store.island() };
+          const live = seen.current;
+          return send({ type: 'refused', island: live === after ? read.current.island : live });
+        }
         const after = allMoved(r.before, moves);
         const away = sentToTray(gameData, collection, r.before, after);
         send({ type: 'wrote', island: after, away });

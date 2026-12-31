@@ -543,6 +543,17 @@ describe('opened from a card, and no single move helps that building any more (#
     expect(run(during, { type: 'back' }).left).toBe('limit');
   });
 
+  it('past the time limit, the cross ends it too while the place that went away is asked about', () => {
+    const during = run(grove(survey(open(BLOCKED, card))), LIMIT);
+    const due = run(sync(grove(survey(open(BLOCKED, card))), { ...BLOCKED }), LIMIT);
+    for (const s of [during, due]) {
+      const gone = sync(s, movedTo(BLOCKED, 'builders-yard', [4, 0]));
+      expect(gone).toMatchObject({ left: null, lost: true, to: null });
+      expect(gone.chosen?.instanceId).toBe('lantern-grove');
+      expect(run(gone, { type: 'back' }).left).toBe('limit');
+    }
+  });
+
   it('not when the building has a place now, nor when the screen was opened for any building', () => {
     expect(survey(open(PLANNED, card))).toMatchObject({ left: null, forBuilding: null });
     expect(survey(open(PLANNED, { ...card, limited: true })).left).toBe('limit');

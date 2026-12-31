@@ -240,7 +240,7 @@ function whyNone(s: MoveState): NarrationKey {
 
 /** The building in hand has no place left to look at. */
 function exhausted(s: MoveState, data: MoveData): MoveState {
-  const next = { ...s, ...none };
+  const next = { ...goingOn(s), ...none };
   if (s.settled && noneWanted(next)) return nothingToOffer(next, data);
   if (s.limit !== 'no' && s.forBuilding === null) return leave(s, 'limit');
   return saying(next, [whyNone(s)]);
@@ -254,10 +254,11 @@ const goingOn = (s: MoveState): MoveState =>
  * The place looked at went away. `fresh`: what is known of the building's places is of the island
  * as it is now. If not, a place may have become free too, and only the survey says there is none.
  */
-function losing(was: MoveState, fresh: boolean, data: MoveData): MoveState {
-  const s = goingOn(was);
-  if (s.limit === 'due') return leave(s, 'limit');
-  const lost = { ...s, to: null, lost: true };
+function losing(s: MoveState, fresh: boolean, data: MoveData): MoveState {
+  const due = s.limit === 'due';
+  if (due && s.forBuilding === null) return leave(s, 'limit');
+  // A card's repair goes on, and the child's cross still ends it.
+  const lost: MoveState = { ...s, limit: due ? 'during' : s.limit, to: null, lost: true };
   return fresh && offered(lost).length === 0 ? exhausted(lost, data) : saying(lost);
 }
 
