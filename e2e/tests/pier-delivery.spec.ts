@@ -87,8 +87,8 @@ async function play(page: Page, items?: number) {
 async function thanksOn(summary: Locator) {
   const thanks = summary.getByTestId('friend-thanks');
   const bubble = thanks.getByRole('button');
-  // In kindergarten the bubble shows the speaker; the words are its name.
-  const words = (await bubble.getAttribute('aria-label')) ?? '';
+  // Written in kindergarten too, for a child who cannot hear them.
+  const words = (await bubble.textContent()) ?? '';
   expect(words).toMatch(/^Thank you/);
   return { words, bubble, friend: await thanks.getAttribute('data-resident') };
 }

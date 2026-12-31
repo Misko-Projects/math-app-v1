@@ -72,6 +72,14 @@ vi.mock('./PlayScreen', async (orig) => ({
 
 const { RequestPlay } = await import('./RequestPlay');
 
+/** The UI package's own test context, by path: that package exports no test code. */
+interface FakeContext {
+  nodes: { kind: string; startedAt?: number | null; buffer?: { duration: number } | null }[];
+}
+const { FakeAudioContext } = await vi.importActual<{ FakeAudioContext: new () => FakeContext }>(
+  '../../../../../packages/ui/src/audio/testing/fakeAudioContext',
+);
+
 const FB = 'fb.correct.1';
 const DONE = 'ui.beach.done';
 const FIG = 'res.fig.thanks';
@@ -89,14 +97,20 @@ interface Spoken {
 }
 
 /** The real manager over a voice the test holds. Without a voice, every line ends unheard. */
-async function voice({ available = true, manifest = null as AudioManifest | null } = {}) {
+async function voice({
+  available = true,
+  manifest = null as AudioManifest | null,
+  ctx = null as FakeContext | null,
+  fetchClip = (): Promise<ArrayBuffer> => Promise.reject(new Error('no recordings here')),
+} = {}) {
   const spoken: Spoken[] = [];
   const warned: string[] = [];
   let starting: NarrationKey | undefined;
   const manager = createAudioManager({
     narration,
     manifest,
-    createContext: () => null,
+    createContext: () => ctx as unknown as AudioContext | null,
+    fetchClip,
     warn: (m) => warned.push(m),
     speech: {
       available,
@@ -223,6 +237,17 @@ const press = async (name: string | RegExp) => {
   fireEvent.click(screen.getByRole('button', { name }));
   await settle();
 };
+/** The child puts the page away, then (`shown`) comes back to it. */
+function pageHidden() {
+  const state = vi.spyOn(document, 'visibilityState', 'get');
+  const turn = (to: DocumentVisibilityState) =>
+    act(() => {
+      state.mockReturnValue(to);
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+  turn('hidden');
+  return { shown: () => turn('visible') };
+}
 const afterFeedback = (keys: (string | undefined)[]) => keys.slice(keys.indexOf(FB) + 1);
 
 afterEach(() => {
@@ -257,14 +282,13 @@ describe('who says thank you, and for what', () => {
 it.each<[WorkshopId, 'k' | 'g1-up', number]>([
   ['treasure-beach', 'g1-up', 1],
   ['treasure-beach', 'k', 1],
-  // The pier's parade shows the friend; a speaker alone would not say who talks.
+  // The pier's parade shows the friend.
   ['practice-pier', 'g1-up', 0],
-  ['practice-pier', 'k', 1],
-])('%s, %s: the friend is drawn beside the bubble (%i)', async (at, ageMode, n) => {
+  ['practice-pier', 'k', 0],
+])('%s, %s: the words are written, the friend drawn beside them (%i)', async (at, ageMode, n) => {
   await toSummary(await voice(), { at, ageMode });
   expect(thanks()?.querySelectorAll('[role="img"]')).toHaveLength(n);
-  const bubble = thanks()?.querySelector('.ni-bubble');
-  expect(bubble?.getAttribute('aria-label') ?? bubble?.textContent).toBe(FIG);
+  expect(thanks()?.querySelector('.ni-bubble__text')?.textContent).toBe(FIG);
 });
 
 describe('the order of voices: one at a time', () => {
@@ -296,11 +320,16 @@ describe('the order of voices: one at a time', () => {
     expect(afterFeedback(v.keys())).toEqual([DONE, FIG]);
   });
 
-  it('no voice at all: the words are on screen and Okay works', async () => {
-    const v = await voice({ available: false });
-    const { onLeave } = await toSummary(v);
-    expect(v.keys()).toEqual([]);
-    expect(thanks()?.textContent).toContain(FIG);
+  it.each([
+    ['no voice at all', 'k'],
+    ['no voice at all', 'g1-up'],
+    ['voice volume 0', 'k'],
+    ['voice volume 0', 'g1-up'],
+  ] as const)('%s, %s: the words are on screen and Okay works', async (silent, ageMode) => {
+    const v = await voice({ available: silent === 'voice volume 0' });
+    if (silent === 'voice volume 0') v.manager.setVolumes({ voice: 0, sfx: 0, music: 0 });
+    const { onLeave } = await toSummary(v, { ageMode });
+    expect(thanks()?.querySelector('.ni-bubble__text')?.textContent).toBe(FIG);
     await press('ui.btn.okay');
     expect(onLeave).toHaveBeenCalledOnce();
   });
@@ -398,37 +427,48 @@ describe('leaving and coming back', () => {
     expect(v.sounding()).toEqual([FIG]);
   });
 
-  it.each(['while their clip loads', 'while they speak'])(
-    'page hidden %s: the friend stops; the bubble still says it',
-    async (when) => {
-      const v = await voice();
-      await toSummary(v);
-      const state = vi.spyOn(document, 'visibilityState', 'get');
-      const hide = () => {
-        state.mockReturnValue('hidden');
-        document.dispatchEvent(new Event('visibilitychange'));
-      };
-      const say = v.manager.say.bind(v.manager);
-      vi.spyOn(v.manager, 'say').mockImplementation((key, vars) => {
-        // The line has its turn; nothing is loaded yet, so nothing sounds yet.
-        if (when === 'while their clip loads') queueMicrotask(hide);
-        return say(key, vars);
-      });
-      await v.finish();
-      if (when === 'while they speak') act(hide);
-      await settle();
-      expect(v.sounding()).toEqual([]);
-      const heard = when === 'while they speak' ? [DONE, FIG] : [DONE];
-      expect(afterFeedback(v.keys())).toEqual(heard);
-      vi.mocked(v.manager.say).mockRestore();
-      state.mockReturnValue('visible');
-      document.dispatchEvent(new Event('visibilitychange'));
-      await settle();
-      expect(afterFeedback(v.keys())).toEqual(heard);
-      await press(FIG);
-      expect(v.sounding()).toEqual([FIG]);
-    },
-  );
+  it('page hidden while they speak: the friend stops; the bubble still says it', async () => {
+    const v = await voice();
+    await toSummary(v);
+    await v.finish();
+    expect(v.sounding()).toEqual([FIG]);
+    const page = pageHidden();
+    expect(v.sounding()).toEqual([]);
+    page.shown();
+    await settle();
+    expect(afterFeedback(v.keys())).toEqual([DONE, FIG]);
+    await press(FIG);
+    expect(v.sounding()).toEqual([FIG]);
+  });
+
+  it('page hidden while their recording is fetched: it never starts by itself; a tap plays it', async () => {
+    const ctx = new FakeAudioContext();
+    let arrive: (data: ArrayBuffer) => void = () => {};
+    const fetchClip = vi.fn(() => new Promise<ArrayBuffer>((r) => (arrive = r)));
+    const v = await voice({
+      // Only the friend's line is recorded; the fake context decodes 1000 bytes as one second.
+      manifest: { version: 'x', clips: { [`${FIG}#0`]: { file: 'fig.opus', durationMs: 900 } } },
+      ctx,
+      fetchClip,
+    });
+    const recordings = () =>
+      ctx.nodes.filter(
+        (n) => n.kind === 'bufferSource' && n.startedAt !== null && n.buffer?.duration === 0.9,
+      );
+    await toSummary(v);
+    expect(fetchClip).not.toHaveBeenCalled();
+    await v.finish();
+    expect(fetchClip).toHaveBeenCalledOnce();
+    const page = pageHidden();
+    page.shown();
+    arrive(new ArrayBuffer(900));
+    await settle();
+    expect(recordings()).toHaveLength(0);
+    await press(FIG);
+    expect(recordings()).toHaveLength(1);
+    // Neither was ever said by the on-device voice instead.
+    expect(afterFeedback(v.keys())).toEqual([DONE]);
+  });
 
   it('the same summary drawn again says nothing by itself', async () => {
     const v = await voice();

@@ -1,6 +1,5 @@
-// The friend's thanks in the summary's top row (#365), in Chromium at the supported viewports, with
-// the words shown (grade 1 up) and with the speaker (kindergarten): for every resident and what
-// they may say, on the pier and in a themed workshop (the dock), the row keeps its height, so the
+// The friend's thanks in the summary's top row (#365), in Chromium at the supported viewports, in
+// kindergarten and from grade 1 up: for every resident and what they may say, on the pier and in a themed workshop (the dock), the row keeps its height, so the
 // summary under it has the room it had; the friend is drawn whole; and the friend, their bubble,
 // Home and the pier's sun never meet. The last test reads the painted pixels: the bubble's tail
 // stays clear of every friend, whose arms, wings and shells differ.
@@ -95,9 +94,8 @@ describe.each(
           await summary(mode, pier, friend, say);
           const what = `${friend.id}, ${say}, ${mode}`;
           const bubble = box('[data-testid="friend-thanks"] .ni-bubble');
-          // On the pier the written words stand alone; its parade shows the friend.
-          const alone = pier && mode === 'g1-up';
-          const picture = alone ? null : box('[data-testid="friend-thanks"] [role="img"] svg');
+          // On the pier the words stand alone; its parade shows the friend.
+          const picture = pier ? null : box('[data-testid="friend-thanks"] [role="img"] svg');
           const header = box('header');
           if (JSON.stringify(box('[data-testid="pier-stage"]')) !== JSON.stringify(mat))
             failing.push(`${what}: the summary moved`);
@@ -113,11 +111,10 @@ describe.each(
             failing.push(`${what}: the bubble is under the sun`);
           if (Math.min(bubble.width, bubble.height) < 64) failing.push(`${what}: small target`);
           if (document.documentElement.scrollWidth > width) failing.push(`${what}: too wide`);
-          if (mode === 'g1-up' && bubble.width > longest.px)
-            longest = { px: bubble.width, id: friend.id };
+          if (bubble.width > longest.px) longest = { px: bubble.width, id: friend.id };
         }
       if (SHOTS.includes('thanks')) {
-        const friend = content.store.gameData.residents.find((r) => r.id === (longest.id || 'nib'));
+        const friend = content.store.gameData.residents.find((r) => r.id === longest.id);
         await summary(mode, pier, friend, `res.${friend?.id}.thanks`);
         await page.screenshot({ path: `__screenshots__/thanks-${viewport}-${place}-${mode}.png` });
       }
