@@ -173,7 +173,7 @@
   grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 /* The step's panel at the left of its keys, both at the foot. */
-.ni-move[data-portrait="true"] .ni-move__keys:has(> .ni-move__act) {
+.ni-move[data-portrait="true"] .ni-move__keys:has(> :is(.ni-move__act, .ni-move__both)) {
   flex-direction: row;
   align-items: flex-end;
   justify-content: flex-end;

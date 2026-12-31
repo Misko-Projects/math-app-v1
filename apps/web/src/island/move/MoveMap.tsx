@@ -134,12 +134,14 @@ export function clearArrows(
   avoid: readonly Rect[],
   standing: readonly Rect[] = [],
 ) {
-  const taken = [...avoid, ...pairs.map(([, to]) => to)];
-  return pairs.map(([a, z]) => {
+  const taken = [...avoid];
+  return pairs.map(([a, z], i) => {
+    const others = pairs.flatMap(([, to], k) => (k === i ? [] : [to]));
     const [best] = [arrowPath(a, z), ...waysRound(a, z)]
       .map((arrow) => ({
         arrow,
-        first: covered(arrow, [a, ...taken]),
+        // Its own two places it may come as near to as it is drawn.
+        first: covered(arrow, [a, z], 0) + covered(arrow, [...others, ...taken]),
         second: covered(arrow, standing),
       }))
       .sort((v, w) => v.first - w.first || v.second - w.second);
@@ -149,12 +151,12 @@ export function clearArrows(
   });
 }
 
-/** How many points of an arrow lie on one of `boxes`. */
-const covered = (arrow: Arrow, boxes: readonly Rect[]) =>
+/** How many points of an arrow lie on one of `boxes`, or within `near` of it. */
+const covered = (arrow: Arrow, boxes: readonly Rect[], near = HALF) =>
   arrowPoints(arrow).filter((p) =>
     boxes.some(
       (r) =>
-        p.x > r.x - HALF && p.x < r.x + r.w + HALF && p.y > r.y - HALF && p.y < r.y + r.h + HALF,
+        p.x > r.x - near && p.x < r.x + r.w + near && p.y > r.y - near && p.y < r.y + r.h + near,
     ),
   ).length;
 
