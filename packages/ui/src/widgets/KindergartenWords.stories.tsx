@@ -214,7 +214,12 @@ const SHAPES =
 /** Shapes in these are drawn only where something refers to them. */
 const TEMPLATES = 'defs, symbol, clipPath, mask, pattern, marker';
 
-/** Whether `box` shows nothing yet: no text, and no shape of a picture, that a child can see. */
+/**
+ * Whether `box` shows nothing yet: no text, and no shape of a picture, that a child can see. It only
+ * keeps an empty or unfinished place from passing as "no words" (#395). It does not judge whether a
+ * picture can be seen well: its colour, what covers it, where it is and what a parent clips are for
+ * the widgets' own tests.
+ */
 function blank(box: HTMLElement): boolean {
   const texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
   for (let n = texts.nextNode() as Text | null; n; n = texts.nextNode() as Text | null) {
