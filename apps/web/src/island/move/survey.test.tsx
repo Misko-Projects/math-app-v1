@@ -102,24 +102,24 @@ describe('useWays', () => {
     expect(result.current).toBe('all');
   });
 
-  it('turning the page or closing the sheet lets a search that is running go', async () => {
-    for (const next of [{ page: [] }, { on: false }]) {
-      const steps = vi.fn();
-      let found = false;
-      vi.mocked(rearrange).mockImplementationOnce(function* () {
-        while (!found) yield steps();
-        return { kind: 'plan', moves: [] };
-      });
-      const { answers, rerender, unmount } = cards({ island: dense });
-      await waitFor(() => expect(steps).toHaveBeenCalled());
-      rerender({ island: dense, ...next });
-      const taken = steps.mock.calls.length;
-      found = true;
-      await wait();
-      expect(steps).toHaveBeenCalledTimes(taken);
-      expect(answers).toEqual([null]);
-      unmount();
-    }
+  it.each<[string, Partial<Shown>]>([
+    ['turning the page', { page: [] }],
+    ['closing the sheet', { on: false }],
+  ])('%s lets a search that is running go', async (_, next) => {
+    const steps = vi.fn();
+    let found = false;
+    vi.mocked(rearrange).mockImplementationOnce(function* () {
+      while (!found) yield steps();
+      return { kind: 'plan', moves: [] };
+    });
+    const { answers, rerender } = cards({ island: dense });
+    await waitFor(() => expect(steps).toHaveBeenCalled());
+    rerender({ island: dense, ...next });
+    const taken = steps.mock.calls.length;
+    found = true;
+    await wait();
+    expect(steps).toHaveBeenCalledTimes(taken);
+    expect(answers).toEqual([null]);
   });
 
   it('on a changed island the last answer stands until the new one is known', async () => {
