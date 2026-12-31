@@ -2842,3 +2842,142 @@ export const PortraitStepsK: Story = {
     await expect(args.onResponse).not.toHaveBeenCalled();
   },
 };
+
+// ---------- kindergarten in a short or narrow landscape room (#330, layout.ts ShortAnswer) ----------
+
+/** The Practice Pier's widget area at 1024 × 640 as the pier measures it: 922 × 406. */
+const inShortRoom = (args: WidgetHostProps) => (
+  <div
+    className="story-widget-area"
+    data-room="1024x640"
+    style={{
+      width: 922,
+      height: 406,
+      maxWidth: 'none',
+      justifySelf: 'center',
+      marginInline: 'min(0px, calc((100% - 922px) / 2))',
+      boxSizing: 'border-box',
+      display: 'grid',
+      overflow: 'auto',
+      background: 'var(--color-sand)',
+    }}
+  >
+    <WidgetHost {...args} />
+  </div>
+);
+
+/** The pad's column beside the mat: "check" over the 4 × 3 pad; the card under the mat. */
+async function expectPadBeside(canvasElement: HTMLElement, root: HTMLElement) {
+  await expect(root).toHaveAttribute('data-step', 'answer');
+  await expectFitsRoom(canvasElement, root, 'k', PORTRAIT_ACTIONS);
+  await expect(q(root, '.ni-pad')).toHaveAttribute('data-shape', '4x3');
+  const pad = q(root, '.ni-pad').getBoundingClientRect();
+  const slot = q(root, '.ni-btt__stepside .ni-btt__checkwrap').getBoundingClientRect();
+  const matBox = q(root, '.ni-btt__mat, .ni-btt__readmat').getBoundingClientRect();
+  const card = q(root, '.ni-btt__cardrow > *').getBoundingClientRect();
+  await expect(pad.left - matBox.right, 'the pad beside the mat').toBeGreaterThanOrEqual(11.5);
+  await expect(pad.top - slot.bottom, 'the pad under check').toBeGreaterThanOrEqual(11.5);
+  await expect(card.top - matBox.bottom, 'the card under the mat').toBeGreaterThanOrEqual(7.5);
+}
+
+/** MDA.03.t1's 49 + 49: blocks, a trade in the ones. */
+const shortAdd: Config = {
+  format: 'base-ten-trade',
+  start: { hundreds: 0, tens: 4, ones: 9 },
+  operation: { op: '+', operand: { hundreds: 0, tens: 4, ones: 9 } },
+  goal: 'compute',
+  showAlgorithm: false,
+  thenAsk: true,
+};
+
+/**
+ * 1024 × 640, kindergarten, 49 + 49: every control at 80 px (#330). The mat stays where it is in
+ * both steps with the problem under it; the tray, then the pad, stand beside it. The child adds,
+ * trades, goes on and types the answer, goes back and on (the trade and the answer stay), and
+ * checks, where Next stood.
+ */
+export const PierShortAddK: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: shortAdd, tier: 'concrete' },
+  tags: ['!visual'],
+  render: inShortRoom,
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await stableLayout(root);
+    await expect(root).not.toHaveAttribute('data-age');
+    await expect(root).toHaveAttribute('data-short', 'pad-beside');
+    await expect(root).toHaveAttribute('data-step', 'pieces');
+    await expectFitsRoom(canvasElement, root, 'k', PORTRAIT_ACTIONS);
+    await expectCountable(root, 18);
+    const next = q(root, '[data-cue="next"]').getBoundingClientRect();
+    const matAt = q(root, '.ni-btt__mat').getBoundingClientRect();
+    for (const c of ['ones', 'tens'] as const) {
+      await tapPlace(pending(root, c), columnPad(root, c));
+      await settled(root);
+    }
+    await userEvent.click(trade(root, 'ones', 'tens'));
+    await settled(root);
+    await expect(mat(root)).toEqual({ hundreds: 0, tens: 9, ones: 8 });
+    await expectFitsRoom(canvasElement, root, 'k', PORTRAIT_ACTIONS);
+    await userEvent.click(stepCue(root, 'next'));
+    await expectPadBeside(canvasElement, root);
+    const check = q(root, '.ni-btt__checkwrap').getBoundingClientRect();
+    await expect([check.left, check.top].map(Math.round), 'check where Next stood').toEqual(
+      [next.left, next.top].map(Math.round),
+    );
+    await expectCountable(root, 18);
+    await expect(root.querySelector('.ni-btt__answer')).toHaveFocus();
+    const matNow = q(root, '.ni-btt__mat').getBoundingClientRect();
+    await expect([matNow.left, matNow.top]).toEqual([matAt.left, matAt.top]);
+    await userEvent.click(q(root, '.ni-pad__key[data-key="9"]'));
+    await userEvent.click(q(root, '.ni-pad__key[data-key="8"]'));
+    await userEvent.click(stepCue(root, 'back'));
+    await expect(root).toHaveAttribute('data-step', 'pieces');
+    await expect(root.querySelector('.ni-btt__mat')).toHaveFocus();
+    await expect(mat(root)).toEqual({ hundreds: 0, tens: 9, ones: 8 });
+    await userEvent.click(stepCue(root, 'next'));
+    await expect(root.querySelector('.ni-btt__answer')).toHaveTextContent('98');
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledTimes(1);
+    await expect(args.onResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'state', value: expect.objectContaining({ value: 98 }) }),
+    );
+  },
+};
+
+/**
+ * 1024 × 640, kindergarten, 578 + 194 with the algorithm: the answer step's read-only disks over
+ * the algorithm, the pad beside both, every control and answer box at 80 px (#330).
+ */
+export const PierShortAlgorithmK: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: portraitAlgorithm, tier: 'pictorial' },
+  tags: ['!visual'],
+  render: inShortRoom,
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await stableLayout(root);
+    await expect(root).not.toHaveAttribute('data-age');
+    await expect(root).toHaveAttribute('data-short', 'pad-beside');
+    await expectFitsRoom(canvasElement, root, 'k', PORTRAIT_ACTIONS);
+    await expectTradeDisks(root, DISK_FLOOR);
+    await tapPlace(pending(root, 'ones'), columnPad(root, 'ones'));
+    await settled(root);
+    await userEvent.click(trade(root, 'ones', 'tens'));
+    await settled(root);
+    const before = mat(root);
+    await userEvent.click(stepCue(root, 'next'));
+    await waitFor(() => expect(root).toHaveAttribute('data-step', 'answer'));
+    await expectPadBeside(canvasElement, root);
+    for (const b of root.querySelectorAll('.ni-btt__work .ni-btt__box'))
+      await expectTargetSize(b, 'k');
+    await userEvent.click(q(root, '.ni-pad__key[data-key="2"]'));
+    await expect(boxes(root).join('')).toContain('2');
+    await userEvent.click(stepCue(root, 'back'));
+    await waitFor(() => expect(root).toHaveAttribute('data-step', 'pieces'));
+    await expect(mat(root)).toEqual(before);
+    await userEvent.click(stepCue(root, 'next'));
+    await waitFor(() => expect(boxes(root).join('')).toContain('2'));
+    await expect(args.onResponse).not.toHaveBeenCalled();
+  },
+};

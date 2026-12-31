@@ -754,7 +754,12 @@ describe.runIf(SEEDS.includes(1))(
         ['MDA.07.t1', 1, PORTRAIT_VIEWPORT, '1024x768'], // the column → the row, stacked
         ['MDA.07.t1', 1, '1024x768', PORTRAIT_VIEWPORT], // the row, stacked → the column
         ['MDA.07.t1', 1, '1024x768', '1280x800'], // the row, stacked → the strips (a re-plan)
-        ['MDA.07.t1', 1, '1024x700', '1024x768'], // grade 1's sizes → the row, stacked
+        // #330: the pad beside the mat, where the room had taken grade 1's sizes.
+        ['MDA.07.t1', 1, '1024x700', '1024x768'], // a re-plan
+        ['MDA.07.t1', 4, '1024x640', PORTRAIT_VIEWPORT], // disks → the column
+        ['MDA.07.t1', 4, PORTRAIT_VIEWPORT, '1024x640'], // the column → disks
+        ['MDA.03.t1', 1, '1024x640', PORTRAIT_VIEWPORT], // blocks → the column
+        ['MDA.03.t1', 1, PORTRAIT_VIEWPORT, '1024x640'], // the column → blocks
       ] as const;
       type Last = 'pieces' | 'answer' | 'back' | 'next' | 'none';
       // `trade`: a trade button the child can press (in the column's trade row, or a strip).
@@ -1656,7 +1661,8 @@ describe('base-ten-trade layout fit at 960x600, 1024x768, 1280x800 and 800x1280,
     // The kit's rule (useSmallestRoom): a room that shrinks gets the arrangement that fits it, a
     // room that grows keeps its arrangement and the sizes follow the room. Grade 1's sizes are the
     // exception on growth: 64 px to 80 px is no re-size (review round 14: they stayed when 1024 ×
-    // 700 grew to 1024 × 768, where kindergarten's 80 px fit). Each room is played with progress (a
+    // 700, which took them before #330, grew to 1024 × 768, where kindergarten's 80 px fit).
+    // 960 × 600 still takes them (06 §4's exception). Each room is played with progress (a
     // group joined; on the answer step a digit typed and a pad key focused), grown, then shrunk
     // back: in each room the age's sizes, the arrangement and the unit are those of a mount there,
     // the pieces, the step, the digits and the focused key are kept, and nothing is outside or
@@ -1675,9 +1681,9 @@ describe('base-ten-trade layout fit at 960x600, 1024x768, 1280x800 and 800x1280,
       return look();
     };
     for (const [template, small, large, answer] of [
-      ['MDA.07.t1', '1024x700', '1024x768', true],
-      ['MDA.03.t1', '1024x640', '1024x768', false],
-      ['MDA.08.t1', '1024x640', '1024x768', false],
+      ['MDA.07.t1', '960x600', '1024x768', true],
+      ['MDA.03.t1', '960x600', '1024x768', false],
+      ['MDA.08.t1', '960x600', '1024x768', false],
     ] as const) {
       const atLarge = await fresh(template, large);
       const atSmall = await fresh(template, small);
@@ -1797,12 +1803,13 @@ describe('base-ten-trade layout fit at 960x600, 1024x768, 1280x800 and 800x1280,
     expect(bad).toEqual([]);
   });
 
-  it('kindergarten at 1024 × 700, the algorithm: grade 1’s sizes where its own would hold the floor', {
+  it('kindergarten at 1024 × 700, the algorithm: its own 80 px with the pad beside the mat, the discs over the floor', {
     timeout: 120_000,
   }, async () => {
-    // Evidence round 3: neither the row nor the stacked step lifts 176 + 86's discs off the 26 px
-    // floor there (the stacked step does not fit the height; the read-only mat beside the algorithm
-    // caps the unit). The room keeps grade 1's sizes, as before #263: 31 px discs, 64 px controls.
+    // Evidence round 3 (#263): neither the row nor the stacked step lifts 176 + 86's discs off the
+    // 26 px floor there, so the room took grade 1's sizes: 31 px discs, 64 px controls. With the
+    // pad beside the mat (#330) the algorithm stands under the read-only mat, and the discs keep
+    // their size at kindergarten's 80 px.
     for (const target of [undefined, 99] as const) {
       const base = itemOf({ template: 'MDA.07.t1', seed: 1 });
       const item =
@@ -1815,12 +1822,9 @@ describe('base-ten-trade layout fit at 960x600, 1024x768, 1280x800 and 800x1280,
       show(item, 'k');
       await settle('MDA.07.t1');
       const at = `target ${target ?? 'none'}`;
-      expect(root()?.dataset.age, at).toBe('g1-up');
-      expect(root()?.dataset.arrange, at).toBe('steps');
-      const disk = Math.min(
-        ...all('.ni-btt__mat [data-piece]').map((p) => p.getBoundingClientRect().width),
-      );
-      expect(disk, at).toBeGreaterThan(DISK_FLOOR + 0.5);
+      expect(root()?.dataset.age, at).toBeUndefined();
+      expect(root()?.dataset.short, at).toBe('pad-beside');
+      expect(discUnit(), at).toBeGreaterThan(DISK_FLOOR + 0.5);
     }
   });
 
@@ -1916,5 +1920,162 @@ describe('base-ten-trade layout fit at 960x600, 1024x768, 1280x800 and 800x1280,
       'g1-up 960x600: 0',
       `g1-up ${PORTRAIT_VIEWPORT}: 1`,
     ]);
+  });
+});
+
+/**
+ * Kindergarten's controls in the short and narrow landscape rooms (#330): the two steps with the
+ * 4 × 3 pad beside the mat (`pad-beside`), or with blocks under lower headers (`low-header`).
+ */
+describe('base-ten-trade layout fit in the short and narrow rooms 1024x640, 1024x700, 960x768, 1110x600 and 1280x600: kindergarten at 80 px in both steps (#330)', () => {
+  /** The floor of a block's unit (layout.ts U_FLOOR); a disk's is DISK_FLOOR. */
+  const BLOCK_FLOOR = 18;
+  const unit = () =>
+    Number.parseFloat(
+      root()?.querySelector<HTMLElement>('[style*="--u"]')?.style.getPropertyValue('--u') ?? 'NaN',
+    );
+
+  /** Every rule of the issue on the screen now: an empty list when they hold. */
+  const rules = (at: string, item: GeneratedItem): string[] => {
+    const bad = findings(measureScreen(stageEl(), item, 'k')).map((f) => `${at}: ${f}`);
+    bad.push(...misfits(stageEl() as HTMLElement).map((f) => `${at}: ${f}`));
+    if (root()?.dataset.age) bad.push(`${at}: grade 1's sizes`);
+    if (root()?.dataset.arrange !== 'steps') bad.push(`${at}: ${root()?.dataset.arrange}`);
+    const floor = root()?.dataset.pieces === 'disks' ? DISK_FLOOR : BLOCK_FLOOR;
+    if (!(unit() >= floor)) bad.push(`${at}: pieces ${unit()} px, the floor ${floor}`);
+    // Every control 80 px, and 12 px from every other; the columns' drop pads are controls too.
+    const controls = all(CONTROLS).filter((el) => {
+      const r = el.getBoundingClientRect();
+      return r.width > 1 && r.height > 1;
+    });
+    const name = (el: HTMLElement) =>
+      el.dataset.key ?? el.dataset.trade ?? el.getAttribute('aria-label') ?? el.className;
+    for (const [i, el] of controls.entries()) {
+      const a = el.getBoundingClientRect();
+      const side = Math.min(a.width, a.height);
+      if (side < 80 - 0.5) bad.push(`${at}: ${name(el)} ${side.toFixed(1)} px`);
+      for (const other of controls.slice(i + 1)) {
+        if (el.contains(other) || other.contains(el)) continue;
+        const b = other.getBoundingClientRect();
+        const gap = Math.max(
+          a.left - b.right,
+          b.left - a.right,
+          a.top - b.bottom,
+          b.top - a.bottom,
+        );
+        if (gap < GAP - 0.5)
+          bad.push(`${at}: ${name(el)} ${gap.toFixed(1)} px from ${name(other)}`);
+      }
+    }
+    return bad;
+  };
+
+  it('played through: the tray joined, the trades, Next, the answer, Back; the sums that carry into a thousand too', {
+    timeout: 600_000,
+  }, async () => {
+    const bad: string[] = [];
+    const cases: [viewport: string, short: string | null, of: () => GeneratedItem][] = [];
+    for (const viewport of ['1024x640', '1024x700', '960x768'])
+      cases.push(
+        // The issue's two repros, then sums that carry into a thousand, bare and with the
+        // algorithm; `null`: the arrangement is the planner's choice.
+        [viewport, viewport === '960x768' ? null : 'pad-beside', () => itemOfCase('MDA.03.t1', 1)],
+        [viewport, 'pad-beside', () => itemOfCase('MDA.07.t1', 2)],
+        [viewport, null, () => withSum('MDA.05.t1', 1, 986, 47)],
+        [viewport, null, () => withSum('MDA.07.t1', 1, 578, 494)],
+      );
+    for (const viewport of ['1110x600', '1280x600'])
+      cases.push(
+        [viewport, 'low-header', () => itemOfCase('MDA.03.t1', 1)],
+        [viewport, 'low-header', () => itemOfCase('MDA.08.t1', 1)],
+      );
+    for (const [viewport, short, of] of cases) {
+      const item = of();
+      const template = item.templateId;
+      const at = `${template} ${item.params.a} + ${item.params.b} at ${viewport}`;
+      await setViewport(viewport);
+      show(item, 'k');
+      await settle(template);
+      bad.push(...rules(`${at}, first`, item));
+      if (short !== null && root()?.dataset.short !== short)
+        bad.push(`${at}: ${root()?.dataset.short ?? 'no short answer'}, not ${short}`);
+      const size = unit();
+      await joinTray(template);
+      bad.push(...rules(`${at}, joined`, item));
+      const traded = [await tradeUp(template, 'ones'), await tradeUp(template, 'tens')];
+      if (!traded.includes(true)) bad.push(`${at}: nothing to trade`);
+      bad.push(...rules(`${at}, traded`, item));
+      const pieces = JSON.stringify(matCounts());
+      await toAnswer(template);
+      bad.push(...rules(`${at}, answer`, item));
+      const focused = document.activeElement;
+      if (!focused?.matches('.ni-btt__answer, .ni-btt__box[aria-current="true"]'))
+        bad.push(`${at}: Next gave the focus to ${focused?.className || focused?.tagName}`);
+      if (JSON.stringify(matCounts()) !== pieces)
+        bad.push(`${at}: the answer step's mat ${JSON.stringify(matCounts())}, was ${pieces}`);
+      await typeAnswer(String(resultOf(item)));
+      await settle(template);
+      bad.push(...rules(`${at}, typed`, item));
+      const answer = typed();
+      await tap('[data-cue="back"] button');
+      await settle(template);
+      bad.push(...rules(`${at}, back`, item));
+      if (!document.activeElement?.matches('.ni-btt__mat'))
+        bad.push(`${at}: Back gave the focus to ${document.activeElement?.className}`);
+      if (JSON.stringify(matCounts()) !== pieces)
+        bad.push(`${at}: after Back the mat ${JSON.stringify(matCounts())}, was ${pieces}`);
+      await toAnswer(template);
+      if (typed() !== answer) bad.push(`${at}: after Back typed "${typed()}", was "${answer}"`);
+      if (unit() !== size) bad.push(`${at}: pieces ${unit()} px, first ${size} px`);
+      // A right answer makes the play screen's header 6 px taller: the same layout in that room.
+      const look = () => `${root()?.dataset.short} ${all('.ni-pad')[0]?.dataset.shape}`;
+      const was = look();
+      const [w, h] = viewport.split('x').map(Number) as [number, number];
+      await setViewport(`${w}x${h - 6}`);
+      await settle(template);
+      bad.push(...rules(`${at}, 6 px shorter`, item));
+      if (look() !== was) bad.push(`${at}, 6 px shorter: ${look()}, was ${was}`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('a turn to portrait and back keeps the trade, the step, the digit and the focused key', {
+    timeout: 300_000,
+  }, async () => {
+    const bad: string[] = [];
+    for (const [template, seed, room] of [
+      ['MDA.03.t1', 1, '1024x640'],
+      ['MDA.07.t1', 2, '1024x640'],
+      ['MDA.07.t1', 1, '1024x700'],
+      ['MDA.07.t1', 1, '960x768'],
+      ['MDA.03.t1', 1, '1110x600'],
+    ] as const) {
+      const { item } = await renderCase({ template, seed, mode: 'k', viewport: room });
+      const at = `${template} seed ${seed} at ${room}`;
+      await joinTray(template);
+      const traded = [await tradeUp(template, 'ones'), await tradeUp(template, 'tens')];
+      if (!traded.includes(true)) bad.push(`${at}: nothing to trade`);
+      await toAnswer(template);
+      await pressPadKey('7');
+      await settle(template);
+      await userEvent.keyboard('{Tab}');
+      one('.ni-pad__key[data-key="4"]').focus();
+      const before = { pieces: JSON.stringify(matCounts()), typed: typed(), look: arrangement() };
+      for (const to of [PORTRAIT_VIEWPORT, room]) {
+        await setViewport(to);
+        await settle(template);
+        if (JSON.stringify(matCounts()) !== before.pieces)
+          bad.push(`${at}, at ${to}: the mat ${JSON.stringify(matCounts())}, was ${before.pieces}`);
+        if (typed() !== before.typed)
+          bad.push(`${at}, at ${to}: typed "${typed()}", was "${before.typed}"`);
+        const key = document.activeElement?.closest<HTMLElement>('.ni-pad__key')?.dataset.key;
+        if (key !== '4') bad.push(`${at}, at ${to}: the focus on ${key ?? 'no key'}, not key 4`);
+      }
+      if (root()?.dataset.step !== 'answer') bad.push(`${at}: back on ${root()?.dataset.step}`);
+      if (arrangement() !== before.look)
+        bad.push(`${at}: ${arrangement()} after the turns, was ${before.look}`);
+      bad.push(...rules(`${at}, after the turns`, item));
+    }
+    expect(bad).toEqual([]);
   });
 });

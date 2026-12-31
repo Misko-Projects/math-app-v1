@@ -12,6 +12,7 @@ import {
   isKnownTouchDefect,
   KNOWN_DEFECT_SLACK_PX,
   KNOWN_TOUCH_DEFECTS,
+  type KnownTouchDefect,
   knownTouchDefect,
   TOUCH_SLACK_PX,
   TOUCH_TARGET_EXCEPTIONS,
@@ -340,62 +341,65 @@ describe('the known touch defects are not exceptions (#268)', () => {
   });
 
   it('matches only its viewport, mode, template, bar and seed, at no more than 1 px smaller', () => {
+    // The list is empty since #330, so the rule is read on a record of its own.
     const trading = { viewport: '1024x640', mode: 'k', template: 'MDA.07.t1' } as const;
+    const listed: KnownTouchDefect = {
+      ...trading,
+      what: 'target ni-draggable',
+      seeds: { 2: 74 },
+      owner: 'an example record',
+    };
+    const known = (
+      screen: Parameters<typeof isKnownTouchDefect>[0],
+      seed: number,
+      what: string,
+      px: number,
+      list = [listed],
+    ) => isKnownTouchDefect(screen, seed, what, px, list);
     expect(KNOWN_DEFECT_SLACK_PX).toBe(1);
-    const recorded = knownTouchDefect(trading, 2, 'target ni-draggable')?.seeds[2] as number;
-    expect(recorded).toBeLessThan(80);
-    expect(isKnownTouchDefect(trading, 2, 'target ni-draggable', recorded)).toBe(true);
-    expect(isKnownTouchDefect(trading, 2, 'target ni-draggable', recorded - 1)).toBe(true);
-    expect(isKnownTouchDefect(trading, 2, 'target ni-draggable', recorded - 1.1)).toBe(false);
+    expect(known(trading, 2, 'target ni-draggable', 74)).toBe(true);
+    expect(known(trading, 2, 'target ni-draggable', 73)).toBe(true);
+    expect(known(trading, 2, 'target ni-draggable', 72.9)).toBe(false);
+    expect(known({ ...trading, state: 'first' }, 2, 'target ni-draggable', 74)).toBe(true);
     // Another screen state, seed, template, bar, control, mode or viewport is not known.
-    expect(
-      isKnownTouchDefect({ ...trading, state: 'answer-step' }, 2, 'target ni-draggable', recorded),
-    ).toBe(false);
-    expect(
-      isKnownTouchDefect({ ...trading, state: 'first' }, 2, 'target ni-draggable', recorded),
-    ).toBe(true);
-    expect(isKnownTouchDefect(trading, 1, 'target ni-draggable', recorded)).toBe(false);
-    expect(
-      isKnownTouchDefect({ ...trading, template: 'MUL.18.t2' }, 2, 'target ni-draggable', recorded),
-    ).toBe(false);
-    expect(isKnownTouchDefect(trading, 2, 'numeral ni-draggable', recorded)).toBe(false);
-    expect(isKnownTouchDefect(trading, 2, 'target ni-btt__box', recorded)).toBe(false);
-    expect(isKnownTouchDefect(trading, 2, 'target', recorded)).toBe(false);
-    expect(isKnownTouchDefect({ ...trading, mode: 'g1-up' }, 2, 'target ni-draggable', 60)).toBe(
-      false,
-    );
+    const answer = { ...trading, state: 'answer-step' } as const;
+    expect(known(answer, 2, 'target ni-draggable', 74)).toBe(false);
+    expect(known(trading, 1, 'target ni-draggable', 74)).toBe(false);
+    expect(known({ ...trading, template: 'MUL.18.t2' }, 2, 'target ni-draggable', 74)).toBe(false);
+    expect(known(trading, 2, 'numeral ni-draggable', 74)).toBe(false);
+    expect(known(trading, 2, 'target ni-btt__box', 74)).toBe(false);
+    expect(known(trading, 2, 'target', 74)).toBe(false);
+    expect(known({ ...trading, mode: 'g1-up' }, 2, 'target ni-draggable', 74)).toBe(false);
     for (const viewport of ['1024x768', '1280x800', '800x1280'])
-      expect(
-        isKnownTouchDefect({ ...trading, viewport }, 2, 'target ni-draggable', recorded),
-        viewport,
-      ).toBe(false);
+      expect(known({ ...trading, viewport }, 2, 'target ni-draggable', 74), viewport).toBe(false);
+    // An answer step's record is known on that step only.
+    const onAnswer = [{ ...listed, state: 'answer-step' as const }];
+    expect(known(answer, 2, 'target ni-draggable', 74, onAnswer)).toBe(true);
+    expect(known(trading, 2, 'target ni-draggable', 74, onAnswer)).toBe(false);
   });
 
-  it('kindergarten trading holds 80 px at 1024 × 768; its fallback in a short room is known, not excused (#263)', () => {
-    const s: TouchScreen = {
-      viewport: '1024x768',
-      mode: 'k',
-      format: 'base-ten-trade',
-      template: 'MDA.05.t1',
-    };
-    expect(excusedTarget(s, 'ni-btn', 64)).toBe(false);
-    expect(touchFloorFor(s, 'ni-btn')).toBe(80);
-    expect(knownTouchDefect(s, 1, 'target ni-btn')).toBeUndefined();
-    const short = { ...s, viewport: '1024x640' } as const;
-    expect(excusedTarget(short, 'ni-btn', 64)).toBe(false);
-    expect(touchFloorFor(short, 'ni-btn')).toBe(80);
-    expect(isKnownTouchDefect(short, 1, 'target ni-btn', 64)).toBe(true);
-    expect(isKnownTouchDefect(short, 1, 'target ni-btn', 62.9)).toBe(false);
-    expect(knownTouchDefect(short, 1, 'target ni-btn')?.owner).toMatch(/short or narrow/);
-    // Each on its own screen: MDA.07.t1's answer boxes are on its answer step, not the first.
-    const two = { ...short, template: 'MDA.07.t1' } as const;
-    expect(isKnownTouchDefect({ ...two, state: 'answer-step' }, 1, 'target ni-btt__box', 64)).toBe(
-      true,
-    );
-    expect(isKnownTouchDefect(two, 1, 'target ni-btt__box', 64)).toBe(false);
-    expect(isKnownTouchDefect({ ...two, state: 'answer-step' }, 2, 'target ni-draggable', 64)).toBe(
-      false,
-    );
+  it('kindergarten trading holds 80 px at 1024 × 768 and in the short and narrow rooms, neither excused nor known (#263, #330)', () => {
+    for (const viewport of [
+      '1024x768',
+      '1024x640',
+      '1024x700',
+      '960x768',
+      '1110x600',
+      '1280x600',
+      '1366x650',
+    ]) {
+      for (const template of ['MDA.03.t1', 'MDA.05.t1', 'MDA.07.t1'] as const) {
+        for (const state of ['first', 'answer-step'] as const) {
+          const s: TouchScreen = { viewport, mode: 'k', format: 'base-ten-trade', template, state };
+          for (const control of ['ni-btn', 'ni-draggable', 'ni-pad__key', 'ni-btt__box']) {
+            const at = `${template} ${state} ${control} at ${viewport}`;
+            expect(excusedTarget(s, control, 64), at).toBe(false);
+            expect(touchFloorFor(s, control), at).toBe(80);
+            expect(knownTouchDefect(s, 1, `target ${control}`), at).toBeUndefined();
+          }
+        }
+      }
+    }
     // The 8 px gap beside the drop pads is fixed: no trading gap is known.
     const pv = { viewport: '960x600', mode: 'k', template: 'PV.04.t2' } as const;
     expect(isKnownTouchDefect(pv, 1, 'gap ni-btn ni-btt__pad', 8)).toBe(false);

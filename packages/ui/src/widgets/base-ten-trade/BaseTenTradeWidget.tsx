@@ -88,11 +88,13 @@ import {
   planPortraitSteps,
   planSteps,
   portraitLayout,
+  READ_CARD_GAP,
   READ_PAD,
   ROOT_PAD_X,
   ROOT_PAD_Y,
   ROW_GAP,
   SEAM,
+  type ShortAnswer,
   SIDE_GAP,
   type SideLayout,
   type StepsLayout,
@@ -100,6 +102,7 @@ import {
   standingGroups,
   stateCaps,
   stepsCaps,
+  stepsHeader,
   stepsHold,
   stripWidth,
   TRADE_ROW_PAD,
@@ -206,6 +209,13 @@ const ALIASES: Record<string, Column> = {
   one: 'ones',
   unit: 'ones',
 };
+/** Kindergarten's short answers in the order they are tried, each with its trade row or strips. */
+const SHORT_DISKS: readonly (readonly [ShortAnswer, boolean])[] = [
+  ['pad-beside', false],
+  ['pad-beside', true],
+];
+const SHORT_BLOCKS: typeof SHORT_DISKS = [...SHORT_DISKS, ['low-header', false]];
+
 /** The column an op argument names (the model's aliases: `tens`, `ten`, `rod`). */
 const columnArg = (v: unknown): Column | undefined =>
   typeof v === 'string' ? ALIASES[v] : undefined;
@@ -899,7 +909,10 @@ function TradeMat({
   // Kindergarten's two steps in landscape: the trade buttons in a row over the columns, and the
   // answer step's read-only mat over the card, pad and "check", when that draws the pieces larger
   // (layout.ts chooseStepsLayout), chosen with the steps.
-  const stepsLayout = useRef<StepsLayout>({ tradeRow: false, stack: false });
+  const stepsLayout = useRef<StepsLayout & { short?: ShortAnswer }>({
+    tradeRow: false,
+    stack: false,
+  });
   // Three columns of disks may step with the algorithm too: it is the answer step's card (#35).
   const canStep =
     config.goal === 'compute' && Boolean(op) && config.thenAsk === true && (!showWork || disks);
@@ -909,6 +922,7 @@ function TradeMat({
     tradeRow = true,
     stack = false,
     stepsAge: 'k' | 'g1-up' = age,
+    short?: ShortAnswer,
   ): StepsPlan | null =>
     canStep && portraitRoom
       ? room && box.fullBareW > 0 && (showWork || box.fullW > 0) && box.checkIcon > 0
@@ -947,6 +961,7 @@ function TradeMat({
             path: tradeRow && !baseCaps.disks ? reach() : path,
             tradeRow,
             stack,
+            short,
             parts: {
               bare: { w: box.bareW, h: box.bareH },
               // The answer step's card with its longest answer typed (answerPlaces digits), or the
@@ -1164,6 +1179,23 @@ function TradeMat({
         return chosen;
       }
     }
+    // Kindergarten in a short or narrow landscape room, before it takes grade 1's sizes: its two
+    // steps with the 4 × 3 pad beside the mat, or under lower headers (layout.ts ShortAnswer,
+    // #330). The largest pieces win, a tie the first.
+    if (!fitsRoom && age === 'k' && !portraitRoom) {
+      let best: { layout: typeof stepsLayout.current; unit: number } | null = null;
+      for (const [short, tradeRow] of baseCaps.disks ? SHORT_DISKS : SHORT_BLOCKS) {
+        const st = stepsFor(budgetIn(planRoom), stepsW, tradeRow, false, 'k', short);
+        if (!st?.fits || (best !== null && st.unit <= best.unit)) continue;
+        if (!stepsHold({ age, plan: st, base: baseCaps, all: allPieces() })) continue;
+        best = { layout: { tradeRow, stack: false, short }, unit: st.unit };
+      }
+      if (best) {
+        arranged.current = 'steps';
+        stepsLayout.current = best.layout;
+        return chosen;
+      }
+    }
     arranged.current = !fitsRoom ? 'tall' : chosen.side.problemInSide ? 'in-side' : 'usual';
     if (fitsRoom) return chosen;
     return chooseSide({
@@ -1319,6 +1351,8 @@ function TradeMat({
             rowW,
             side.portrait ? side.portrait.tradeRow === true : stepsLayout.current.tradeRow,
             !side.portrait && stepsLayout.current.stack,
+            age,
+            side.portrait ? undefined : stepsLayout.current.short,
           )
         : null,
     [steps, budget, box, baseCaps, path, age, portraitRoom, room, side],
@@ -1338,7 +1372,7 @@ function TradeMat({
     const want = stepFocus.current;
     stepFocus.current = null;
     if (!want) return;
-    const groups = ['.ni-btt__stepside', '.ni-btt__sgroup'];
+    const groups = ['.ni-btt__stepside', '.ni-btt__sgroup', '.ni-btt__cardrow'];
     const inGroup = (sel: string) => groups.map((g) => `${g} ${sel}`).join(', ');
     rootRef.current
       ?.querySelector<HTMLElement>(
@@ -1379,9 +1413,19 @@ function TradeMat({
     const { columns: cols } = stepsCaps(baseCaps);
     return capsOptions.map((c) => ({ ...c, columns: cols, tray: null, taken: null }));
   }, [stepsPlan, capsOptions, baseCaps]);
+  const header = (stepsPlan ? stepsHeader(stepsPlan) : undefined) ?? sizes.header;
   const plan = useMemo(
-    () => planMat({ age, width: spaceW, height: spaceH, caps: planCapsOptions, unit, tradeRow }),
-    [planCapsOptions, unit, age, spaceW, spaceH, tradeRow],
+    () =>
+      planMat({
+        age,
+        width: spaceW,
+        height: spaceH,
+        caps: planCapsOptions,
+        unit,
+        tradeRow,
+        header,
+      }),
+    [planCapsOptions, unit, age, spaceW, spaceH, tradeRow, header],
   );
   const caps = plan.caps;
   // The side panel lines up with the mat when its contents fit beside it; otherwise it starts at
@@ -2102,7 +2146,7 @@ function TradeMat({
           : n - 1
         : -1;
     const head = (
-      <div className="ni-btt__head" aria-hidden="true" style={{ height: sizes.header }}>
+      <div className="ni-btt__head" aria-hidden="true" style={{ height: header }}>
         <PieceIcon kind={c} />
         {textLabels ? <span className="ni-btt__headword">{t(COL_KEY[c])}</span> : null}
       </div>
@@ -2459,8 +2503,8 @@ function TradeMat({
           gridTemplateColumns: gridColumns,
           columnGap: gridGap,
           gridTemplateRows: tradeRow
-            ? `${tradeRowHeight(age)}px ${sizes.header + plan.bodyH}px`
-            : `${sizes.header + plan.bodyH}px`,
+            ? `${tradeRowHeight(age)}px ${header + plan.bodyH}px`
+            : `${header + plan.bodyH}px`,
           borderWidth: MAT_BORDER,
           '--btt-trade-h': `${sizes.tradeH}px`,
         } as CSSProperties
@@ -2561,6 +2605,25 @@ function TradeMat({
         {stepsPlan.flank ? check : null}
       </div>
     );
+    // `pad-beside` (layout.ts ShortAnswer, #330): Back and "check" over the 4 × 3 pad, in a column
+    // beside the mat and the problem under it.
+    const beside = stepsPlan.short === 'pad-beside';
+    const padColumn = beside ? (
+      <div className="ni-btt__stepside ni-btt__stepside--tall" data-step="answer">
+        <div className="ni-btt__steprow">
+          {stepButton('pieces')}
+          {check}
+        </div>
+        <NumberPadKeys
+          onKey={onKey}
+          onEnter={submit}
+          disabled={!interactive}
+          highlighted={pressedKey}
+          shape="4x3"
+          compact
+        />
+      </div>
+    ) : null;
     // The pieces step: the tray's waiting groups side by side, or the take-away box.
     const stepsTray =
       isPlus && !trayEmpty ? (
@@ -2772,6 +2835,7 @@ function TradeMat({
           data-arrange="steps"
           data-under="true"
           data-stack={under.stack ? 'true' : undefined}
+          data-short={stepsPlan.short}
           data-orient={orient}
           data-step={step}
           style={handRootStyle}
@@ -2807,6 +2871,16 @@ function TradeMat({
                 />
                 {check}
               </div>
+            </div>
+          ) : answering && beside ? (
+            <div
+              ref={mainRef}
+              className="ni-btt__main ni-btt__steps ni-btt__bsteps"
+              style={{ gridTemplateColumns: `auto ${under.sideW}px`, rowGap: READ_CARD_GAP }}
+            >
+              <div className="ni-btt__stepsmat">{readMat}</div>
+              <div className="ni-btt__cardrow">{showWork ? work : problemCard(true)}</div>
+              {padColumn}
             </div>
           ) : answering ? (
             <div
@@ -2869,6 +2943,7 @@ function TradeMat({
         data-goal={config.goal}
         data-op={op?.op}
         data-arrange="steps"
+        data-short={stepsPlan.short}
         data-orient={orient}
         data-step={step}
         style={handRootStyle}
@@ -2879,11 +2954,31 @@ function TradeMat({
           style={{
             gridTemplateColumns: `${stepsPlan.matW}px ${stepsPlan.sideW}px`,
             // The pad row's height in both steps: the widget keeps one height, so nothing moves.
-            gridTemplateRows: `${stepsPlan.matH}px ${stepsPadH}px`,
+            // `pad-beside`: the problem's row, down to the foot of the side.
+            gridTemplateRows: `${stepsPlan.matH}px ${
+              beside
+                ? stepsPlan.rowH + SIDE_GAP + stepsPlan.boxH - stepsPlan.matH - ROW_GAP
+                : stepsPadH
+            }px`,
           }}
         >
           <div className="ni-btt__stepsmat">{matEl}</div>
-          {answering ? (
+          {beside ? (
+            <>
+              <div className="ni-btt__cardrow">
+                {answering ? problemCard(true) : problemCard(true, false, 'bare')}
+              </div>
+              {answering ? (
+                padColumn
+              ) : (
+                <div className="ni-btt__stepside ni-btt__stepside--tall" data-step="pieces">
+                  <div className="ni-btt__steprow ni-btt__steprow--end">{stepButton('answer')}</div>
+                  {stepsTray}
+                  {stepsTake}
+                </div>
+              )}
+            </>
+          ) : answering ? (
             <>
               <div className="ni-btt__stepside" data-step="answer">
                 <div className="ni-btt__steprow" style={{ height: stepsPlan.rowH }}>

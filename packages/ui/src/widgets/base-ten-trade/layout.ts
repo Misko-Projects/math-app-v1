@@ -111,6 +111,12 @@ export interface AgeSizes {
   headerMin: Record<Column, number>;
 }
 
+/**
+ * Kindergarten's column header in a short, wide room (#330, ShortAnswer 'low-header'): its picture
+ * at grade 1's 30 px. It is no target.
+ */
+export const LOW_HEADER = 38;
+
 export function ageSizes(age: AgeMode): AgeSizes {
   if (age === 'k') {
     // K: icon-only headers and trade buttons (06 §5).
@@ -1098,6 +1104,8 @@ export interface PlanInput {
   height: number;
   /** Portrait: the trade buttons in a row over the columns, not in strips between them. */
   tradeRow?: boolean;
+  /** The columns' header, px: the age's own unless a short room lowers it (LOW_HEADER). */
+  header?: number;
 }
 
 interface OnePlanInput extends Omit<PlanInput, 'caps'> {
@@ -1126,6 +1134,7 @@ export function measurePlan(
   const row = input.tradeRow === true;
   const disks = caps.disks === true;
   const sz = ageSizes(age);
+  const header = input.header ?? sz.header;
   const cols = caps.columns;
   const tray = caps.tray;
   const colW = { hundreds: 0, tens: 0, ones: 0 } as Record<Column, number>;
@@ -1165,7 +1174,7 @@ export function measurePlan(
   const matW = 2 * MAT_BORDER + cols.reduce((a, c) => a + colW[c], 0) + strips;
   // The trade strip spans header and body: two buttons and a gap between them. The trade row
   // stands over the columns instead, so the body needs only its pieces' room.
-  const stripNeed = row ? 0 : 2 * sz.tradeH + GAP + 2 * 8 - sz.header;
+  const stripNeed = row ? 0 : 2 * sz.tradeH + GAP + 2 * 8 - header;
   const piecesH = Math.max(
     0,
     ...cols.map((c) => contentH(c, planned(c), u, perRowFor(c, rodsPerRow, flatsPerRow), disks)),
@@ -1190,7 +1199,7 @@ export function measurePlan(
     // At least a target tall (the nest is where pieces are dropped).
     nestH = Math.max(sz.target + 2 * GAP, nestHeightFor(arranged?.h ?? 0));
   }
-  const matH = 2 * MAT_BORDER + (row ? tradeRowHeight(age) : 0) + sz.header + bodyH;
+  const matH = 2 * MAT_BORDER + (row ? tradeRowHeight(age) : 0) + header + bodyH;
   const totalH = matH + (trayH > 0 ? ROW_GAP + trayH : 0) + (nestH > 0 ? ROW_GAP + nestH : 0);
   return {
     u,
@@ -1638,6 +1647,41 @@ export interface StepsPlan {
    * absent: in strips between them.
    */
   tradeRow?: true;
+  /** Kindergarten's answer in a short or narrow room (ShortAnswer, #330); absent: as before. */
+  short?: ShortAnswer;
+}
+
+/**
+ * Kindergarten's two steps in the short or narrow landscape rooms where its 80 px parts fit no
+ * arrangement above (#330). The number pad is what does not fit: one row of keys is 1000 px wide,
+ * and two or three rows under the mat leave the mat too little height. Two ways out:
+ * - `pad-beside`: the 4 × 3 pad beside the mat, Back and "check" over it, and the problem or the
+ *   algorithm under the mat. The mat gives up the card's height, not the pad's. Blocks keep one
+ *   live mat in both steps, the bare problem under it on the pieces step; disks have their
+ *   read-only columns on the answer step, as ever (UnderPlan). It needs 374 px of height: the pad's
+ *   276, SIDE_GAP and a button's 86.
+ * - `low-header`: blocks over the one-row pad, their column headers LOW_HEADER tall. It needs the
+ *   row's 1000 px of width.
+ * Both keep 8 px to spare in the lowest rooms the checks play (394 and 354 px of height): the play
+ * screen's header is 6 px taller once an answer is right, and the item must keep its layout there.
+ * At 960 × 600 the room is 850 × 354 px, too low for the first and too narrow for the second: it
+ * keeps grade 1's sizes (06 §4's exception).
+ */
+export type ShortAnswer = 'pad-beside' | 'low-header';
+
+/**
+ * `pad-beside` with disks: between the read-only mat and the problem or the algorithm under it. Neither
+ * is a target, so ROW_GAP's 12 px between targets is not needed.
+ */
+export const READ_CARD_GAP = 8;
+
+/** `pad-beside`'s column: Back and "check" over the 4 × 3 pad, w × h. */
+export function padBesideSize(button: number, age: AgeMode) {
+  const pad = padSize('4x3', age);
+  return {
+    w: Math.max(pad.w, 2 * button + SIDE_GAP),
+    h: stepButtonHeight(age) + SIDE_GAP + pad.h,
+  };
 }
 
 /**
@@ -1794,6 +1838,10 @@ export function stackGroup(card: { w: number; h: number }, button: number, age: 
   };
 }
 
+/** The steps' column headers, px: lower than the age's own only for `low-header`. */
+export const stepsHeader = (plan: StepsPlan): number | undefined =>
+  plan.short === 'low-header' ? LOW_HEADER : undefined;
+
 /**
  * Whether the steps' room holds `all` (every piece of the item, wherever it is now: on the mat, in
  * the take-away box, or waiting in the tray) at the plan's unit: on the mat as it would be with all
@@ -1812,7 +1860,8 @@ export function stepsHold(o: { age: AgeMode; plan: StepsPlan; base: MatCaps; all
   }
   const caps = stateCaps(stepsCaps(base), all, null, null);
   const tradeRow = plan.portrait?.tradeRow === true || plan.tradeRow === true;
-  if (!firstFit({ age, width: plan.matW, height: plan.matH, caps, tradeRow }, plan.unit)) {
+  const header = stepsHeader(plan);
+  if (!firstFit({ age, width: plan.matW, height: plan.matH, caps, tradeRow, header }, plan.unit)) {
     return false;
   }
   if (!base.taken) return true;
@@ -1837,7 +1886,11 @@ export function planSteps(o: {
   tradeRow?: boolean;
   /** Three columns of disks: the stacked answer step (UnderPlan.stack); else the mat beside the card. */
   stack?: boolean;
+  /** Kindergarten's answer in a short or narrow room (ShortAnswer); else the pad under the mat. */
+  short?: ShortAnswer;
 }): StepsPlan {
+  // A short answer has one pad: the 4 × 3 beside the mat, or the one row under lower headers.
+  if (o.short) return planStepsPad({ ...o, pad: o.short === 'pad-beside' ? '4x3' : 'row' });
   // The stacked answer step has one pad, the 4 × 3 beside the card.
   if (o.stack && o.base.disks) return planStepsPad({ ...o, pad: '4x3' });
   // The pad on the answer step: one row of keys under the mat; where that row is wider than the
@@ -1872,22 +1925,29 @@ function planStepsWith(o: {
   parts: StepsParts;
   pad: StepsPad;
   tradeRow?: boolean;
+  short?: ShortAnswer;
 }): StepsPlan {
-  const { age, width, height, parts, pad } = o;
+  const { age, width, height, parts, pad, short } = o;
   const tradeRow = o.tradeRow === true;
+  const beside = short === 'pad-beside';
+  const header = short === 'low-header' ? LOW_HEADER : undefined;
   const caps = stepsCaps(o.base);
   const disks = caps.disks === true;
   const range = unitRange(disks);
   const btnH = stepButtonHeight(age);
   const padBox = padSize(pad, age);
-  const matH = height - ROW_GAP - padBox.h;
-  // The answer step's side: the problem and "check" in a row, Back under them, above the pad row.
-  const answerW = parts.card.w + SIDE_GAP + parts.button;
+  const column = padBesideSize(parts.button, age);
+  // Under the mat: the pad, or (`pad-beside`) the problem, bare and then with its answer box.
+  const matH = height - ROW_GAP - (beside ? Math.max(parts.bare.h, parts.card.h) : padBox.h);
+  // The answer step's side: the problem and "check" in a row, Back under them, above the pad row;
+  // or (`pad-beside`) Back and "check" over the pad.
+  const answerW = beside ? column.w : parts.card.w + SIDE_GAP + parts.button;
   const answerH = Math.max(parts.card.h, btnH) + SIDE_GAP + btnH;
-  // The pieces step's side: the bare problem and Next in a row, then the tray or the take-away.
-  const bareW = parts.bare.w + SIDE_GAP + parts.button;
+  // The pieces step's side: the bare problem and Next in a row, then the tray or the take-away
+  // (`pad-beside`: Next alone over them, where "check" will be).
+  const bareW = beside ? parts.button : parts.bare.w + SIDE_GAP + parts.button;
   // Both steps' first rows are one height (stepRowHeight), so Next stands exactly where "check" will.
-  const bareH = stepRowHeight(age, parts);
+  const bareH = beside ? btnH : stepRowHeight(age, parts);
   const boxH = height - bareH - SIDE_GAP;
   const pending = o.path[0]?.pending ?? null;
   // The take-away box holds whatever a child can take from the planned mat, not only the answer's
@@ -1904,11 +1964,25 @@ function planStepsWith(o: {
     const sideW = Math.ceil(Math.max(answerW, bareW, box.w));
     const matRoom = width - GAP - sideW;
     const one = (c: MatCaps) =>
-      firstFit({ age, width: matRoom, height: matH, caps: c, tradeRow }, u);
+      firstFit({ age, width: matRoom, height: matH, caps: c, tradeRow, header }, u);
     const fitsMat = one(caps) !== null || statePath.every((c) => one(c) !== null);
-    const loose = measurePlan({ age, width: matRoom, height: matH, caps, tradeRow }, u, 20, 2);
-    const overW = Math.max(0, fitsMat ? 0 : loose.matW - matRoom, padBox.w - width);
-    const overH = Math.max(0, fitsMat ? 0 : loose.totalH - matH, answerH - matH, box.h - boxH);
+    const loose = measurePlan(
+      { age, width: matRoom, height: matH, caps, tradeRow, header },
+      u,
+      20,
+      2,
+    );
+    const overW = Math.max(
+      0,
+      fitsMat ? 0 : loose.matW - matRoom,
+      beside ? parts.card.w - matRoom : padBox.w - width,
+    );
+    const overH = Math.max(
+      0,
+      fitsMat ? 0 : loose.totalH - matH,
+      beside ? column.h - height : answerH - matH,
+      box.h - boxH,
+    );
     const p: StepsPlan = {
       fits: fitsMat && overW === 0 && overH === 0,
       unit: u,
@@ -1919,8 +1993,9 @@ function planStepsWith(o: {
       rowH: bareH,
       over: { w: Math.ceil(overW), h: Math.ceil(overH) },
       ...(pad === 'row' ? {} : { pad }),
-      ...(padFlanked(pad, age, width, parts.button) ? { flank: true as const } : {}),
+      ...(!beside && padFlanked(pad, age, width, parts.button) ? { flank: true as const } : {}),
       ...(tradeRow ? { tradeRow: true as const } : {}),
+      ...(short ? { short } : {}),
     };
     if (p.fits) return p;
     if (!best || p.over.w + p.over.h < best.over.w + best.over.h) best = p;
@@ -1983,9 +2058,12 @@ function planUnder(o: {
   pad: StepsPad;
   tradeRow?: boolean;
   stack?: boolean;
+  short?: ShortAnswer;
 }): StepsPlan {
   const { age, width, height, parts, pad } = o;
   const tradeRow = o.tradeRow === true;
+  const beside = o.short === 'pad-beside';
+  const column = padBesideSize(parts.button, age);
   const stack = o.stack === true && o.base.disks === true;
   const group = stackGroup(parts.card, parts.button, age);
   const caps = stepsCaps(o.base);
@@ -2021,23 +2099,27 @@ function planUnder(o: {
     const bodyH = Math.ceil(m.piecesH + 2 * READ_PAD);
     const ansW = 2 * MAT_BORDER + caps.columns.length * colA;
     const ansH = 2 * MAT_BORDER + bodyH;
-    const ansSide = width - GAP - ansW;
+    const ansSide = beside ? column.w : width - GAP - ansW;
     // The answer step: the read-only mat beside the card, the pad under both; or (stack) the mat
-    // over the group.
+    // over the group; or (`pad-beside`) the mat over the card, the pad's column beside both.
     const overW = Math.max(
       0,
       m.matW - matW,
       box.w - width,
       ...(stack
         ? [ansW - width, group.w - width]
-        : [parts.card.w - ansSide, padBox.w - width, 2 * parts.button + SIDE_GAP - ansW]),
+        : beside
+          ? [Math.max(ansW, parts.card.w) + GAP + column.w - width]
+          : [parts.card.w - ansSide, padBox.w - width, 2 * parts.button + SIDE_GAP - ansW]),
     );
     const overH = Math.max(
       0,
       box.h - boxH,
       ...(stack
         ? [ansH + ROW_GAP + group.h - height]
-        : [parts.card.h - roomH, ansH + SIDE_GAP + btnH - roomH]),
+        : beside
+          ? [ansH + READ_CARD_GAP + parts.card.h - height, column.h - height]
+          : [parts.card.h - roomH, ansH + SIDE_GAP + btnH - roomH]),
     );
     const p: StepsPlan = {
       fits: overW === 0 && overH === 0,
@@ -2059,8 +2141,11 @@ function planUnder(o: {
         ...(stack ? { stack: { groupW: group.w, groupH: group.h } } : {}),
       },
       ...(pad === 'row' ? {} : { pad }),
-      ...(!stack && padFlanked(pad, age, width, parts.button) ? { flank: true as const } : {}),
+      ...(!stack && !beside && padFlanked(pad, age, width, parts.button)
+        ? { flank: true as const }
+        : {}),
       ...(tradeRow ? { tradeRow: true as const } : {}),
+      ...(beside ? { short: 'pad-beside' as const } : {}),
     };
     if (p.fits) return p;
     if (!best || p.over.w + p.over.h < best.over.w + best.over.h) best = p;
