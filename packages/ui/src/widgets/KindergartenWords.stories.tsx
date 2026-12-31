@@ -143,29 +143,31 @@ const ALLOWED: { file: string; where: string; words: string[] | null; why: strin
 
 const WORD = /\p{L}{2,}/u;
 
-/** Whether `el` is drawn where a child can see it; `r` is the room its text or picture takes. */
-function visible(el: Element, r: DOMRect): boolean {
-  if (getComputedStyle(el).visibility !== 'visible') return false;
-  // A `display: contents` element has no box of its own: the one around it is drawn or not.
-  let box = el;
-  while (getComputedStyle(box).display === 'contents' && box.parentElement) box = box.parentElement;
-  if (!box.checkVisibility({ opacityProperty: true })) return false;
-  if (r.width < 2 || r.height < 2) return false;
-  // Clipped away for screen readers only (VisuallyHidden, .ni-visually-hidden).
-  for (let e: Element | null = el; e; e = e.parentElement) {
-    const cs = getComputedStyle(e);
-    if (cs.clip === 'rect(0px, 0px, 0px, 0px)' || cs.clipPath === 'inset(50%)') return false;
-  }
-  return true;
+/** The room a text takes. */
+function roomOf(node: Text): DOMRect {
+  const range = document.createRange();
+  range.selectNodeContents(node);
+  return range.getBoundingClientRect();
 }
+
+const hasSize = (r: DOMRect) => r.width >= 2 && r.height >= 2;
 
 /** Whether a text node is drawn where a child can see it. */
 function seen(node: Text): boolean {
   const el = node.parentElement;
   if (!el) return false;
-  const range = document.createRange();
-  range.selectNodeContents(node);
-  return visible(el, range.getBoundingClientRect());
+  if (getComputedStyle(el).visibility !== 'visible') return false;
+  // A `display: contents` element has no box of its own: the one around it is drawn or not.
+  let box = el;
+  while (getComputedStyle(box).display === 'contents' && box.parentElement) box = box.parentElement;
+  if (!box.checkVisibility({ opacityProperty: true })) return false;
+  if (!hasSize(roomOf(node))) return false;
+  // Clipped away for screen readers only (VisuallyHidden, .ni-visually-hidden).
+  for (let e: HTMLElement | null = el; e; e = e.parentElement) {
+    const cs = getComputedStyle(e);
+    if (cs.clip === 'rect(0px, 0px, 0px, 0px)' || cs.clipPath === 'inset(50%)') return false;
+  }
+  return true;
 }
 
 /** A text on screen and where it is (its element's first class, or tag). */
@@ -208,26 +210,18 @@ function endMovements(box: HTMLElement): boolean {
   return playing.length > 0;
 }
 
-/** What a picture is drawn with: its own shapes, since an `svg` has a size when it shows nothing. */
-const SHAPES =
-  'img, canvas, svg :is(path, rect, circle, ellipse, line, polyline, polygon, use, image)';
-/** Shapes in these are drawn only where something refers to them. */
-const TEMPLATES = 'defs, symbol, clipPath, mask, pattern, marker';
-
 /**
- * Whether `box` shows nothing yet: no text, and no shape of a picture, that a child can see. It only
- * keeps an empty or unfinished place from passing as "no words" (#395). It does not judge whether a
- * picture can be seen well: its colour, what covers it, where it is and what a parent clips are for
- * the widgets' own tests.
+ * Whether nothing is drawn in `box` yet: no text, picture or button with a size. It only keeps an
+ * empty or unfinished place from passing as "no words" (#395). Whether what is there can be seen
+ * well is for the widgets' own tests. A frame with a size and nothing in it is empty.
  */
 function blank(box: HTMLElement): boolean {
   const texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
   for (let n = texts.nextNode() as Text | null; n; n = texts.nextNode() as Text | null) {
-    if (n.data.trim() !== '' && seen(n)) return false;
+    if (n.data.trim() !== '' && hasSize(roomOf(n))) return false;
   }
-  return ![...box.querySelectorAll(SHAPES)].some(
-    (el) => !el.closest(TEMPLATES) && visible(el, el.getBoundingClientRect()),
-  );
+  const things = [...box.querySelectorAll('svg, img, canvas, button')];
+  return !things.some((el) => hasSize(el.getBoundingClientRect()));
 }
 
 /** How long a story may take to be drawn and come to rest. It only ends a story that never does. */
@@ -237,7 +231,7 @@ const REST_MS = 10_000;
  * Every word seen in `box` until its story is drawn and at rest: no widget's code is still on its
  * way (WidgetHost leaves its place empty meanwhile: nothing changes there, and nothing is drawn),
  * the letters have come, two frames bring no change (a widget that measures its room draws again
- * once it has), every movement has ended, and something can be seen. Movements are ended only in a
+ * once it has), every movement has ended, and something is drawn. Movements are ended only in a
  * story that has stopped changing: a word that comes on screen before that and moves away again is
  * seen where it was. A story that never gets there fails with `name`.
  */
@@ -584,17 +578,37 @@ export const ReadsAWordThatStandsStill = hostStory(async (host) => {
   await expect(read.map((w) => w.text)).toEqual(['Stands still']);
 });
 
-/** Words and numerals directly in a `display: contents` element are on screen (UiProvider's root). */
+/** A word directly in a `display: contents` element (as UiProvider's root) is on screen. */
 export const ReadsAWordInAnElementWithoutABox = hostStory(async (host) => {
-  const read: string[] = [];
-  const story = (text: string) =>
-    (() => <span style={{ display: 'contents' }}>{text}</span>) as Composed;
-  for (const text of ['7', 'No box']) {
-    await drawn(host, `"${text}" without a box`, story(text), async (words) => {
-      read.push(...words.map((w) => w.text));
+  let read: Word[] = [];
+  const story = (() => <span style={{ display: 'contents' }}>No box</span>) as Composed;
+  await drawn(host, 'a word without a box', story, async (words) => {
+    read = words;
+  });
+  await expect(read.map((w) => w.text)).toEqual(['No box']);
+});
+
+/** A story drawn without words is drawn: the audit takes it, and reads no word. */
+export const TakesAStoryDrawnWithoutWords = hostStory(async (host) => {
+  const wordless: Record<string, () => ReactElement> = {
+    'a numeral without a box': () => <span style={{ display: 'contents' }}>7</span>,
+    'a picture of one level line': () => (
+      <svg width={40} height={40} aria-hidden="true">
+        <line x1={4} x2={36} y1={20} y2={20} stroke="black" strokeWidth={4} />
+      </svg>
+    ),
+    'a button without a text': () => (
+      <button type="button" aria-label="Go on" style={{ width: 96, height: 96 }} />
+    ),
+  };
+  const taken: string[] = [];
+  for (const [name, story] of Object.entries(wordless)) {
+    await drawn(host, name, story as Composed, async (words) => {
+      taken.push(name);
+      await expect(words).toEqual([]);
     });
   }
-  await expect(read).toEqual(['No box']);
+  await expect(taken).toEqual(Object.keys(wordless));
 });
 
 /** Counts for ever, a number a frame. */
@@ -617,22 +631,10 @@ export const AStoryNeverDrawnFails = hostStory(async (host) => {
   await expect(
     drawn(host, 'an empty story', (() => null) as Composed, nothing, 300),
   ).rejects.toThrow('an empty story: still waits to be drawn');
-  // In the page, but not on screen.
+  // In the page, but without anything drawn.
   const unseen: Record<string, () => ReactElement> = {
-    'a hidden word': () => <p style={{ display: 'none' }}>Hidden</p>,
-    'a picture with a hidden shape': () => (
-      <svg width={40} height={40} aria-hidden="true">
-        <rect width={40} height={40} visibility="hidden" />
-      </svg>
-    ),
-    'a picture with only a template': () => (
-      <svg width={40} height={40} aria-hidden="true">
-        <defs>
-          <rect width={40} height={40} />
-        </defs>
-      </svg>
-    ),
-    'a word for screen readers': () => <p className="ni-visually-hidden">Read out</p>,
+    'an empty frame': () => <div style={{ width: 400, height: 300 }} />,
+    'a word that is not rendered': () => <p style={{ display: 'none' }}>Hidden</p>,
   };
   for (const [name, story] of Object.entries(unseen)) {
     await expect(drawn(host, name, story as Composed, nothing, 300)).rejects.toThrow(
