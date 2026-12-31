@@ -8,7 +8,7 @@
 // exactly the whole (same count, same names). Needs Chromium (the browser projects collect their
 // tests in it), so it runs in a stories job, not in `verify`.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, openSync, readFileSync } from 'node:fs';
+import { closeSync, mkdtempSync, openSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -56,11 +56,14 @@ export function listGroups(files, source) {
   );
 }
 
+// The two texts below are known word for word, on purpose: when a package changes one of them, the
+// check fails as it would without the fallback, and never passes something over.
 /** What Vitest prints for a file that met a module another file left mocked (vitest#10886). */
 const LEAKED =
-  /^Error: Failed to import test file .+\nCaused by: Error: Mock \S+ wasn't registered\. This is probably a Vitest error\. .+\n ❯ \S+:\d+:\d+$/gm;
-/** The notice of @cloudflare/vitest-pool-workers, which each start prints first. */
-const NOTICE = /^=+\nWARNING: @cloudflare\/vitest-pool-workers [^=]+\n=+$/gm;
+  /^Error: Failed to import test file \S+\nCaused by: Error: Mock \S+ wasn't registered\. This is probably a Vitest error\. Please, open a new issue with reproduction\.\n ❯ \S+:\d+:\d+$/gm;
+/** The notice of @cloudflare/vitest-pool-workers, which each start prints first, word for word. */
+const NOTICE =
+  /^=+\nWARNING: @cloudflare\/vitest-pool-workers has been renamed to @cloudflare\/vitest-plugin\.\nThis package will not receive future updates\.\nRun `npx @cloudflare\/codemods vitest:pool-workers-to-vitest-plugin` to migrate\.\n=+$/gm;
 
 /**
  * Whether a failed `vitest list` met the leaked mock and nothing else: it ended by itself, and no
@@ -76,16 +79,18 @@ export function onlyLeakedMocks({ status, stderr = '' }) {
 function runVitest(args) {
   const dir = mkdtempSync(join(tmpdir(), 'split-'));
   const [out, log] = [join(dir, 'list.json'), join(dir, 'stderr.log')];
+  const stderr = openSync(log, 'w');
   const said = () => readFileSync(log, 'utf8');
   try {
     execFileSync('pnpm', ['exec', 'vitest', 'list', ...args, `--json=${out}`], {
       cwd: root,
-      stdio: ['ignore', 'ignore', openSync(log, 'w')],
+      stdio: ['ignore', 'ignore', stderr],
     });
     return JSON.parse(readFileSync(out, 'utf8'));
   } catch (e) {
     throw Object.assign(e, { stderr: said() });
   } finally {
+    closeSync(stderr);
     process.stderr.write(said());
   }
 }

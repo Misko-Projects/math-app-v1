@@ -74,7 +74,7 @@ describe('the stories split check (scripts/check-test-split.mjs)', () => {
   describe('when `vitest list` fails', () => {
     // As CI prints it, colours and all.
     const E = '\u001b';
-    const notice = `\n=====\nWARNING: @cloudflare/vitest-pool-workers has been renamed to @cloudflare/vitest-plugin.\nThis package will not receive future updates.\n=====\n\n`;
+    const notice = `\n=====\nWARNING: @cloudflare/vitest-pool-workers has been renamed to @cloudflare/vitest-plugin.\nThis package will not receive future updates.\nRun \`npx @cloudflare/codemods vitest:pool-workers-to-vitest-plugin\` to migrate.\n=====\n\n`;
     const leaked = (file: string) =>
       `${E}[31m${E}[1mError${E}[22m: Failed to import test file /w/${file}${E}[39m\n${E}[31m${E}[1mCaused by: Error${E}[22m: Mock /src/plan.ts wasn't registered. This is probably a Vitest error. Please, open a new issue with reproduction.${E}[39m\n${E}[90m ${E}[2m❯${E}[22m ../../src/plan.ts:${E}[2m2:65${E}[22m${E}[39m\n\n`;
     const failure = (stderr: string, status: number | null = 1) =>
@@ -119,6 +119,18 @@ describe('the stories split check (scripts/check-test-split.mjs)', () => {
         failure(`${leaked('b')}Error: browser page crashed\n`),
       ],
       ['another error before it', failure(`Error: browser page crashed\n${leaked('b')}`)],
+      [
+        'the notice with one word changed',
+        failure(notice.replace('renamed', 'moved') + leaked('b')),
+      ],
+      [
+        'another error inside the notice of the package',
+        failure(notice.replace('Run ', 'Error: browser page crashed\nRun ') + leaked('b')),
+      ],
+      [
+        'more words on a line of the report',
+        failure(leaked('b').replace('reproduction.', 'reproduction. Error: browser page crashed')),
+      ],
       [
         'another file that fails for its own reason',
         failure(
