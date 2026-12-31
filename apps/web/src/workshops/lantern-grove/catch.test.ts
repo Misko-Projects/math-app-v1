@@ -75,6 +75,9 @@ describe('the standing lantern', () => {
     expect(view(tap(7, {}, 'stone'))).toBeNull();
     expect(view(tap(7, { mode: 'ordinal' }))).toBeNull();
     expect(view(tap(21))).toBeNull();
+    // A set split in two parts has no one number to gather.
+    const split = { ...make(5), mode: 'take-away', start: 5 } as unknown as WidgetConfig;
+    expect(view(split, cue('right'), set(2), 'CPS.01.t1')).toBeNull();
     expect(view({ format: 'dot-flash' } as unknown as WidgetConfig)).toBeNull();
     expect(catchView({ cue: null, given: null })).toBeNull();
   });
@@ -110,6 +113,17 @@ describe('the lights', () => {
       }
     },
   );
+
+  it('stand in the middle of the glass, as much room above them as below', () => {
+    for (const look of Object.values(LOOKS)) {
+      for (let n = 1; n <= 20; n += 1) {
+        const { top, bottom, lights } = catchLayout(look, n);
+        const above = Math.min(...lights.map((l) => l.y)) - top;
+        const below = bottom - Math.max(...lights.map((l) => l.y)) - look.light;
+        expect(above).toBeCloseTo(below, 5);
+      }
+    }
+  });
 
   it('is one size for every number up to ten, and before every answer', () => {
     for (const look of Object.values(LOOKS)) {

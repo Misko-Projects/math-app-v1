@@ -30,7 +30,10 @@ export function countsFireflies(templateId: string, widget: WidgetConfig): boole
   if (w.format === 'tap-count') {
     return w.mode === 'how-many' && w.set.sprite === 'firefly' && w.set.count <= CATCH_MAX;
   }
-  return w.format === 'make-set' && w.source.sprite === 'firefly' && w.target <= CATCH_MAX;
+  if (w.format !== 'make-set' || w.source.sprite !== 'firefly') return false;
+  // A set to split in two has two numbers, not one to gather: it keeps today's screen.
+  const split = w.mode === 'take-away' && w.target === w.start;
+  return !split && w.target <= CATCH_MAX;
 }
 
 /** The fireflies of an accepted answer: the set counted, or the set the child made. */

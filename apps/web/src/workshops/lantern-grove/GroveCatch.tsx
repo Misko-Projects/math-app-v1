@@ -65,7 +65,10 @@ export function catchLayout(look: Look, count: number) {
   const glassW = (beside ? 2 * row + look.tens : row) + 2 * AIR;
   const { top } = look;
   const bottom = look.h - look.foot;
-  const lightsH = below ? 2 * pair + look.tens : pair;
+  // The rows in use stand in the middle of the glass, whatever the number.
+  const rows = (n: number) => (n > FIVE ? pair : look.light);
+  const lightsH =
+    below && count > TEN ? pair + look.tens + rows(count - TEN) : rows(Math.min(count, TEN));
   const x0 = EAVE + POST + AIR;
   const y0 = top + (bottom - top - lightsH) / 2;
   const lights = Array.from({ length: count }, (_, i) => {

@@ -2657,7 +2657,7 @@ ui.grove.catch:
   text: "A lantern for the fireflies"
   level: K
 ui.grove.catch.lit:
-  text: "The fireflies are in the lantern!"
+  text: "The lantern is on!"
   level: K
 ui.grove.catch.empty:
   text: "The lantern is empty"
