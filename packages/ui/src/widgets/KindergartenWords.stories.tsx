@@ -210,29 +210,27 @@ function endMovements(box: HTMLElement): boolean {
   return playing.length > 0;
 }
 
-/** A shape of a picture. One in a template is drawn only where something refers to it. */
-const SHAPE = 'svg :is(path, rect, circle, ellipse, line, polyline, polygon)';
-const TEMPLATE = 'defs, symbol, clipPath, mask, pattern, marker';
+/** Whether a picture holds anything: the browser's own box of what is drawn in it, templates not. */
+function holdsAnything(svg: SVGSVGElement): boolean {
+  const { width, height } = svg.getBBox();
+  // A level or upright line has a length only.
+  return width > 0 || height > 0;
+}
 
 /**
- * Whether nothing is drawn in `box` yet: no text, no button and no shape of a picture. It only
- * keeps an empty or unfinished place from passing as "no words" (#395). Whether what is there can
- * be seen well is for the widgets' own tests. A frame with nothing in it is empty, and an `svg` is
- * a frame.
+ * Whether nothing is drawn in `box` yet: no text, no button and no picture that holds anything. It
+ * only keeps an empty or unfinished place from passing as "no words" (#395). Whether what is there
+ * can be seen well is for the widgets' own tests. A frame with nothing in it is empty, and an `svg`
+ * is a frame.
  */
 function blank(box: HTMLElement): boolean {
   const texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
   for (let n = texts.nextNode() as Text | null; n; n = texts.nextNode() as Text | null) {
     if (n.data.trim() !== '' && hasSize(roomOf(n))) return false;
   }
-  if ([...box.querySelectorAll('button')].some((el) => hasSize(el.getBoundingClientRect()))) {
-    return false;
-  }
-  return ![...box.querySelectorAll(SHAPE)].some((el) => {
-    // A level or upright line has a length only.
-    const r = el.getBoundingClientRect();
-    return Math.max(r.width, r.height) >= 2 && !el.closest(TEMPLATE);
-  });
+  const buttons = [...box.querySelectorAll('button')];
+  if (buttons.some((el) => hasSize(el.getBoundingClientRect()))) return false;
+  return ![...box.querySelectorAll('svg')].some(holdsAnything);
 }
 
 /** How long a story may take to be drawn and come to rest. It only ends a story that never does. */
@@ -608,6 +606,21 @@ export const TakesAStoryDrawnWithoutWords = hostStory(async (host) => {
         <line x1={4} x2={36} y1={20} y2={20} stroke="black" strokeWidth={4} />
       </svg>
     ),
+    'a picture drawn from a template': () => (
+      <svg width={40} height={40} aria-hidden="true">
+        <defs>
+          <circle id="audit-dot" cx={20} cy={20} r={8} />
+        </defs>
+        <use href="#audit-dot" />
+      </svg>
+    ),
+    'a picture in a picture': () => (
+      <svg width={40} height={40} aria-hidden="true">
+        <svg width={20} height={20} aria-hidden="true">
+          <circle cx={10} cy={10} r={8} />
+        </svg>
+      </svg>
+    ),
     'a button without a text': () => (
       <button type="button" aria-label="Go on" style={{ width: 96, height: 96 }} />
     ),
@@ -652,6 +665,23 @@ export const AStoryNeverDrawnFails = hostStory(async (host) => {
         <defs>
           <rect width={40} height={40} />
         </defs>
+      </svg>
+    ),
+    'a picture with only a symbol': () => (
+      <svg width={40} height={40} aria-hidden="true">
+        <symbol id="audit-unused">
+          <rect width={40} height={40} />
+        </symbol>
+      </svg>
+    ),
+    'a picture with a shape that is not rendered': () => (
+      <svg width={40} height={40} aria-hidden="true">
+        <rect width={40} height={40} style={{ display: 'none' }} />
+      </svg>
+    ),
+    'an empty picture in a picture': () => (
+      <svg width={40} height={40} aria-hidden="true">
+        <svg width={20} height={20} aria-hidden="true" />
       </svg>
     ),
   };
