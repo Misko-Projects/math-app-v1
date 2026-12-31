@@ -230,7 +230,8 @@ function blank(box: HTMLElement): boolean {
   }
   const buttons = [...box.querySelectorAll('button')];
   if (buttons.some((el) => hasSize(el.getBoundingClientRect()))) return false;
-  return ![...box.querySelectorAll('svg')].some(holdsAnything);
+  // The outermost svg has the box of all it draws; one in it may be a template that is not drawn.
+  return ![...box.querySelectorAll<SVGSVGElement>('svg:not(svg svg)')].some(holdsAnything);
 }
 
 /** How long a story may take to be drawn and come to rest. It only ends a story that never does. */
@@ -265,6 +266,8 @@ async function wordsAtRest(name: string, box: HTMLElement, within = REST_MS): Pr
       await frames(2);
       // Seen at any look counts: a word that comes and goes before the rest is on screen too.
       for (const w of wordsIn(box)) words.set(`${w.where} ${w.text}`, w);
+      // What `use` draws is not in the page's tree: a word in it could not be found.
+      if (box.querySelector('use')) throw new Error(`${name}: draws with <use>, which hides words`);
       const waiting = waitsFor();
       if (waiting === null) return [...words.values()];
       if (performance.now() > until) throw new Error(`${name}: still waits ${waiting}`);
@@ -606,14 +609,6 @@ export const TakesAStoryDrawnWithoutWords = hostStory(async (host) => {
         <line x1={4} x2={36} y1={20} y2={20} stroke="black" strokeWidth={4} />
       </svg>
     ),
-    'a picture drawn from a template': () => (
-      <svg width={40} height={40} aria-hidden="true">
-        <defs>
-          <circle id="audit-dot" cx={20} cy={20} r={8} />
-        </defs>
-        <use href="#audit-dot" />
-      </svg>
-    ),
     'a picture in a picture': () => (
       <svg width={40} height={40} aria-hidden="true">
         <svg width={20} height={20} aria-hidden="true">
@@ -633,6 +628,39 @@ export const TakesAStoryDrawnWithoutWords = hostStory(async (host) => {
     });
   }
   await expect(taken).toEqual(Object.keys(wordless));
+});
+
+/** A word drawn with `use` cannot be found, so the audit refuses a story with one, by its name. */
+export const RefusesAStoryDrawnWithUse = hostStory(async (host) => {
+  const reused: Record<string, () => ReactElement> = {
+    'a word drawn with use': () => (
+      <>
+        <svg style={{ display: 'none' }} aria-hidden="true">
+          <symbol id="audit-badge">
+            <text x={4} y={24}>
+              Again
+            </text>
+          </symbol>
+        </svg>
+        <svg width={100} height={40} aria-hidden="true">
+          <use href="#audit-badge" />
+        </svg>
+      </>
+    ),
+    'a picture drawn with use': () => (
+      <svg width={40} height={40} aria-hidden="true">
+        <defs>
+          <circle id="audit-dot" cx={20} cy={20} r={8} />
+        </defs>
+        <use href="#audit-dot" />
+      </svg>
+    ),
+  };
+  for (const [name, story] of Object.entries(reused)) {
+    await expect(drawn(host, name, story as Composed, async () => {})).rejects.toThrow(
+      `${name}: draws with <use>, which hides words`,
+    );
+  }
 });
 
 /** Counts for ever, a number a frame. */
@@ -664,6 +692,15 @@ export const AStoryNeverDrawnFails = hostStory(async (host) => {
       <svg width={40} height={40} aria-hidden="true">
         <defs>
           <rect width={40} height={40} />
+        </defs>
+      </svg>
+    ),
+    'a picture with a picture as its template': () => (
+      <svg width={40} height={40} aria-hidden="true">
+        <defs>
+          <svg width={40} height={40} aria-hidden="true">
+            <circle cx={20} cy={20} r={8} />
+          </svg>
         </defs>
       </svg>
     ),
