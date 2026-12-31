@@ -8,10 +8,11 @@
 // exactly the whole (same count, same names). Needs Chromium (the browser projects collect their
 // tests in it), so it runs in a stories job, not in `verify`.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, openSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stripVTControlCharacters } from 'node:util';
 
 /**
  * Compares the tests of a whole project with those of its parts.
@@ -55,33 +56,55 @@ export function listGroups(files, source) {
   );
 }
 
-function list(args) {
-  const vitest = (more) => {
-    const out = join(mkdtempSync(join(tmpdir(), 'split-')), 'list.json');
-    execFileSync('pnpm', ['exec', 'vitest', 'list', ...more, `--json=${out}`], {
+/** What Vitest prints for a file that met a module another file left mocked (vitest#10886). */
+const LEAKED =
+  /^Error: Failed to import test file .+\nCaused by: Error: Mock \S+ wasn't registered\. This is probably a Vitest error\. .+\n ❯ \S+:\d+:\d+$/gm;
+/** The notice of @cloudflare/vitest-pool-workers, which each start prints first. */
+const NOTICE = /^=+\nWARNING: @cloudflare\/vitest-pool-workers [^=]+\n=+$/gm;
+
+/**
+ * Whether a failed `vitest list` met the leaked mock and nothing else: it ended by itself, and no
+ * line of what it printed is about anything else.
+ * @param {{ status?: number | null, stderr?: string }} failure
+ */
+export function onlyLeakedMocks({ status, stderr = '' }) {
+  const said = stripVTControlCharacters(stderr).replace(NOTICE, '');
+  return status === 1 && said.trim() !== '' && said.replace(LEAKED, '').trim() === '';
+}
+
+/** Runs `vitest list`; what it prints on stderr is shown, and is on the error when it fails. */
+function runVitest(args) {
+  const dir = mkdtempSync(join(tmpdir(), 'split-'));
+  const [out, log] = [join(dir, 'list.json'), join(dir, 'stderr.log')];
+  const said = () => readFileSync(log, 'utf8');
+  try {
+    execFileSync('pnpm', ['exec', 'vitest', 'list', ...args, `--json=${out}`], {
       cwd: root,
-      stdio: ['ignore', 'ignore', 'pipe'],
-      encoding: 'utf8',
-      maxBuffer: Number.POSITIVE_INFINITY,
+      stdio: ['ignore', 'ignore', openSync(log, 'w')],
     });
     return JSON.parse(readFileSync(out, 'utf8'));
-  };
+  } catch (e) {
+    throw Object.assign(e, { stderr: said() });
+  } finally {
+    process.stderr.write(said());
+  }
+}
+
+export function list(args, vitest = runVitest, source = (file) => readFileSync(file, 'utf8')) {
   const ids = (tests) => tests.map((t) => `${t.file} > ${t.name}`);
   try {
     return ids(vitest(args));
   } catch (e) {
-    process.stderr.write(e.stderr ?? '');
     // While it lists, Vitest leaves a module that one file mocks mocked for the files the same page
     // imports next, and those fail (vitest#10886; a run takes the mocks away between files).
-    if (!/Mock \S+ wasn't registered/.test(e.stderr ?? '')) throw e;
+    if (!onlyLeakedMocks(e)) throw e;
   }
   // The same list, in groups where that cannot happen. Not always: each group starts Vitest again,
   // and the job is near its time limit. Vitest itself says which files a shard holds.
   console.log('a mocked module leaked while listing (vitest#10886): listing in groups instead');
   const files = vitest([...args, '--filesOnly']).map((t) => t.file);
   const named = args.filter((arg) => !arg.startsWith('--shard='));
-  const groups = listGroups(files, (file) => readFileSync(file, 'utf8'));
-  return ids(groups.flatMap((group) => vitest([...named, ...group])));
+  return ids(listGroups(files, source).flatMap((group) => vitest([...named, ...group])));
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
