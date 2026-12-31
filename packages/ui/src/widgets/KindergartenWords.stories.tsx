@@ -145,7 +145,11 @@ const WORD = /\p{L}{2,}/u;
 
 /** Whether `el` is drawn where a child can see it; `r` is the room its text or picture takes. */
 function visible(el: Element, r: DOMRect): boolean {
-  if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+  if (getComputedStyle(el).visibility !== 'visible') return false;
+  // A `display: contents` element has no box of its own: the one around it is drawn or not.
+  let box = el;
+  while (getComputedStyle(box).display === 'contents' && box.parentElement) box = box.parentElement;
+  if (!box.checkVisibility({ opacityProperty: true })) return false;
   if (r.width < 2 || r.height < 2) return false;
   // Clipped away for screen readers only (VisuallyHidden, .ni-visually-hidden).
   for (let e: Element | null = el; e; e = e.parentElement) {
@@ -204,14 +208,21 @@ function endMovements(box: HTMLElement): boolean {
   return playing.length > 0;
 }
 
-/** Whether `box` shows nothing yet: no text, picture or button that a child can see. */
+/** What a picture is drawn with: its own shapes, since an `svg` has a size when it shows nothing. */
+const SHAPES =
+  'img, canvas, svg :is(path, rect, circle, ellipse, line, polyline, polygon, use, image)';
+/** Shapes in these are drawn only where something refers to them. */
+const TEMPLATES = 'defs, symbol, clipPath, mask, pattern, marker';
+
+/** Whether `box` shows nothing yet: no text, and no shape of a picture, that a child can see. */
 function blank(box: HTMLElement): boolean {
   const texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
   for (let n = texts.nextNode() as Text | null; n; n = texts.nextNode() as Text | null) {
     if (n.data.trim() !== '' && seen(n)) return false;
   }
-  const things = [...box.querySelectorAll('svg, img, canvas, button')];
-  return !things.some((el) => visible(el, el.getBoundingClientRect()));
+  return ![...box.querySelectorAll(SHAPES)].some(
+    (el) => !el.closest(TEMPLATES) && visible(el, el.getBoundingClientRect()),
+  );
 }
 
 /** How long a story may take to be drawn and come to rest. It only ends a story that never does. */
@@ -568,6 +579,19 @@ export const ReadsAWordThatStandsStill = hostStory(async (host) => {
   await expect(read.map((w) => w.text)).toEqual(['Stands still']);
 });
 
+/** Words and numerals directly in a `display: contents` element are on screen (UiProvider's root). */
+export const ReadsAWordInAnElementWithoutABox = hostStory(async (host) => {
+  const read: string[] = [];
+  const story = (text: string) =>
+    (() => <span style={{ display: 'contents' }}>{text}</span>) as Composed;
+  for (const text of ['7', 'No box']) {
+    await drawn(host, `"${text}" without a box`, story(text), async (words) => {
+      read.push(...words.map((w) => w.text));
+    });
+  }
+  await expect(read).toEqual(['No box']);
+});
+
 /** Counts for ever, a number a frame. */
 function Ticking() {
   const [n, setN] = useState(0);
@@ -591,7 +615,18 @@ export const AStoryNeverDrawnFails = hostStory(async (host) => {
   // In the page, but not on screen.
   const unseen: Record<string, () => ReactElement> = {
     'a hidden word': () => <p style={{ display: 'none' }}>Hidden</p>,
-    'a hidden picture': () => <svg style={{ visibility: 'hidden' }} width={40} height={40} />,
+    'a picture with a hidden shape': () => (
+      <svg width={40} height={40} aria-hidden="true">
+        <rect width={40} height={40} visibility="hidden" />
+      </svg>
+    ),
+    'a picture with only a template': () => (
+      <svg width={40} height={40} aria-hidden="true">
+        <defs>
+          <rect width={40} height={40} />
+        </defs>
+      </svg>
+    ),
     'a word for screen readers': () => <p className="ni-visually-hidden">Read out</p>,
   };
   for (const [name, story] of Object.entries(unseen)) {
