@@ -193,6 +193,7 @@ function rows(el: Element): number {
 function problems(what: string, target: number, places: number, fixed: { is: string | null }) {
   const out: string[] = [];
   const d = screen();
+  const { step } = d.dataset;
   if (d.scrollHeight > d.clientHeight + SLACK || d.scrollWidth > d.clientWidth + SLACK)
     out.push(`${what}: it scrolls (${d.scrollWidth} × ${d.scrollHeight})`);
   const keys = all('.ni-move__top button:not(.ni-bubble), .ni-move__keys button', d);
@@ -230,7 +231,15 @@ function problems(what: string, target: number, places: number, fixed: { is: str
   for (const p of plots)
     for (const el of [top, ...keys])
       if (apart(box(p), box(el)) < 0) out.push(`${what}: plot ${p.dataset.plot} is covered`);
+  // Every building that is to move is seen where it stands, and no arrow goes under the road.
+  const old = all('[data-move-plot="from"]', d);
+  const copies = all('[data-move-building][opacity="0.4"]', d);
+  if (old.length !== copies.length || (step === 'plan' && old.length !== places))
+    out.push(`${what}: ${old.length} old places and ${copies.length} faint pictures`);
+  const strip = d.querySelector('[data-part="road-strip"]');
   for (const a of all('[data-move-arrow]', d)) {
+    if (strip && !(strip.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING))
+      out.push(`${what}: an arrow is under the road`);
     const { left, right, top: over, bottom } = a.getBoundingClientRect();
     if (left < 0 || right > window.innerWidth || over < 0 || bottom > window.innerHeight)
       out.push(`${what}: an arrow leaves the screen, ${Math.round(left)} to ${Math.round(right)}`);

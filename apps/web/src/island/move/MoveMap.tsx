@@ -5,10 +5,12 @@
 // (06 §7). A picture only: the keys beside it do everything.
 //
 // A rearrangement (#359) shows every building of its plan like that, all at once, on the island as it
-// will be after them all. A building's faint picture is left out where another one of the plan will
-// stand, and each arrow takes the way that is clearest of the buildings, the road's numerals and the
-// other arrows (`clearArrows`). Three or more come in one after another, each new place with its
-// arrow, and then all stay (`TURNS_FROM`); with reduced motion they are all there at once.
+// will be after them all. Where one will stand on another one's old place, that one's faint picture
+// and dashed edge lie on the pale plot and under the building. Each arrow takes the way that is
+// clearest of the buildings, the road's numerals and the other arrows (`clearArrows`), and lies on
+// the road where it crosses it, under the stones and numerals. Three or more come in one after another, each new
+// place with its arrow, and then all stay (`TURNS_FROM`); with reduced motion they are all there at
+// once.
 
 import type { GameData, IslandState, Plot } from '@number-island/shared';
 import {
@@ -160,9 +162,8 @@ function bows(arrow: Arrow, crop: Rect | undefined): Arrow[] {
 /**
  * One arrow for each pair of places: of the ways there are, the one that covers least of `avoid`,
  * of the places and of the arrows before it, and leaves `crop`, what is seen of the scene, least; of
- * those that do as well, the one with least on
- * `standing`, the buildings that stay, and under `road`, which is drawn over it: what is hidden there
- * counts twice, as an arrow over a building can still be read (then the first).
+ * those that do as well, the one with least on `standing`, the buildings that stay, and on `road`,
+ * where stones lie on it: that counts twice (then the first).
  */
 export function clearArrows(
   pairs: readonly (readonly [Rect, Rect])[],
@@ -239,17 +240,26 @@ function MoveArrow({ arrow: { from: a, bend: c, to: z }, turn }: { arrow: Arrow;
   );
 }
 
+const inset = ({ x, y, w, h }: Rect) => ({
+  x: x + INSET,
+  y: y + INSET,
+  width: w - 2 * INSET,
+  height: h - 2 * INSET,
+  rx: 12,
+});
+
+/** The pale ground of a new place; its edge is a `PlotOutline`. */
+const PlotFill = ({ box, turn }: { box: Rect; turn: Turn }) => (
+  <rect {...turn} {...inset(box)} fill={paint('cloud')} fillOpacity={0.75} data-move-fill="" />
+);
+
 function PlotOutline({ box, plot, to, turn }: { box: Rect; plot: Plot; to: boolean; turn?: Turn }) {
   return (
     <rect
       {...turn}
-      x={box.x + INSET}
-      y={box.y + INSET}
-      width={box.w - 2 * INSET}
-      height={box.h - 2 * INSET}
-      rx={12}
-      fill={paint('cloud')}
-      fillOpacity={to ? 0.75 : 0.35}
+      {...inset(box)}
+      fill={to ? 'none' : paint('cloud')}
+      fillOpacity={to ? undefined : 0.35}
       stroke={paint('sea-dark')}
       strokeWidth={to ? 6 : 4}
       strokeDasharray={to ? undefined : '11 8'}
@@ -329,14 +339,17 @@ export function MoveMap({
       : {};
   /** A new key starts them again. */
   const keyOf = (instanceId: string) => (inTurn ? `${instanceId} ${shown}` : instanceId);
-  const drawn = Object.entries(island.buildings).flatMap(([key, b]) => {
+  const drawn = Object.entries(island.buildings).map(([key, b]) => {
     const { from, to } = inHand.find((m) => m.instanceId === key) ?? {};
     const faint = !!from && !!to;
-    // Another one of them will stand there.
-    const covered =
-      faint && inHand.some((m) => m.instanceId !== key && m.to && overlap(m.to.box, from.box));
+    // Before the first of the others that will stand there: under it.
+    const rows = inHand.flatMap((m) =>
+      faint && m.instanceId !== key && m.to && overlap(m.to.box, from.box)
+        ? m.to.plot[1] - 0.5
+        : [],
+    );
     const art = { id: artOf(b.buildingId), plot: b.plot, level: b.level };
-    return covered ? [] : [{ key, ...art, faint, turn: {} as Turn }];
+    return { key, ...art, row: Math.min(b.plot[1], ...rows), faint, turn: {} as Turn };
   });
   for (const { instanceId, b, from, to } of inHand)
     if (from && to)
@@ -345,16 +358,18 @@ export function MoveMap({
         id: artOf(b.buildingId),
         plot: to.plot,
         level: b.level,
+        row: to.plot[1],
         faint: false,
         turn: turnOf(instanceId),
       });
-  drawn.sort((a, b) => a.plot[1] - b.plot[1] || a.plot[0] - b.plot[0]);
+  drawn.sort((a, b) => a.row - b.row || a.plot[0] - b.plot[0]);
   const ways = inHand.flatMap(({ instanceId, from, to }) =>
     from && to ? [{ instanceId, pair: [from.box, to.box] as const }] : [],
   );
-  const arrows = () => {
+  const several = ways.length > 1;
+  const paths = () => {
     const pairs = ways.map((w) => w.pair);
-    if (pairs.length < 2) return pairs.map(([a, z]) => arrowPath(a, z));
+    if (!several) return pairs.map(([a, z]) => arrowPath(a, z));
     const road = roadBoxes(islandRoadPlan(scene, island.ringsUnlocked, island.roadLength));
     const standing = Object.entries(island.buildings).flatMap(([id, b]) => {
       const def = gameData.buildings.find((d) => d.id === b.buildingId);
@@ -363,6 +378,13 @@ export function MoveMap({
     });
     return clearArrows(pairs, road.marks, standing, road.strip, crop);
   };
+  const arrows = paths().map((arrow, i) => {
+    const { instanceId } = ways[i] as (typeof ways)[number];
+    return <MoveArrow key={keyOf(instanceId)} arrow={arrow} turn={turnOf(instanceId)} />;
+  });
+  const fills = inHand.map(({ instanceId, to }) =>
+    to ? <PlotFill key={keyOf(instanceId)} box={to.box} turn={turnOf(instanceId)} /> : null,
+  );
   return (
     <IslandScene
       className="absolute inset-0 size-full"
@@ -374,10 +396,13 @@ export function MoveMap({
       roadLength={island.roadLength}
       crop={crop}
       title={title}
+      onRoad={several ? arrows : undefined}
     >
+      {several ? fills : null}
       {inHand.map(({ instanceId, from }) =>
         from ? <PlotOutline key={instanceId} {...from} to={false} /> : null,
       )}
+      {several ? null : fills}
       {inHand.map(({ instanceId, to }) =>
         to ? <PlotOutline key={keyOf(instanceId)} {...to} to turn={turnOf(instanceId)} /> : null,
       )}
@@ -394,10 +419,7 @@ export function MoveMap({
           </g>
         ) : null,
       )}
-      {arrows().map((arrow, i) => {
-        const { instanceId } = ways[i] as (typeof ways)[number];
-        return <MoveArrow key={keyOf(instanceId)} arrow={arrow} turn={turnOf(instanceId)} />;
-      })}
+      {several ? null : arrows}
     </IslandScene>
   );
 }
