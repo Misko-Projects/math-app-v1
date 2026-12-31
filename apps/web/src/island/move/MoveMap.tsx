@@ -3,6 +3,11 @@
 // plot; where it would go it is whole on a ringed plot; an arrow leads from the one to the other
 // beside them, never over the building (`arrowPath`). States differ by shape, not colour alone
 // (06 §7). A picture only: the keys beside it do everything.
+//
+// A rearrangement (#359) shows every building of its plan like that, all at once, on the island as it
+// will be after them all. A building's faint picture is left out where another one of the plan will
+// stand, and each arrow takes the way that is clearest of the buildings, the road's numerals and the
+// other arrows (`clearArrows`).
 
 import type { GameData, IslandState, Plot } from '@number-island/shared';
 import {
@@ -10,9 +15,11 @@ import {
   buildingArtFor,
   ISLAND_LAYOUT,
   IslandScene,
+  islandRoadPlan,
   PlacedBuilding,
   paint,
   plotBox,
+  roadMarkBoxes,
   type TerrainKind,
 } from '@number-island/ui';
 import { useMemo } from 'react';
@@ -25,6 +32,11 @@ interface Point {
   x: number;
   y: number;
 }
+interface Arrow {
+  from: Point;
+  bend: Point;
+  to: Point;
+}
 
 /** How far a plot's outline sits inside its plots, in scene units. */
 const INSET = 6;
@@ -36,7 +48,7 @@ const BOW = 60;
  * The arrow from one plot box to another, outside both: across the gap between their facing sides
  * when they stand apart, else beside them (below two in one row, at the right of two in a column).
  */
-export function arrowPath(a: Rect, z: Rect): { from: Point; bend: Point; to: Point } {
+export function arrowPath(a: Rect, z: Rect): Arrow {
   const midY = (r: Rect) => r.y + r.h / 2;
   const midX = (r: Rect) => r.x + r.w / 2;
   const east = z.x - (a.x + a.w);
@@ -63,8 +75,90 @@ export function arrowPath(a: Rect, z: Rect): { from: Point; bend: Point; to: Poi
   };
 }
 
-function MoveArrow({ from, to }: { from: Rect; to: Rect }) {
-  const { from: a, bend: c, to: z } = arrowPath(from, to);
+/** The other ways round two plot boxes: over them, under them, at their right and at their left. */
+function waysRound(a: Rect, z: Rect): Arrow[] {
+  const midY = (r: Rect) => r.y + r.h / 2;
+  const midX = (r: Rect) => r.x + r.w / 2;
+  const beside = (x: number, s: number): Arrow => ({
+    from: { x, y: midY(a) },
+    bend: { x: x + s * BOW, y: (midY(a) + midY(z)) / 2 },
+    to: { x, y: midY(z) },
+  });
+  const along = (y: number, s: number): Arrow => ({
+    from: { x: midX(a), y },
+    bend: { x: (midX(a) + midX(z)) / 2, y: y + s * BOW },
+    to: { x: midX(z), y },
+  });
+  const level = Math.abs(midY(a) - midY(z)) < ISLAND_LAYOUT.cellH / 2;
+  const column = Math.abs(midX(a) - midX(z)) < ISLAND_LAYOUT.cellW / 2;
+  const ways: Arrow[] = [];
+  if (!column)
+    ways.push(
+      along(Math.min(a.y, z.y) - CLEAR, -1),
+      along(Math.max(a.y + a.h, z.y + z.h) + CLEAR, 1),
+    );
+  if (!level)
+    ways.push(
+      beside(Math.max(a.x + a.w, z.x + z.w) + CLEAR, 1),
+      beside(Math.min(a.x, z.x) - CLEAR, -1),
+    );
+  return ways;
+}
+
+/** Points along an arrow as it is drawn, its head's two ends included. */
+export function arrowPoints({ from: a, bend: c, to: z }: Arrow): Point[] {
+  const points = Array.from({ length: 21 }, (_, i) => {
+    const t = i / 20;
+    const u = 1 - t;
+    return {
+      x: u * u * a.x + 2 * u * t * c.x + t * t * z.x,
+      y: u * u * a.y + 2 * u * t * c.y + t * t * z.y,
+    };
+  });
+  const angle = Math.atan2(z.y - c.y, z.x - c.x);
+  for (const turn of [0.6, -0.6])
+    points.push({ x: z.x - Math.cos(angle + turn) * 24, y: z.y - Math.sin(angle + turn) * 24 });
+  return points;
+}
+
+/** Half the width an arrow is drawn with. */
+const HALF = 9;
+
+/**
+ * One arrow for each pair of places: of the ways there are, the one that covers least of `avoid`,
+ * of the places and of the arrows before it; of those that do as well, the one that covers least of
+ * `standing`, the buildings that stay (then the first).
+ */
+export function clearArrows(
+  pairs: readonly (readonly [Rect, Rect])[],
+  avoid: readonly Rect[],
+  standing: readonly Rect[] = [],
+) {
+  const taken = [...avoid, ...pairs.map(([, to]) => to)];
+  return pairs.map(([a, z]) => {
+    const [best] = [arrowPath(a, z), ...waysRound(a, z)]
+      .map((arrow) => ({
+        arrow,
+        first: covered(arrow, [a, ...taken]),
+        second: covered(arrow, standing),
+      }))
+      .sort((v, w) => v.first - w.first || v.second - w.second);
+    const { arrow } = best as { arrow: Arrow };
+    taken.push(...arrowPoints(arrow).map((p) => ({ x: p.x, y: p.y, w: 0, h: 0 })));
+    return arrow;
+  });
+}
+
+/** How many points of an arrow lie on one of `boxes`. */
+const covered = (arrow: Arrow, boxes: readonly Rect[]) =>
+  arrowPoints(arrow).filter((p) =>
+    boxes.some(
+      (r) =>
+        p.x > r.x - HALF && p.x < r.x + r.w + HALF && p.y > r.y - HALF && p.y < r.y + r.h + HALF,
+    ),
+  ).length;
+
+function MoveArrow({ arrow: { from: a, bend: c, to: z } }: { arrow: Arrow }) {
   const angle = Math.atan2(z.y - c.y, z.x - c.x);
   const head = (turn: number) =>
     `${z.x - Math.cos(angle + turn) * 24} ${z.y - Math.sin(angle + turn) * 24}`;
@@ -97,6 +191,17 @@ function PlotOutline({ box, plot, to }: { box: Rect; plot: Plot; to: boolean }) 
   );
 }
 
+export interface Moving {
+  instanceId: string;
+  /** Where it stands; null once it has moved: it stands at `to` then. */
+  plot: Plot | null;
+  /** Where it would go; null while there is no such place. */
+  to: Plot | null;
+}
+
+const overlap = (a: Rect, b: Rect) =>
+  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
 export function MoveMap({
   gameData,
   island,
@@ -117,11 +222,8 @@ export function MoveMap({
   horizon: number | undefined;
   /** The last stone drawn: the next one to lay, as on the home. */
   roadTo: number;
-  /**
-   * The building in hand: where it stands, and where it would go (null while there is no such
-   * place). Once it has moved it stands at `to`, and `plot` is null.
-   */
-  moving: { instanceId: string; plot: Plot | null; to: Plot | null } | null;
+  /** The building in hand, or every building of a rearrangement. */
+  moving: readonly Moving[];
   title: string;
 }) {
   const scene = useMemo(
@@ -135,29 +237,46 @@ export function MoveMap({
     const art = gameData.buildings.find((d) => d.id === buildingId)?.art;
     return art && buildingArtFor(art) ? (art.replace(/^building\//, '') as ArtId) : null;
   };
-  const { plot: from = null, to = null } = moving ?? {};
-  const inHand = moving ? island.buildings[moving.instanceId] : undefined;
-  const footprint = gameData.buildings.find((d) => d.id === inHand?.buildingId)?.footprint;
-  const drawn = Object.entries(island.buildings).map(([instanceId, b]) => ({
-    key: instanceId,
-    id: artOf(b.buildingId),
-    plot: b.plot,
-    level: b.level,
-    faint: instanceId === moving?.instanceId && from !== null && to !== null,
-  }));
-  if (moving && inHand && from && to)
-    drawn.push({
-      key: `${moving.instanceId}:to`,
-      id: artOf(inHand.buildingId),
-      plot: to,
-      level: inHand.level,
-      faint: false,
-    });
+  const inHand = moving.flatMap(({ instanceId, plot: from, to }) => {
+    const b = island.buildings[instanceId];
+    const footprint = gameData.buildings.find((d) => d.id === b?.buildingId)?.footprint;
+    if (!b || !footprint) return [];
+    const place = (plot: Plot | null) => plot && { plot, box: plotBox(plot, footprint) };
+    return [{ instanceId, b, from: place(from), to: place(to) }];
+  });
+  const drawn = Object.entries(island.buildings).flatMap(([key, b]) => {
+    const { from, to } = inHand.find((m) => m.instanceId === key) ?? {};
+    const faint = !!from && !!to;
+    // Another one of them will stand there.
+    const covered =
+      faint && inHand.some((m) => m.instanceId !== key && m.to && overlap(m.to.box, from.box));
+    return covered ? [] : [{ key, id: artOf(b.buildingId), plot: b.plot, level: b.level, faint }];
+  });
+  for (const { instanceId, b, from, to } of inHand)
+    if (from && to)
+      drawn.push({
+        key: `${instanceId}:to`,
+        id: artOf(b.buildingId),
+        plot: to.plot,
+        level: b.level,
+        faint: false,
+      });
   drawn.sort((a, b) => a.plot[1] - b.plot[1] || a.plot[0] - b.plot[0]);
-  const boxes = {
-    from: from && footprint ? plotBox(from, footprint) : null,
-    to: to && footprint ? plotBox(to, footprint) : null,
-  };
+  const ways = inHand.flatMap(({ from, to }) => (from && to ? [[from.box, to.box] as const] : []));
+  const arrows =
+    ways.length > 1
+      ? clearArrows(
+          ways,
+          roadMarkBoxes(islandRoadPlan(scene, island.ringsUnlocked, island.roadLength)).map(
+            (r) => ({ x: r.left, y: r.top, w: r.right - r.left, h: r.bottom - r.top }),
+          ),
+          Object.entries(island.buildings).flatMap(([id, b]) => {
+            const def = gameData.buildings.find((d) => d.id === b.buildingId);
+            const stays = def && !inHand.some((m) => m.instanceId === id);
+            return stays ? [plotBox(b.plot, def.footprint)] : [];
+          }),
+        )
+      : ways.map(([a, z]) => arrowPath(a, z));
   return (
     <IslandScene
       className="absolute inset-0 size-full"
@@ -170,8 +289,12 @@ export function MoveMap({
       crop={crop}
       title={title}
     >
-      {from && boxes.from ? <PlotOutline box={boxes.from} plot={from} to={false} /> : null}
-      {to && boxes.to ? <PlotOutline box={boxes.to} plot={to} to /> : null}
+      {inHand.map(({ instanceId, from }) =>
+        from ? <PlotOutline key={instanceId} {...from} to={false} /> : null,
+      )}
+      {inHand.map(({ instanceId, to }) =>
+        to ? <PlotOutline key={instanceId} {...to} to /> : null,
+      )}
       <DecorLayer items={decor} terrain={terrain} selected={null} />
       {drawn.map((b) =>
         b.id ? (
@@ -180,7 +303,9 @@ export function MoveMap({
           </g>
         ) : null,
       )}
-      {boxes.from && boxes.to ? <MoveArrow from={boxes.from} to={boxes.to} /> : null}
+      {arrows.map((arrow) => (
+        <MoveArrow key={`${arrow.from.x},${arrow.from.y}`} arrow={arrow} />
+      ))}
     </IslandScene>
   );
 }

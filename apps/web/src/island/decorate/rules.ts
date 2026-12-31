@@ -98,3 +98,18 @@ export function decorAnchors(
       !(item.pos && item.pos[0] === plot[0] && item.pos[1] === plot[1]),
   );
 }
+
+/** The decorations that stood on the island before and have no place on it after: in the tray again. */
+export function sentToTray(
+  data: GameData,
+  collection: CollectionState,
+  before: IslandState,
+  after: IslandState,
+): string[] {
+  const placed = (i: IslandState) =>
+    decorItems(data, i, collection)
+      .filter((d) => d.pos !== null)
+      .map((d) => d.instanceId);
+  const still = placed(after);
+  return placed(before).filter((id) => !still.includes(id));
+}

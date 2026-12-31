@@ -15,6 +15,7 @@
 //   before the limit and the survey has not said yet whether the place is still a repair, the limit
 //   is `due`: it waits for that answer with the tick off, then ends the screen or lets it stay.
 // - Opened from the card of a blocked building, it offers only what makes room for that building.
+//   When no single move does that any more, the screen that moves several at once takes over (#359).
 // - Where only repairs are offered, a place is put before the child only when the survey says it is
 //   one on the island as it is now: after a sync the choice waits for the new answer.
 // - The cross goes back at once at every step. A move that is being written is not stopped by it:
@@ -40,8 +41,8 @@ export interface MoveState {
   places: Readonly<Record<string, readonly MovePlace[]>>;
   /** The buildings whose places are known from before the last change of the island only. */
   old: readonly string[];
-  /** Whether a move can repair it; null while that is not known. */
-  repairable: boolean | null;
+  /** The buildings that have no place on it, now or later; null while that is not known. */
+  blocked: readonly BuildingId[] | null;
   /** Every building's places are known. */
   settled: boolean;
   /** The keys have waited long enough for the survey: they show what is known. */
@@ -62,8 +63,11 @@ export interface MoveState {
   writing: { instanceId: string; to: Plot } | null;
   /** The move that was made, with the decorations it sent back to the tray. */
   done: { instanceId: string; to: Plot; away: readonly string[] } | null;
-  /** The screen is over: the child left, or the limit ended it. */
-  left: 'home' | 'limit' | null;
+  /**
+   * The screen is over: the child left, the limit ended it, or moving one building is not enough
+   * for the building of the card (`all`: a rearrangement is looked for, `RearrangeScreen`).
+   */
+  left: 'home' | 'limit' | 'all' | null;
   /** What the guide says now, and a number that grows whenever it is to be said. */
   say: readonly NarrationKey[];
   said: number;
@@ -96,7 +100,7 @@ export function openMove(
     island,
     places: {},
     old: [],
-    repairable: null,
+    blocked: null,
     settled: false,
     waited: false,
     keys: null,
@@ -182,7 +186,7 @@ const saying = (s: MoveState, say: readonly NarrationKey[] = linesOf(s)): MoveSt
   say,
   said: s.said + 1,
 });
-const leave = (s: MoveState, left: 'home' | 'limit'): MoveState => ({ ...s, left });
+const leave = (s: MoveState, left: 'home' | 'limit' | 'all'): MoveState => ({ ...s, left });
 const none = { chosen: null, to: null, lost: false } as const;
 
 /** Only repairs are offered, and all that is known holds none. */
@@ -217,6 +221,8 @@ function withKeys(s: MoveState, data: MoveData): MoveState {
 
 /** The survey says that no move does what this opening is about. */
 function nothingToOffer(s: MoveState, data: MoveData): MoveState {
+  // Still blocked, so it takes more than one move: a repair too, whatever the limit.
+  if (s.forBuilding !== null && s.blocked?.includes(s.forBuilding)) return leave(s, 'all');
   if (s.limit !== 'no') return leave(s, 'limit');
   // The place was made meanwhile: moving is as free as at any other time.
   return withKeys({ ...s, forBuilding: null }, data);
@@ -232,9 +238,9 @@ function whyNone(s: MoveState): NarrationKey {
 
 /** The building in hand has no place left to look at. */
 function exhausted(s: MoveState, data: MoveData): MoveState {
-  if (s.limit !== 'no') return leave(s, 'limit');
   const next = { ...s, ...none };
   if (s.settled && noneWanted(next)) return nothingToOffer(next, data);
+  if (s.limit !== 'no') return leave(s, 'limit');
   return saying(next, [whyNone(s)]);
 }
 
@@ -285,8 +291,8 @@ function onIsland(s: MoveState, island: MoveIsland, data: MoveData): MoveState {
 
 function onFact(s: MoveState, fact: MoveFact, data: MoveData): MoveState {
   if (fact.kind === 'island') {
-    const next = { ...s, repairable: fact.repairable };
-    if (next.keys !== null || fact.repairable) return next;
+    const next = { ...s, blocked: fact.blocked };
+    if (next.keys !== null || fact.blocked.length > 0) return next;
     // Without repairs there is nothing to put first, and the keys need not wait.
     return repairsOnly(next) ? nothingToOffer(next, data) : withKeys(next, data);
   }

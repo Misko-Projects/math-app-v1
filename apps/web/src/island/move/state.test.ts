@@ -8,7 +8,9 @@ import type { BuildingId, IslandState, Plot } from '@number-island/shared';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { fixtureContent } from '@/data/store.test-support';
+import { DENSE } from '../../../../../packages/engine/test/support/island-play';
 import {
+  blockedOn,
   canRepair,
   freePlaces,
   isRepair,
@@ -30,6 +32,7 @@ import {
   offered,
   openMove,
   shownLines,
+  wanted,
 } from './state';
 
 const { gameData } = fixtureContent();
@@ -69,6 +72,9 @@ const without = (i: MoveIsland, id: string): MoveIsland => {
   const { [id]: _, ...buildings } = i.buildings;
   return { ...i, buildings };
 };
+
+/** The dense island (#359): no single move gives the Lighthouse a place. */
+const PACKED = islandOf(...DENSE.map(([id, plot]) => at(id, plot)));
 
 const known = new Map<MoveIsland, MoveFact[]>();
 /** What the survey tells of an island, in order. */
@@ -493,8 +499,35 @@ describe('the time limit (05 §8)', () => {
   });
 });
 
+describe('opened from a card, and no single move helps that building any more (#359)', () => {
+  const card = { forBuilding: 'lighthouse' as BuildingId };
+  const grove = (s: MoveState) => run(s, choose('lantern-grove'));
+
+  it('hands over to the screen that moves several, once the survey is over', () => {
+    const s = open(PACKED, card);
+    expect(run(s, { type: 'show' })).toMatchObject({ left: null, keys: null });
+    expect(survey(s).left).toBe('all');
+    // Also when a sync packed the island while the child was choosing or looking.
+    expect(survey(sync(survey(open(BLOCKED, card)), PACKED)).left).toBe('all');
+    expect(survey(sync(grove(survey(open(BLOCKED, card))), PACKED)).left).toBe('all');
+  });
+
+  it('a repair as well: the time limit does not stop it, reached before it opens or before anything is shown', () => {
+    expect(survey(open(PACKED, { ...card, limited: true })).left).toBe('all');
+    expect(survey(run(open(PACKED, card), LIMIT)).left).toBe('all');
+  });
+
+  it('not when the building has a place now, nor when the screen was opened for any building', () => {
+    expect(survey(open(PLANNED, card))).toMatchObject({ left: null, forBuilding: null });
+    expect(survey(open(PLANNED, { ...card, limited: true })).left).toBe('limit');
+    expect(survey(open(PACKED)).left).toBeNull();
+    expect(survey(open(PACKED, { limited: true })).left).toBe('limit');
+  });
+});
+
 describe('any order of everything that can happen', () => {
   const ISLANDS = [
+    PACKED,
     BLOCKED,
     PLANNED,
     REPAIRED,
@@ -579,7 +612,14 @@ describe('any order of everything that can happen', () => {
             if (was.left) expect(s).toBe(was);
             if (s.left) {
               reached.add(`left ${s.left}`);
-              // The limit alone ends it: the child did not press home here.
+              // The child did not press home here: the limit ended it, or moving one building
+              // is not enough for the building of the card, whatever the limit.
+              if (s.left === 'all') {
+                expect(s.settled || (s.keys === null && s.chosen === null)).toBe(true);
+                expect(blockedOn(surveySites, gameData, s.island)).toContain(s.forBuilding);
+                expect(Object.keys(s.island.buildings).some((id) => wanted(s, id))).toBe(false);
+                continue;
+              }
               expect(s.left).toBe('limit');
               expect(s.limit).not.toBe('no');
               // A repair the child was looking at is not taken away by the limit itself.
@@ -660,6 +700,7 @@ describe('any order of everything that can happen', () => {
       'casual',
       'done',
       'for the card',
+      'left all',
       'left limit',
       'lost',
       'past the limit',
