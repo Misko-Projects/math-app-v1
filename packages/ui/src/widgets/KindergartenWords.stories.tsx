@@ -1,6 +1,6 @@
 import type { WidgetConfig } from '@number-island/shared';
 import { composeStories, type Meta, type StoryObj } from '@storybook/react-vite';
-import { act, type ReactElement, useEffect, useState } from 'react';
+import { act, type ReactElement, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { clearAllMocks, expect } from 'storybook/test';
 import type { WidgetRegistry } from './types';
@@ -143,21 +143,25 @@ const ALLOWED: { file: string; where: string; words: string[] | null; why: strin
 
 const WORD = /\p{L}{2,}/u;
 
-/** Whether a text node is drawn where a child can see it. */
-function seen(node: Text): boolean {
-  const el = node.parentElement;
-  if (!el) return false;
+/** Whether `el` is drawn where a child can see it; `r` is the room its text or picture takes. */
+function visible(el: Element, r: DOMRect): boolean {
   if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
-  const range = document.createRange();
-  range.selectNodeContents(node);
-  const r = range.getBoundingClientRect();
   if (r.width < 2 || r.height < 2) return false;
   // Clipped away for screen readers only (VisuallyHidden, .ni-visually-hidden).
-  for (let e: HTMLElement | null = el; e; e = e.parentElement) {
+  for (let e: Element | null = el; e; e = e.parentElement) {
     const cs = getComputedStyle(e);
     if (cs.clip === 'rect(0px, 0px, 0px, 0px)' || cs.clipPath === 'inset(50%)') return false;
   }
   return true;
+}
+
+/** Whether a text node is drawn where a child can see it. */
+function seen(node: Text): boolean {
+  const el = node.parentElement;
+  if (!el) return false;
+  const range = document.createRange();
+  range.selectNodeContents(node);
+  return visible(el, range.getBoundingClientRect());
 }
 
 /** A text on screen and where it is (its element's first class, or tag). */
@@ -183,8 +187,9 @@ const frames = (n: number) =>
   });
 
 /**
- * Takes every movement in `box` that ends to its end (a pulse that goes on for ever stays), and says
- * whether there was one: a word may be invisible until its entrance has played, however slowly.
+ * Takes every movement in `box` that ends to its end (one that never ends stays: a pulse, or one
+ * at speed 0), and says whether there was one: a word may be invisible until its entrance has
+ * played, however slowly.
  */
 function endMovements(box: HTMLElement): boolean {
   const playing = box
@@ -192,15 +197,22 @@ function endMovements(box: HTMLElement): boolean {
     .filter(
       (a) =>
         a.playState === 'running' &&
+        a.playbackRate !== 0 &&
         a.effect?.getComputedTiming().endTime !== Number.POSITIVE_INFINITY,
     );
   for (const a of playing) a.finish();
   return playing.length > 0;
 }
 
-/** Whether `box` shows nothing at all yet: no text, picture or button. */
-const blank = (box: HTMLElement) =>
-  box.textContent?.trim() === '' && !box.querySelector('svg, img, canvas, button');
+/** Whether `box` shows nothing yet: no text, picture or button that a child can see. */
+function blank(box: HTMLElement): boolean {
+  const texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+  for (let n = texts.nextNode() as Text | null; n; n = texts.nextNode() as Text | null) {
+    if (n.data.trim() !== '' && seen(n)) return false;
+  }
+  const things = [...box.querySelectorAll('svg, img, canvas, button')];
+  return !things.some((el) => visible(el, el.getBoundingClientRect()));
+}
 
 /** How long a story may take to be drawn and come to rest. It only ends a story that never does. */
 const REST_MS = 10_000;
@@ -208,8 +220,10 @@ const REST_MS = 10_000;
 /**
  * Every word seen in `box` until its story is drawn and at rest: no widget's code is still on its
  * way (WidgetHost leaves its place empty meanwhile: nothing changes there, and nothing is drawn),
- * the letters have come, every movement has ended, and two frames bring no change (a widget that
- * measures its room draws again once it has). A story that never gets there fails with `name`.
+ * the letters have come, two frames bring no change (a widget that measures its room draws again
+ * once it has), every movement has ended, and something can be seen. Movements are ended only in a
+ * story that has stopped changing: a word that comes on screen before that and moves away again is
+ * seen where it was. A story that never gets there fails with `name`.
  */
 async function wordsAtRest(name: string, box: HTMLElement, within = REST_MS): Promise<Word[]> {
   const words = new Map<string, Word>();
@@ -220,10 +234,10 @@ async function wordsAtRest(name: string, box: HTMLElement, within = REST_MS): Pr
   watch.observe(box, { subtree: true, childList: true, attributes: true, characterData: true });
   const waitsFor = () => {
     if (box.querySelector('.ni-widget__loading')) return "for its widget's code";
-    if (blank(box)) return 'to be drawn';
     if (document.fonts.status !== 'loaded') return 'for its letters';
+    if (changed) return 'to stop changing';
     if (endMovements(box)) return 'for its movements to end';
-    return changed ? 'to stop changing' : null;
+    return blank(box) ? 'to be drawn' : null;
   };
   const until = performance.now() + within;
   try {
@@ -498,6 +512,62 @@ export const ReadsWordsThatComeAndGo = hostStory(async (host) => {
   await expect(read.map((w) => w.text).sort()).toEqual(['Comes in', 'Goes away']);
 });
 
+/** A word in a place that is shown on the third frame, and that fades away a while later. */
+function ShownThenGone() {
+  const place = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let live = true;
+    const show = async () => {
+      await frames(1);
+      if (live) place.current?.setAttribute('data-measured', '');
+      await frames(2);
+      if (live && place.current) place.current.style.visibility = 'visible';
+    };
+    void show();
+    return () => {
+      live = false;
+    };
+  }, []);
+  return (
+    <>
+      <p>7</p>
+      <div ref={place} style={{ visibility: 'hidden' }}>
+        <p style={{ animation: 'ni-fade-in 200ms 300ms both reverse' }}>Shown then gone</p>
+      </div>
+    </>
+  );
+}
+
+/** A movement is not taken to its end while the story still changes: its word would be gone. */
+export const ReadsAWordBeforeItMovesAway = hostStory(async (host) => {
+  let read: Word[] = [];
+  const story = (() => <ShownThenGone />) as Composed;
+  await drawn(host, 'a word shown late', story, async (words) => {
+    read = words;
+  });
+  await expect(read.map((w) => w.text)).toEqual(['Shown then gone']);
+});
+
+/** Its word has a movement at speed 0. */
+function StandingStill() {
+  const word = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const still = word.current?.animate([{ opacity: 0.5 }, { opacity: 1 }], 1000);
+    if (still) still.playbackRate = 0;
+  }, []);
+  return <p ref={word}>Stands still</p>;
+}
+
+/** A movement at speed 0 never ends (`finish()` throws on it), and does not stop the audit. */
+export const ReadsAWordThatStandsStill = hostStory(async (host) => {
+  let read: Word[] = [];
+  const story = (() => <StandingStill />) as Composed;
+  await drawn(host, 'a movement at speed 0', story, async (words) => {
+    read = words;
+  });
+  await expect(read.map((w) => w.text)).toEqual(['Stands still']);
+});
+
 /** Counts for ever, a number a frame. */
 function Ticking() {
   const [n, setN] = useState(0);
@@ -518,6 +588,17 @@ export const AStoryNeverDrawnFails = hostStory(async (host) => {
   await expect(
     drawn(host, 'an empty story', (() => null) as Composed, nothing, 300),
   ).rejects.toThrow('an empty story: still waits to be drawn');
+  // In the page, but not on screen.
+  const unseen: Record<string, () => ReactElement> = {
+    'a hidden word': () => <p style={{ display: 'none' }}>Hidden</p>,
+    'a hidden picture': () => <svg style={{ visibility: 'hidden' }} width={40} height={40} />,
+    'a word for screen readers': () => <p className="ni-visually-hidden">Read out</p>,
+  };
+  for (const [name, story] of Object.entries(unseen)) {
+    await expect(drawn(host, name, story as Composed, nothing, 300)).rejects.toThrow(
+      `${name}: still waits to be drawn`,
+    );
+  }
   const ticking = (() => <Ticking />) as Composed;
   await expect(drawn(host, 'a restless story', ticking, nothing, 300)).rejects.toThrow(
     'a restless story: still waits to stop changing',
