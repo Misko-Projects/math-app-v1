@@ -1,7 +1,10 @@
+import type { WidgetConfig } from '@number-island/shared';
 import { composeStories, type Meta, type StoryObj } from '@storybook/react-vite';
-import { act, type ReactElement } from 'react';
+import { act, type ReactElement, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { clearAllMocks, expect } from 'storybook/test';
+import type { WidgetRegistry } from './types';
+import { WidgetHost } from './WidgetHost';
 
 /**
  * Kindergarten mode shows no written word inside an activity (06 §3, #36): a kindergartner who is
@@ -157,9 +160,12 @@ function seen(node: Text): boolean {
   return true;
 }
 
-/** The words drawn under `root`: each text and where it is (its element's first class, or tag). */
-function wordsIn(root: HTMLElement): { text: string; where: string }[] {
-  const out: { text: string; where: string }[] = [];
+/** A text on screen and where it is (its element's first class, or tag). */
+type Word = { text: string; where: string };
+
+/** The words drawn under `root` at this moment. */
+function wordsIn(root: HTMLElement): Word[] {
+  const out: Word[] = [];
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode() as Text | null; n; n = walk.nextNode() as Text | null) {
     const text = n.data.trim();
@@ -177,20 +183,62 @@ const frames = (n: number) =>
   });
 
 /**
- * Waits until `box` stops changing (two frames with no change, at most six frames): a widget that
- * measures its room draws again once it has, and that drawing is the one a child sees.
+ * Takes every movement in `box` that ends to its end (a pulse that goes on for ever stays), and says
+ * whether there was one: a word may be invisible until its entrance has played, however slowly.
  */
-async function settled(box: HTMLElement): Promise<void> {
-  let changed = true;
+function endMovements(box: HTMLElement): boolean {
+  const playing = box
+    .getAnimations({ subtree: true })
+    .filter(
+      (a) =>
+        a.playState === 'running' &&
+        a.effect?.getComputedTiming().endTime !== Number.POSITIVE_INFINITY,
+    );
+  for (const a of playing) a.finish();
+  return playing.length > 0;
+}
+
+/** Whether `box` shows nothing at all yet: no text, picture or button. */
+const blank = (box: HTMLElement) =>
+  box.textContent?.trim() === '' && !box.querySelector('svg, img, canvas, button');
+
+/** How long a story may take to be drawn and come to rest. It only ends a story that never does. */
+const REST_MS = 10_000;
+
+/**
+ * Every word seen in `box` until its story is drawn and at rest: no widget's code is still on its
+ * way (WidgetHost leaves its place empty meanwhile: nothing changes there, and nothing is drawn),
+ * the letters have come, every movement has ended, and two frames bring no change (a widget that
+ * measures its room draws again once it has). A story that never gets there fails with `name`.
+ */
+async function wordsAtRest(name: string, box: HTMLElement, within = REST_MS): Promise<Word[]> {
+  const words = new Map<string, Word>();
+  let changed = false;
   const watch = new MutationObserver(() => {
     changed = true;
   });
   watch.observe(box, { subtree: true, childList: true, attributes: true, characterData: true });
-  for (let i = 0; i < 3 && changed; i += 1) {
-    changed = false;
-    await frames(2);
+  const waitsFor = () => {
+    if (box.querySelector('.ni-widget__loading')) return "for its widget's code";
+    if (blank(box)) return 'to be drawn';
+    if (document.fonts.status !== 'loaded') return 'for its letters';
+    if (endMovements(box)) return 'for its movements to end';
+    return changed ? 'to stop changing' : null;
+  };
+  const until = performance.now() + within;
+  try {
+    for (;;) {
+      changed = false;
+      await frames(2);
+      // Seen at any look counts: a word that comes and goes before the rest is on screen too.
+      for (const w of wordsIn(box)) words.set(`${w.where} ${w.text}`, w);
+      const waiting = waitsFor();
+      if (waiting === null) return [...words.values()];
+      if (performance.now() > until) throw new Error(`${name}: still waits ${waiting}`);
+    }
+  } finally {
+    watch.disconnect();
   }
-  watch.disconnect();
 }
 
 /** A composed story: drawn as a component, with its parameters and play. */
@@ -238,11 +286,16 @@ const allowedFor = (file: string, text: string, where: string) =>
       a.file === fileId(file) && a.where === where && (a.words === null || a.words.includes(text)),
   );
 
-/** Draws `story` into a fresh box under `host`, runs `then` on it, and takes it away. */
+/**
+ * Draws `story` into a fresh box under `host`, runs `then` on it and on the words seen until it was
+ * at rest, and takes it away.
+ */
 async function drawn(
   host: HTMLElement,
+  name: string,
   story: Composed,
-  then: (box: HTMLElement) => Promise<void>,
+  then: (words: Word[], box: HTMLElement) => Promise<void>,
+  within?: number,
 ): Promise<void> {
   const box = document.createElement('div');
   host.append(box);
@@ -254,8 +307,7 @@ async function drawn(
       const Drawn = story as unknown as () => ReactElement;
       root.render(<Drawn />);
     });
-    await settled(box);
-    await then(box);
+    await then(await wordsAtRest(name, box, within), box);
   } finally {
     act(() => root.unmount());
     box.remove();
@@ -283,17 +335,17 @@ function partStory(part: number): Story {
     for (const file of mine) {
       for (const [name, story] of Object.entries(inK(file))) {
         if ((story.parameters?.ui as { bare?: boolean } | undefined)?.bare) continue;
-        await drawn(host, story, async (box) => {
+        await drawn(host, `${fileId(file)} ${name}`, story, async (words) => {
           count += 1;
-          for (const { text, where } of wordsIn(box)) {
+          for (const { text, where } of words) {
             const entry = allowedFor(file, text, where);
             if (!entry) {
               found.push(`${fileId(file)} ${name}: "${text}" in ${where}`);
               continue;
             }
-            const words = met.get(entry) ?? new Set<string>();
-            words.add(entry.words === null ? '*' : text);
-            met.set(entry, words);
+            const drawnWords = met.get(entry) ?? new Set<string>();
+            drawnWords.add(entry.words === null ? '*' : text);
+            met.set(entry, drawnWords);
           }
         });
       }
@@ -355,12 +407,12 @@ function stepsStory(part: number): Story {
     const mine = withSteps.filter((_, i) => i % STEP_PARTS === part);
     for (const { file, name } of mine) {
       const story = inK(file)[name] as Composed;
-      await drawn(host, story, async (box) => {
+      const id = `${fileId(file)} ${name}`;
+      await drawn(host, id, story, async (_, box) => {
         await story.play?.({ canvasElement: box });
-        await settled(box);
-        for (const { text, where } of wordsIn(box)) {
+        for (const { text, where } of await wordsAtRest(`${id} (after its steps)`, box)) {
           if (!allowedFor(file, text, where)) {
-            found.push(`${fileId(file)} ${name} (after its steps): "${text}" in ${where}`);
+            found.push(`${id} (after its steps): "${text}" in ${where}`);
           }
         }
       });
@@ -398,3 +450,76 @@ export const AfterStepsPart21 = stepsStory(20);
 export const AfterStepsPart22 = stepsStory(21);
 export const AfterStepsPart23 = stepsStory(22);
 export const AfterStepsPart24 = stepsStory(23);
+
+/** A story through the app's own widget host, whose widget shows `word` once `code` has come. */
+const lateStory = (word: string, code: Promise<unknown>): Composed => {
+  const registry: WidgetRegistry = {
+    'make-set': () => code.then(() => ({ default: () => <p>{word}</p> })),
+  };
+  const config = { format: 'make-set' } as WidgetConfig;
+  return (() => (
+    <WidgetHost config={config} tier="concrete" onResponse={() => {}} registry={registry} />
+  )) as Composed;
+};
+
+/**
+ * The audit itself: it reads a story when it is drawn, however late that is. The widget's code is
+ * held back for many frames (an empty place that does not change is not a drawn story).
+ */
+export const ReadsAStoryDrawnLate = hostStory(async (host) => {
+  let come = () => {};
+  const code = new Promise<void>((resolve) => {
+    come = resolve;
+  });
+  let read: Word[] | null = null;
+  const reading = drawn(host, 'a late story', lateStory('Late word', code), async (words) => {
+    read = words;
+  });
+  await frames(20);
+  await expect(read).toBeNull();
+  come();
+  await reading;
+  await expect(read).toEqual([{ text: 'Late word', where: 'P' }]);
+});
+
+/** A word that is still invisible at first (it fades in after a while), and one that goes away. */
+export const ReadsWordsThatComeAndGo = hostStory(async (host) => {
+  const fade = 'ni-fade-in 200ms 300ms both';
+  const story = (() => (
+    <>
+      <p style={{ animation: fade }}>Comes in</p>
+      <p style={{ animation: `${fade} reverse` }}>Goes away</p>
+    </>
+  )) as Composed;
+  let read: Word[] = [];
+  await drawn(host, 'words that move', story, async (words) => {
+    read = words;
+  });
+  await expect(read.map((w) => w.text).sort()).toEqual(['Comes in', 'Goes away']);
+});
+
+/** Counts for ever, a number a frame. */
+function Ticking() {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setN(n + 1));
+    return () => cancelAnimationFrame(frame);
+  }, [n]);
+  return <p>{n}</p>;
+}
+
+/** A story that is never drawn, or never comes to rest, fails with its name. */
+export const AStoryNeverDrawnFails = hostStory(async (host) => {
+  const nothing = async () => {};
+  const never = lateStory('Never', new Promise(() => {}));
+  await expect(drawn(host, 'a story without code', never, nothing, 300)).rejects.toThrow(
+    "a story without code: still waits for its widget's code",
+  );
+  await expect(
+    drawn(host, 'an empty story', (() => null) as Composed, nothing, 300),
+  ).rejects.toThrow('an empty story: still waits to be drawn');
+  const ticking = (() => <Ticking />) as Composed;
+  await expect(drawn(host, 'a restless story', ticking, nothing, 300)).rejects.toThrow(
+    'a restless story: still waits to stop changing',
+  );
+});
