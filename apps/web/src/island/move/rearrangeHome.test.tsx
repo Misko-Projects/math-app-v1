@@ -171,6 +171,7 @@ async function home({
       {
         path: '/play/:childId',
         Component: PlayLayout,
+        errorElement: <p data-testid="route-error" />,
         children: [{ index: true, Component: ChildHomePage }],
       },
     ],
@@ -403,6 +404,26 @@ describe('leaving', () => {
     expect(plan()).toBeNull();
     await waitFor(async () => expect(await written()).toEqual([[DOCK, YARD]]));
   });
+
+  it('a write that fails after the child left is reported, as one that fails before', async () => {
+    const { store, written } = await home();
+    await openPlan();
+    let fail = () => {};
+    const held = new Promise<never>((_, reject) => {
+      fail = () => reject(new Error('the disk is full'));
+    });
+    const append = vi.spyOn(store, 'appendBatch').mockReturnValueOnce(held);
+    fireEvent.click(tick());
+    await waitFor(() => expect(append).toHaveBeenCalled());
+    fireEvent.click(button('move-home'));
+    expect(plan()).toBeNull();
+    expect(screen.queryByTestId('route-error')).toBeNull();
+    // React and the router tell of the error on the console too.
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await act(async () => fail());
+    await screen.findByTestId('route-error');
+    expect(await written()).toEqual([]);
+  });
 });
 
 describe('a sync in the middle', () => {
@@ -472,6 +493,22 @@ describe('the tick on an island the screen has not heard of', () => {
     expect(targets()).toEqual(plots);
     fireEvent.click(tick());
     await waitFor(() => expect(step()).toBe('place'));
+    expect(await written()).toEqual([]);
+  });
+
+  it('one move is enough now: the Move screen opens on that island, and the old plan stays away', async () => {
+    const { moves, written } = await home();
+    await openPlan();
+    late.on = true;
+    await moves(DOCK);
+    fireEvent.click(tick());
+    const one = await screen.findByTestId('move-screen');
+    const yard = () => one.querySelector('[data-move="builders-yard"]')?.getAttribute('data-state');
+    await waitFor(() => expect(yard()).toBe('mends'));
+    // Longer than its survey takes: it does not hand back what was refused.
+    await act(() => new Promise<void>((done) => setTimeout(done, 700)));
+    expect(plan()).toBeNull();
+    expect(one.isConnected).toBe(true);
     expect(await written()).toEqual([]);
   });
 });

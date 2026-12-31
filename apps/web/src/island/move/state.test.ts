@@ -517,6 +517,32 @@ describe('opened from a card, and no single move helps that building any more (#
     expect(survey(run(open(PACKED, card), LIMIT)).left).toBe('all');
   });
 
+  it('past the time limit too, when a sync takes the place looked at: the repair goes on', () => {
+    const before = grove(survey(open(BLOCKED, { ...card, limited: true })));
+    expect(before.to).toEqual([4, 0]);
+    const during = run(grove(survey(open(BLOCKED, card))), LIMIT);
+    expect(during.limit).toBe('during');
+    // The limit came while the survey was asked again about the place.
+    const due = run(sync(grove(survey(open(BLOCKED, card))), { ...BLOCKED }), LIMIT);
+    expect(due.limit).toBe('due');
+    for (const s of [before, during, due]) {
+      // The place is gone; the building in hand has gone; both, one after the other.
+      const packed = sync(s, PACKED);
+      expect(packed.left).toBeNull();
+      expect(survey(packed).left).toBe('all');
+      // Moving is not closed: this repair stays open.
+      expect(packed.say).not.toContain('ui.move.closed');
+      // It stands elsewhere now, and another building makes room: back to the buildings.
+      const elsewhere = survey(sync(s, movedTo(PACKED, 'ten-boat-dock', [6, 0])));
+      expect(elsewhere).toMatchObject({ left: null, chosen: null });
+      expect(elsewhere.keys?.filter((id) => wanted(elsewhere, id))).toContain('builders-yard');
+      // There is a place now: nothing is left to repair, and the limit holds.
+      expect(survey(sync(s, LIT)).left).toBe('limit');
+    }
+    // The child's own cross ends it, as before.
+    expect(run(during, { type: 'back' }).left).toBe('limit');
+  });
+
   it('not when the building has a place now, nor when the screen was opened for any building', () => {
     expect(survey(open(PLANNED, card))).toMatchObject({ left: null, forBuilding: null });
     expect(survey(open(PLANNED, { ...card, limited: true })).left).toBe('limit');
@@ -622,6 +648,10 @@ describe('any order of everything that can happen', () => {
               }
               expect(s.left).toBe('limit');
               expect(s.limit).not.toBe('no');
+              // A sync, or what the survey says of it, never ends the repair of a card's building
+              // that still has no place.
+              if (s.forBuilding && (h.do === 'sync' || h.do === 'survey'))
+                expect(blockedOn(surveySites, gameData, s.island)).not.toContain(s.forBuilding);
               // A repair the child was looking at is not taken away by the limit itself.
               if (h.do === 'press' && h.event.type === 'limit') {
                 const place = lookedAt(was);

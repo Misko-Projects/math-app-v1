@@ -57,13 +57,18 @@ type Known = {
 };
 
 /** The screen that moves one building, or the one that moves several: each hands over to the other. */
-function Screens({ all, onClose, ...props }: MoveScreenProps & Known) {
-  const { child, forBuilding, tray, island, collection } = props;
+function Screens({ all, onClose, island: live, ...rest }: MoveScreenProps & Known) {
+  const { child, forBuilding, tray, collection } = rest;
   const [several, setSeveral] = useState(all);
+  // A refused write knows the island before the live one does: it is used until that one changes.
+  const [ahead, setAhead] = useState({ of: live, island: live });
+  const island = ahead.of === live ? ahead.island : live;
+  const props = { ...rest, island };
   const [opened] = useState(() => buildingsKey(island));
   const written = useRef<Promise<unknown> | null>(null);
-  const handOver = (to: boolean) => (last: Promise<unknown> | null) => {
+  const handOver = (to: boolean) => (last: Promise<unknown> | null, on: typeof island) => {
     written.current = last ?? written.current;
+    setAhead({ of: live, island: on });
     setSeveral(to);
   };
   const close = (limit: boolean, last: Promise<unknown> | null) => {
@@ -86,7 +91,7 @@ function Screens({ all, onClose, ...props }: MoveScreenProps & Known) {
       onClose={(last) => close(false, last)}
     />
   ) : (
-    <Screen {...props} onClose={close} onAll={handOver(true)} />
+    <Screen {...props} onClose={close} onAll={(last) => handOver(true)(last, island)} />
   );
 }
 

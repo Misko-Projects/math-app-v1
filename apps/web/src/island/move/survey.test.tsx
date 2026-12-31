@@ -122,17 +122,22 @@ describe('useWays', () => {
     expect(answers).toEqual([null]);
   });
 
-  it('on a changed island the last answer stands until the new one is known', async () => {
+  it('an answer holds for its island alone: on a changed one there is none until it is known', async () => {
     const { result, rerender, answers } = cards({ island: dense });
     await waitFor(() => expect(result.current).toBe('all'));
     rerender({ island: seven });
-    expect(result.current).toBe('all');
+    expect(result.current).toBeNull();
     await waitFor(() => expect(result.current).toBe('one'));
     rerender({ island: dense });
+    expect(result.current).toBeNull();
     await waitFor(() => expect(result.current).toBe('all'));
+    // Nothing the search reads has changed: the answer stays.
+    rerender({ island: { ...dense } });
+    expect(result.current).toBe('all');
     rerender({ island: repaired });
-    await waitFor(() => expect(result.current).toBeNull());
-    expect(answers).toEqual([null, 'all', 'one', 'all', null]);
+    expect(result.current).toBeNull();
+    await wait();
+    expect(answers).toEqual([null, 'all', null, 'one', null, 'all', null]);
   });
 });
 

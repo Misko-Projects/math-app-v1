@@ -175,11 +175,11 @@ describe('one order after another', () => {
 
   it('F T T A: a double press writes once; then it is done, with what is back in the tray', () => {
     const writing = run(offer, WRITE);
-    expect(writing.writing).toBe(true);
+    expect(writing.writing).toEqual(PLAN);
     expect(canRearrange(writing)).toBe(false);
     expect(run(writing, WRITE)).toBe(writing);
     const done = run(writing, wrote());
-    expect(done).toMatchObject({ island: repaired, writing: false, say: ['ui.build.done'] });
+    expect(done).toMatchObject({ island: repaired, writing: null, say: ['ui.build.done'] });
     expect(done.done).toEqual({ moves: PLAN, away: [] });
     expect(run(done, WRITE, wrote())).toBe(done);
     expect(run(writing, wrote(['a-1'])).say).toEqual(['ui.build.done', 'ui.move.away']);
@@ -247,6 +247,24 @@ describe('one order after another', () => {
     const lost = run(offer, WRITE, { type: 'island', island: taken }, refused(taken));
     expect(searching(lost)).toBe(true);
     expect(found(lost).say).toEqual(['ui.move.all.again', ...OFFER]);
+  });
+
+  it('another change while it is written: the old plan is not drawn on the new island', () => {
+    const during = run(offer, WRITE, { type: 'island', island: taken });
+    expect(planOf(during)).toEqual([]);
+    expect(during).toMatchObject({ island: taken, found: null, said: offer.said });
+    // The answer is still to come: no search, and no second tick.
+    expect(searching(during)).toBe(false);
+    expect(canRearrange(during)).toBe(false);
+    // Written all the same (the store took it before the change came): the moves that were made.
+    const after = allMoved(taken, PLAN);
+    expect(run(during, { type: 'wrote', island: after, away: [] })).toMatchObject({
+      island: after,
+      done: { moves: PLAN },
+    });
+    // Refused: what was refused is remembered, though it is not on the map any more.
+    expect(run(during, refused(dense)).refused).toEqual(PLAN);
+    expect(searching(run(during, { type: 'failed' }))).toBe(true);
   });
 
   it('refused (stale, taken, held): searching again on the island as the store has it', () => {
@@ -327,7 +345,7 @@ describe('any order', () => {
         for (const h of all) {
           const was = s;
           if (h.do === 'answer') {
-            const island = allMoved(s.island, planOf(s));
+            const island = allMoved(s.island, s.writing ?? []);
             if (h.how === 'wrote') s = run(s, { type: 'wrote', island, away: [] });
             else if (h.how === 'failed') s = run(s, { type: 'failed' });
             else s = run(s, refused(ISLANDS[h.how] as IslandState));
@@ -355,6 +373,15 @@ describe('any order', () => {
             reached.add('offer');
             expect({ kind: 'plan', moves: planOf(s) }).toEqual(wayOn(s.island));
           }
+          // The moves on the map are for the island on the map, also while they are written: the
+          // plan it has, or this rearrangement itself.
+          const drawn = planOf(s);
+          if (drawn.length > 0 && !s.done) {
+            const made = drawn.every(
+              (m) => String(s.island.buildings[m.instanceId]?.plot) === String(m.to),
+            );
+            if (!made) expect(wayOn(s.island)).toEqual({ kind: 'plan', moves: drawn });
+          }
           // Only the tick begins a write, and only its answer ends one.
           if (!was.writing && s.writing) {
             expect(h.do).toBe('tick');
@@ -365,7 +392,7 @@ describe('any order', () => {
           if (s.done && !was.done) {
             reached.add('done');
             expect(h).toEqual({ do: 'answer', how: 'wrote' });
-            expect(s.done.moves).toEqual(planOf(was));
+            expect(s.done.moves).toBe(was.writing);
           }
           if (was.done) expect(s.done).toBe(was.done);
           // What is said is what the bubble shows, and no sync or tick says a word by itself.

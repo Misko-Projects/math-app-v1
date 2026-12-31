@@ -71,7 +71,7 @@ export function useWays(
   const key = on && island ? surveyKey(island) : null;
   const now = useRef(island);
   now.current = island;
-  // Told once, at the end: the cards change size at most once for each answer.
+  // Told once, at the end: the cards change size once for each answer, and once as it is let go.
   useEffect(() => {
     if (key === null || !now.current) return;
     return inTurns(helpedByOne(data, now.current), (ids) => setOne({ key, ids }));
@@ -84,12 +84,11 @@ export function useWays(
     if (asked === null || key === null || !now.current) return;
     return inTurns(rearrange(data, now.current), (r) => setAll({ key, found: r.kind === 'plan' }));
   }, [data, key, asked]);
-  // On a changed island the last answer stands until the new one is known: the cards do not flicker,
-  // and the screen itself says what is there to move.
+  // An answer holds for its island alone: a card promises nothing that is not known of this one.
   return (id) => {
-    if (key === null) return null;
+    if (key === null || one.key !== key) return null;
     if (one.ids.has(id)) return 'one';
-    return all.found ? 'all' : null;
+    return all.key === key && all.found ? 'all' : null;
   };
 }
 const NONE: { key: string; ids: ReadonlySet<BuildingId> } = { key: '', ids: new Set() };

@@ -35,8 +35,8 @@ export function RearrangeScreen({
   tray: ReactNode;
   island: IslandState;
   collection: CollectionState;
-  /** Moving one building is enough now: the Move screen's work. */
-  onOne: (written: Promise<unknown> | null) => void;
+  /** Moving one building is enough now, on this island: the Move screen's work. */
+  onOne: (written: Promise<unknown> | null, island: IslandState) => void;
   onClose: (written: Promise<unknown> | null) => void;
 }) {
   const { gameData } = useAppServices().content.store;

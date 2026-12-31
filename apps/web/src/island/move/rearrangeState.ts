@@ -5,7 +5,8 @@
 //
 // - What was found holds for the island it was found on. When the island changes, it is let go at
 //   once and the search begins again; the answer of an older search is not listened to. So the tick
-//   is on only while the plan on the map is one for the island on the map.
+//   is on only while the plan on the map is one for the island on the map. While a plan is being
+//   written the search waits for the answer: the change may be this rearrangement itself.
 // - The tick writes the whole plan or nothing. Refused, the search begins again on the island as the
 //   store has it. Should that end with the very plan that was refused, it is not offered again.
 // - What the child has been told is not said twice: only an answer that differs from the last one.
@@ -30,8 +31,8 @@ export interface RearrangeState {
   told: Found | null;
   /** The plan the write refused last, on this island. */
   refused: readonly BuildingMove[] | null;
-  /** The plan is being written. */
-  writing: boolean;
+  /** The moves that are being written. */
+  writing: readonly BuildingMove[] | null;
   /** The moves that were made, with the decorations they sent back to the tray. */
   done: { moves: readonly BuildingMove[]; away: readonly string[] } | null;
   /** The screen is over: the child left, or moving one building is enough now (`one`). */
@@ -64,7 +65,7 @@ export const openRearrange = (island: IslandState): RearrangeState => ({
   waited: false,
   told: null,
   refused: null,
-  writing: false,
+  writing: null,
   done: null,
   left: null,
   say: [],
@@ -72,7 +73,8 @@ export const openRearrange = (island: IslandState): RearrangeState => ({
 });
 
 /** Whether a search is to run. */
-export const searching = (s: RearrangeState) => s.found === null && !s.done && !s.left;
+export const searching = (s: RearrangeState) =>
+  s.found === null && !s.writing && !s.done && !s.left;
 
 /** The moves on the map; none while there is no plan. */
 export const planOf = (s: RearrangeState): readonly BuildingMove[] =>
@@ -100,11 +102,12 @@ export function rearrangeLines(s: RearrangeState): readonly NarrationKey[] {
   }
 }
 
-/** The building has made its move on this island. */
-const standsAt = (island: IslandState, { instanceId, to }: BuildingMove) => {
-  const b = island.buildings[instanceId];
-  return b !== undefined && samePlot(b.plot, to);
-};
+/** The buildings have made these moves on this island. */
+const made = (island: IslandState, moves: readonly BuildingMove[]) =>
+  moves.every(({ instanceId, to }) => {
+    const b = island.buildings[instanceId];
+    return b !== undefined && samePlot(b.plot, to);
+  });
 
 const saying = (s: RearrangeState, first: readonly NarrationKey[] = []): RearrangeState => ({
   ...s,
@@ -122,7 +125,7 @@ const searchAgain = (
   search: s.search + 1,
   found: null,
   waited: false,
-  writing: false,
+  writing: null,
   refused,
 });
 
@@ -145,28 +148,27 @@ export function rearrangeReducer(s: RearrangeState, e: RearrangeEvent): Rearrang
     case 'home':
       return { ...s, left: 'home' };
     case 'island':
-      // While it is written this change may be its own: the answer of the write says so.
-      return s.done || s.writing || surveyKey(e.island) === surveyKey(s.island)
-        ? { ...s, island: e.island }
-        : searchAgain(s, e.island);
+      if (s.done || surveyKey(e.island) === surveyKey(s.island)) return { ...s, island: e.island };
+      if (!s.writing) return searchAgain(s, e.island);
+      return { ...s, island: e.island, found: made(e.island, s.writing) ? s.found : null };
     case 'found':
       return searching(s) && e.search === s.search ? onFound(s, e.found) : s;
     case 'wait':
       return searching(s) && e.search === s.search ? saying({ ...s, waited: true }) : s;
     case 'write':
-      return canRearrange(s) ? { ...s, writing: true } : s;
+      return canRearrange(s) ? { ...s, writing: planOf(s) } : s;
     case 'wrote':
       return s.writing
         ? saying({
             ...s,
             // A sync may have brought a newer one than the write left.
-            island: planOf(s).every((m) => standsAt(s.island, m)) ? s.island : e.island,
-            writing: false,
-            done: { moves: planOf(s), away: e.away },
+            island: made(s.island, s.writing) ? s.island : e.island,
+            writing: null,
+            done: { moves: s.writing, away: e.away },
           })
         : s;
     case 'refused':
-      return s.writing ? searchAgain(s, e.island, planOf(s)) : s;
+      return s.writing ? searchAgain(s, e.island, s.writing) : s;
     case 'failed':
       return s.writing ? searchAgain(s, s.island) : s;
   }

@@ -26,9 +26,12 @@ export function useRearrange(
   collection: CollectionState,
   forBuilding: BuildingId,
   on: {
-    /** Moving one building is enough now; `written`: the last write, settled when it has ended. */
-    one: (written: Promise<unknown> | null) => void;
-    /** The child left. */
+    /**
+     * Moving one building is enough now, on `island`: after a refusal the live one may be older.
+     * `written`: the last write, settled when it has ended.
+     */
+    one: (written: Promise<unknown> | null, island: IslandState) => void;
+    /** The child left. A write that fails from now on rejects `written`: it is told of there. */
     close: (written: Promise<unknown> | null) => void;
   },
 ) {
@@ -71,7 +74,7 @@ export function useRearrange(
   useLayoutEffect(() => {
     if (!over) return;
     hush();
-    if (over === 'one') then.current.one(written.current);
+    if (over === 'one') then.current.one(written.current, now.current.island);
     else then.current.close(written.current);
   }, [over, hush]);
 
@@ -90,6 +93,8 @@ export function useRearrange(
         send({ type: 'wrote', island: after, away });
       })
       .catch((error) => {
+        // This screen is gone, and could not raise it: whoever has `written` does.
+        if (now.current.left) throw error;
         written.current = null;
         send({ type: 'failed' });
         raise(error);
