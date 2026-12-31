@@ -99,6 +99,12 @@ Each workshop is a building with one mini-game hosting specific item formats (02
   - *A casual move* is every other one. It counts as decorating time (§8); a required repair is never cut off by that cap.
   - *A decoration* under the new place goes back to the tray, and the screen shows it.
   - *Two tablets:* when a move does not hold because of what another tablet did, the tablet it was made on says so once ("It is at another place now. That is okay!"). A building that lost its place this way or by a crossing build has been paid for: its card asks for nothing, and it can be built again for free. If it has a price again before it stands (the child who paid was removed), a tap on a plot takes nothing: the Build sheet comes back with the recipe.
+- **Rearranging the island (#359, 2026-12-29).** When a building has no place, now or later, and no single move repairs the island, several buildings can be moved at once, for free. The rules are built (02 §5.6); no screen offers it yet.
+  - It is only for a lack of space. A building that waits for learning, for the road or for materials is not made ready by it, and nothing says it would be.
+  - It moves the fewest buildings that are enough, as short a way as possible, and only buildings that stand. All of them move together or none does, so two buildings can change places.
+  - Every building keeps its level, its residents and who built it, and the Storehouse stays as it is. A decoration under a new place goes back to the tray.
+  - When the island changed since the plan was made, nothing is moved unless the plan still holds.
+  - The search is limited, so sometimes it finds nothing. That is never told as "it cannot be done".
 - **Upgrades:** buildings have 3 levels. Levels unlock new decor and new residents, not new math gates (math gating comes from the skill graph).
 - **Shared projects:** large builds (Lighthouse, Bridge to East Beach, Festival Stage) need materials from **both** children's workshops. A progress picture shows each child's contributions as their avatar badges stacking up, with no numbers compared.
 - **Decor:** flowers, lamps, flags, paths, fountains; earned through projects, festivals, gifts and Puzzle Tower stars. Decorating time is capped (§8).

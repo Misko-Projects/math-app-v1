@@ -5,80 +5,40 @@
 // fold's rules one by one are in packages/engine/src/folds/moves.test.ts.
 
 import { surveySites } from '@number-island/engine';
+import { displacedPlacements, foldIsland, unappliedMoves } from '@number-island/engine/shell';
 import {
-  displacedPlacements,
-  foldInventory,
-  foldIsland,
-  unappliedMoves,
-} from '@number-island/engine/shell';
-import {
-  type AnyEventEnvelope,
   type BuildingId,
   type BuildingMove,
   MAX_FUTURE_SKEW_MS,
   type Plot,
-  storedTime,
 } from '@number-island/shared';
-import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createDb } from '@/data/db';
-import { createDataStore, type DataStore } from '@/data/store';
+import type { DataStore } from '@/data/store';
 import {
   CHILD_G2,
   CHILD_K,
   FAMILY,
   fixtureContent,
-  profile,
-  testClock,
   testEnv,
   testIds,
 } from '@/data/store.test-support';
 import { placeDecor } from '../decorate/actions';
 import { decorAnchors, decorItems } from '../decorate/rules';
 import { layNextStone, placeBuilding, ROAD_REF, upgradeBuilding } from './actions';
-import { buildCards, ROAD_STONE_COST } from './rules';
+import { ROAD_STONE_COST } from './rules';
+import {
+  cardOf,
+  closeTablets,
+  expectFolded,
+  HOUR,
+  NOW,
+  open,
+  server,
+  tablet,
+} from './tablets.test-support';
 
 const { gameData } = fixtureContent();
-const HOUR = 3_600_000;
-const NOW = Date.UTC(2026, 11, 20, 15);
-const open: DataStore[] = [];
-afterEach(() => {
-  for (const s of open.splice(0)) s.close();
-});
-
-type Tablet = DataStore & { clock: ReturnType<typeof testClock> };
-
-/** A tablet of the family, its clock `ahead` of the server's. */
-async function tablet(name: string, ahead = 0, newId = testIds(name)): Promise<Tablet> {
-  const clock = testClock(NOW + ahead);
-  const store = await createDataStore({
-    db: createDb({ name, indexedDB: new IDBFactory(), IDBKeyRange }),
-    content: fixtureContent(),
-    now: clock.now,
-    newId,
-  });
-  open.push(store);
-  const { deviceId } = await store.device();
-  await store.adoptFamily({ familyId: FAMILY, deviceId, deviceToken: name });
-  await store.putProfile(profile(CHILD_K, 'K', 'Ada'));
-  await store.putProfile(profile(CHILD_G2, '2', 'Ben'));
-  return Object.assign(store, { clock });
-}
-
-/** The server's log: one copy of every event, no time too far ahead (08 §4, `storedTime`). */
-function server() {
-  const log = new Map<string, AnyEventEnvelope>();
-  return {
-    /** One request: `most` events at most, oldest first, as the app pushes them. */
-    async sync(store: DataStore, receivedAt = NOW, most = 500) {
-      for (const e of await store.unsynced(most)) {
-        const ts = storedTime(e, receivedAt);
-        log.set(e.id, ts === e.ts ? e : { ...e, ts, clientTs: e.ts });
-      }
-      await store.ingest([...log.values()], { source: 'server' });
-    },
-  };
-}
+afterEach(closeTablets);
 
 const stands = (store: DataStore, id: BuildingId, plot: Plot, childId = CHILD_K) =>
   store.append('building.placed', { instanceId: id, buildingId: id, plot }, { childId });
@@ -97,12 +57,6 @@ const gather = (store: DataStore) =>
     },
     { childId: CHILD_K },
   );
-
-async function expectFolded(store: DataStore) {
-  const events = await store.events();
-  expect(await store.island()).toEqual(foldIsland(events, gameData));
-  expect(await store.inventory()).toEqual(foldInventory(events));
-}
 
 describe('tablets that move buildings apart', () => {
   it('end with one island, and the tablet whose move does not hold can say so', async () => {
@@ -275,23 +229,6 @@ describe('tablets that move buildings apart', () => {
 });
 
 describe('the time of a placement and a move', () => {
-  const card = async (store: DataStore, id: BuildingId) => {
-    const facts = {
-      buildings: {},
-      roadLength: 0,
-      residentCount: 0,
-      skillAtLeast: () => true,
-      skillKindAtLeast: () => true,
-      maxGrade: '2' as const,
-      maxMasteredCount: 10,
-    };
-    const found = buildCards(gameData, await store.island(), await store.inventory(), facts).find(
-      (c) => c.building.id === id,
-    );
-    if (!found) throw new Error(`no card for ${id}`);
-    return found;
-  };
-
   it('is after what the child sees from a tablet whose clock is ahead; the cost keeps the clock’s', async () => {
     const [ahead, store, relay] = [await tablet('a', HOUR), await tablet('b'), server()];
     await gather(store);
@@ -303,7 +240,7 @@ describe('the time of a placement and a move', () => {
     await move(store, { instanceId: 'road-crew', from: [3, 4], to: [2, 6] });
     expect(await plotOf(store, 'road-crew')).toEqual([2, 6]);
     expect(
-      await placeBuilding(store, CHILD_K, gameData, await card(store, 'shell-cottage'), [3, 4]),
+      await placeBuilding(store, CHILD_K, gameData, await cardOf(store, 'shell-cottage'), [3, 4]),
     ).toMatchObject({ ok: true });
     const written = (await store.events()).filter((e) => !before.has(e.id));
     expect(written.map((e) => [e.type, e.ts - NOW])).toEqual([
@@ -388,14 +325,16 @@ describe('the time of a placement and a move', () => {
     await gather(near);
     for (const s of [near, far]) await relay.sync(s);
     const id = 'shell-cottage';
-    expect(await placeBuilding(far, CHILD_K, gameData, await card(far, id), [3, 4])).toMatchObject({
+    expect(
+      await placeBuilding(far, CHILD_K, gameData, await cardOf(far, id), [3, 4]),
+    ).toMatchObject({
       ok: true,
     });
     await relay.sync(far);
     near.clock.advance(HOUR);
     await relay.sync(near, NOW + HOUR);
     const stock = (await near.inventory()).materials;
-    const next = await card(near, id);
+    const next = await cardOf(near, id);
     expect(await upgradeBuilding(near, CHILD_G2, gameData, next)).toMatchObject({ level: 2 });
     const written = (await near.events()).filter(
       (e) => e.ts > NOW + HOUR || e.type === 'material.spent',
@@ -441,7 +380,7 @@ describe('the time of a placement and a move', () => {
     ahead.clock.set(NOW + 1_001);
     await ahead.append('material.produced', { ...made, materials }, { childId: CHILD_K });
     for (const s of [ahead, store]) await relay.sync(s, NOW + 1_000);
-    const next = await card(store, id);
+    const next = await cardOf(store, id);
     expect(next.recipe).toEqual(materials);
     expect(await upgradeBuilding(store, CHILD_G2, gameData, next)).toMatchObject({ level: 2 });
     const times = (await store.events())
@@ -468,12 +407,12 @@ describe('the time of a placement and a move', () => {
     await ahead.append('material.produced', { ...made, materials }, { childId: CHILD_K });
     ahead.clock.advance(1_000);
     expect(
-      await placeBuilding(ahead, CHILD_K, gameData, await card(ahead, id), [3, 4]),
+      await placeBuilding(ahead, CHILD_K, gameData, await cardOf(ahead, id), [3, 4]),
     ).toMatchObject({ ok: true });
     for (const s of [ahead, store]) await relay.sync(s);
     const left = { stone: 8, light: 5 };
     expect((await store.inventory()).materials).toEqual(left);
-    const next = await card(store, id);
+    const next = await cardOf(store, id);
     expect(next.recipe).toEqual(left);
     expect(await upgradeBuilding(store, CHILD_G2, gameData, next)).toMatchObject({ level: 2 });
     for (const s of [store, ahead]) await relay.sync(s);
