@@ -6,6 +6,7 @@ import type { GeneratedItem, ItemTemplate, ParamSpec, ParamValues } from '@numbe
 import { boundTemplateStats } from '../content/binding';
 import { constraintHolds } from '../content/expr';
 import { render } from '../content/render';
+import { CROWDED_LINE, crowdedLineCards } from '../formats/order';
 import { registry } from '../generators';
 import { GenerationError, type GeneratorDef, type GeneratorOutput } from '../generators/types';
 import { createRng, type Rng } from '../rng';
@@ -37,6 +38,14 @@ export function requireGenerator(t: ItemTemplate): GeneratorDef {
   return g;
 }
 
+/**
+ * Why what a generator built is never shown, or null: an order card has no room for its number line
+ * (03 §5). Every item a child or parent sees is built here, targeted and authored ones too, which
+ * content validation does not check against the format's schema.
+ */
+const unshowable = ({ widget }: GeneratorOutput): string | null =>
+  widget.format === 'order' && crowdedLineCards(widget).length > 0 ? CROWDED_LINE : null;
+
 interface Candidate {
   i: number;
   out: GeneratorOutput;
@@ -54,14 +63,17 @@ export function generateItem(
   const weights = resolvedWeights(t, g);
   const n = target ? CANDIDATES_WITH_TARGET : 1;
   const candidates: Candidate[] = [];
+  let refused: string | null = null;
   for (let i = 0; i < n; i += 1) {
     const drawn = drawCandidate(t, g, spec, weights, root, i, target);
     if (!drawn) continue;
     const out = g.build({ params: drawn.params, template: t, rng: drawn.rng.fork('build') });
-    candidates.push({ i, out, d: difficulty(t, g, out.features) });
+    const why = unshowable(out);
+    if (why) refused = why;
+    else candidates.push({ i, out, d: difficulty(t, g, out.features) });
   }
   if (candidates.length === 0) {
-    throw new GenerationError(t.id, seed, 'no draw satisfied the constraints');
+    throw new GenerationError(t.id, seed, refused ?? 'no draw satisfied the constraints');
   }
   let best = candidates[0] as Candidate;
   if (target) {
@@ -145,6 +157,7 @@ export function rebuildItem(
     const drawn = drawCandidate(t, g, spec, weights, root, i, { difficulty: 0 });
     if (!drawn) continue;
     const out = g.build({ params: drawn.params, template: t, rng: drawn.rng.fork('build') });
+    if (unshowable(out)) continue;
     // A param added to the generator after attempts were stored (PARAMS_ADDED_LATER), missing from
     // the record and at the generator's constant default that the template does not override, is
     // not compared: the default keeps the old item, pinned by the content fingerprints. Any other

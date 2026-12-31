@@ -1,17 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { MIN_TARGET_PX, TARGET_GAP_PX, TARGET_PX } from '../../tokens/tokens';
+import { type AreaModelSpec, splitNumeralPx } from '../kit/areaModel';
+import { fitLabelledLine } from '../kit/labelledLine';
 import { PAD_KEYS_CHOICES, padKeysSize } from '../kit/padKeys';
+import type { ConfigFor } from '../types';
 import {
   ASK_GAP,
+  askModes,
+  besidePictureW,
   MIN_ASK,
   PAD_CONTROLS,
   padControlsSize,
   padRowSize,
+  pictureTooSmallIn,
   planBreak,
   planPad,
   planPadRow,
+  SNUG_CARD,
   STACK_BELOW_W,
 } from './layout';
+
+type Stimulus = ConfigFor<'number-pad'>['stimulus'];
+type LineSpec = Extract<Stimulus, { kind: 'number-line' }>;
 
 /** The smallest widget area (906 × 373) inside its card, and the pier's own areas (#12). */
 const ROOMS = {
@@ -151,5 +161,95 @@ describe('a sentence on two rows (legibility bars)', () => {
   it('null when no row fits, or with no "=" to break before', () => {
     expect(planBreak(W, EQ, 16, 200)).toBeNull();
     expect(planBreak([64, 40, 64], [false, false, false], 16, 100)).toBeNull();
+  });
+});
+
+describe('a picture with numerals to read beside the sentence (#333)', () => {
+  const line = (...labels: string[]): LineSpec => ({
+    kind: 'number-line',
+    min: 0,
+    max: labels.length + 1,
+    ticksEvery: 1,
+    labelsEvery: null,
+    marks: labels.map((label, i) => ({ at: i + 1, label })),
+  });
+  const DENSE = line('100', '?', '?', '?', '104');
+  const SPARSE = line('47', '?', '49');
+  const WIDEST: AreaModelSpec = {
+    kind: 'area-model',
+    w: 9999,
+    h: 9,
+    unknown: 'area',
+    unit: 'none',
+    split: { parts: [9000, 900, 90, 9], scale: 'schematic' },
+  };
+  /** The question's box in kindergarten's 960 × 600 pad row, and the strip beside its keys. */
+  const ask = { w: 858, h: 162 };
+  const strip = { w: 156, h: 180 };
+
+  it('keeps the width its numerals need at 32 px, and leaves the sentence its own', () => {
+    for (const spec of [DENSE, SPARSE]) {
+      const w = besidePictureW(spec) - SNUG_CARD;
+      const l = fitLabelledLine(spec, { w, h: ask.h - SNUG_CARD });
+      expect(l?.levels).toBe(1);
+      expect(l?.numeralPx).toBeGreaterThanOrEqual(32);
+    }
+    const w = besidePictureW(WIDEST);
+    expect(splitNumeralPx(WIDEST, { w, h: ask.h })).toBeGreaterThanOrEqual(32);
+    // "9 × 9,999 = ☐" with a five-digit box is about 375 px wide at 32 px.
+    expect(ask.w - w - ASK_GAP).toBeGreaterThanOrEqual(380);
+  });
+
+  it('knows the strip beside the kindergarten keys cannot hold them', () => {
+    expect(pictureTooSmallIn(DENSE, strip)).toBe(true);
+    expect(pictureTooSmallIn(WIDEST, strip)).toBe(true);
+    expect(pictureTooSmallIn(line('7', '?'), { w: 300, h: 180 })).toBe(false);
+    expect(pictureTooSmallIn(WIDEST, { w: 640, h: 220 })).toBe(false);
+  });
+
+  it('starts under the keys where they leave it too little beside them', () => {
+    // The question's box beside kindergarten's keys on the pier at 960 × 600, and once the
+    // feedback has taken a few pixels of the room's height.
+    for (const h of [366, 360]) {
+      const beside = { w: 366, h };
+      expect(askModes(WIDEST, beside, { strip })).toEqual(['beside', 'fit', 'keep']);
+      // A one-row pad keeps the room's width for the picture: no strip to pass over.
+      expect(askModes(WIDEST, beside, { strip: null })).toEqual(['row', 'beside', 'fit', 'keep']);
+      // "3 × 1,233" reads there at 32.8 px, and so do the dense line's labels on two rows.
+      const small: AreaModelSpec = {
+        ...WIDEST,
+        w: 1233,
+        h: 3,
+        split: { parts: [1000, 200, 30, 3], scale: 'schematic' },
+      };
+      for (const spec of [small, DENSE]) {
+        expect(askModes(spec, beside, { strip })).toEqual(['fit', 'keep', 'beside']);
+      }
+    }
+  });
+
+  it('tries the layouts in their own order where the first can hold them', () => {
+    const tablet = planPad(ROOMS.tablet, BUTTON.k, 'k').ask;
+    for (const spec of [SPARSE, WIDEST]) {
+      expect(askModes(spec, tablet, { strip: null })).toEqual(['fit', 'keep', 'row', 'beside']);
+    }
+    // The strip alone is too small: it is passed over, the rest stand.
+    expect(askModes(WIDEST, tablet, { strip })).toEqual(['fit', 'keep', 'beside']);
+    // No one-row pad in a portrait room: nothing else to start with.
+    expect(askModes(WIDEST, { w: 300, h: 150 }, null)).toEqual(['fit', 'keep']);
+  });
+
+  it('asks nothing for any other picture: its layout is the one it had', () => {
+    const others: Stimulus[] = [
+      { kind: 'none' },
+      { kind: 'number-line', min: 0, max: 20, ticksEvery: 1, labelsEvery: 5 },
+      { kind: 'area-model', w: 5, h: 2, unknown: 'area', unit: 'none' },
+      { kind: 'ten-frame', frames: 2, filled: [10, 3] },
+    ];
+    for (const spec of others) {
+      expect(besidePictureW(spec)).toBe(0);
+      expect(pictureTooSmallIn(spec, strip)).toBe(false);
+      expect(askModes(spec, strip, { strip })).toEqual(['fit', 'keep', 'row', 'beside']);
+    }
   });
 });

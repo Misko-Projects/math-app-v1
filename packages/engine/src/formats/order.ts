@@ -21,6 +21,21 @@ export interface OrderState extends FormatState<'order'> {
   highlighted: string | null;
 }
 
+/**
+ * The cards whose number line has several places (03 §5, #333), which a card has no room for: three
+ * 4-digit numbers side by side at 32 px take 230 px, and a card has 183. Such lines are shown in the
+ * formats that give the line the whole width. The schema below refuses them, and so does
+ * `generateItem`: content validation does not see every item a child can be given.
+ */
+export const crowdedLineCards = ({ items }: Pick<Config, 'items'>): number[] =>
+  items.flatMap(({ stimulus: s }, k) =>
+    s?.kind === 'number-line' && ((s.marks?.length ?? 0) > 1 || (s.jumps?.length ?? 0) > 0)
+      ? [k]
+      : [],
+  );
+export const CROWDED_LINE =
+  'a number line on an order card shows at most one mark and no jumps (a card has no room for more at 32 px)';
+
 const configSchema = orderConfigSchema.superRefine((c, ctx) => {
   if (c.items.length < 2) {
     ctx.addIssue({ code: 'custom', path: ['items'], message: 'order needs at least 2 items' });
@@ -58,6 +73,10 @@ const configSchema = orderConfigSchema.superRefine((c, ctx) => {
       });
     }
   });
+  // Nor has it room for a line with several places.
+  for (const k of crowdedLineCards(c)) {
+    ctx.addIssue({ code: 'custom', path: ['items', k, 'stimulus'], message: CROWDED_LINE });
+  }
   for (const [slot, id] of Object.entries(c.fixed ?? {})) {
     const k = Number(slot);
     if (!Number.isInteger(k) || k < 0 || k >= c.items.length || !ids.includes(id)) {

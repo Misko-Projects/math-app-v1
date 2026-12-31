@@ -1,6 +1,6 @@
 import { formatModel } from '@number-island/engine';
 import type { ExpressionToken, WidgetAction } from '@number-island/shared';
-import { type CSSProperties, useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useInteractionTrace } from '../../interaction/trace';
 import { useNarrationText, useUiPreferences } from '../../preferences/UiProvider';
 import { type AgeMode, BAR_ROD_GAP_PX, BAR_ROD_PX, MIN_TARGET_PX } from '../../tokens/tokens';
@@ -11,10 +11,14 @@ import {
   cellToFit,
   countLayout,
   ExpressionView,
+  fitLabelledLine,
+  isLabelledLine,
+  NUMERAL_FLOOR_PX,
   NumberPadKeys,
   ObjectSetView,
   type PadKey,
   padValue,
+  plainLineNumeralPx,
   roomBox,
   Scaled,
   StimulusView,
@@ -27,7 +31,18 @@ import {
 } from '../kit';
 import { groupDigitText } from '../numerals';
 import type { ConfigFor, WidgetProps } from '../types';
-import { ASK_GAP, fitPlates, MIN_ASK, planBreak, planPad, planPadRow } from './layout';
+import {
+  ASK_GAP,
+  type AskMode,
+  askModes,
+  besidePictureW,
+  fitPlates,
+  MIN_ASK,
+  planBreak,
+  planPad,
+  planPadRow,
+  SNUG_CARD,
+} from './layout';
 import './number-pad.css';
 
 /**
@@ -65,8 +80,11 @@ const BARE_AREA_H_MAX = 360;
 /** The least a picture under the sentence is drawn in the two-row pad layout (a target's height). */
 const MIN_SQUEEZED_PICTURE_H = 64;
 
-/** The legibility bars (05 §11, 06 §4): numerals in the sentence, the answer box, a counted thing. */
-const BAR_NUMERAL = 32;
+/**
+ * The legibility bars (05 §11, 06 §4): numerals in the sentence or in a line or rectangle, the
+ * answer box, a counted thing.
+ */
+const BAR_NUMERAL = NUMERAL_FLOOR_PX;
 /** An answer box is a target (06 §4): 64 px, 80 in kindergarten mode. */
 const BAR_BOX: Readonly<Record<AgeMode, number>> = MIN_TARGET_PX;
 const BAR_COUNTED = 22;
@@ -78,15 +96,6 @@ const TEXT_STEPS_LEGIBLE = 4;
 /** The least a picture beside the sentence is given (one-row pad, `beside`). */
 const BESIDE_PICTURE_MIN = 160;
 
-/**
- * How the question is laid out. `fit`: the question scaled as one block to the room, as it always
- * was. Where that draws the sentence, the answer box or a counted thing under the bars, the widget
- * steps on: `keep` (only the picture scales; the sentence steps to 32 px, then breaks before an
- * "="), `row` (the same with the keys in one row under the question, Check beside it), `beside`
- * (the one-row pad with the picture beside the sentence).
- */
-type AskMode = 'fit' | 'keep' | 'row' | 'beside';
-
 /** The element's own size (layout px, before any transform), kept up to date. */
 function useOwnSize(
   ref: React.RefObject<HTMLElement | null>,
@@ -94,45 +103,65 @@ function useOwnSize(
   key: string,
 ): { w: number; h: number } {
   const [size, setSize] = useState({ w: 0, h: 0 });
+  const measure = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    setSize((was) =>
+      was.w === el.offsetWidth && was.h === el.offsetHeight
+        ? was
+        : { w: el.offsetWidth, h: el.offsetHeight },
+    );
+  }, [ref]);
+  // After every layout of ours, before it is painted: an observer's word comes a frame later, and
+  // the picture beside a sentence that stepped down would be drawn small for that frame (#333).
+  useLayoutEffect(measure);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` names a new element to observe
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!el) return;
-    const measure = () =>
-      setSize((was) =>
-        was.w === el.offsetWidth && was.h === el.offsetHeight
-          ? was
-          : { w: el.offsetWidth, h: el.offsetHeight },
-      );
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
+    if (!el || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [ref, key]);
+  }, [ref, key, measure]);
   return size;
 }
 
+/** What the bars hold in the sentence: its numerals, its answer boxes and its unit. */
+const SENTENCE_PARTS = '.ni-expr__num, .ni-expr__frac > span, .ni-npw__blank, .ni-npw__unit';
+
 /**
- * Under the bars in the question as drawn: a hard miss (the sentence or a box), else a soft one (a
- * counted thing); `box`: only an answer box under kindergarten's 80 px, yet at least grade 1's 64.
+ * Whether the sentence falls under the bars once it is scaled down to `maxW`, however little room the
+ * picture over it takes.
+ */
+function sentenceTooWide(text: HTMLElement, maxW: number, ageMode: AgeMode): boolean {
+  const scale = Math.min(1, maxW / text.offsetWidth);
+  return [...text.querySelectorAll<HTMLElement>(SENTENCE_PARTS)].some((el) => {
+    const px = Number.parseFloat(getComputedStyle(el).fontSize) * scale;
+    const side = Math.min(el.offsetWidth, el.offsetHeight) * scale;
+    return (
+      px < BAR_NUMERAL - 0.5 || (el.matches('.ni-npw__blank') && side < BAR_BOX[ageMode] - 0.5)
+    );
+  });
+}
+
+/**
+ * Under the bars in the question as drawn: a hard miss (the sentence or a box), else a soft one
+ * (what the child counts or reads in the picture); `box`: only an answer box under kindergarten's
+ * 80 px, yet at least grade 1's 64.
  */
 function legibilityMiss(
   ask: HTMLElement,
   text: HTMLElement | null,
   parts: HTMLElement | null,
   box: { w: number; h: number } | null,
-  /** False for an estimation picture: its dots are drawn not to be counted. */
-  counted: boolean,
-  /** Base-ten pieces counted as pieces (`piecesCounted`). */
-  pieces = false,
+  /** The picture's smallest counted thing or numeral as drawn, and its bar (px). */
+  drawn: number,
+  bar: number,
   ageMode: AgeMode = 'g1-up',
 ): 'hard' | 'soft' | 'box' | null {
   if (text && text.offsetWidth > 0) {
     const scale = text.getBoundingClientRect().width / text.offsetWidth;
-    for (const el of text.querySelectorAll<HTMLElement>(
-      '.ni-expr__num, .ni-expr__frac > span, .ni-npw__blank, .ni-npw__unit',
-    )) {
+    for (const el of text.querySelectorAll<HTMLElement>(SENTENCE_PARTS)) {
       const px = Number.parseFloat(getComputedStyle(el).fontSize) * scale;
       if (px < BAR_NUMERAL - 0.5) return 'hard';
     }
@@ -148,7 +177,7 @@ function legibilityMiss(
     const r = parts.getBoundingClientRect();
     if (r.width > box.w + 1 || r.height > box.h + 1) return 'hard';
   }
-  if (counted && smallestSprite(ask, pieces) < BAR_COUNTED - 0.5) return 'soft';
+  if (drawn < bar - 0.5) return 'soft';
   return small ? 'box' : null;
 }
 
@@ -186,6 +215,32 @@ function smallestSprite(ask: HTMLElement, pieces = false): number {
     prev = r;
   }
   return px;
+}
+
+/** The numerals a line or a rectangle prints (#333). */
+const PICTURE_NUMERALS = '.ni-numberline text, .ni-am__side, .ni-am__area, .ni-am__part';
+
+/**
+ * The smallest numeral drawn in the question's line or rectangle (px), Infinity without one. A line
+ * whose mark labels run into each other counts at half its size: no size makes those read.
+ */
+function smallestNumeral(ask: HTMLElement): number {
+  let px = Number.POSITIVE_INFINITY;
+  for (const el of ask.querySelectorAll<HTMLElement | SVGElement>(PICTURE_NUMERALS)) {
+    if (!el.textContent?.trim()) continue;
+    const svg = el instanceof SVGElement ? el.ownerSVGElement : null;
+    const scale = svg
+      ? svg.getBoundingClientRect().width / svg.width.baseVal.value
+      : el.getBoundingClientRect().height / (el as HTMLElement).offsetHeight;
+    px = Math.min(px, Number.parseFloat(getComputedStyle(el).fontSize) * scale);
+  }
+  const labels = [...ask.querySelectorAll('.ni-numberline__marklabel')]
+    .map((el) => el.getBoundingClientRect())
+    .sort((a, b) => a.left - b.left);
+  const touch = labels.some((a, i) =>
+    labels.slice(i + 1).some((b) => b.left < a.right && b.top < a.bottom && a.top < b.bottom),
+  );
+  return touch ? px / 2 : px;
 }
 
 /**
@@ -266,9 +321,20 @@ export function NumberPadWidget({
     stimulus.kind === 'groups' ||
     stimulus.kind === 'array' ||
     (stimulus.kind === 'objects' && stimulus.set.layout === 'circle');
+  const expressionInStimulus = stimulus.kind === 'expression';
+  // Kindergarten's two-row pad: the picture stands at the left of the keys, in the room they leave
+  // (the sentence keeps the whole width above them).
+  const keyStrip =
+    rowPlan?.shape === 'rows' && stimulus.kind !== 'none' && !expressionInStimulus
+      ? {
+          w: Math.max(0, rowPlan.ask.w - (rowPlan.keys.w + ASK_GAP + button.w) - ASK_GAP),
+          h: rowPlan.keys.h,
+        }
+      : null;
+  const planned = askModes(stimulus, plan.ask, rowPlan && { strip: keyStrip });
   // When the pad has already turned sideways, start with the unscaled sentence. Otherwise
   // even a small height change during feedback flashes the undersized, single-row picture.
-  const initialMode = countable && plan.shape === '4x3' ? 'keep' : 'fit';
+  const initialMode = countable && plan.shape === '4x3' ? 'keep' : (planned[0] ?? 'fit');
   // Choose again for every room. Of the modes that missed only on a counted thing,
   // keep the one that draws it largest if every mode misses.
   const [askTier, setAskTier] = useState<{
@@ -286,8 +352,12 @@ export function NumberPadWidget({
     seen?: string;
     /** Counted pieces: the largest action size the modes were judged with (`judgedBtn`). */
     btn?: { w: number; h: number };
+    /** Passed over before they were painted (`passOver`): tried again last. */
+    passed?: readonly AskMode[];
   }>({ mode: initialMode, best: null, final: false, w: room.w, h: room.h });
   const pieces = piecesCounted(config);
+  // A picture read by its numerals (#333).
+  const numerals = stimulus.kind === 'number-line' || stimulus.kind === 'area-model';
   // Counted pieces are compared across modes, and the one-row pad's box is planned from the
   // action's size, which only grows once a larger cue has been seen: a new size is a new room, so
   // every mode is judged again with the size it will be drawn with.
@@ -302,6 +372,24 @@ export function NumberPadWidget({
       }
     : undefined;
   const mode: AskMode = sameRoom ? askTier.mode : initialMode;
+  const passed = (sameRoom && askTier.passed) || [];
+  const order = [...planned.filter((m) => !passed.includes(m)), ...passed];
+  // Beside a line or a split rectangle, a layout the sentence cannot fit is left before it is
+  // painted: drawn first, it would show the keys in one place and then in another (#333).
+  const passOver = () => {
+    const next = order[order.indexOf(mode) + 1];
+    if (besidePictureW(stimulus) === 0 || (sameRoom && askTier.final)) return;
+    if (!next || passed.includes(mode) || passed.includes(next)) return;
+    setAskTier({
+      ...(sameRoom ? askTier : { best: null }),
+      mode: next,
+      final: false,
+      w: room.w,
+      h: room.h,
+      btn: judgedBtn,
+      passed: [...passed, mode],
+    });
+  };
   const legible = mode !== 'fit';
   const rowed = (mode === 'row' || mode === 'beside') && rowPlan !== null;
   const beside = mode === 'beside' && rowed;
@@ -310,6 +398,13 @@ export function NumberPadWidget({
   // In the shallow strip over two rows of keys, keep counted blocks in one row.
   const singleRow = pieces && beside && rowPlan?.shape === 'rows';
   const textMaxW = beside ? Math.max(MIN_ASK.w, askBox.w - BESIDE_PICTURE_MIN - ASK_GAP) : askBox.w;
+  // Beside a line or a split rectangle the sentence steps down further where that lets the
+  // picture's own numerals read (#333); it never breaks onto two rows for it.
+  const pictureNeed = beside ? besidePictureW(stimulus) : 0;
+  const textGoalW =
+    pictureNeed > BESIDE_PICTURE_MIN
+      ? Math.max(MIN_ASK.w, askBox.w - pictureNeed - ASK_GAP)
+      : textMaxW;
   const maxSteps = legible ? TEXT_STEPS_LEGIBLE : TEXT_STEPS;
   const textSize = useOwnSize(textRef, mode);
   const textH = textSize.h;
@@ -329,13 +424,18 @@ export function NumberPadWidget({
   // biome-ignore lint/correctness/useExhaustiveDependencies: measured after every layout of the text
   useLayoutEffect(() => {
     const el = textRef.current;
-    if (!el || el.offsetWidth <= textMaxW + 0.5) return;
+    if (!el || el.offsetWidth <= textGoalW + 0.5) return;
     if (textStep < maxSteps) {
       setTextTier({ step: textStep + 1, key: tierKey });
       return;
     }
+    if (el.offsetWidth <= textMaxW + 0.5) return;
+    if (brk || (!legible && sentenceTooWide(el, textMaxW, ageMode))) {
+      passOver();
+      return;
+    }
     const exprEl = el.querySelector<HTMLElement>('.ni-npw__expr .ni-expr');
-    if (!legible || brk || !exprEl) return;
+    if (!legible || !exprEl) return;
     const tokens = [...exprEl.querySelectorAll<HTMLElement>(':scope > .ni-expr__token')];
     const chrome = el.offsetWidth - exprEl.offsetWidth;
     const b = planBreak(
@@ -347,7 +447,7 @@ export function NumberPadWidget({
     setBreakTier(
       b ? { at: b.at, indent: b.indent, key: tierKey } : { at: -1, indent: 0, key: tierKey },
     );
-  }, [textStep, maxSteps, textMaxW, tierKey, legible, brk, textSize.w, textH]);
+  }, [textStep, maxSteps, textGoalW, textMaxW, tierKey, legible, brk, textSize.w, textH]);
 
   // The answer box that has the focus, read before this render commits: a new layout draws the
   // boxes again (another wrapper, a sentence on two rows), and the focus goes back to the box with
@@ -396,7 +496,8 @@ export function NumberPadWidget({
       if (text && (text.offsetWidth !== textSize.w || text.offsetHeight !== textSize.h)) return;
     }
     const overW = text ? text.offsetWidth > textMaxW + 0.5 : false;
-    if (overW && (textStep < maxSteps || (legible && expression && !brk))) return;
+    const stepping = text !== null && text.offsetWidth > textGoalW + 0.5 && textStep < maxSteps;
+    if (stepping || (overW && legible && expression && !brk)) return;
     const pictureBox = legible ? askBox : null;
     // Kindergarten's two-row pad leaves the question a short box: a picture squeezed under the
     // sentence to less than a target's height goes beside it instead (the next mode).
@@ -405,6 +506,12 @@ export function NumberPadWidget({
       mode === 'row' &&
       (ask.querySelector('.ni-npw__stimulus')?.getBoundingClientRect().height ?? Infinity) <
         MIN_SQUEEZED_PICTURE_H;
+    // What the child counts or reads in the picture, compared across modes as one size.
+    const drawn = numerals
+      ? smallestNumeral(ask)
+      : isEstimatePicture(stimulus)
+        ? Number.POSITIVE_INFINITY
+        : smallestSprite(ask, pieces);
     const miss =
       squeezed || (legible && overW)
         ? 'hard'
@@ -413,8 +520,8 @@ export function NumberPadWidget({
             text,
             partsRef.current,
             pictureBox,
-            !isEstimatePicture(stimulus),
-            pieces,
+            drawn,
+            numerals ? BAR_NUMERAL : BAR_COUNTED,
             ageMode,
           );
     if (miss === null) {
@@ -422,10 +529,9 @@ export function NumberPadWidget({
         setAskTier({ ...askTier, mode, final: true, w: room.w, h: room.h, btn: judgedBtn });
       return;
     }
-    const order: AskMode[] = rowPlan ? ['fit', 'keep', 'row', 'beside'] : ['fit', 'keep'];
     const best = sameRoom ? askTier.best : null;
-    // A miss only on a counted thing: the mode that draws it largest is kept for the end.
-    const px = miss === 'soft' ? smallestSprite(ask, pieces) : 0;
+    // A miss only on the picture: the mode that draws it largest is kept for the end.
+    const px = miss === 'soft' ? drawn : 0;
     const nextBest = miss === 'soft' && (!best || px > best.px) ? { mode, px } : best;
     const seen = `${(sameRoom && askTier.seen) || ''}${miss === 'soft' ? `${mode}:${px.toFixed(2)};` : ''}`;
     const prevBox = sameRoom ? askTier.boxOnly : undefined;
@@ -442,6 +548,7 @@ export function NumberPadWidget({
             h: room.h,
             seen,
             btn: judgedBtn,
+            passed,
           }
         : {
             mode: boxOnly ?? nextBest?.mode ?? 'fit',
@@ -452,6 +559,7 @@ export function NumberPadWidget({
             h: room.h,
             seen,
             btn: judgedBtn,
+            passed,
           },
     );
   };
@@ -629,6 +737,10 @@ export function NumberPadWidget({
         : [],
     ),
   );
+  // The sentence shares the question's room with a picture that prints numbers: a box that grew as
+  // it filled would shrink the picture, or take the sentence onto two rows and move the box, while
+  // the child types (#333; number-pad.css `data-blanks`).
+  const closeBlanks = besidePictureW(stimulus) > 0;
   const renderBlank = (id: string) => {
     const i = blanks.findIndex((b) => b.id === id);
     if (i < 0) return <span className="ni-expr__blank" />;
@@ -667,7 +779,10 @@ export function NumberPadWidget({
             .join(' ')}
           data-size="lg"
           // Same width empty or full, sized for the blank's digits (no jump as the child types).
-          style={{ minWidth: countable || pieces ? `max(var(--target-min), ${width})` : width }}
+          style={{
+            minWidth:
+              countable || pieces || closeBlanks ? `max(var(--target-min), ${width})` : width,
+          }}
           data-state={isActive ? 'active' : 'idle'}
           data-empty={text === '' ? 'true' : undefined}
           data-blank={id}
@@ -687,7 +802,6 @@ export function NumberPadWidget({
     );
   };
 
-  const expressionInStimulus = stimulus.kind === 'expression';
   const expression = config.expression;
   const blankIdsInText = new Set([
     ...tokenBlankIds(expression?.tokens ?? []),
@@ -708,19 +822,7 @@ export function NumberPadWidget({
     ),
   );
   // A legible layout: the picture alone is scaled, into what the sentence leaves of the box.
-  // Kindergarten's two-row pad: the picture stands at the left of the keys, in the room they leave
-  // (the sentence keeps the whole width above them).
-  const picByKeys =
-    rowed &&
-    !beside &&
-    rowPlan?.shape === 'rows' &&
-    stimulus.kind !== 'none' &&
-    !expressionInStimulus
-      ? {
-          w: Math.max(0, askBox.w - (rowPlan.keys.w + ASK_GAP + button.w) - ASK_GAP),
-          h: rowPlan.keys.h,
-        }
-      : null;
+  const picByKeys = rowed && !beside ? keyStrip : null;
   const pictureBox = picByKeys
     ? picByKeys
     : beside
@@ -728,10 +830,18 @@ export function NumberPadWidget({
       : { w: askBox.w, h: askBox.h - (hasText ? textH + ASK_PART_GAP : 0) };
   // The column algorithm's answer row shows the digits as they are typed (#17 slice 7a).
   const pvAnswer = stimulus.kind === 'pv-chart' && stimulus.op ? (texts[0] ?? '') : undefined;
-  // Fit the cells directly to the space left by the unscaled sentence, allowing for the
-  // compact picture card's 6 px padding and 3 px border on each side.
+  // Fit the cells directly to the space left by the unscaled sentence, in the compact picture card.
   const layout = tight ? countLayout(stimulus) : null;
-  const inside = { w: pictureBox.w - 18, h: pictureBox.h - 18 };
+  const inside = { w: pictureBox.w - SNUG_CARD, h: pictureBox.h - SNUG_CARD };
+  // A line whose labels the scaled card would draw too small or touching is laid out from its
+  // labels in the same compact card instead (#333).
+  const labelledLine =
+    legible &&
+    stimulus.kind === 'number-line' &&
+    isLabelledLine(stimulus) &&
+    plainLineNumeralPx(stimulus, pictureBox) < NUMERAL_FLOOR_PX
+      ? fitLabelledLine(stimulus, inside)
+      : null;
   const fitted = layout && stimulus.kind === 'groups' ? fitPlates(layout, inside) : layout;
   const picture = fitted ? (
     <div className="ni-stimulus" data-kind={stimulus.kind}>
@@ -741,7 +851,9 @@ export function NumberPadWidget({
         label={t('ui.widget.picture')}
       />
     </div>
-  ) : stimulus.kind === 'none' ? null : !legible && stimulus.kind === 'rectangles' ? (
+  ) : stimulus.kind === 'none' ? null : labelledLine ? (
+    <StimulusView spec={stimulus} line={labelledLine} />
+  ) : !legible && stimulus.kind === 'rectangles' ? (
     // Rectangles (#239) are drawn small and not to scale: they grow to fill the picture's card.
     <Scaled maxWidth={Math.min(640, plan.ask.w)} maxHeight={pictureH} maxScale={RECT_MAX_SCALE}>
       <StimulusView spec={stimulus} maxWidth={Math.min(640, plan.ask.w)} maxHeight={pictureH} />
@@ -827,6 +939,7 @@ export function NumberPadWidget({
         tight ? 'tight' : singleRow ? 'blocks' : countable || pieces ? 'normal' : undefined
       }
       data-pic={picByKeys ? 'keys' : undefined}
+      data-blanks={closeBlanks ? 'close' : undefined}
       style={
         picByKeys
           ? ({

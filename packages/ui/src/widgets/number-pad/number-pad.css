@@ -182,7 +182,8 @@
 }
 
 /* Leave the blank's digit allowance (blankEm) for the digits and caret even when full. */
-.ni-npw[data-count] .ni-npw__blank {
+.ni-npw[data-count] .ni-npw__blank,
+.ni-npw[data-blanks="close"] .ni-npw__blank {
   padding-inline: 0.2em;
 }
 .ni-npw[data-count="tight"] .ni-stimulus,

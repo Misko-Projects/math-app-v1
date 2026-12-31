@@ -22,6 +22,10 @@
 .ni-stimulus[data-kind="expression"] {
   padding: 12px 28px;
 }
+/* A line laid out for its box (StimulusView `line`): number-pad's SNUG_CARD. */
+.ni-stimulus[data-close="true"] {
+  padding: 6px;
+}
 .ni-stimulus[data-unsupported="true"] {
   width: 160px;
   height: 160px;

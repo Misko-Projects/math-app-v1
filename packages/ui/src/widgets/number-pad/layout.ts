@@ -1,13 +1,23 @@
 import { type AgeMode, MIN_TARGET_PX, TARGET_GAP_PX } from '../../tokens/tokens';
 import {
+  AREA_MODEL_NUMERAL_PX,
+  BARE_CARD_X,
   cellToFit,
+  fitLabelledLine,
+  isLabelledLine,
+  labelledLineWidth,
+  layoutSplitAreaModel,
+  NUMERAL_FLOOR_PX,
   type ObjectLayout,
   PAD_KEYS_CHOICES,
   type PadKeysChoice,
   padKeysSize,
+  plainLineNumeralPx,
   type Size,
+  splitNumeralPx,
   wrapPlates,
 } from '../kit';
+import type { ConfigFor } from '../types';
 
 /**
  * number-pad's layout in the measured room (06 §1): the question (`ask`) and the controls (the
@@ -154,6 +164,71 @@ export function planPad(room: Size, button: Size, ageMode: AgeMode): PadPlan {
     ...plan,
     ask: { w: Math.max(plan.ask.w, MIN_ASK.w), h: Math.max(plan.ask.h, MIN_ASK.h) },
   };
+}
+
+/** A picture drawn to its box in a close card: 6 px padding and 3 px border on each side. */
+export const SNUG_CARD = 18;
+/** The numerals a split rectangle is given room for beside the sentence: a little over the floor. */
+const SPLIT_BESIDE_PX = NUMERAL_FLOOR_PX + 2;
+
+type Stimulus = ConfigFor<'number-pad'>['stimulus'];
+
+/**
+ * The width a picture keeps beside the sentence so its own numerals read (#333, 05 §11): a line of
+ * labelled marks at 32 px, a split rectangle a little over. The sentence steps down to leave it
+ * where it can. 0 for every other picture.
+ */
+export function besidePictureW(spec: Stimulus): number {
+  if (spec.kind === 'number-line' && isLabelledLine(spec)) {
+    return labelledLineWidth(spec, NUMERAL_FLOOR_PX, 1) + SNUG_CARD;
+  }
+  if (spec.kind === 'area-model' && spec.split) {
+    const natural = layoutSplitAreaModel(spec, 1, 1).w + BARE_CARD_X;
+    return Math.ceil((natural * SPLIT_BESIDE_PX) / AREA_MODEL_NUMERAL_PX);
+  }
+  return 0;
+}
+
+/** Whether such a picture cannot hold its numerals at 32 px in `box`, however it is drawn. */
+export function pictureTooSmallIn(spec: Stimulus, box: Size): boolean {
+  if (spec.kind === 'number-line' && isLabelledLine(spec)) {
+    const inside = { w: box.w - SNUG_CARD, h: box.h - SNUG_CARD };
+    return (
+      plainLineNumeralPx(spec, box) < NUMERAL_FLOOR_PX && fitLabelledLine(spec, inside) === null
+    );
+  }
+  if (spec.kind === 'area-model' && spec.split) return splitNumeralPx(spec, box) < NUMERAL_FLOOR_PX;
+  return false;
+}
+
+/**
+ * How the question is laid out. `fit`: the question scaled as one block to the room, as it always
+ * was. Where that draws the sentence, the answer box, a counted thing or a picture's numerals under
+ * the bars, the widget steps on: `keep` (only the picture scales; the sentence steps to 32 px, then
+ * breaks before an "="), `row` (the same with the keys in one row under the question, Check beside
+ * it), `beside` (the one-row pad with the picture beside the sentence).
+ */
+export type AskMode = 'fit' | 'keep' | 'row' | 'beside';
+
+/**
+ * The layouts in the order the widget tries them. Each one tried is drawn, and the widget chooses
+ * again whenever its room changes (feedback takes a few pixels of it), so a picture whose numerals
+ * cannot read beside the keys starts under them instead: the keys never jump (#333). The layouts
+ * passed over stay at the end, for a room where the others miss too.
+ *
+ * `padAsk`: the question's box beside the keys. `row`: null without a one-row pad; `strip`: the
+ * picture's box beside kindergarten's two rows of keys, never tried for a picture it cannot hold.
+ */
+export function askModes(
+  spec: Stimulus,
+  padAsk: Size,
+  row: { strip: Size | null } | null,
+): readonly AskMode[] {
+  const pad: AskMode[] = ['fit', 'keep'];
+  if (!row) return pad;
+  const under: AskMode[] =
+    row.strip && pictureTooSmallIn(spec, row.strip) ? ['beside'] : ['row', 'beside'];
+  return pictureTooSmallIn(spec, padAsk) ? [...under, ...pad] : [...pad, ...under];
 }
 
 /** Reflow whole plates in reading order. Keep a single row on ties. */
