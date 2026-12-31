@@ -214,6 +214,20 @@ describe('the standing lantern (#368)', () => {
     expect(flights()).toHaveLength(0);
   });
 
+  it('a page that changes size stops the light on its way; the string keeps it', () => {
+    const cancel = vi.fn();
+    HTMLElement.prototype.animate = vi.fn(() => ({ onfinish: null, cancel })) as never;
+    const tally = createGroveTally();
+    const orb = () => host.querySelector('[data-testid="grove-light"]') as HTMLElement;
+    screen(tally, 1, 1, right, 'feedback', answered(7));
+    expect(orb().style.visibility).toBe('visible');
+    window.dispatchEvent(new Event('resize'));
+    expect(cancel).toHaveBeenCalled();
+    expect(orb().style.visibility).toBe('hidden');
+    expect(states()).toEqual(['lit', 'dark', 'dark']);
+    expect(host.querySelectorAll('[data-light]')).toHaveLength(7);
+  });
+
   it('is not there without fireflies to count, and the light flies as before', () => {
     const tally = createGroveTally();
     screen(tally, 1, 1, right);

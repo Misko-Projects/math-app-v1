@@ -105,7 +105,8 @@ export function TrayFlight({
   target: (index: number) => string;
   /**
    * Where the piece starts instead of the middle of the widget, when that is on screen, and how
-   * long it waits there unseen (ms). The wait is part of the flight's time.
+   * long it waits there unseen (ms). The wait is part of the flight's time. A page that changes size
+   * meanwhile moves both ends: the flight stops, and the piece is simply in the tray.
    */
   from?: { selector: string; wait: number };
   testId: string;
@@ -166,10 +167,15 @@ export function TrayFlight({
       el.style.visibility = 'hidden';
     };
     // A new task or leaving: the flourish stops; the piece is already in the tray.
-    return () => {
+    const stop = () => {
       run.onfinish = null;
       run.cancel();
       el.style.visibility = 'hidden';
+    };
+    if (s) window.addEventListener('resize', stop);
+    return () => {
+      window.removeEventListener('resize', stop);
+      stop();
     };
   }, [earned, reduced, momentKey, tally]);
 
