@@ -55,11 +55,12 @@ function caught({
 
 /** What the lantern shows now; null where the question has no lantern (a lesson step has none). */
 export function catchView(
-  moment: Pick<SceneMoment, 'cue' | 'given' | 'question'>,
+  moment: Pick<SceneMoment, 'phase' | 'cue' | 'given' | 'question'>,
 ): CatchView | null {
-  const { cue, given, question } = moment;
+  const { phase, cue, given, question } = moment;
   if (!question || !countsFireflies(question.templateId, question.widget)) return null;
-  if (!cue || !given) return { kind: 'closed' };
+  // While its prompt starts, a new question is on screen once with the last answer's cue: not its own.
+  if (phase === 'prompt' || !cue || !given) return { kind: 'closed' };
   if (cue.kind !== 'right') return { kind: 'empty' };
   const count = caught(given);
   return count === null ? { kind: 'closed' } : { kind: 'lit', count };

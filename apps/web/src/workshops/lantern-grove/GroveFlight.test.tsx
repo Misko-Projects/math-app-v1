@@ -72,7 +72,7 @@ function screen(
             total={5}
             reward={REWARD}
             tally={tally}
-            moment={{ key, cue, ...counted }}
+            moment={{ key, phase, cue, ...counted }}
           />
         </div>
       </UiProvider>,
@@ -169,6 +169,40 @@ describe('the standing lantern (#368)', () => {
     expect(frames[0]?.opacity).toBe(0);
     // The string's lantern does not wait for it: Next works at once.
     expect(states()).toEqual(['lit', 'dark', 'dark']);
+  });
+
+  it('is full, every light whole, before the light leaves it, whatever the number', () => {
+    for (let n = 1; n <= 20; n += 1) {
+      const set = { ...widget, set: { count: n, sprite: 'shell', layout: 'line', layoutSeed: 1 } };
+      const task = { templateId: 'CNT.05.t1', widget: set as unknown as WidgetConfig };
+      const given = { widget: task.widget, response: { kind: 'number', value: n } as const };
+      screen(createGroveTally(), 0, n, right, 'feedback', { question: task, given });
+      const lights = [...host.querySelectorAll<SVGGElement>('[data-light]')];
+      expect(lights).toHaveLength(n);
+      for (const { style } of lights) {
+        const [at, takes] = ['--d', '--t'].map((v) => Number.parseFloat(style.getPropertyValue(v)));
+        expect((at as number) + (takes as number)).toBeLessThanOrEqual(280);
+      }
+    }
+  });
+
+  it('Next with the stale cue: the new question starts closed, not with the last answer', () => {
+    const onward: Cue = { kind: 'onward', say: undefined };
+    for (const [cue, value] of [
+      [right, 7],
+      [onward, 5],
+    ] as const) {
+      const tally = createGroveTally();
+      screen(tally, 0, 1, cue, 'feedback', answered(value));
+      expect(said()).not.toBe('');
+      // The new question's first render still has the last cue and the last answer.
+      const next = { ...widget, set: { count: 9, sprite: 'shell', layout: 'line', layoutSeed: 2 } };
+      const question = { templateId: 'CNT.05.t1', widget: next as unknown as WidgetConfig };
+      screen(tally, 0, 2, cue, 'prompt', { given: answered(value).given, question });
+      expect(lantern()?.getAttribute('aria-label')).toBe('closed lantern');
+      expect(host.querySelectorAll('[data-light]')).toHaveLength(0);
+      expect(said()).toBe('');
+    }
   });
 
   it('stands open and empty after a wrong answer, and nothing leaves it', () => {

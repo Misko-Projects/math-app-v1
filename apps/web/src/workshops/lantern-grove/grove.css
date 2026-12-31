@@ -158,7 +158,7 @@
   }
 }
 .ni-grove-catch__light {
-  animation: ni-grove-catch-light 90ms ease-out var(--d, 0ms) 1 backwards;
+  animation: ni-grove-catch-light var(--t, 90ms) ease-out var(--d, 0ms) 1 backwards;
 }
 @media (prefers-reduced-motion: reduce) {
   .ni-grove-catch__light {
@@ -170,14 +170,24 @@
 }
 
 /*
- * Nine or ten questions on a page narrower than 1100 px: the beads and the string's lanterns hang
- * closer, so they and the standing lantern all have room. It is so for the whole request: nothing
- * moves from one question to the next. An upright page also draws the string's lanterns smaller.
+ * A page narrower than 1100 px: with nine or ten lanterns the string hangs closer, and with eight
+ * questions or more so do the beads, a finished one a little smaller (its cross still whole), so
+ * that a full row of them, the standing lantern and the string all have room. It is so for the
+ * whole request: nothing moves from one question to the next. An upright page also draws the
+ * string's lanterns smaller.
  */
 @media (max-width: 1099px) {
-  .ni-grove-foot[data-many="true"] .ni-grove-beads [role="progressbar"],
+  .ni-grove-foot[data-long="true"] .ni-grove-beads [role="progressbar"],
   .ni-grove-foot[data-many="true"] [data-testid="grove-tray"] > div {
     gap: 3px;
+  }
+  .ni-grove-foot[data-long="true"] .ni-grove-beads .ni-bead[data-done="true"] {
+    width: 13px;
+    height: 13px;
+    background-size:
+      7px 7px,
+      7px 7px,
+      auto;
   }
 }
 @media (max-width: 899px) {

@@ -229,13 +229,14 @@ export function GroveBottom({
   /** Lanterns on the string: the request's reward units. */
   reward: number;
   tally: GroveTally;
-  moment: Pick<SceneMoment, 'key' | 'cue' | 'given' | 'question'>;
+  moment: Pick<SceneMoment, 'key' | 'phase' | 'cue' | 'given' | 'question'>;
 }) {
   const { lit, glow } = useTrayTally(tally);
   return (
     <div
       className="ni-grove-foot flex w-full items-center gap-4 px-12"
       data-many={reward > 8 ? 'true' : undefined}
+      data-long={total > 7 ? 'true' : undefined}
     >
       <div className="ni-grove-beads flex min-w-0">
         <Beads done={done} total={total} />

@@ -38,6 +38,7 @@ const view = (
   templateId = 'CNT.05.t1',
 ) =>
   catchView({
+    phase: c ? 'feedback' : 'answer',
     cue: c,
     given: response ? { widget, response } : null,
     question: { templateId, widget },
@@ -82,7 +83,7 @@ describe('the standing lantern', () => {
     const split = { ...make(5), mode: 'take-away', start: 5 } as unknown as WidgetConfig;
     expect(view(split, cue('right'), set(2), 'CPS.01.t1')).toBeNull();
     expect(view({ format: 'dot-flash' } as unknown as WidgetConfig)).toBeNull();
-    expect(catchView({ cue: null, given: null })).toBeNull();
+    expect(catchView({ phase: 'answer', cue: null, given: null })).toBeNull();
   });
 });
 

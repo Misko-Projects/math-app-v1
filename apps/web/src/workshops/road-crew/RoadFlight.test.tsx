@@ -148,7 +148,7 @@ it('Road Crew and Lantern Grove draw their flights and trays with the shared tra
             total={5}
             reward={REWARD}
             tally={grove}
-            moment={{ key: 1, cue: right, given: null }}
+            moment={{ key: 1, phase: 'feedback', cue: right, given: null }}
           />
         </div>
       </UiProvider>,

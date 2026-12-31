@@ -89,8 +89,10 @@ const LINEN = '#e9ddc4';
 const LINEN_EDGE = '#bfa27a';
 const GLOW = '#f0cb78';
 
-/** All lights are in within this time; the light to the string leaves after it (`LightFlight`). */
+/** All lights are in, whole, within this time; then the light to the string leaves (`LightFlight`). */
 export const FILL_MS = 280;
+/** How long one light takes to come on. */
+const LIGHT_MS = 90;
 
 export function Lantern({ view, look }: { view: CatchView; look: Look }) {
   const count = view.kind === 'lit' ? view.count : 0;
@@ -99,7 +101,7 @@ export function Lantern({ view, look }: { view: CatchView; look: Look }) {
   const mid = w / 2;
   const cap = Math.round(top * 0.45);
   const glass = { x: EAVE + POST, y: top, w: w - 2 * (EAVE + POST), h: bottom - top };
-  const step = Math.min(35, FILL_MS / Math.max(1, count));
+  const step = (FILL_MS - LIGHT_MS) / Math.max(5, count - 1);
   const r = look.light / 2;
   return (
     <svg
@@ -112,18 +114,6 @@ export function Lantern({ view, look }: { view: CatchView; look: Look }) {
       data-catch={view.kind}
       data-count={lit ? count : undefined}
     >
-      {lit ? (
-        <rect
-          x="-5"
-          y={top - 8}
-          width={w + 10}
-          height={bottom - top + 12}
-          rx="14"
-          fill={GLOW}
-          opacity="0.35"
-          data-part="catch-glow"
-        />
-      ) : null}
       {/* The ring it is carried by, light with a dark edge: it reads on the moss, on the mat and on
           the look-again ring. Then a roof with eaves that falls away to both sides. */}
       {[
@@ -192,7 +182,7 @@ export function Lantern({ view, look }: { view: CatchView; look: Look }) {
           // biome-ignore lint/suspicious/noArrayIndexKey: a light has no identity beyond its place
           key={i}
           className="ni-grove-catch__light"
-          style={{ '--d': `${Math.round(i * step)}ms` } as CSSProperties}
+          style={{ '--d': `${Math.floor(i * step)}ms`, '--t': `${LIGHT_MS}ms` } as CSSProperties}
           data-light={i}
         >
           <circle cx={x + r} cy={y + r} r={r} fill={GLOW} />

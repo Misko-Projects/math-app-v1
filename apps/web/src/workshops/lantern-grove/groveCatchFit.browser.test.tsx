@@ -50,7 +50,20 @@ type State = (typeof STATES)[number];
 
 let key = 0;
 
-function show(item: GeneratedItem, ageMode: AgeMode, state: State) {
+/** The request a question is in: its length, how much of it is done, the lanterns on its string. */
+interface Request {
+  done: number;
+  total: number;
+  reward: number;
+}
+/** The longest request, at its last question: once that is answered, every bead is done. */
+const longest = (state: State): Request => ({
+  done: state === 'lit' ? MOST : MOST - 1,
+  total: MOST,
+  reward: MOST,
+});
+
+function show(item: GeneratedItem, ageMode: AgeMode, state: State, request = longest(state)) {
   const { answer: _answer, ...presented } = item;
   const { widget } = item;
   const cue: Cue | null =
@@ -75,12 +88,11 @@ function show(item: GeneratedItem, ageMode: AgeMode, state: State) {
         dressing={groveDressing}
         bottom={
           <GroveBottom
-            done={3}
-            total={MOST}
-            reward={MOST}
-            tally={groveTally(3)}
+            {...request}
+            tally={groveTally(Math.min(3, request.reward))}
             moment={{
               key,
+              phase: state === 'lit' ? 'feedback' : 'answer',
               cue,
               given: cue && {
                 widget,
@@ -100,7 +112,7 @@ function show(item: GeneratedItem, ageMode: AgeMode, state: State) {
         cue={cue}
         line={line}
         picture={null}
-        progress={{ done: 3, total: MOST }}
+        progress={request}
         onLeave={() => {}}
         onNext={() => {}}
         onHint={() => {}}
@@ -241,6 +253,24 @@ describe.each(VIEWPORTS)('the standing lantern, layout fit at %s (#368)', (viewp
     expect([...new Set(wrong)]).toEqual([]);
     expect([...places], 'the lantern, the beads and the string keep one place').toHaveLength(1);
     expect([...closed], 'closed, it has one size and place').toHaveLength(1);
+    // Every length of request, all its beads done, with as many lanterns or up to two fewer (a
+    // lesson's practice questions make none): the beads never reach the lantern at its widest.
+    const drawnTwenty = itemOf({ template: 'CNT.05.t1', seed: 1 });
+    if (drawnTwenty.widget.format !== 'tap-count') throw new Error('CNT.05.t1 counts a set');
+    const { widget } = drawnTwenty;
+    const twenty = { ...drawnTwenty, widget: { ...widget, set: { ...widget.set, count: 20 } } };
+    for (let total = 1; total <= MOST; total += 1) {
+      for (let reward = Math.max(1, total - 2); reward <= total; reward += 1) {
+        show(twenty, 'k', 'lit', { done: total, total, reward });
+        await settle('CNT.05.t1');
+        const r = one('[data-catch="lit"]').getBoundingClientRect();
+        const room = r.left - one('.ni-grove-beads').getBoundingClientRect().right;
+        if (room < 8) wrong.push(`${total} questions, ${reward} lanterns: ${room} px to the beads`);
+      }
+    }
+    expect(wrong).toEqual([]);
+    show(twenty, 'k', 'closed');
+    await settle('CNT.05.t1');
     // A question without fireflies: the place is free, the beads and the string stay where they are.
     const [beadsAt, trayAt] = ['.ni-grove-beads', '[data-testid="grove-tray"]'].map((s) => {
       const b = one(s).getBoundingClientRect();

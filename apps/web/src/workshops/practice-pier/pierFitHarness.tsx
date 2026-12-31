@@ -275,6 +275,7 @@ export function show(
               tally={groveTally(groveLanterns - 2)}
               moment={{
                 key: fitState.shown,
+                phase: 'answer',
                 cue: null,
                 given: null,
                 question: { templateId: item.templateId, widget: item.widget },

@@ -202,6 +202,7 @@ describe('Lantern Grove dressing (render-only)', () => {
             : response.kind === 'number' && response.value;
         expect(
           catchView({
+            phase: 'feedback',
             cue: { kind: 'right', say: undefined },
             given: { widget, response },
             question: { templateId: t.id, widget },
