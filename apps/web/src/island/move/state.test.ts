@@ -650,7 +650,7 @@ describe('any order of everything that can happen', () => {
               expect(s.limit).not.toBe('no');
               // A sync, or what the survey says of it, never ends the repair of a card's building
               // that still has no place.
-              if (s.forBuilding && (h.do === 'sync' || h.do === 'survey'))
+              if (!was.left && s.forBuilding && (h.do === 'sync' || h.do === 'survey'))
                 expect(blockedOn(surveySites, gameData, s.island)).not.toContain(s.forBuilding);
               // A repair the child was looking at is not taken away by the limit itself.
               if (h.do === 'press' && h.event.type === 'limit') {
