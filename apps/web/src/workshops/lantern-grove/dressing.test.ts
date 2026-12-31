@@ -191,7 +191,7 @@ describe('Lantern Grove dressing (render-only)', () => {
         if (!countsFireflies(t.id, widget)) {
           const w = dress(t.id, widget, groveDressing);
           if (w.format === 'make-set' && w.source.sprite === 'firefly' && w.target <= 20)
-            without.add(t.id);
+            without.add(w.container === 'hands' ? 'hands' : t.id);
           continue;
         }
         const response = engine.itemExampleCorrect(item, t);
@@ -212,8 +212,9 @@ describe('Lantern Grove dressing (render-only)', () => {
       }
     }
     expect(lit.size).toBeGreaterThan(12);
-    // Only the set split in two parts, which has no one number to gather.
-    expect([...without]).toEqual(['CPS.01.t1']);
+    // Only the set split in two parts, which has no one number to gather, and fingers on two
+    // hands, which are not drawn as fireflies.
+    expect([...without].sort()).toEqual(['CPS.01.t1', 'hands']);
   });
 
   it('names the same rotation as the generators (engine DEFAULT_SPRITES)', () => {

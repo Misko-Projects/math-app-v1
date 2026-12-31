@@ -75,6 +75,9 @@ describe('the standing lantern', () => {
     expect(view(tap(7, {}, 'stone'))).toBeNull();
     expect(view(tap(7, { mode: 'ordinal' }))).toBeNull();
     expect(view(tap(21))).toBeNull();
+    // Fingers on two hands are drawn as hands.
+    const hands = { ...make(5), container: 'hands' } as unknown as WidgetConfig;
+    expect(view(hands, cue('right'), set(5), 'SUB.05.t1')).toBeNull();
     // A set split in two parts has no one number to gather.
     const split = { ...make(5), mode: 'take-away', start: 5 } as unknown as WidgetConfig;
     expect(view(split, cue('right'), set(2), 'CPS.01.t1')).toBeNull();

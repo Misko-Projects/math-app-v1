@@ -31,6 +31,8 @@ export function countsFireflies(templateId: string, widget: WidgetConfig): boole
     return w.mode === 'how-many' && w.set.sprite === 'firefly' && w.set.count <= CATCH_MAX;
   }
   if (w.format !== 'make-set' || w.source.sprite !== 'firefly') return false;
+  // Fingers raised on two hands: the widget draws hands, whatever its supply is called.
+  if (w.container === 'hands') return false;
   // A set to split in two has two numbers, not one to gather: it keeps today's screen.
   const split = w.mode === 'take-away' && w.target === w.start;
   return !split && w.target <= CATCH_MAX;

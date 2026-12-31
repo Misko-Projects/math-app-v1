@@ -193,6 +193,9 @@ describe.each(VIEWPORTS)('the standing lantern, layout fit at %s (#368)', (viewp
             show(item, mode, state);
             const stage = await settle(template.id);
             if (!stage) throw new Error(`${what}: nothing on screen`);
+            // What it stands for is on the screen: the question really draws fireflies.
+            if (drawn(item) > 0 && !stage.querySelector('svg[data-sprite="firefly"]'))
+              wrong.push(`${what}: no fireflies drawn`);
             const svg = one('[data-catch]');
             expect(svg.dataset.catch, what).toBe(state);
             const r = svg.getBoundingClientRect();
