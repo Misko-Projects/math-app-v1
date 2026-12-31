@@ -249,6 +249,9 @@ describe('a rearrangement fits at', () => {
           ['four', FOUR, 4],
         ] as const) {
           const fixed = { is: null };
+          // The screen before is gone first: its plan is not this one's.
+          root.render(null);
+          await frames(2);
           show(name, islandOf(layout, places === 2 ? 100 : 400));
           await at('plan');
           check(name, places, fixed);

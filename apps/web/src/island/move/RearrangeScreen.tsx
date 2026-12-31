@@ -111,7 +111,7 @@ export function RearrangeScreen({
                 <span className="ni-move__yes" data-testid="rearrange-yes" data-first="">
                   <BigButton
                     label="ui.move.all.yes"
-                    icon={<icons.CheckIcon tone="light" />}
+                    icon={<icons.CheckIcon tone={canRearrange(state) ? 'light' : undefined} />}
                     tone="leaf"
                     disabled={!canRearrange(state)}
                     onPress={rearrange}
