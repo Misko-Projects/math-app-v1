@@ -15,6 +15,9 @@
 //   before the limit and the survey has not said yet whether the place is still a repair, the limit
 //   is `due`: it waits for that answer with the tick off, then ends the screen or lets it stay.
 // - Opened from the card of a blocked building, it offers only what makes room for that building.
+//   When no single move does that any more, the screen that moves several at once takes over (#359).
+//   That repair is ended by the child, not by a sync past the limit: it goes on as if the screen had
+//   been opened after the limit, and the survey says what is left to do.
 // - Where only repairs are offered, a place is put before the child only when the survey says it is
 //   one on the island as it is now: after a sync the choice waits for the new answer.
 // - The cross goes back at once at every step. A move that is being written is not stopped by it:
@@ -40,8 +43,8 @@ export interface MoveState {
   places: Readonly<Record<string, readonly MovePlace[]>>;
   /** The buildings whose places are known from before the last change of the island only. */
   old: readonly string[];
-  /** Whether a move can repair it; null while that is not known. */
-  repairable: boolean | null;
+  /** The buildings that have no place on it, now or later; null while that is not known. */
+  blocked: readonly BuildingId[] | null;
   /** Every building's places are known. */
   settled: boolean;
   /** The keys have waited long enough for the survey: they show what is known. */
@@ -62,8 +65,11 @@ export interface MoveState {
   writing: { instanceId: string; to: Plot } | null;
   /** The move that was made, with the decorations it sent back to the tray. */
   done: { instanceId: string; to: Plot; away: readonly string[] } | null;
-  /** The screen is over: the child left, or the limit ended it. */
-  left: 'home' | 'limit' | null;
+  /**
+   * The screen is over: the child left, the limit ended it, or moving one building is not enough
+   * for the building of the card (`all`: a rearrangement is looked for, `RearrangeScreen`).
+   */
+  left: 'home' | 'limit' | 'all' | null;
   /** What the guide says now, and a number that grows whenever it is to be said. */
   say: readonly NarrationKey[];
   said: number;
@@ -96,7 +102,7 @@ export function openMove(
     island,
     places: {},
     old: [],
-    repairable: null,
+    blocked: null,
     settled: false,
     waited: false,
     keys: null,
@@ -182,7 +188,7 @@ const saying = (s: MoveState, say: readonly NarrationKey[] = linesOf(s)): MoveSt
   say,
   said: s.said + 1,
 });
-const leave = (s: MoveState, left: 'home' | 'limit'): MoveState => ({ ...s, left });
+const leave = (s: MoveState, left: 'home' | 'limit' | 'all'): MoveState => ({ ...s, left });
 const none = { chosen: null, to: null, lost: false } as const;
 
 /** Only repairs are offered, and all that is known holds none. */
@@ -217,6 +223,8 @@ function withKeys(s: MoveState, data: MoveData): MoveState {
 
 /** The survey says that no move does what this opening is about. */
 function nothingToOffer(s: MoveState, data: MoveData): MoveState {
+  // Still blocked, so it takes more than one move: a repair too, whatever the limit.
+  if (s.forBuilding !== null && s.blocked?.includes(s.forBuilding)) return leave(s, 'all');
   if (s.limit !== 'no') return leave(s, 'limit');
   // The place was made meanwhile: moving is as free as at any other time.
   return withKeys({ ...s, forBuilding: null }, data);
@@ -227,24 +235,30 @@ function whyNone(s: MoveState): NarrationKey {
   if (!s.places[s.chosen?.instanceId ?? '']?.length) return 'ui.build.noroom';
   // It has places, but they are no repair: they come back with the next request, or it is
   // another building that makes room for the one of the card.
-  return s.limit === 'no' ? 'ui.move.pick' : 'ui.move.closed';
+  return s.limit === 'no' || s.forBuilding !== null ? 'ui.move.pick' : 'ui.move.closed';
 }
 
 /** The building in hand has no place left to look at. */
 function exhausted(s: MoveState, data: MoveData): MoveState {
-  if (s.limit !== 'no') return leave(s, 'limit');
-  const next = { ...s, ...none };
+  const next = { ...goingOn(s), ...none };
   if (s.settled && noneWanted(next)) return nothingToOffer(next, data);
+  if (s.limit !== 'no' && s.forBuilding === null) return leave(s, 'limit');
   return saying(next, [whyNone(s)]);
 }
+
+/** Past the limit something other than the child ended the choosing: a card's repair goes on. */
+const goingOn = (s: MoveState): MoveState =>
+  s.forBuilding !== null && s.limit !== 'no' ? { ...s, limit: 'before' } : s;
 
 /**
  * The place looked at went away. `fresh`: what is known of the building's places is of the island
  * as it is now. If not, a place may have become free too, and only the survey says there is none.
  */
 function losing(s: MoveState, fresh: boolean, data: MoveData): MoveState {
-  if (s.limit === 'due') return leave(s, 'limit');
-  const lost = { ...s, to: null, lost: true };
+  const due = s.limit === 'due';
+  if (due && s.forBuilding === null) return leave(s, 'limit');
+  // A card's repair goes on, and the child's cross still ends it.
+  const lost: MoveState = { ...s, limit: due ? 'during' : s.limit, to: null, lost: true };
   return fresh && offered(lost).length === 0 ? exhausted(lost, data) : saying(lost);
 }
 
@@ -276,7 +290,7 @@ function onIsland(s: MoveState, island: MoveIsland, data: MoveData): MoveState {
   const next: MoveState = { ...s, island, places, old, keys, settled: false };
   // This move itself may be what changed it: the answer of the write says so.
   if (s.done || s.writing || !s.chosen) return next;
-  if (!standsStill(next)) return choosing(next, data);
+  if (!standsStill(next)) return choosing(goingOn(next), data);
   const { to } = s;
   if (!to || freePlaces(data, island, s.chosen.instanceId).some((p) => samePlot(p, to)))
     return next;
@@ -285,8 +299,8 @@ function onIsland(s: MoveState, island: MoveIsland, data: MoveData): MoveState {
 
 function onFact(s: MoveState, fact: MoveFact, data: MoveData): MoveState {
   if (fact.kind === 'island') {
-    const next = { ...s, repairable: fact.repairable };
-    if (next.keys !== null || fact.repairable) return next;
+    const next = { ...s, blocked: fact.blocked };
+    if (next.keys !== null || fact.blocked.length > 0) return next;
     // Without repairs there is nothing to put first, and the keys need not wait.
     return repairsOnly(next) ? nothingToOffer(next, data) : withKeys(next, data);
   }
@@ -306,7 +320,8 @@ function onFact(s: MoveState, fact: MoveFact, data: MoveData): MoveState {
   if (to) {
     const place = fact.places.find((p) => samePlot(p.plot, to));
     if (!place) return losing(next, true, data);
-    if (s.limit === 'due' && !isRepair(place)) return leave(next, 'limit');
+    if (s.limit === 'due' && !isRepair(place))
+      return s.forBuilding === null ? leave(next, 'limit') : losing(next, true, data);
     const now: MoveState = s.limit === 'due' ? { ...next, limit: 'during' } : next;
     // What the move does for another building is new: the words on screen are said.
     return linesOf(now).join() === linesOf(s).join() ? now : saying(now);
@@ -392,7 +407,7 @@ export function moveReducer(data: MoveData) {
         if (!chosen) return choosing(next, data, true);
         const { to } = writing;
         // Also when a sync has moved the building between the refusal and its answer.
-        if (e.refusal === 'stale' || !standsStill(next)) return choosing(next, data);
+        if (e.refusal === 'stale' || !standsStill(next)) return choosing(goingOn(next), data);
         // Not free any more: not offered again, whether the island is read again yet or not.
         const left = (s.places[chosen.instanceId] ?? []).filter((p) => !samePlot(p.plot, to));
         const places = { ...s.places, [chosen.instanceId]: left };

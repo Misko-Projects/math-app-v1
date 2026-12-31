@@ -45,7 +45,7 @@ export interface SiteBudget {
 export const SITE_BUDGET: SiteBudget = { search: 6_000, building: 16_000 };
 
 /** One expansion order: building → the last ring it may stand on. The others may stand anywhere. */
-type Limits = Readonly<Record<BuildingId, number>>;
+export type Limits = Readonly<Record<BuildingId, number>>;
 
 /** Whether everything `a` asks for is asked for by `b` too, at least as early. */
 const asksNoMore = (a: Limits, b: Limits) =>
@@ -129,7 +129,11 @@ function needsFor(
 }
 
 /** The orders in which rings can open up to `rings` of them; null when that is not known. */
-function ordersTo(data: SiteData, island: SiteIsland, rings: number): readonly Limits[] | null {
+export function ordersTo(
+  data: SiteData,
+  island: SiteIsland,
+  rings: number,
+): readonly Limits[] | null {
   let orders: readonly Limits[] = [{}];
   for (const [i, ring] of data.island.rings.slice(0, rings).entries()) {
     if (i < island.ringsUnlocked) continue;
@@ -140,7 +144,8 @@ function ordersTo(data: SiteData, island: SiteIsland, rings: number): readonly L
   return orders;
 }
 
-function landOf(data: SiteData, island: SiteIsland): Land {
+/** The land without the road's plots and the plots of the buildings that stand. */
+export function landOf(data: SiteData, island: SiteIsland): Land {
   const [width, height] = data.island.grid;
   const ring = new Uint8Array(width * height).fill(TAKEN);
   const set = (x: number, y: number, value: number) => {

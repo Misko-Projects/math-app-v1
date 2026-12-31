@@ -273,7 +273,13 @@ export function show(
               total={groveLanterns + 4}
               reward={groveLanterns}
               tally={groveTally(groveLanterns - 2)}
-              moment={{ key: fitState.shown, cue: null }}
+              moment={{
+                key: fitState.shown,
+                phase: 'answer',
+                cue: null,
+                given: null,
+                question: { templateId: item.templateId, widget: item.widget },
+              }}
             />
           ) : placementBoxes !== undefined ? (
             <CargoRow done={Math.floor(placementBoxes / 2)} total={placementBoxes} />

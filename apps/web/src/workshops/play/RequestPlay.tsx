@@ -131,6 +131,8 @@ export interface SceneMoment {
    * nothing drawn may show its numbers. Absent during a lesson step.
    */
   item?: { skillId: string; params: Readonly<Record<string, number | string | boolean>> };
+  /** What that item asks with, for Lantern Grove: which kind of thing it counts, never how many. */
+  question?: { templateId: string; widget: WidgetConfig };
 }
 
 /** One request on screen. The runner is the app's (02 §5.6); `onLeave` gets what it produced. */
@@ -857,6 +859,7 @@ export function RequestPlay({
     given: cue || turnMissed ? given : null,
     ...(turnMissed ? { missed: true } : {}),
     ...(item ? { item: { skillId: item.skillId, params: item.params } } : {}),
+    ...(item ? { question: { templateId: item.templateId, widget: item.widget } } : {}),
   };
   const progressNow = runner.progress();
 

@@ -1,27 +1,19 @@
 // The Move screen's state (`state.ts`) joined to the app (#358): the live island, the survey in
 // turns, the session's time limit (05 §8), the write and the guide's voice.
 
-import type { BuildingId, CollectionState, IslandState, NarrationKey } from '@number-island/shared';
-import { sayLines } from '@number-island/ui';
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useReducer,
-  useRef,
-  useState,
-} from 'react';
+import type { BuildingId, CollectionState, IslandState } from '@number-island/shared';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react';
 import { useAppServices } from '@/app/AppServices';
 import { useSession } from '@/app/session/SessionProvider';
 import { useRaise } from '@/runner/useRequestRunner';
 import { buildClock } from '../building/clock';
-import { decorItems, nonMathLeft } from '../decorate/rules';
+import { nonMathLeft, sentToTray } from '../decorate/rules';
 import { useHub } from '../hub';
 import { moveBuilding } from './actions';
 import { movedTo } from './rules';
 import { canMove, type MoveEvent, moveReducer, openMove, shownLines } from './state';
-import { buildingsKey, runSurvey, surveyKey } from './survey';
+import { runSurvey, surveyKey } from './survey';
+import { useGuideLines } from './useGuideLines';
 
 /**
  * How long the keys wait for the survey on an island a move may repair, so the repairs can stand
@@ -33,9 +25,14 @@ export function useMove(
   island: IslandState,
   collection: CollectionState,
   forBuilding: BuildingId | null,
-  onClose: (limit: boolean, changed: Promise<unknown> | null) => void,
+  on: {
+    /** `written`: the last write, settled when it has ended. */
+    close: (limit: boolean, written: Promise<unknown> | null) => void;
+    /** Moving one building is not enough for `forBuilding` any more (#359). */
+    all: (written: Promise<unknown> | null) => void;
+  },
 ) {
-  const { store, content, audio } = useAppServices();
+  const { store, content } = useAppServices();
   const { controller } = useSession();
   const hub = useHub();
   const raise = useRaise();
@@ -91,57 +88,19 @@ export function useMove(
     return () => cancel();
   }, [limit, left]);
 
-  // The guide's words, and the one being said now (the picture it is about stands out with it).
-  const [saying, setSaying] = useState<NarrationKey | null>(null);
-  const turn = useRef(0);
-  const speak = useCallback(
-    (lines: readonly NarrationKey[]) => {
-      turn.current += 1;
-      const mine = turn.current;
-      const over = () => turn.current !== mine;
-      audio.cancelSpeech();
-      void sayLines(
-        audio,
-        lines.map((line) => ({ key: line })),
-        {
-          stopped: over,
-          onLine: (i) => {
-            if (!over()) setSaying(i === null ? null : (lines[i] ?? null));
-          },
-        },
-      );
-    },
-    [audio],
-  );
-  const { said } = state;
-  useEffect(() => {
-    if (said > 0) speak(now.current.say);
-  }, [said, speak]);
-  useEffect(
-    () => () => {
-      turn.current += 1;
-    },
-    [],
-  );
+  const { saying, speak, hush } = useGuideLines(state.say, state.said);
 
-  const close = useRef(onClose);
-  close.current = onClose;
-  const over = state.left;
-  const [opened] = useState(() => buildingsKey(island));
   /** The last write, settled when it has ended; refused, something here is not as it was shown. */
   const written = useRef<Promise<unknown> | null>(null);
+  const then = useRef(on);
+  then.current = on;
+  const over = state.left;
   useLayoutEffect(() => {
     if (!over) return;
-    turn.current += 1;
-    audio.cancelSpeech();
-    // A move counts from its press: this screen may close before it hears that the island changed.
-    const synced = buildingsKey(live.current) !== opened;
-    close.current(over === 'limit', written.current ?? (synced ? Promise.resolve() : null));
-    // Opened from the Build sheet, which has closed: the focus goes back to that sheet's button.
-    requestAnimationFrame(() =>
-      document.querySelector<HTMLElement>('[data-testid="build-open"]')?.focus(),
-    );
-  }, [over, audio, opened]);
+    hush();
+    if (over === 'all') then.current.all(written.current);
+    else then.current.close(over === 'limit', written.current);
+  }, [over, hush]);
 
   /** Set in the press itself: a second press in the same moment finds it. */
   const writing = useRef(false);
@@ -153,13 +112,8 @@ export function useMove(
     written.current = moveBuilding(store, gameData, chosen.instanceId, chosen.from, to)
       .then((r) => {
         if (!r.ok) return send({ type: 'wrote', refusal: r.reason, away: [] });
-        // The decorations that stood where the building stands now are in the tray again.
-        const standing = (i: IslandState) =>
-          decorItems(gameData, i, collection).filter((d) => d.pos !== null);
-        const after = standing(movedTo(r.before, chosen.instanceId, to));
-        const away = standing(r.before)
-          .map((d) => d.instanceId)
-          .filter((id) => !after.some((d) => d.instanceId === id));
+        const after = movedTo(r.before, chosen.instanceId, to);
+        const away = sentToTray(gameData, collection, r.before, after);
         send({ type: 'wrote', refusal: null, away });
       })
       .catch((error) => {
