@@ -148,6 +148,9 @@ never follow it.
 were left unused there. They are kept for a fresh judgement of `keep-basics`; do not run it on them
 before its limits are written down.
 
+Seeds 61 to 80 were used once, by #368's trial of another look for a skill that comes back
+(04 §6.3).
+
 `planners-own-menu.ts` turns off the friend who asks for what the family is short of (04 §6.3). The
 benchmark plays that rule as the app does, so a run with it and one without show what it brings on
 one commit, whatever the content is by then.

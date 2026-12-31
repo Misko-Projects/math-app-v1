@@ -187,6 +187,21 @@ The planner turns the task list into 2–3 **requests**. Each one is bound to a 
   - *Both:* the same builds that take light come later.
   - *Play one card as a guest* in a workshop not built yet (simulated only): 21–23 points less at the pier in week one for grade 2, but 10–11 points more menus without light and 13–15% fewer builds that take light.
   - *What a new attempt must show:* that light and the builds that take it do not get worse, for a family that always, half the time or never follows a suggestion. With every workshop standing from the first day, more than 90% of grade 2 menus have no light. The trials are interventions of the benchmark (`apps/web/benchmark/fittingWorkshop.ts`), with their tables in #366's pull request.
+- **Another look for a skill that comes back: tried, not adopted (#368, 2026-12-31).** A skill's templates differ in *look*: the format and the representation. The items of the skill a request practises already take turns between the looks (63% of all items in the benchmark, §8). A due review, a filler, a challenge and the warmup draw theirs by chance or by id (33%), so a skill comes back on the template it was last answered on in 22% of the cases. The rule on trial changed only those draws: when the drawn template had the look of the child's last constructed answer on that skill, and the same pool had templates with the same answer kind and another look, one of these was drawn instead. The skill, the context, the workshop and the number of items were fixed before it ran. It could change about 4% of all items. The wording and the limits were written down before the first run. Three sets of 640 runs a side, main → rule:
+
+    | Measure | Seeds 1–20 | Seeds 21–40 | Seeds 61–80 | Limit |
+    |---|---|---|---|---|
+    | Skill comes back on its last template | 22.1 → 18.8% | 22.4 → 18.9% | 22.3 → 19.0% | at least 2 points lower |
+    | The very same item again in a session | 9.5 → 9.3% | 9.6 → 9.7% | 9.8 → 9.6% | +0.3 |
+    | Same template again in a session | 43.9 → 43.4% | 43.6 → 43.0% | 44.2 → 43.7% | +0.5 |
+    | Items on the number pad | 35.4 → 35.5% | 35.6 → 35.4% | 35.9 → 36.3% | +0.5 |
+    | Fillers with a constructed answer, change | **−0.58** | +0.49 | **+0.70** | within 0.5 |
+
+  - *The gain beside the miss.* The gain was there in every set and every group: 3.3 to 3.4 points fewer returns on the last template (same children, standard error 0.2 to 0.3). First-try success, reviews done, skills practised, play at the Practice Pier, menus without light or stone, and builds stayed inside their limits. One limit was missed: the share of fillers with a constructed answer had to stay within 0.5 points. On seeds 1–20 it was outside, but within two standard errors, which left it open; it was then written down that seeds 61–80 would decide it, whatever the error, and there it was outside again.
+  - *Why today's draws stay.* Limits do not move after a result, so the rule is not used. The miss may be chance: the two sets miss in opposite directions, the rule never changed the kind of answer of a draw (162,276 changed draws checked), and on the same children the change on seeds 61–80 was −0.10 ± 0.64 points, an error larger than the limit itself.
+  - *Not judged:* transfer probes, of which the runs drew two or fewer a side.
+  - *What the gain is worth.* The rule does not touch what a child is most likely to notice: the same item twice in a session, and long runs on the number pad (both nearly unchanged above).
+  - *What a new attempt must show:* the same gain on seeds not used here, under limits written before the run, with the answer-kind limit no tighter than twice its standard error.
 - **Re-planning:** `planSession` runs at session start and again after each request completes.
 - **Workshop availability is family-wide:** the planner may use any workshop built on the shared island, whichever child built it.
 - If no workshop can host a skill's formats, choose another template of that skill whose format a built workshop hosts. If none exists, fall back to the **Practice Pier** generic workshop (05 §4), which hosts every format.

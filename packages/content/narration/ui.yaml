@@ -2681,6 +2681,17 @@ ui.grove.tray-one:
 ui.grove.parade:
   text: "{n} lanterns go to the storehouse"
   level: K
+# The standing lantern the counted fireflies go into (#368): its label for a screen reader, closed
+# before an answer, lit after a right one, open and empty after a wrong one. Never a number.
+ui.grove.catch:
+  text: "A lantern for the fireflies"
+  level: K
+ui.grove.catch.lit:
+  text: "The lantern is on!"
+  level: K
+ui.grove.catch.empty:
+  text: "The lantern is empty"
+  level: K
 # Ten-Boat Dock (#28, apps/web/src/workshops/ten-boat-dock): the end of a request, the planks its
 # right answers have made, the planks carried to the Storehouse, and what the Ten-Boat shows.
 ui.dock.done:
