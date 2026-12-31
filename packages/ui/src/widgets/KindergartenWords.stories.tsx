@@ -210,18 +210,29 @@ function endMovements(box: HTMLElement): boolean {
   return playing.length > 0;
 }
 
+/** A shape of a picture. One in a template is drawn only where something refers to it. */
+const SHAPE = 'svg :is(path, rect, circle, ellipse, line, polyline, polygon)';
+const TEMPLATE = 'defs, symbol, clipPath, mask, pattern, marker';
+
 /**
- * Whether nothing is drawn in `box` yet: no text, picture or button with a size. It only keeps an
- * empty or unfinished place from passing as "no words" (#395). Whether what is there can be seen
- * well is for the widgets' own tests. A frame with a size and nothing in it is empty.
+ * Whether nothing is drawn in `box` yet: no text, no button and no shape of a picture. It only
+ * keeps an empty or unfinished place from passing as "no words" (#395). Whether what is there can
+ * be seen well is for the widgets' own tests. A frame with nothing in it is empty, and an `svg` is
+ * a frame.
  */
 function blank(box: HTMLElement): boolean {
   const texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
   for (let n = texts.nextNode() as Text | null; n; n = texts.nextNode() as Text | null) {
     if (n.data.trim() !== '' && hasSize(roomOf(n))) return false;
   }
-  const things = [...box.querySelectorAll('svg, img, canvas, button')];
-  return !things.some((el) => hasSize(el.getBoundingClientRect()));
+  if ([...box.querySelectorAll('button')].some((el) => hasSize(el.getBoundingClientRect()))) {
+    return false;
+  }
+  return ![...box.querySelectorAll(SHAPE)].some((el) => {
+    // A level or upright line has a length only.
+    const r = el.getBoundingClientRect();
+    return Math.max(r.width, r.height) >= 2 && !el.closest(TEMPLATE);
+  });
 }
 
 /** How long a story may take to be drawn and come to rest. It only ends a story that never does. */
@@ -635,6 +646,14 @@ export const AStoryNeverDrawnFails = hostStory(async (host) => {
   const unseen: Record<string, () => ReactElement> = {
     'an empty frame': () => <div style={{ width: 400, height: 300 }} />,
     'a word that is not rendered': () => <p style={{ display: 'none' }}>Hidden</p>,
+    'an empty picture': () => <svg width={40} height={40} aria-hidden="true" />,
+    'a picture with only a template': () => (
+      <svg width={40} height={40} aria-hidden="true">
+        <defs>
+          <rect width={40} height={40} />
+        </defs>
+      </svg>
+    ),
   };
   for (const [name, story] of Object.entries(unseen)) {
     await expect(drawn(host, name, story as Composed, nothing, 300)).rejects.toThrow(
