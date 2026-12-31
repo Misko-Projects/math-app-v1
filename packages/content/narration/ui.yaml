@@ -268,6 +268,10 @@ ui.build.blocked:
 ui.build.blocked.move:
   text: "The places left are too small. Move a building to make room!"
   level: K
+# And when it takes moving several at once (#359).
+ui.build.blocked.all:
+  text: "The places left are too small. Move some buildings to make room!"
+  level: K
 ui.build.other:
   text: "Not there! Tap a new place."
   level: K
@@ -306,6 +310,32 @@ ui.move.closed:
 # A move that did not hold: said once, after the building's name.
 ui.move.undone:
   text: "It is at another place now. That is okay!"
+  level: K
+# Several buildings at once (#359), when moving one is not enough: two clips, one
+# after the other; the building that gets a place stands out with the second.
+ui.move.all:
+  text: "Move these for free!"
+  level: K
+ui.move.all.room:
+  text: "This one gets a place!"
+  level: K
+# While new places are looked for, when that takes a moment; when the plan the child
+# saw is gone and another one is there; when none was found, which is no promise
+# that there is none; and when the building has a place without it.
+ui.move.all.search:
+  text: "Let me look for new places."
+  level: K
+ui.move.all.again:
+  text: "The island has changed. Look again!"
+  level: K
+ui.move.all.none:
+  text: "I see no new places for now. That is okay!"
+  level: K
+ui.move.all.place:
+  text: "There is a place for it now!"
+  level: K
+ui.move.all.yes:
+  text: "Move them all"
   level: K
 ui.move.yes:
   text: "Put it here"

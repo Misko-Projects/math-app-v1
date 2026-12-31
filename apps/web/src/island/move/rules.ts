@@ -16,7 +16,14 @@
 // at a time and the screen spreads the steps out (`useMoveAnswers.ts`).
 
 import type { surveySites } from '@number-island/engine';
-import type { BuildingDef, BuildingId, GameData, IslandState, Plot } from '@number-island/shared';
+import type {
+  BuildingDef,
+  BuildingId,
+  BuildingMove,
+  GameData,
+  IslandState,
+  Plot,
+} from '@number-island/shared';
 import { freeAnchors } from '../building/rules';
 
 export interface MovePlace {
@@ -49,6 +56,12 @@ export function movedTo<I extends Pick<IslandState, 'buildings'>>(
   if (!b) return island;
   return { ...island, buildings: { ...island.buildings, [instanceId]: { ...b, plot } } };
 }
+
+/** The island after all of these moves. */
+export const allMoved = <I extends Pick<IslandState, 'buildings'>>(
+  island: I,
+  moves: readonly BuildingMove[],
+): I => moves.reduce((i, { instanceId, to }) => movedTo(i, instanceId, to), island);
 
 /** Where a building fits with itself lifted off the island, but for the place it has. */
 export function freePlaces(data: MoveData, island: MoveIsland, instanceId: string): Plot[] {
@@ -93,8 +106,8 @@ export const canRepair = (places: readonly MovePlace[] | undefined) =>
 
 /** What a step of `surveyMoves` found out. */
 export type MoveFact =
-  /** Whether a move can repair this island at all (first of all). */
-  | { kind: 'island'; repairable: boolean }
+  /** The buildings that have no place, now or later: what a move may repair (first of all). */
+  | { kind: 'island'; blocked: readonly BuildingId[] }
   /** Every place one building may go to, best first; none: there is no other place for it. */
   | { kind: 'building'; instanceId: string; places: readonly MovePlace[] };
 
@@ -111,7 +124,7 @@ export function* surveyMoves(
   const { outcome } = survey(data, island);
   yield null;
   const blocked = outcome === 'impossible' ? blockedOn(survey, data, island) : [];
-  yield { kind: 'island', repairable: blocked.length > 0 };
+  yield { kind: 'island', blocked };
   let left = standing(data, island).map((b) => b.instanceId);
   while (left.length > 0) {
     const instanceId = first(left) ?? (left[0] as string);

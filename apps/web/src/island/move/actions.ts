@@ -9,7 +9,7 @@
 import { surveySites } from '@number-island/engine';
 import type { BuildingMove, IslandState, Plot } from '@number-island/shared';
 import type { DataStore } from '@/data/store';
-import { endsPlan, freePlaces, type MoveData, movedTo, samePlot } from './rules';
+import { allMoved, endsPlan, freePlaces, type MoveData, movedTo, samePlot } from './rules';
 
 /**
  * - `stale`: the building no longer stands where the child saw it (or stands there already).
@@ -65,7 +65,7 @@ export const rearrangeBuildings = (
       return b !== undefined && samePlot(b.plot, from);
     };
     if (!plan.every(stands)) return 'stale';
-    const after = plan.reduce((i, { instanceId, to }) => movedTo(i, instanceId, to), before);
+    const after = allMoved(before, plan);
     // Each place with all the others moved, and its own building lifted.
     const free = ({ instanceId, from, to }: BuildingMove) =>
       freePlaces(data, movedTo(after, instanceId, from), instanceId).some((p) => samePlot(p, to));

@@ -368,22 +368,37 @@ function* blockedIslands(rng: Rng, fast: boolean): Generator<Family> {
 }
 
 describe('random games', () => {
-  it('a plan is legal, repairs the island and moves nothing in vain; one move is said only when one is enough', () => {
-    const found = { 'one-move': 0, plan: 0, 'not-found': 0 };
-    for (let seed = 1; seed <= 12; seed++) {
-      for (const { island } of blockedIslands(createRng(seed), seed % 2 === 0)) {
-        const got = plan(island);
+  const SEEDS = Array.from({ length: 12 }, (_, i) => i + 1);
+  /** The blocked islands of a seed's game with what the search says of each, worked out once. */
+  const games = new Map<number, { island: SiteIsland; got: Rearrangement }[]>();
+  const gameOf = (seed: number) => {
+    const known = games.get(seed);
+    if (known) return known;
+    const islands = blockedIslands(createRng(seed), seed % 2 === 0);
+    const all = Array.from(islands, ({ island }) => ({ island, got: plan(island) }));
+    games.set(seed, all);
+    return all;
+  };
+
+  // A case for each seed: all of them in one took over 5 s on a slow runner.
+  it.each(SEEDS)(
+    'seed %i: a plan is legal, repairs the island and moves nothing in vain; one move is said only when one is enough',
+    (seed) => {
+      for (const { island, got } of gameOf(seed)) {
         if (got.kind === 'not-blocked' || got.kind === 'unsettled') throw new Error(got.kind);
-        found[got.kind] += 1;
-        const one = singleMoves(island).some((m) => outcome(moved(island, [m])) === 'feasible');
         if (got.kind === 'not-found') continue;
-        expect(got.kind === 'one-move', `seed ${seed}`).toBe(one);
+        const one = singleMoves(island).some((m) => outcome(moved(island, [m])) === 'feasible');
+        expect(got.kind === 'one-move').toBe(one);
         if (got.kind === 'plan') expectPlan(island, got);
       }
-    }
+    },
+  );
+
+  it('the seeds give plenty of both', () => {
+    const kinds = SEEDS.flatMap((seed) => gameOf(seed).map(({ got }) => got.kind));
     // Far from what these seeds give, so that new game data does not break it.
-    expect(found['one-move']).toBeGreaterThan(5);
-    expect(found.plan).toBeGreaterThan(5);
+    for (const kind of ['one-move', 'plan'])
+      expect(kinds.filter((k) => k === kind).length, kind).toBeGreaterThan(5);
   });
 });
 
