@@ -84,6 +84,7 @@ export function catchLayout(look: Look, count: number) {
 
 const WOOD = '#8e6741';
 const WOOD_EDGE = '#5f4429';
+const RING = '#f0dcb4';
 const LINEN = '#e9ddc4';
 const LINEN_EDGE = '#bfa27a';
 const GLOW = '#f0cb78';
@@ -123,16 +124,23 @@ export function Lantern({ view, look }: { view: CatchView; look: Look }) {
           data-part="catch-glow"
         />
       ) : null}
-      {/* The ring it is carried by, and a roof with eaves that falls away to both sides. */}
-      <ellipse
-        cx={mid}
-        cy={cap - 1}
-        rx={cap}
-        ry={cap - 2.5}
-        fill="none"
-        stroke={WOOD_EDGE}
-        strokeWidth="2.5"
-      />
+      {/* The ring it is carried by, light with a dark edge: it reads on the moss, on the mat and on
+          the look-again ring. Then a roof with eaves that falls away to both sides. */}
+      {[
+        { stroke: WOOD_EDGE, width: 4 },
+        { stroke: RING, width: 1.8 },
+      ].map(({ stroke, width }) => (
+        <ellipse
+          key={stroke}
+          cx={mid}
+          cy={cap - 1}
+          rx={cap + 1}
+          ry={cap - 2}
+          fill="none"
+          stroke={stroke}
+          strokeWidth={width}
+        />
+      ))}
       <path
         d={`M${mid - 7} ${cap}H${mid + 7}Q${mid + 12} ${top - 3} ${w - 1} ${top - 1}V${top + 2}H1V${top - 1}Q${mid - 12} ${top - 3} ${mid - 7} ${cap}Z`}
         fill={WOOD}
