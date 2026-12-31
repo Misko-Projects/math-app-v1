@@ -145,9 +145,11 @@
 .ni-move__act > * {
   justify-self: center;
 }
-/* No or yes to a whole rearrangement. */
+/* No or yes to a whole rearrangement: in one row, or no above yes where the column is too narrow for
+   both with their words. They never reach over the map. */
 .ni-move__both {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: flex-end;
   gap: 16px;

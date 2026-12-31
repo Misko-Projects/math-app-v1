@@ -231,7 +231,8 @@ test('no single move is enough: two buildings move at once, and the Lighthouse i
   expect(await (await cardOf(page, 'reef-house')).getAttribute('data-state')).not.toBe('locked');
   expect(errors).toEqual([]);
 
-  // Opened again: the same island.
+  // Opened again: the same island. The trees stand still, so places can be compared.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   const island = () =>
     page
       .getByTestId('child-home')
@@ -250,5 +251,5 @@ test('no single move is enough: two buildings move at once, and the Lighthouse i
   await page.getByTestId('tap-to-start').click();
   await page.getByRole('button', { name: CHILD.name, exact: true }).click();
   await expect(page.getByTestId('requests').locator('[data-request]').first()).toBeVisible();
-  expect(await island()).toEqual(was);
+  await expect.poll(island).toEqual(was);
 });

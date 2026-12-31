@@ -81,6 +81,26 @@ const FULL: Layout = [
   ['driftwood-hut', [9, 2]],
   ['weigh-station', [3, 1]],
 ];
+/** A search that takes long, on one more simulated family's island. */
+const LONG: Layout = [
+  ['shell-cottage', [3, 4]],
+  ['bakery', [6, 2]],
+  ['rhythm-orchard', [1, 1]],
+  ['puzzle-tower', [9, 0]],
+  ['practice-pier', [4, 2]],
+  ['builders-yard', [4, 0]],
+  ['storehouse', [7, 0]],
+  ['lantern-grove', [8, 2]],
+  ['garden-terraces', [1, 4]],
+  ['road-crew', [1, 0]],
+  ['clock-tower', [3, 2]],
+  ['market', [1, 3]],
+  ['ten-boat-dock', [3, 5]],
+  ['driftwood-hut', [3, 1]],
+  ['treasure-beach', [6, 7]],
+  ['weigh-station', [5, 3]],
+  ['burrow-house', [3, 7]],
+];
 const islandOf = (layout: Layout, roadLength: number, ringsUnlocked = 4) =>
   ({
     ringsUnlocked,
@@ -283,9 +303,10 @@ describe('a rearrangement fits at', () => {
         }
         // From the search to the end, on the island of the store; then all as it was.
         const fixed = { is: null };
-        show('stored', stored);
+        show('search', islandOf(LONG, 1000));
         await at('search');
         check('search', 0, fixed);
+        show('stored', stored);
         await at('plan');
         check('plan', 2, fixed);
         const moves = [
