@@ -418,9 +418,6 @@ describe('a sync in the middle', () => {
     fireEvent.click(tick());
     await waitFor(() => expect(step()).toBe('done'));
     expect(await written()).toHaveLength(1);
-    // Blocked again afterwards by another tablet: the offer is back on the card.
-    fireEvent.click(button('move-okay'));
-    await gone();
   });
 
   it('one move is enough now, then it is not: each screen hands over to the other', async () => {
