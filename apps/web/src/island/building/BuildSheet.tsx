@@ -39,7 +39,7 @@ import { useAppServices } from '@/app/AppServices';
 import { useIsland } from '@/data/hooks';
 import { InkFit } from '../book/InkFit';
 import { MoveIcon } from '../move/MoveIcon';
-import { useMendable } from '../move/survey';
+import { useWays } from '../move/survey';
 import type { PileMode } from '../Storehouse';
 import { FootprintIcon, HammerIcon, StoneChip } from './BuildIcons';
 import { cardInQuestion, helpersFor } from './helpFor';
@@ -332,6 +332,7 @@ function Card({
   helped,
   onAsk,
   onMove,
+  several,
 }: {
   card: BuildCard;
   /** What makes the island bigger next. */
@@ -345,8 +346,10 @@ function Card({
   helped: boolean;
   /** The child asked about this card: its picture or its speaker. */
   onAsk: (card: BuildCard) => void;
-  /** It has no place, and moving one building gives it one (#358): null when that is not so. */
+  /** It has no place, and moving buildings gives it one (#358): null when that is not so. */
   onMove: (() => void) | null;
+  /** It takes moving several at once (#359). */
+  several: boolean;
   /** The first run points here: a sunshine ring around the card's build key (still under reduced motion). */
   highlighted?: boolean;
 }) {
@@ -376,7 +379,9 @@ function Card({
           : 'ui.build.short.wait'
         : card.noRoom
           ? onMove
-            ? 'ui.build.blocked.move'
+            ? several
+              ? 'ui.build.blocked.all'
+              : 'ui.build.blocked.move'
             : NO_ROOM_LINE[card.noRoom]
           : hint
             ? HINT_LINE[hint.kind]
@@ -633,8 +638,11 @@ export default function BuildSheet({
   mode: PileMode;
   /** The child chose a card that can be bought now. */
   onBuy: (card: BuildCard) => void;
-  /** The child wants to move a building that stands: any, or one that makes room for this one. */
-  onMove: (forBuilding: BuildingId | null) => void;
+  /**
+   * The child wants to move a building that stands: any, or what makes room for this one (`all`:
+   * several at once).
+   */
+  onMove: (forBuilding: BuildingId | null, all: boolean) => void;
   /** The building the first run points at (05 §10 step 5): the sheet opens on its page. */
   highlight?: string;
   /** The requests the island offers now, in the planner's order. */
@@ -647,12 +655,6 @@ export default function BuildSheet({
   const island = useIsland();
   // The first run has one thing to do here, and nothing stands before the first building.
   const canMove = highlight === undefined && Object.keys(island?.buildings ?? {}).length > 0;
-  const mendable = useMendable(
-    content.store.gameData,
-    island,
-    open && canMove && cards.some((c) => c.noRoom === 'blocked'),
-  );
-  const mends = (c: BuildCard) => c.noRoom === 'blocked' && mendable.has(c.building.id);
   const plan = pagesOf(cards, textLabels);
   const pointed = Math.max(
     0,
@@ -670,6 +672,14 @@ export default function BuildSheet({
   }
   const pages = Math.max(1, plan.length);
   const at = Math.min(page, pages - 1);
+  const blocked = (shown: readonly BuildCard[]) => shown.filter((c) => c.noRoom === 'blocked');
+  const wayFor = useWays(
+    content.store.gameData,
+    island,
+    open && canMove && blocked(cards).length > 0,
+    blocked(plan[at] ?? []).map((c) => c.building.id),
+  );
+  const way = (c: BuildCard) => (c.noRoom === 'blocked' ? wayFor(c.building.id) : null);
   // The pager sits in the header row, over the cards, so the cards keep the sheet's whole height.
   // Every page is laid out at once in one cell (`SheetPages`): the sheet keeps the tallest page's
   // size on every page, and the cards of a page share its height.
@@ -684,7 +694,7 @@ export default function BuildSheet({
           <IconButton
             label="ui.move.open"
             icon={<MoveIcon />}
-            onPress={() => onMove(null)}
+            onPress={() => onMove(null, false)}
             data={{ 'data-testid': 'move-open' }}
           />
         ) : undefined
@@ -697,7 +707,7 @@ export default function BuildSheet({
           measureKey={`${mode} ${textLabels} ${cards
             .map(
               (c) =>
-                `${c.building.id}:${c.state}:${c.noRoom}:${mends(c)}:${c.level}:${c.needs.map((n) => `${n.need}-${n.missing}`)}`,
+                `${c.building.id}:${c.state}:${c.noRoom}:${way(c)}:${c.level}:${c.needs.map((n) => `${n.need}-${n.missing}`)}`,
             )
             .join(' ')}`}
           pages={plan.map((shown, p) => (
@@ -720,7 +730,8 @@ export default function BuildSheet({
                   alone={shown.length === 1}
                   helped={helpersFor(card, requests, recommended).length > 0}
                   onAsk={(c) => setAsked(c.building.id)}
-                  onMove={mends(card) ? () => onMove(card.building.id) : null}
+                  onMove={way(card) ? () => onMove(card.building.id, way(card) === 'all') : null}
+                  several={way(card) === 'all'}
                 />
               ))}
             </ul>

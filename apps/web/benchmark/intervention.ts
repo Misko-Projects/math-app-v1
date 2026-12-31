@@ -4,13 +4,34 @@
 // never the scenarios, the seeds, the children or the definitions.
 
 import type * as EngineModule from '@number-island/engine';
-import type { Recipe } from '@number-island/shared';
+import type { BuildingId, Recipe } from '@number-island/shared';
+import type { offerHelpful } from '@/island/askingFriend';
 import type { IslandPlan, planIslandRequests } from '@/island/planRequests';
 import type { BenchmarkContent } from './content';
 import type { Scenario } from './scenarios';
 
 export type PlanInput = Parameters<typeof planIslandRequests>[1];
 export type Plan = (engine: typeof EngineModule, input: PlanInput) => IslandPlan;
+
+/** What is known when a menu is planned, before it shows. */
+export interface MenuInput {
+  engine: typeof EngineModule;
+  /** What the menu was planned from. */
+  planInput: PlanInput;
+  /** The planned menu, before a friend asks for what is short (04 §6.3). */
+  planned: IslandPlan;
+  /** The family as that last step reads it. */
+  family: Parameters<typeof offerHelpful>[2];
+}
+
+export interface FinishedMenu {
+  plan: IslandPlan;
+  /** The building the island suggests to build next, or null. */
+  suggested: BuildingId | null;
+}
+
+/** The last step of a menu (`askingFriend.ts` in the app). */
+export type FinishMenu = (input: MenuInput) => Promise<FinishedMenu>;
 
 export interface Intervention {
   /** Its file name. */
@@ -29,6 +50,14 @@ export interface Intervention {
   startingMaterials?(scenario: Scenario): Recipe;
   /** Another way to plan the island's menu, given the app's own. */
   plan?(app: Plan): Plan;
+  /** Another way to finish a planned menu, given the app's own; it may suggest a building. */
+  menu?(app: FinishMenu): FinishMenu;
+  /**
+   * An assumption about the family, not a change of the app: on which share of the visits to the
+   * island, 0 to 1, the child goes by the building suggested with their last menu (`following` in
+   * policy.ts). Without it nobody does, and the family builds as in the baseline.
+   */
+  follows?: number;
 }
 
 /** The app as it is. */

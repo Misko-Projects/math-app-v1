@@ -7,6 +7,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { contentAssets } from './content-assets.ts';
 import { dropClientAddressHeaders } from './dev-proxy.ts';
 import { thirdPartyLicenses } from './third-party-licenses.ts';
+import { zodWithoutJsonSchema } from './zod-json-schema.ts';
 
 // Palette (05 §11); mirrors the design tokens in packages/ui/src/tokens/theme.css.
 const THEME_COLOR = '#3f5e8a';
@@ -53,6 +54,8 @@ export default defineConfig(({ mode }) => {
     tailwindcss(),
     // Content JSON as static assets under /content/ (02 §6).
     contentAssets(),
+    // No JSON Schema converter in the initial JS (02 §6b).
+    zodWithoutJsonSchema(),
     licenses.app,
     VitePWA({
       strategies: 'injectManifest',

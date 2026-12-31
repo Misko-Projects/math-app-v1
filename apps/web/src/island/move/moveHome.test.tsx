@@ -5,9 +5,10 @@
 // is run through the pure state in state.test.ts; here they come from the app itself.
 
 import '../island.test-support';
+import * as engine from '@number-island/engine';
 import { unappliedMoves } from '@number-island/engine/shell';
 import type { AnyEventEnvelope, BuildingId, IslandState, Plot } from '@number-island/shared';
-import { createAudioManager } from '@number-island/ui';
+import { type ArtSvgProps, createAudioManager } from '@number-island/ui';
 import {
   act,
   cleanup,
@@ -25,11 +26,14 @@ import type { AppServices } from '@/app/boot/boot';
 import { testDevice } from '@/app/boot/boot.test-support';
 import type { SessionTimers } from '@/app/session/SessionController';
 import { CHILD_G2, CHILD_K, profile } from '@/data/store.test-support';
+import { settleResidents } from '../building/actions';
 import { buildClock, CONSTRUCTION_MS, manualClock } from '../building/clock';
+import { familyFacts, loadFamilyLearners } from '../building/familyFacts';
 import { ChildHomePage } from '../ChildHomePage';
 import { PlayLayout } from '../PlayLayout';
 import { type IslandPlan, planIslandRequests } from '../planRequests';
 import { undoneMove } from '../shared/family';
+import { KEYS_WAIT_MS } from './useMove';
 
 /** While `on`, no screen hears of a change of the island: the live query is late. */
 const late: { on: boolean; last: IslandState | undefined } = { on: false, last: undefined };
@@ -48,8 +52,26 @@ vi.mock('../planRequests', async (original) => {
   const actual = await original<typeof import('../planRequests')>();
   return { ...actual, planIslandRequests: vi.fn(actual.planIslandRequests) };
 });
+// Every picture keeps its frame, its name and its marks, without the shapes inside: an open Build
+// sheet draws about 7,000 of them, and nothing here looks at one. The island's map (`fill`) is whole.
+vi.mock('../../../../../packages/ui/src/art/core/ArtSvg', async (original) => {
+  const { ArtSvg } = await original<Pick<typeof import('@number-island/ui'), 'ArtSvg'>>();
+  return {
+    ArtSvg: (props: ArtSvgProps) =>
+      ArtSvg(props.fit === 'fill' ? props : { ...props, children: null }),
+  };
+});
 
-configure({ asyncUtilTimeout: 15_000 });
+configure({
+  asyncUtilTimeout: 15_000,
+  // The library's own error prints the whole page, each time a `findBy…` looks and does not find
+  // yet: seconds of work in which the app cannot go on to what the test waits for.
+  getElementError: (message) => {
+    const error = new Error(message ?? '');
+    error.name = 'TestingLibraryElementError';
+    return error;
+  },
+});
 vi.setConfig({ testTimeout: 60_000 });
 
 const booted: AppServices[] = [];
@@ -76,14 +98,31 @@ const SEVEN: readonly Placed[] = [
   ['brick-factory', [8, 1]],
   ['puzzle-tower', [2, 3]],
 ];
+const MINUTE = 60_000;
+/** The skills the child has learned: the home owes a badge for each. */
+const LEARNED = ['CPS.03', 'MUL.02', 'ADD.02'] as const;
 const OTHER_TABLET = '019a0000-0000-7000-8000-00000000d0b2';
+
+/**
+ * The friends whose homes and rules are met came on an earlier visit, by the app's own rule:
+ * otherwise each test begins with eleven arrivals, a second plan and a card that welcomes them.
+ */
+async function friendsHaveCome({ store, content }: AppServices) {
+  const { gameData, graph } = content.store;
+  const learners = await loadFamilyLearners(store, await store.allProfiles());
+  const facts = familyFacts(engine, graph, await store.island(), learners, store.now());
+  await settleResidents(store, CHILD_K, gameData, facts);
+}
 
 async function home({
   buildings = SEVEN,
+  played = 0,
   before = async () => {},
   speak = () => ({ done: Promise.resolve(), cancel: () => {} }),
 }: {
   buildings?: readonly Placed[];
+  /** Session time before the home opens, as in a request: a quarter of the session is the island's. */
+  played?: number;
   before?: (app: AppServices, device: ReturnType<typeof testDevice>) => Promise<unknown>;
   /** The voice. Its lines end at once: a reading of two lines goes on to the second. */
   speak?: (text: string) => { done: Promise<void>; cancel: () => void };
@@ -125,7 +164,7 @@ async function home({
   const made = { sessionId: 's0', requestId: 'r0', workshopId: 'practice-pier' as const };
   const materials = { stone: 363, light: 279, plank: 160, gem: 40, brick: 120, coin: 118 };
   await store.append('material.produced', { ...made, materials }, by);
-  for (const skillId of ['CPS.03', 'MUL.02', 'ADD.02'])
+  for (const skillId of LEARNED)
     await store.append('skill.override', { skillId, to: 'mastered' }, by);
   for (const [id, [x, y]] of buildings)
     await store.append('building.placed', { instanceId: id, buildingId: id, plot: [x, y] }, by);
@@ -137,6 +176,11 @@ async function home({
   await store.append('island.named', { name: 'Stone' }, by);
   await before(app, device);
   await app.session.start(CHILD_K);
+  await friendsHaveCome(app);
+  if (played > 0) {
+    device.clock.advance(played);
+    for (const fn of handlers.values()) fn();
+  }
   const say = vi.spyOn(app.audio, 'say');
   const router = createMemoryRouter(
     [
@@ -158,16 +202,11 @@ async function home({
     </AppProviders>,
   );
   await screen.findByTestId('requests');
-  // The home brings the friends whose homes and rules are met: from here on the test writes.
-  let written = -1;
-  await waitFor(
-    async () => {
-      const last = written;
-      written = (await store.events()).length;
-      expect(written).toBe(last);
-    },
-    { interval: 150 },
-  );
+  // The last the home writes by itself are the badges it owes: from here on the test writes.
+  await waitFor(async () => {
+    const badges = (await store.events()).filter((e) => e.type === 'collection.unlocked');
+    expect(badges).toHaveLength(LEARNED.length);
+  });
   /** Session time passes on the island: the session's clock, then the timers that wait for it. */
   const pass = (ms: number) =>
     act(() => {
@@ -259,9 +298,17 @@ const choose = async (id: string) => {
   fireEvent.click(keyOf(id));
   await waitFor(() => expect(step()).toBe('look'));
 };
+/**
+ * The survey is over before the keys have waited long enough for it, on a slow machine too: after
+ * `KEYS_WAIT_MS` of real time they show in their plain order and keep it (state.test.ts).
+ */
+const surveyInTime = () => {
+  const later = globalThis.setTimeout;
+  vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number) =>
+    later(ms === KEYS_WAIT_MS ? () => {} : fn, ms)) as typeof setTimeout);
+};
 const gone = () => waitFor(() => expect(moveScreen()).toBeNull());
 const caption = () => screen.getByTestId('child-home').textContent;
-const MINUTE = 60_000;
 
 describe('the ways in', () => {
   it('a family without a building has no Move key', async () => {
@@ -271,8 +318,8 @@ describe('the ways in', () => {
   });
 
   it('the key in the sheet offers every building; the repairs stand first, with their sign', async () => {
-    const { away, say } = await home();
-    await away(6 * MINUTE);
+    const { say } = await home({ played: 6 * MINUTE });
+    surveyInTime();
     await openMove();
     expect(screen.queryByTestId('build-sheet')).toBeNull();
     await waitFor(() => expect(keys().filter(([, s]) => s === 'mends')).toHaveLength(4));
@@ -346,8 +393,7 @@ describe('leaving', () => {
   for (const [name, go] of steps)
     for (const how of ['the home key', 'Escape'] as const)
       it(`${name}: ${how} closes it at once and nothing is written`, async () => {
-        const { away, log } = await home();
-        await away(6 * MINUTE);
+        const { log } = await home({ played: 6 * MINUTE });
         await openMove();
         await go('storehouse');
         const before = await log();
@@ -362,8 +408,7 @@ describe('leaving', () => {
 
 describe('the cross while the move is being written', () => {
   it('goes back at once; one move is written, and the screen says so when it is there', async () => {
-    const { store, away, moves } = await home();
-    await away(6 * MINUTE);
+    const { store, moves } = await home({ played: 6 * MINUTE });
     await openMove();
     await choose('lantern-grove');
     let go = () => {};
@@ -445,8 +490,7 @@ describe('the menu and the Build hint afterwards (#362)', () => {
 
   it('a finished move plans it again, and the hint points at the friend of the new one', async () => {
     await menuByIsland();
-    const { away, plot } = await home({ before: noPlanks });
-    await away(6 * MINUTE);
+    const { plot } = await home({ played: 6 * MINUTE, before: noPlanks });
     await waitFor(() => expect(menu().length).toBeGreaterThan(0));
     expect(planks()).toHaveLength(0);
     await openMove();
@@ -476,7 +520,8 @@ describe('the menu and the Build hint afterwards (#362)', () => {
 
   it('left while the move is being written: the menu follows it all the same', async () => {
     await menuByIsland();
-    const { store, away } = await home({
+    const { store } = await home({
+      played: 6 * MINUTE,
       before: ({ store: s, content }) => {
         const { id: festivalId, kind } = content.store.gameData.festivals[0] ?? {};
         return s.append('festival.started', { festivalId, kind, occurrence: 1 } as never, {
@@ -484,7 +529,6 @@ describe('the menu and the Build hint afterwards (#362)', () => {
         });
       },
     });
-    await away(6 * MINUTE);
     const sign = () => screen.queryByTestId('festival-sign');
     await waitFor(() => expect(sign()).not.toBeNull());
     await openMove();
@@ -506,8 +550,7 @@ describe('the menu and the Build hint afterwards (#362)', () => {
 
   it('closed before the screen hears that the island changed: the menu follows it all the same', async () => {
     await menuByIsland();
-    const { away, plot } = await home();
-    await away(6 * MINUTE);
+    const { plot } = await home({ played: 6 * MINUTE });
     await openMove();
     await choose('lantern-grove');
     late.on = true;
@@ -521,8 +564,7 @@ describe('the menu and the Build hint afterwards (#362)', () => {
 
   it('a sync under the open screen plans it again; one the child sees stays as it is', async () => {
     await menuByIsland();
-    const { away, arrives, store } = await home();
-    await away(6 * MINUTE);
+    const { arrives, store } = await home({ played: 6 * MINUTE });
     await openMove();
     const before = (await store.island()).buildings['lantern-grove']?.plot;
     expect(before).toEqual([4, 1]);
@@ -563,8 +605,7 @@ describe('the menu and the Build hint afterwards (#362)', () => {
   });
 
   it('a write that is refused after the child has left: the menu is there, for the island as it is', async () => {
-    const { store, away, moves } = await home();
-    await away(6 * MINUTE);
+    const { store, moves } = await home({ played: 6 * MINUTE });
     await openMove();
     await choose('lantern-grove');
     let fail = () => {};
@@ -596,8 +637,7 @@ describe('the menu and the Build hint afterwards (#362)', () => {
   });
 
   it('looked at and left while only the road grew: the menu stays the one it was', async () => {
-    const { away, arrives, store } = await home();
-    await away(6 * MINUTE);
+    const { arrives, store } = await home({ played: 6 * MINUTE });
     await waitFor(() => expect(menu().length).toBeGreaterThan(0));
     await openMove();
     const [shown, planned] = [menu(), plans()];
@@ -617,8 +657,7 @@ describe('the menu and the Build hint afterwards (#362)', () => {
 
   it('refused, then a sync the screen has not heard of: the menu follows it', async () => {
     await menuByIsland();
-    const { store, away, moves, arrives } = await home();
-    await away(6 * MINUTE);
+    const { store, moves, arrives } = await home({ played: 6 * MINUTE });
     await waitFor(() => expect(menu().length).toBeGreaterThan(0));
     await openMove();
     await choose('lantern-grove');
@@ -646,8 +685,7 @@ describe('the menu and the Build hint afterwards (#362)', () => {
   });
 
   it('looked at and left: the menu stays the one it was', async () => {
-    const { away } = await home();
-    await away(6 * MINUTE);
+    await home({ played: 6 * MINUTE });
     await waitFor(() => expect(menu().length).toBeGreaterThan(0));
     await openMove();
     await choose('lantern-grove');
@@ -676,9 +714,7 @@ describe('the time limit (05 §8)', () => {
   });
 
   it('ends a casual move with its line, and writes nothing', async () => {
-    const { away, pass, say, log } = await home({ buildings: SEVEN.slice(0, 2) });
-    // Six minutes away earn two on the island.
-    await away(6 * MINUTE);
+    const { pass, say, log } = await home({ played: 6 * MINUTE, buildings: SEVEN.slice(0, 2) });
     await openMove();
     await choose('ten-boat-dock');
     const before = (await log()).length;
@@ -692,8 +728,7 @@ describe('the time limit (05 §8)', () => {
   });
 
   it('never ends a repair that is being looked at: it can still be made', async () => {
-    const { away, pass, plot, moves } = await home();
-    await away(6 * MINUTE);
+    const { pass, plot, moves } = await home({ played: 6 * MINUTE });
     await openMove();
     await waitFor(() => expect(keyOf('lantern-grove').dataset.state).toBe('mends'));
     await choose('lantern-grove');
@@ -710,8 +745,7 @@ describe('the time limit (05 §8)', () => {
 
 describe('a sync in the middle', () => {
   it('a place taken by another tablet is let go; the child looks for a new one', async () => {
-    const { away, arrives, log, say } = await home();
-    await away(6 * MINUTE);
+    const { arrives, log, say } = await home({ played: 6 * MINUTE });
     await openMove();
     await waitFor(() => expect(keyOf('lantern-grove').dataset.state).toBe('mends'));
     await choose('lantern-grove');
@@ -734,8 +768,7 @@ describe('a sync in the middle', () => {
   });
 
   it('the building in hand moved by another tablet: back to the buildings, nothing written', async () => {
-    const { away, arrives, moves } = await home();
-    await away(6 * MINUTE);
+    const { arrives, moves } = await home({ played: 6 * MINUTE });
     await openMove();
     await choose('storehouse');
     await arrives(
@@ -750,8 +783,7 @@ describe('a sync in the middle', () => {
 
 describe('the keyboard', () => {
   it('goes on from the key each step begins with', async () => {
-    const { away } = await home();
-    await away(6 * MINUTE);
+    await home({ played: 6 * MINUTE });
     await openMove();
     await waitFor(() => expect(document.activeElement).toBe(keyOf(keys()[0]?.[0] ?? '')));
     await choose('lantern-grove');
@@ -767,13 +799,13 @@ describe('the keyboard', () => {
 
 describe('what the family sees afterwards', () => {
   it('a decoration under the new place is back in the tray, and the screen shows it', async () => {
-    const { away, say, store } = await home({
+    const { say, store } = await home({
+      played: 6 * MINUTE,
       before: async ({ store }) => {
         const bench = { instanceId: 'shell-bench-1', decorId: 'shell-bench' };
         await store.append('decor.placed', { ...bench, pos: [4, 0] }, { childId: CHILD_K });
       },
     });
-    await away(6 * MINUTE);
     await openMove();
     await waitFor(() => expect(keyOf('lantern-grove').dataset.state).toBe('mends'));
     await choose('lantern-grove');

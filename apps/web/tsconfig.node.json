@@ -16,6 +16,7 @@
     "vitest.fit.config.ts",
     "vitest.benchmark.config.ts",
     "third-party-licenses.ts",
-    "dev-proxy.ts"
+    "dev-proxy.ts",
+    "zod-json-schema.ts"
   ]
 }

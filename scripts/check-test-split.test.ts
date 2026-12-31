@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
-import { compareSplit, complement } from './check-test-split.mjs';
+import { describe, expect, it, vi } from 'vitest';
+import { compareSplit, complement, list, listGroups } from './check-test-split.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ci = readFileSync(join(root, '.github', 'workflows', 'ci.yml'), 'utf8');
@@ -56,5 +56,94 @@ describe('the stories split check (scripts/check-test-split.mjs)', () => {
     expect(ci).toMatch(
       /VITE_FIT_SEEDS: \$\{\{ matrix\.portrait \}\}\n(?: +#.*\n)* +VITE_FIT_ONLY: ""\n +VITE_FIT_CASES: ""\n +run: pnpm exec vitest run --project web-fit -t "\$FIT_PORTRAIT"/,
     );
+  });
+
+  it('lists every file that mocks a module apart from the others, and every file once', () => {
+    const files: Record<string, string> = {
+      a: "import { vi } from 'vitest'; vi.mocked(plan);",
+      b: "vi.mock('../planRequests', async () => ({}));",
+      c: "it('x', () => {});",
+      d: "vi.doMock<object>('../planRequests');",
+    };
+    const source = (f: string) => files[f] ?? '';
+    expect(listGroups(Object.keys(files), source)).toEqual([['a', 'c'], ['b'], ['d']]);
+    expect(listGroups(['b'], source)).toEqual([['b']]);
+    expect(listGroups([], source)).toEqual([]);
+  });
+
+  describe('when `vitest list` fails', () => {
+    // As CI prints it, colours and all.
+    const E = '\u001b';
+    const notice = `\n=====\nWARNING: @cloudflare/vitest-pool-workers has been renamed to @cloudflare/vitest-plugin.\nThis package will not receive future updates.\nRun \`npx @cloudflare/codemods vitest:pool-workers-to-vitest-plugin\` to migrate.\n=====\n\n`;
+    const leaked = (file: string) =>
+      `${E}[31m${E}[1mError${E}[22m: Failed to import test file /w/${file}${E}[39m\n${E}[31m${E}[1mCaused by: Error${E}[22m: Mock /src/plan.ts wasn't registered. This is probably a Vitest error. Please, open a new issue with reproduction.${E}[39m\n${E}[90m ${E}[2m❯${E}[22m ../../src/plan.ts:${E}[2m2:65${E}[22m${E}[39m\n\n`;
+    const failure = (stderr: string, status: number | null = 1) =>
+      Object.assign(new Error('Command failed'), { status, stderr });
+
+    const args = ['--project', 'web-fit', '--shard=1/2'];
+    const source = (f: string) => (f === 'b' ? "vi.mock('../plan');" : '');
+
+    /** `list()` where the first listing ends with `error`: its result, and each call of Vitest. */
+    function listAfter(error: Error) {
+      const calls: string[][] = [];
+      const run = () =>
+        list(
+          args,
+          (more: string[]) => {
+            calls.push(more);
+            if (calls.length === 1) throw error;
+            if (more.includes('--filesOnly')) return ['a', 'b', 'c'].map((file) => ({ file }));
+            return more.slice(2).map((file) => ({ file, name: 't' }));
+          },
+          source,
+        );
+      return { calls, run };
+    }
+
+    it('lists in groups after leaked mocks alone', () => {
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+      const { calls, run } = listAfter(failure(notice + leaked('b') + leaked('c')));
+      expect(run()).toEqual(['a > t', 'c > t', 'b > t']);
+      expect(calls).toEqual([
+        args,
+        [...args, '--filesOnly'],
+        ['--project', 'web-fit', 'a', 'c'],
+        ['--project', 'web-fit', 'b'],
+      ]);
+      log.mockRestore();
+    });
+
+    it.each([
+      [
+        'another error after the leaked mock',
+        failure(`${leaked('b')}Error: browser page crashed\n`),
+      ],
+      ['another error before it', failure(`Error: browser page crashed\n${leaked('b')}`)],
+      [
+        'the notice with one word changed',
+        failure(notice.replace('renamed', 'moved') + leaked('b')),
+      ],
+      [
+        'another error inside the notice of the package',
+        failure(notice.replace('Run ', 'Error: browser page crashed\nRun ') + leaked('b')),
+      ],
+      [
+        'more words on a line of the report',
+        failure(leaked('b').replace('reproduction.', 'reproduction. Error: browser page crashed')),
+      ],
+      [
+        'another file that fails for its own reason',
+        failure(
+          `${leaked('b')}Error: Failed to import test file /w/c\nCaused by: SyntaxError: no\n ❯ c:1:1\n`,
+        ),
+      ],
+      ['a signal', failure(leaked('b'), null)],
+      ['only another error', failure('Error: browser page crashed\n')],
+      ['no word of why', failure(notice)],
+    ])('fails with the first error and lists nothing more: %s', (_, error) => {
+      const { calls, run } = listAfter(error);
+      expect(run).toThrow(error);
+      expect(calls).toHaveLength(1);
+    });
   });
 });
