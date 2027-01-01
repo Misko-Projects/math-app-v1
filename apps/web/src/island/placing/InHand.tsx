@@ -11,7 +11,8 @@ import type { DecorItem } from '../decorate/rules';
 /** The room for the picture, each way: the tray's. */
 const SIZE = 60;
 
-export default function InHand({ thing }: { thing: BuildingDef | DecorItem }) {
+export default function InHand({ thing }: { thing: BuildingDef | DecorItem | null }) {
+  if (!thing) return null;
   if ('def' in thing) {
     const Icon = decorArtFor(thing.def.art);
     return Icon ? (

@@ -527,6 +527,9 @@ export function IslandHub({
 
   // What is being put on the map: a new building, or a piece of decor.
   const inHand = build.placing?.building ?? decorate.selected;
+  // Its marks and its picture load with the sheet or the tray, before a pick: what React has to wait
+  // for shows up to 300 ms late.
+  const canPlace = decorate.used || build.sheetUsed;
 
   // The building the line is about, named before it.
   const about =
@@ -1056,7 +1059,7 @@ export function IslandHub({
               <SpeechBubble words={`${text(about)}: ${text(line)}`} onPress={sayLine} tail="left" />
             ) : (
               <SpeechBubble say={line} tail="left" showText>
-                {inHand ? (
+                {canPlace ? (
                   <Suspense fallback={null}>
                     <InHand thing={inHand} />
                   </Suspense>
@@ -1121,7 +1124,7 @@ export function IslandHub({
               road={roadMarks}
             />
           ) : null}
-          {decorate.open || build.placing ? (
+          {canPlace ? (
             <Suspense fallback={null}>
               <PlaceLayer
                 home={home}

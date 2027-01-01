@@ -1,5 +1,5 @@
 // Putting something on the island's map (05 §6; #285): a new building, or a decoration in decorate
-// mode. Loaded when either begins.
+// mode. Loaded with the build sheet or the tray, and kept: it draws nothing while nothing is in hand.
 //
 // - The preview, a see-through copy on a ringed plot, stands on one of the offered plots at once
 //   (`preview.ts`). What is moved stays where it is, whole, on a dashed plot, and an arrow leads
@@ -111,7 +111,7 @@ export default function PlaceLayer({
   });
   useFocus(home, id, () => button(rest));
 
-  const groups = useGroups(home);
+  const groups = useGroups(home, id);
   const box = at && plotBox(at, footprint);
   const from = stands && plotBox(stands, footprint);
   return (
@@ -210,15 +210,16 @@ function Ground({
   );
 }
 
-/** The groups of the island's scene that the marks are drawn into. */
-function useGroups(home: RefObject<HTMLElement | null>) {
+/** The groups of the island's scene that the marks are drawn into, looked up at each pick. */
+function useGroups(home: RefObject<HTMLElement | null>, id: string | null) {
   const [groups, setGroups] = useState<Record<'under' | 'road' | 'over', Element> | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: looked up again for another thing
   useEffect(() => {
     const [under, road, over] = ['under', 'road', 'over'].map((name) =>
       home.current?.querySelector(`[data-place="${name}"]`),
     );
     if (under && road && over) setGroups({ under, road, over });
-  }, [home]);
+  }, [home, id]);
   return groups;
 }
 

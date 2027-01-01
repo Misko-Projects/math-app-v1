@@ -312,13 +312,16 @@ it('a new building: its picture stands by the line, Escape lets it go, a tap on 
     while (!ready()) fireEvent.click(screen.getByTestId('build-next'));
     const card = ready()?.closest('[data-card]') as HTMLElement;
     fireEvent.click(ready() as HTMLElement);
-    await waitFor(() => expect(preview()).toBeTruthy());
+    // At once: both came with the sheet (a part that is waited for shows late).
+    expect(preview()).toBeTruthy();
+    expect(screen.getByTestId('in-hand').querySelector('svg')).toBeTruthy();
     return card.dataset.card as string;
   };
   await choose();
-  expect((await screen.findByTestId('in-hand')).querySelector('svg')).toBeTruthy();
-  fireEvent.keyDown(document.body, { key: 'Escape' });
+  plotKey(plots()[0] as string).focus();
+  fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' });
   await waitFor(() => expect(screen.queryByTestId('plot-targets')).toBeNull());
+  expect(document.activeElement).toBe(key('build-open'));
   expect(await built()).toEqual([]);
 
   // Another tablet puts the same one up meanwhile: the choice ends, and nobody says that there is
