@@ -8,10 +8,14 @@ import { BuildingArtView, icons, materialArtFor, useNarrationText } from '@numbe
 import { ChildBadge, type FamilyMember } from '../shared/family';
 import type { Delivery, Stage } from './rules';
 
-/** The plan, a material's place and a maker's badge (px): two lines, as high as two rows of goods. */
-const PLAN = { width: 46, height: 68 };
+/** The plan, a material's place and a maker's badge (px), in one line: the box stays low. */
+const PLAN = { width: 32, height: 60 };
+/** The tower alone, of the picture's own units: the kit's box leaves room for its beams. */
+const TOWER = { x: -32, y: -208, w: 64, h: 178 };
 const PLACE = 34;
 const BADGE = 28;
+/** How far the next badge overlaps the one before it, as under a Storehouse pile. */
+const OVERLAP = 6;
 const CHECK = 16;
 
 const DASHED = { outline: '2px dashed rgb(58 45 41 / 0.5)', outlineOffset: -2 };
@@ -82,24 +86,26 @@ export function LighthousePlan({
         <BuildingArtView
           id="lighthouse"
           stage={1}
-          size={PLAN.width - 8}
-          style={{ opacity: 0.45 }}
+          crop={TOWER}
+          size={20}
+          style={{ opacity: 0.5 }}
         />
       </span>
-      <span className="flex flex-col items-center gap-1">
-        <span className="flex gap-1">
-          {delivery.stages.map((s) => (
-            <Place key={s.materialId} art={material(s.materialId)?.art ?? ''} stage={s.stage} />
+      <span className="flex gap-1">
+        {delivery.stages.map((s) => (
+          <Place key={s.materialId} art={material(s.materialId)?.art ?? ''} stage={s.stage} />
+        ))}
+      </span>
+      {/* Beside them all, not under one of them: nobody is named for a material. */}
+      {makers.length > 0 ? (
+        <span className="flex" data-part="makers" data-children={makers.length}>
+          {makers.map((m, i) => (
+            <span key={m.profile.id} style={{ marginLeft: i === 0 ? 0 : -OVERLAP }}>
+              <ChildBadge member={m} size={BADGE} />
+            </span>
           ))}
         </span>
-        {makers.length > 0 ? (
-          <span className="flex gap-1" data-part="makers" data-children={makers.length}>
-            {makers.map((m) => (
-              <ChildBadge key={m.profile.id} member={m} size={BADGE} />
-            ))}
-          </span>
-        ) : null}
-      </span>
+      ) : null}
     </div>
   );
 }
