@@ -476,6 +476,7 @@ describe('the time limit (05 §8)', () => {
     // No repair any more, or the place is gone, or the child goes back: it is over.
     expect(survey(due).left).toBe('limit');
     expect(sync(due, LIT).left).toBe('limit');
+    expect(sync(due, movedTo(BLOCKED, 'builders-yard', [4, 0])).left).toBe('limit');
     expect(run(due, { type: 'back' }).left).toBe('limit');
     // A second sync asks again; the end of the survey ends the wait at the latest.
     expect(sync(due, { ...BLOCKED })).toMatchObject({ limit: 'due', left: null });
@@ -732,7 +733,10 @@ describe('any order of everything that can happen', () => {
               lost: !kept,
             });
             if (kept) expect(s.old).not.toContain(was.chosen?.instanceId);
-            else expect(s.forBuilding).not.toBeNull();
+            else {
+              expect(s.forBuilding).not.toBeNull();
+              expect([s.say, s.said]).toEqual([['ui.move.look'], was.said + 1]);
+            }
             afterDue.add(kept ? 'kept' : 'gone');
           }
           // The cross works at once, whatever is going on.
