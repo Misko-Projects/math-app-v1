@@ -12,6 +12,8 @@ const at = vi.hoisted(() => ({
   finished: null as null | ((summary: unknown) => Promise<void>),
   append: vi.fn(),
   complete: vi.fn(),
+  /** The Lighthouse's code, once the island has loaded it (#369). */
+  lamp: { current: null as null | { delivered: (materials: unknown) => Promise<unknown> } },
   request: {
     id: 'r1',
     workshopId: 'practice-pier',
@@ -33,7 +35,13 @@ vi.mock('@/data/hooks', () => {
   return { useProfiles: () => profiles };
 });
 vi.mock('@/island/hub', () => {
-  const hub = { picked: at.request, placement: null, claim: () => true, complete: at.complete };
+  const hub = {
+    picked: at.request,
+    placement: null,
+    claim: () => true,
+    complete: at.complete,
+    lamp: at.lamp,
+  };
   return { useHub: () => hub };
 });
 vi.mock('@/island/requestMoments', () => ({ requestMoments: async () => ({}) }));
@@ -67,6 +75,7 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  at.lamp.current = null;
 });
 
 it('decor that cannot be granted is owed, and the next call grants it, once', async () => {
@@ -90,4 +99,27 @@ it('a request whose end is not written grants no decor yet', async () => {
   await at.finished?.(null);
   expect(at.append).not.toHaveBeenCalled();
   expect(told()).toEqual([{ materials: {}, decor: [] }]);
+});
+
+it('what the materials did for the Lighthouse comes with the result, by what really arrived', async () => {
+  at.append.mockResolvedValue({});
+  const delivery = { line: 'ui.project.lighthouse.more' };
+  const delivered = vi.fn(async () => delivery);
+  at.lamp.current = { delivered };
+  await at.finished?.(summary);
+  expect(delivered.mock.calls).toEqual([[{ stone: 2 }]]);
+  expect(at.complete).toHaveBeenCalledTimes(1);
+  expect(at.complete.mock.calls[0]?.[0].lighthouse).toBe(delivery);
+});
+
+it.each([
+  ['its code is not there: it is not waited for', null],
+  ['the materials are no help', { delivered: async () => null }],
+  ['the Storehouse cannot be read', { delivered: () => Promise.reject(new Error('closed')) }],
+])('the result is the general one when %s', async (_name, lamp) => {
+  at.append.mockResolvedValue({});
+  at.lamp.current = lamp;
+  await at.finished?.(summary);
+  expect(told()).toEqual([{ materials: { stone: 2 }, decor: ['telescope'] }]);
+  expect(at.complete.mock.calls[0]?.[0]).not.toHaveProperty('lighthouse');
 });

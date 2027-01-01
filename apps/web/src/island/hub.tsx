@@ -31,6 +31,8 @@ import {
   takeWaiting,
   together,
 } from './handover';
+import type { Lamp } from './lighthouse';
+import type { Delivery } from './lighthouse/rules';
 
 export interface RequestResult {
   requestId: string;
@@ -45,6 +47,8 @@ export interface RequestResult {
    * wait for them: it shows at once and the cards join its queue when they are in.
    */
   moments?: Promise<RequestMoments>;
+  /** What its materials did for the Lighthouse, when they did something (#369, `lighthouse/`). */
+  lighthouse?: Delivery | null;
 }
 
 export interface RequestMoments {
@@ -131,6 +135,8 @@ export interface Hub {
   warmedUp: boolean;
   markWarmedUp(): void;
   nonMath: NonMathTime;
+  /** The Lighthouse's code and facts (#369), once the island has loaded them with a menu. */
+  lamp: { current: Lamp | null };
 }
 
 /**
@@ -163,6 +169,7 @@ export function HubProvider({ childId, children }: { childId: ChildId; children?
   const nonMath = useRef<NonMathTime | null>(null);
   nonMath.current ??= createNonMathTime();
   const time = nonMath.current;
+  const lamp = useRef<Lamp | null>(null);
   const live = useRef(false);
   useEffect(() => {
     live.current = true;
@@ -243,6 +250,7 @@ export function HubProvider({ childId, children }: { childId: ChildId; children?
       warmedUp,
       markWarmedUp: () => setWarmedUp(true),
       nonMath: time,
+      lamp,
     };
   }, [childId, picked, placement, result, late, lateThings, warmedUp, time]);
   return <HubContext.Provider value={hub}>{children}</HubContext.Provider>;

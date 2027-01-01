@@ -19,7 +19,7 @@ import {
   stoneExtent,
   useNarrationText,
 } from '@number-island/ui';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { StorehouseIcon } from './building/BuildIcons';
 
 const PIECE = 36;
@@ -73,10 +73,14 @@ function DecorPicture({ art, label }: { art: string; label: string }) {
   );
 }
 
-/** What the guide says of it, in order: goods are in the Storehouse, decor is for the island. */
-export function arrivedLines(stored: number, decor: number): NarrationKey[] {
+/**
+ * What the guide says of it, in order: goods are in the Storehouse, what they help with (#369, when
+ * they do), and decor is for the island.
+ */
+export function arrivedLines(stored: number, decor: number, helps?: NarrationKey): NarrationKey[] {
   return [
     ...(stored > 0 ? (['ui.island.made'] as const) : []),
+    ...(helps ? [helps] : []),
     ...(decor > 0 ? (['ui.puzzle.card'] as const) : []),
   ];
 }
@@ -87,6 +91,7 @@ export function ArrivedThings({
   decor,
   gameData,
   hidden,
+  plan,
 }: {
   /** What reached the Storehouse: a material's id, once per unit. */
   stored: readonly string[];
@@ -95,6 +100,8 @@ export function ArrivedThings({
   decor: readonly DecorId[];
   gameData: Pick<GameData, 'materials' | 'decor'>;
   hidden: boolean;
+  /** What the goods help to build, beside them (#369, `lighthouse/`). */
+  plan?: ReactNode;
 }) {
   const t = useNarrationText();
   if (stored.length === 0 && decor.length === 0 && laid === undefined) return null;
@@ -105,7 +112,8 @@ export function ArrivedThings({
   return (
     <div
       // Above the family's own line when it has one (styles.css, `.ni-home-family`).
-      className="absolute bottom-full left-0 mb-3 flex w-max max-w-[26rem] flex-wrap items-center gap-x-3 gap-y-1 rounded-[20px] bg-paper/95 px-3 py-2 shadow-soft ring-4 ring-sunshine data-[hidden=true]:invisible"
+      // With a plan it is wider where the requests leave it room, so it stays as low.
+      className={`absolute bottom-full left-0 mb-3 flex w-max max-w-[26rem] flex-wrap items-center gap-x-3 gap-y-1 rounded-[20px] bg-paper/95 px-3 py-2 shadow-soft ring-4 ring-sunshine data-[hidden=true]:invisible ${plan ? 'landscape:max-w-[36rem]' : ''}`}
       aria-hidden={hidden || undefined}
       data-hidden={String(hidden)}
       data-room="bottom"
@@ -136,6 +144,7 @@ export function ArrivedThings({
           </span>
         </div>
       ) : null}
+      {plan}
       {laid !== undefined ? (
         <div
           role="img"
