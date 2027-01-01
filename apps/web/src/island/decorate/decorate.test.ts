@@ -206,7 +206,7 @@ describe('taking the last change back (#285)', () => {
       store.ingest([fromOtherDevice(type, payload, env.clock.now() + later, CHILD_G2)], {
         source: 'server',
       });
-    return { store, a, b, c, make, put, undo, at, log, elsewhere };
+    return { env, store, a, b, c, make, put, undo, at, log, elsewhere };
   }
 
   it('a first placement goes back to the tray, a move to the old plot, a piece put away to its plot', async () => {
@@ -229,6 +229,18 @@ describe('taking the last change back (#285)', () => {
       'decor.removed',
       'decor.placed',
     ]);
+  });
+
+  it('is too late when the clock went back: the event would count before the change', async () => {
+    const { env, a, put, undo, at, log } = await withBench();
+    const made = await put(a);
+    env.clock.advance(-1_000);
+    expect(await undo(made)).toBe('late');
+    expect(await at()).toEqual(a);
+    expect(await log()).toEqual(['decor.placed']);
+    env.clock.advance(1_000);
+    expect(await undo(made)).toBe('ok');
+    expect(await at()).toBeNull();
   });
 
   it('two at once write one event', async () => {

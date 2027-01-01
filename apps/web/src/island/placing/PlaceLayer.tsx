@@ -91,7 +91,8 @@ export default function PlaceLayer({
   const rest = previewPlot(stood, offered, footprint, stands, land, refused);
   if (id === null ? look !== null : rest !== null && !samePlot(stood, rest))
     setLook(id !== null && rest ? { id, plot: rest } : null);
-  const at = over === undefined ? rest : over;
+  // A plot that went while the finger was still is shown no more, and a release there does nothing.
+  const at = over === undefined ? rest : (anchors.find((plot) => samePlot(plot, over)) ?? null);
 
   const button = (plot: Plot | null) =>
     home.current?.querySelector<HTMLElement>(
@@ -279,7 +280,8 @@ function useKeys(id: string | null, press: (key: string) => boolean) {
 /**
  * The keyboard's way: the focus goes from where the thing was taken (when it shows, so the keyboard
  * did it) to the preview's plot, and back to the piece's picture, or else to the mode's own
- * keys, once it is put down or let go.
+ * keys, once it is put down or let go. When a sync takes the plot the focus was on, it goes to
+ * the plot the preview stands on now.
  */
 function useFocus(
   home: RefObject<HTMLElement | null>,
@@ -290,14 +292,22 @@ function useFocus(
   useLayoutEffect(() => {
     to.current = plot;
   });
-  /** What was in hand while the focus was on a plot. */
+  /** What was in hand while the focus was on a plot, and that plot's button. */
   const held = useRef<string | null>(null);
+  const button = useRef<Element | null>(null);
+  useEffect(() => {
+    const gone = button.current !== null && !button.current.isConnected;
+    if (id !== null && gone && document.activeElement === document.body)
+      to.current()?.focus({ preventScroll: true });
+  });
   useEffect(() => {
     const on = document.activeElement;
     if (id !== null) {
       if (on?.matches(':focus-visible')) to.current()?.focus({ preventScroll: true });
       const see = () => {
-        held.current = document.activeElement?.closest('[data-testid="plot-targets"]') ? id : null;
+        button.current =
+          document.activeElement?.closest('[data-testid="plot-targets"] [data-plot]') ?? null;
+        held.current = button.current && id;
       };
       see();
       addEventListener('focusin', see);
@@ -305,6 +315,7 @@ function useFocus(
     }
     const was = held.current;
     held.current = null;
+    button.current = null;
     if (was === null || on !== document.body) return;
     home.current
       ?.querySelector<HTMLElement>(

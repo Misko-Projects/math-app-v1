@@ -264,6 +264,14 @@ export function DecorDrag({
     setDrag(null);
     over(undefined);
   };
+  const held = drag !== null && drag.piece === selected?.instanceId;
+  // A drag belongs to one pick: it ends as soon as the piece is no longer in hand (let go with
+  // Escape, or another one taken), also when the same piece is taken again before the release. So
+  // it does when tap-only is turned on meanwhile (a synced setting).
+  const ended = drag !== null && (!held || tapOnly);
+  useLayoutEffect(() => {
+    if (ended) end();
+  });
   if (!map) return null;
   const origin = map.point(0, 0);
   const local = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -275,7 +283,6 @@ export function DecorDrag({
     y: (p.top - origin.top) / map.scale,
   });
   const Icon = selected ? decorArtFor(selected.def.art) : undefined;
-  const held = drag !== null && drag.piece === selected?.instanceId;
   return (
     <div
       className="absolute inset-0 z-10 touch-none"
@@ -299,29 +306,26 @@ export function DecorDrag({
       }}
       onPointerMove={(e) => {
         if (drag?.id !== e.pointerId) return;
-        // Tap-only turned on while the piece was pressed (a synced setting): the drag ends here.
-        // So it does when the piece is no longer in hand: let go with Escape, or another one taken.
-        if (tapOnly || (drag.moved && !held)) return end();
         const at = local(e);
         const moved = drag.moved || Math.hypot(at.left - drag.left, at.top - drag.top) > 8;
-        if (!moved || !held) return;
+        if (!moved) return;
         setDrag({ ...drag, ...at, moved });
         over(dropPlot(targets, at, snapRadiusPx));
       }}
       onPointerUp={(e) => {
         if (drag?.id !== e.pointerId) return;
+        // Let go out of reach, or where the preview did not stand (its plot went meanwhile, and a
+        // neighbour is in reach): nothing moves, and the piece stays where it stood.
+        const shown = landed.current;
         end();
-        // Let go out of reach, or after tap-only turned on mid-press: nothing moves, and the piece
-        // stays where it stood.
-        if (!drag.moved || !held || tapOnly) return;
         const plot = dropPlot(targets, local(e), snapRadiusPx);
-        if (plot) onDrop(plot);
+        if (plot && shown && samePlot(plot, shown)) onDrop(plot);
       }}
       onPointerCancel={(e) => {
         if (drag?.id === e.pointerId) end();
       }}
     >
-      {drag?.moved && !tapOnly && held && Icon ? (
+      {drag?.moved && held && Icon ? (
         <span
           className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 opacity-80"
           style={{ left: drag.left, top: drag.top }}

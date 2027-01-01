@@ -107,6 +107,15 @@ export function useDecorate(
     onCapped();
   };
 
+  /** The time is up: the mode ends. */
+  const cap = useCallback(() => {
+    if (!now.current.open) return;
+    send({ type: 'cap' });
+    closed.current();
+  }, [send]);
+  /** What writes: a press that comes after the time is up, and before the timer below, ends it too. */
+  const write = (e: DecorEvent) => (canOpen() ? send(e) : cap());
+
   // The time cap ends the mode: checked when what is left has passed, and again if the session's
   // clock stood still meanwhile (the screen was hidden).
   const { open } = state;
@@ -114,17 +123,12 @@ export function useDecorate(
     if (!open) return;
     let cancel = () => {};
     const arm = () => {
-      const ms = left();
-      if (ms < 1) {
-        send({ type: 'cap' });
-        closed.current();
-        return;
-      }
-      cancel = buildClock.current.after(ms, arm);
+      if (canOpen()) cancel = buildClock.current.after(left(), arm);
+      else cap();
     };
     arm();
     return () => cancel();
-  }, [open, left, send]);
+  }, [open, left, canOpen, cap]);
 
   const items = useMemo(
     () => (island && collection ? decorItems(gameData, island, collection) : NONE),
@@ -184,8 +188,8 @@ export function useDecorate(
     done: () => send({ type: 'close' }),
     select: (instanceId, onMap) =>
       send({ type: 'take', instanceId, ...(onMap ? { at: performance.now() } : {}) }),
-    place: (plot) => send({ type: 'put', plot }),
-    putAway: () => send({ type: 'away' }),
-    undo: () => send({ type: 'undo' }),
+    place: (plot) => write({ type: 'put', plot }),
+    putAway: () => write({ type: 'away' }),
+    undo: () => write({ type: 'undo' }),
   };
 }

@@ -153,7 +153,7 @@ async function home({ played = 6 * MINUTE, materials = {} } = {}) {
       tick(ms);
       clock.advance(ms);
     });
-  return { app, say, show, pieces, log, arrives, pass, tick: () => tick(1000) };
+  return { app, say, show, pieces, log, arrives, pass, tick: (ms = 1000) => tick(ms) };
 }
 
 const key = (testId: string) => screen.getByTestId(testId) as HTMLButtonElement;
@@ -261,6 +261,21 @@ it('another tablet has moved the piece since: the undo says so and writes nothin
   expect(await log()).toEqual(before);
   expect((await pieces()).at?.join()).toBe(other);
   expect(key('decor-undo').disabled).toBe(true);
+
+  // The time is up, and the press comes before the clock that closes the mode: it writes nothing.
+  tick();
+  await take();
+  fireEvent.click(plotKey(first));
+  await waitFor(() => expect(key('decor-undo').disabled).toBe(false));
+  const then = await log();
+  expect(then).toHaveLength(before.length + 1);
+  tick(2 * MINUTE);
+  expect(key('decor-undo').disabled).toBe(false);
+  fireEvent.click(key('decor-undo'));
+  await waitFor(() => expect(screen.queryByTestId('decor-tray')).toBeNull());
+  expect(say).toHaveBeenLastCalledWith('ui.decor.closed', undefined);
+  expect(await log()).toEqual(then);
+  expect((await pieces()).at?.join()).toBe(first);
 });
 
 it('the time is up with a piece in hand: nothing is written, and the hand shows a friend', async () => {
@@ -326,15 +341,14 @@ it('a new building: its picture stands by the line, Escape lets it go, a tap on 
   expect(document.querySelector('[data-testid="island-line"] .ni-bubble__pictures')).toBeNull();
   expect(await built()).toEqual([]);
 
-  // Another tablet puts the same one up meanwhile: the choice ends, and nobody says that there is
-  // no place, for there are places.
+  // Another tablet puts the same one up meanwhile: the choice ends at once, before another press,
+  // and nobody says that there is no place, for there are places.
   const same = await choose();
-  const [there, other] = plots() as [string, string];
-  const plot = there.split(',').map(Number);
+  const plot = (plots()[0] as string).split(',').map(Number);
   await arrives('building.placed', { instanceId: same, buildingId: same, plot });
-  await waitFor(() => expect(plots()).not.toContain(there));
-  fireEvent.click(plotKey(plots().includes(other) ? other : (plots()[0] as string)));
   await waitFor(() => expect(screen.queryByTestId('plot-targets')).toBeNull());
+  expect(preview()).toBeUndefined();
+  expect(screen.queryByTestId('in-hand')).toBeNull();
   expect(await built()).toHaveLength(1);
   expect(say).not.toHaveBeenCalledWith('ui.build.noroom', undefined);
 

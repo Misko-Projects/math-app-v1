@@ -27,6 +27,7 @@ import { buildClock, CONSTRUCTION_MS, COUNT_STEP_MS } from './clock';
 import {
   type BuildCard,
   buildCards,
+  builtInstance,
   countingWalk,
   growthHint,
   nextStone,
@@ -156,14 +157,17 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
     setPlacing(null);
     setSheetOpen(true);
   }, [asks]);
-  // The last place went to another tablet's building while the child was choosing. The answer of a
+  // The choice ends by itself when another tablet has put the same building up meanwhile (it stands
+  // on the map, and no line is needed), or when the last place went to another one. The answer of a
   // write comes first: it may be about the price.
-  const noneLeft = placing?.anchors.length === 0 && !writingNow && !asks;
+  const settled = !placing || writingNow || asks;
+  const stands = !settled && island && builtInstance(island, placing.building.id) !== null;
+  const over = stands || (!settled && !placing.anchors.length);
   useEffect(() => {
-    if (!noneLeft) return;
+    if (!over) return;
     setPlacing(null);
-    say('ui.build.noroom');
-  }, [noneLeft, say]);
+    if (!stands) say('ui.build.noroom');
+  }, [over, stands, say]);
   const next = useMemo(() => (island ? nextStone(gameData, island) : null), [gameData, island]);
 
   // The residents this tablet's own build, upgrade or stone brought: the ones the settle pass after

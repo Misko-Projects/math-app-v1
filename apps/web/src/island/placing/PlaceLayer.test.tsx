@@ -36,11 +36,15 @@ const PLOTS: Plot[] = [
 let state: DecorState;
 let wrote: unknown[] = [];
 let send: (e: DecorEvent) => void;
+/** A sync: these plots are free now. */
+let free: (plots: Plot[]) => void;
 
 function Decorating({ tapOnly = false }: { tapOnly?: boolean }) {
   const home = useRef<HTMLDivElement>(null);
   const [s, setS] = useState<DecorState>(() => decorNext(CLOSED, { type: 'open', left: true }));
   const now = useRef(s);
+  const [plots, setPlots] = useState(PLOTS);
+  free = setPlots;
   state = s;
   send = (e) => {
     const next = decorNext(now.current, e);
@@ -68,7 +72,7 @@ function Decorating({ tapOnly = false }: { tapOnly?: boolean }) {
             open: s.open,
             items,
             selected,
-            anchors: selected ? PLOTS : [],
+            anchors: selected ? plots : [],
             refused: s.refused,
             select: (instanceId, onMap) =>
               send({ type: 'take', instanceId, ...(onMap ? { at: performance.now() } : {}) }),
@@ -260,6 +264,60 @@ describe('a drag', () => {
     }
   });
 
+  it('ends when the piece is let go, also when the same one is taken again before the release', () => {
+    show();
+    const taken = [
+      () => fireEvent.click(tray(BENCH)),
+      () => fireEvent.click(tray(BENCH), { detail: 0 }),
+    ];
+    for (const take of taken) {
+      press([1, 1]);
+      move(middle([6, 5]));
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      take();
+      expect(screen.queryByTestId('decor-ghost')).toBeNull();
+      expect(preview()).toBe('3,1');
+      move(middle([6, 5]));
+      lift(middle([6, 5]));
+      expect(wrote).toEqual([]);
+      expect(state.hand).toBe('shell-bench-1');
+      expect(preview()).toBe('3,1');
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+    }
+  });
+
+  it('writes only where the preview stood: nothing when that plot goes under a still finger', () => {
+    show();
+    act(() =>
+      free([
+        [3, 1],
+        [4, 1],
+        [6, 5],
+      ]),
+    );
+    press([1, 1]);
+    const b = plotBox([3, 1]);
+    const edge = { clientX: b.x + b.w - 4, clientY: b.y + b.h / 2 };
+    move(edge);
+    expect(preview()).toBe('3,1');
+    act(() =>
+      free([
+        [4, 1],
+        [6, 5],
+      ]),
+    );
+    expect(screen.getByTestId('placing').hasAttribute('data-preview')).toBe(false);
+    lift(edge);
+    expect(wrote).toEqual([]);
+    expect(state.hand).toBe('shell-bench-1');
+    // The next drag shows the neighbour first, and goes there.
+    press([1, 1]);
+    move(edge);
+    expect(preview()).toBe('4,1');
+    lift(edge);
+    expect(wrote).toEqual([{ act: 'put', instanceId: 'shell-bench-1', plot: [4, 1] }]);
+  });
+
   it('begins nowhere in tap-only mode: the press takes the piece, a tap puts it down', () => {
     show(true);
     press([1, 1]);
@@ -294,6 +352,28 @@ describe('the keyboard', () => {
     expect(state.hand).toBeNull();
     expect(document.activeElement).toBe(tray(BENCH));
     expect(wrote).toHaveLength(1);
+  });
+
+  it('follows the preview when a sync takes the plot it was on', () => {
+    show();
+    tray(BENCH).focus();
+    fireEvent.click(tray(BENCH), { detail: 0 });
+    expect(document.activeElement).toBe(button('3,1'));
+    act(() =>
+      free([
+        [6, 1],
+        [6, 5],
+      ]),
+    );
+    expect(preview()).toBe('6,1');
+    expect(document.activeElement).toBe(button('6,1'));
+    // Focus that is somewhere else stays there.
+    tray(POT).focus();
+    act(() => free([[6, 5]]));
+    expect(document.activeElement).toBe(tray(POT));
+    button('6,5').focus();
+    fireEvent.click(document.activeElement as Element, { detail: 0 });
+    expect(wrote).toEqual([{ act: 'put', instanceId: 'shell-bench-1', plot: [6, 5] }]);
   });
 
   it('goes on from the next key when the one it pressed goes off', () => {

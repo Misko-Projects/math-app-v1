@@ -6,7 +6,8 @@
 // Taking the last change back (#285) writes the same events. It is refused (`late`) unless that
 // change is still the last word on the piece: the family owns it, no other event has touched it
 // since, it stands where the change left it, and its old plot is free. So it never undoes what
-// somebody else did.
+// somebody else did. Nor is it written while the device's clock is behind the change (it was set
+// back): the island goes by the events' times, and the older one would change nothing.
 
 import type { ChildId, EventPayloads, GameData, Plot } from '@number-island/shared';
 import type { DataStore } from '@/data/store';
@@ -36,7 +37,8 @@ export async function changeDecor(
   const instanceId = act.act === 'undo' ? act.change.instanceId : act.instanceId;
   const to = undo ? undo.from : act.act === 'put' ? act.plot : null;
 
-  const check = async (): Promise<Checked> => {
+  /** `at`: the time the event gets, known once it is being written. */
+  const check = async (at = Number.POSITIVE_INFINITY): Promise<Checked> => {
     const island = await store.island();
     const items = decorItems(gameData, island, await store.collection());
     const item = items.find((i) => i.instanceId === instanceId);
@@ -47,7 +49,7 @@ export async function changeDecor(
       const last = log.findLast(
         (e) => (e.payload as DecorEvent['payload']).instanceId === instanceId,
       );
-      if (last?.id !== undo.eventId || !same(item.pos, undo.to)) return 'late';
+      if (last?.id !== undo.eventId || at < last.ts || !same(item.pos, undo.to)) return 'late';
     }
     const from = item.pos;
     if (to === null) return { event: { type: 'decor.removed', payload: { instanceId } }, from };
@@ -70,8 +72,8 @@ export async function changeDecor(
     try {
       const [written] = await store.appendBatch([before.event], {
         childId,
-        guard: async () => {
-          const now = await check();
+        guard: async (at) => {
+          const now = await check(at);
           asked.push(now);
           if (typeof now === 'string' || now.event.type !== before.event.type)
             throw new Error('decor refused');
