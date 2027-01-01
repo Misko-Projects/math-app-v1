@@ -36,11 +36,16 @@ describe('the stories split check (scripts/check-test-split.mjs)', () => {
 
   it('ci.yml passes the fit halves the same pattern and complement the check lists', () => {
     expect(ci).toContain(`--project web-fit -t "$FIT_SPLIT"`);
-    expect(ci).toContain(`--project web-fit -t "${complement('$FIT_SPLIT|$FIT_K|$FIT_PORTRAIT')}"`);
+    expect(ci).toContain(
+      `--project web-fit -t "${complement('$FIT_SPLIT|$FIT_K|$FIT_HUB|$FIT_PORTRAIT')}"`,
+    );
     expect(ci).toContain(`--project web-fit -t "$FIT_PORTRAIT"`);
     expect(ci).toMatch(/^ {2}FIT_PORTRAIT: "[^"]+"$/m);
     expect(ci).toContain(`--project web-fit -t "$FIT_K"`);
     expect(ci).toMatch(/^ {2}FIT_K: "[^"]+"$/m);
+    expect(ci).toContain(`--project web-fit -t "$FIT_HUB"`);
+    expect(ci).toMatch(/^ {2}FIT_HUB: "[^"]+"$/m);
+    expect(ci).toMatch(/^ {10}- part: fit H\n {12}fit: H$/m);
     expect(ci).toContain(`--project ui-stories --shard=${'$'}{{ matrix.ui }}/2`);
     expect(ci).toMatch(/run: node scripts\/check-test-split\.mjs/);
     expect(ci).toMatch(/^ {2}FIT_SPLIT: "[^"]+"$/m);

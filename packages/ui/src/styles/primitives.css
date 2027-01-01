@@ -473,6 +473,34 @@ button.ni-bubble:active::after {
   border-radius: calc(18px - 3px - var(--stitch-inset));
   pointer-events: none;
 }
+/*
+ * With the request's activity (#363) the tag is a ticket: the activity's picture, a stitched seam,
+ * the place's emblem. Both pictures keep the tag's 13 px inset, 4 px and the seam between them; in
+ * kindergarten they are as large as the card's row leaves beside the friend and the speaker (30 px
+ * or more, at most the 42 px of a lone emblem).
+ */
+.ni-place-tag[data-ticket] {
+  --ticket-seam: 10px;
+  --emblem: clamp(
+    30px,
+    (100cqi - var(--friend, 96px) - var(--target-icon) - 16px - 26px - var(--ticket-seam)) /
+    2,
+    var(--place-h) -
+    26px
+  );
+  width: calc(2 * var(--emblem) + var(--ticket-seam) + 26px);
+}
+.ni-place-tag[data-ticket] > svg {
+  width: var(--emblem);
+  height: var(--emblem);
+}
+.ni-place-tag__seam {
+  flex: none;
+  align-self: stretch;
+  width: 0;
+  margin: 10px 4px;
+  border-left: var(--stitch-width) dashed rgb(63 94 138 / 0.5);
+}
 
 button.ni-bubble {
   appearance: none;
@@ -1818,9 +1846,51 @@ button.ni-number {
   align-items: center;
   gap: 4px;
 }
-/* The place's caption 4 px under the 56 px disc itself, not under its band. */
+/* The first caption 4 px under the 56 px disc itself, not under its band; the place's right under
+   the activity's. Each may be wider than the tag, under the friend and the speaker (its width does
+   not count for the row's), so every name takes one line at the usual text size. With the browser's
+   text enlarged a long one wraps: 264 px about the tag's centre stays inside the narrowest card
+   (296 px, the tag's centre 160 or 164 px in). */
 .ni-card__place > .ni-caption {
+  width: 264px;
+  max-width: none;
+  margin-inline: -132px;
+  /* A closer set line's letters have a taller box than the line, which would take presses past the
+     card's foot, under 12 px from "more": the press is the pick's own, whose box ends at the foot. */
+  pointer-events: none;
+}
+.ni-card__band + .ni-caption {
   margin-top: calc((56px - var(--card-band)) / 2);
+}
+.ni-card__place > .ni-caption + .ni-caption {
+  margin-top: -4px;
+}
+/* Captioned cards closer set, where that shows one card more (`RequestColumn` measures it): the
+   bubble as tall as its pictures and the speaker at grade 1's 64 px (06 §4); the tag and the words
+   keep their size. */
+.ni-card[data-dense] {
+  --target-icon: 64px;
+}
+.ni-card[data-dense] .ni-bubble--card {
+  min-height: 0;
+}
+.ni-card[data-dense] .ni-place-tag {
+  --place-h: 56px;
+}
+.ni-card[data-dense] .ni-caption {
+  line-height: 1.1;
+}
+/* On purpose, and only here: with larger browser text the activity's caption stops at 17 px, its
+   size at the usual text, so two growing lines never cost the column a card, and the line right
+   under the tag, between the friend and the speaker, never grows over them. 17 px stays readable,
+   the place's caption still grows, page zoom enlarges both, and the spoken name is the same. */
+.ni-card .ni-caption[data-activity-caption] {
+  font-size: min(1.0625rem, 17px);
+}
+/* A closer set card of two picture rows, where that too shows one card more: its parts a few px
+   nearer, so it is no taller than it was with one caption. */
+.ni-card[data-tight] {
+  row-gap: 7px;
 }
 .ni-card__speaker {
   grid-row: 2;

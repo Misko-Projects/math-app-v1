@@ -327,10 +327,10 @@ describe('requests on the island (05 §2, 04 §6.3)', () => {
       // The name says who asks, the line, the material and where it is played; the picture shows
       // one per unit, and the place is drawn beside the friend (#34).
       expect(bubble.getAttribute('aria-label')).toMatch(
-        /^\S+ Can you help me make some things\? (road stones|light) (Road Crew|Lantern Grove|Practice Pier)$/,
+        /^\S+ Can you help me make some things\? (road stones|light) \S.* (Road Crew|Lantern Grove|Practice Pier)( Another card is the same\.)?$/,
       );
       const place = bubble.querySelector('.ni-place-tag')?.getAttribute('data-place');
-      const named = /(Road Crew|Lantern Grove|Practice Pier)$/.exec(
+      const named = /(Road Crew|Lantern Grove|Practice Pier)( Another card is the same\.)?$/.exec(
         bubble.getAttribute('aria-label') ?? '',
       )?.[1];
       expect(place).toBe(`building/${named?.toLowerCase().replace(' ', '-')}`);
@@ -338,6 +338,8 @@ describe('requests on the island (05 §2, 04 §6.3)', () => {
       // The resident who asks stands under its bubble, and the speaker has its own place.
       expect(bubble.querySelectorAll('svg[data-pebbling]')).toHaveLength(1);
       expect(bubble.querySelectorAll('[data-speaker-place]')).toHaveLength(1);
+      // What it has the child do is drawn on the tag before the place (#363).
+      expect(bubble.querySelectorAll('.ni-place-tag [data-activity]')).toHaveLength(1);
     }
     // Nothing is written by looking, only the child's starting level (04 §5) before the plan.
     expect(await types(app)).toEqual(['session.started', 'placement.completed']);
@@ -378,13 +380,15 @@ describe('requests on the island (05 §2, 04 §6.3)', () => {
       fireEvent.click(
         within(card.closest('li') as HTMLElement).getByRole('button', { name: 'Hear it again' }),
       );
-      expect(phrases.mock.calls[0]?.[0]?.at(-1)).toEqual({ id: 'game.building.practice-pier' });
+      // It plays the placement's items, not its own: its card names no activity (#363).
+      expect(card.querySelector('[data-activity]')).toBeNull();
+      expect(phrases.mock.calls.slice(1)).toEqual([[[{ id: 'game.building.practice-pier' }]]]);
     } finally {
       vi.mocked(strandStep).mockImplementation(strandSpy.actual);
     }
   });
 
-  it('the speaker beside a resident says the request and the material as one line that a new one replaces', async () => {
+  it('the speaker beside a resident says the request, the material, the activity and the place, which a new one replaces', async () => {
     const { app, say } = await renderHome();
     const phrases = vi.spyOn(app.audio, 'sayPhrases');
     const [first, second] = await bubbles();
@@ -394,26 +398,37 @@ describe('requests on the island (05 §2, 04 §6.3)', () => {
     const speaker = (bubble: HTMLElement | undefined) =>
       within(bubble?.closest('li') as HTMLElement).getByRole('button', { name: 'Hear it again' });
     fireEvent.click(speaker(first));
-    // One call for the whole line: speech that comes after it (another speaker, the Storehouse's
-    // name) replaces all of it, and nothing of it is said later.
-    expect(phrases).toHaveBeenCalledTimes(1);
+    // Queued one after another at once: speech that comes after (another speaker, the
+    // Storehouse's name) replaces all of it, and nothing of it is said later. The activity is a
+    // line of its own, so the others keep their recorded clips when it has none (#363).
+    const doing = (bubble: HTMLElement | undefined) =>
+      `ui.activity.${bubble?.querySelector('[data-activity]')?.getAttribute('data-activity')}`;
     // Last, the place its own card shows (its tag), never a fixed or a neighbour's place (#34).
     const placeSaid = (bubble: HTMLElement | undefined) =>
       `game.building.${bubble?.querySelector('.ni-place-tag')?.getAttribute('data-place')?.replace('building/', '')}`;
-    expect(phrases.mock.calls[0]?.[0]).toEqual([
-      { id: 'req.help' },
-      { id: expect.stringMatching(/^game\.material\.(stone|light)$/) },
-      { id: placeSaid(first) },
+    const twin = (bubble: HTMLElement | undefined) =>
+      / Another card is the same\.$/.test(bubble?.getAttribute('aria-label') ?? '')
+        ? [[[{ id: 'ui.activity.same-card' }]]]
+        : [];
+    expect(phrases.mock.calls).toEqual([
+      [[{ id: 'req.help' }, { id: expect.stringMatching(/^game\.material\.(stone|light)$/) }]],
+      [[{ id: doing(first) }]],
+      [[{ id: placeSaid(first) }]],
+      ...twin(first),
     ]);
+    phrases.mockClear();
     // Phrases wait their turn behind speech in progress, so each replay cancels that first.
     const cancel = vi.spyOn(app.audio, 'cancelSpeech');
     fireEvent.click(speaker(second));
     await settle();
-    expect(phrases).toHaveBeenCalledTimes(2);
-    expect(phrases.mock.calls[1]?.[0]?.at(-1)).toEqual({ id: placeSaid(second) });
-    expect(cancel).toHaveBeenCalled();
+    expect(phrases.mock.calls.slice(1)).toEqual([
+      [[{ id: doing(second) }]],
+      [[{ id: placeSaid(second) }]],
+      ...twin(second),
+    ]);
+    expect(cancel).toHaveBeenCalledTimes(1);
     expect(cancel.mock.invocationCallOrder[0]).toBeLessThan(
-      phrases.mock.invocationCallOrder[1] as number,
+      phrases.mock.invocationCallOrder[0] as number,
     );
     expect(say).not.toHaveBeenCalled();
   });

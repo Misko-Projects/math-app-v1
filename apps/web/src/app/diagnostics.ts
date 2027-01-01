@@ -85,9 +85,19 @@ export function subscribeDiagnostics(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/**
+ * The browser's own notice that a ResizeObserver changed a size it watches, and that it hears of it
+ * a frame later. Nothing threw and nothing is lost: the request column (#363) re-lays its cards in
+ * its observer on purpose, before the frame is drawn.
+ */
+const RESIZE_NOTICE = 'ResizeObserver loop completed with undelivered notifications.';
+
 /** Captures uncaught errors and unhandled rejections. Returns the uninstall. */
 export function installErrorCapture(target: Window = window): () => void {
-  const onError = (e: ErrorEvent) => recordDiagnostic('window.error', e.error ?? e.message);
+  const onError = (e: ErrorEvent) => {
+    if (!e.error && e.message === RESIZE_NOTICE) return;
+    recordDiagnostic('window.error', e.error ?? e.message);
+  };
   const onRejection = (e: PromiseRejectionEvent) =>
     recordDiagnostic('unhandledrejection', e.reason);
   target.addEventListener('error', onError);
