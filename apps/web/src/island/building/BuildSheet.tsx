@@ -11,13 +11,20 @@
 // The sheet pages (two cards a page) and never scrolls. A card that can be bought says why too
 // (#284): a tick, and that what it asks for is there, or that it asks for nothing (in the recipe's
 // place, else blank). A card that cannot be bought says why:
-// what is short, or the picture of what unlocks it. A building without a place (#357) shows what
-// makes the island bigger, when its room is needed for others until then, or the ground it needs,
-// when no spot that large is left. A card that is short of things sends the child to a friend only
-// when a request on the island makes one of them (`helpFor.ts`), and closing the sheet tells the
-// island which card that was. Nothing here writes: the island does.
+// what is short, or the picture of what unlocks it. A building without a place (#357) shows and says
+// what makes the island bigger next, when nothing fits until then or its room is needed for others
+// (#417), or shows the ground it needs, when no spot that large is left. A card that is short of
+// things sends the child to a friend only when a request on the island makes one of them
+// (`helpFor.ts`), and closing the sheet tells the island which card that was. Nothing here writes:
+// the island does.
 
-import type { BuildingId, GameData, NarrationKey, PlannedRequest } from '@number-island/shared';
+import type {
+  BuildingId,
+  GameData,
+  NarrationKey,
+  PhrasePart,
+  PlannedRequest,
+} from '@number-island/shared';
 import {
   BigButton,
   BuildingArtView,
@@ -51,7 +58,10 @@ export const CARDS_PER_PAGE = 2;
  * A building whose place is the question (#357) has its reason in writing too where names show:
  * its pictures say what is needed, not why.
  */
-const writesWhy = (card: BuildCard) => card.noRoom === 'held' || card.noRoom === 'blocked';
+const writesWhy = (card: BuildCard) => waitsForLand(card) || card.noRoom === 'blocked';
+
+/** It has a place once the island has grown: its card shows and says what makes it grow (#417). */
+const waitsForLand = (card: BuildCard) => card.noRoom === 'later' || card.noRoom === 'held';
 
 /**
  * The sheet's pages, in card order: two cards a page, except that with names shown (grade 1 up) a
@@ -313,9 +323,17 @@ function Hint({ hint, gameData }: { hint: RuleHint; gameData: Pick<GameData, 'bu
   return <icons.StarIcon width={56} height={56} />;
 }
 
+/** What the picture of a step says, and which one it is: the stone's number, the building's name. */
+function stepPhrases(step: RuleHint): PhrasePart[] {
+  const line = { id: HINT_LINE[step.kind] };
+  if (step.kind === 'road') return [line, { number: step.length }];
+  if (step.kind === 'building') return [line, { id: buildingName(step.buildingId) }];
+  return [line];
+}
+
 /** Why a building has no place now. Not settled (`unknown`) says no more than "not now". */
 const NO_ROOM_LINE: Record<NonNullable<BuildCard['noRoom']>, NarrationKey> = {
-  later: 'ui.build.noroom',
+  later: 'ui.build.later',
   unknown: 'ui.build.noroom',
   held: 'ui.build.held',
   blocked: 'ui.build.blocked',
@@ -357,6 +375,11 @@ function Card({
   const { say } = useSpeech();
   const { audio } = useAppServices();
   const { textLabels } = useUiPreferences();
+  /** One line of several parts, said now, as a request's speaker does. */
+  const sayNow = (parts: PhrasePart[]) => {
+    audio.cancelSpeech();
+    void audio.sayPhrases(parts).catch(() => {});
+  };
   const { building } = card;
   const id = artIdOf(building.art);
   const name = buildingName(building.id);
@@ -366,6 +389,8 @@ function Card({
   // recipe lines still fit 960 × 600 (#36).
   const side = textLabels && alone;
   const hint = card.hints[0];
+  // What makes the island bigger next, on a card that waits for that (#417).
+  const step = waitsForLand(card) ? growth : null;
   // Ready with nothing to pay (#284): the reason stands in the recipe's place, else blank.
   const free = card.state === 'ready' && card.needs.length === 0;
   const why: NarrationKey | null =
@@ -382,7 +407,9 @@ function Card({
             ? several
               ? 'ui.build.blocked.all'
               : 'ui.build.blocked.move'
-            : NO_ROOM_LINE[card.noRoom]
+            : card.noRoom === 'later' && !step
+              ? 'ui.build.noroom'
+              : NO_ROOM_LINE[card.noRoom]
           : hint
             ? HINT_LINE[hint.kind]
             : null;
@@ -417,8 +444,8 @@ function Card({
           <Hint key={JSON.stringify(h)} hint={h} gameData={gameData} />
         ))}
       </>
-    ) : card.noRoom === 'held' && growth ? (
-      <Hint hint={growth} gameData={gameData} />
+    ) : step ? (
+      <Hint hint={step} gameData={gameData} />
     ) : onMove ? null : card.noRoom === 'blocked' ? (
       <FootprintIcon footprint={building.footprint} />
     ) : null;
@@ -435,7 +462,8 @@ function Card({
       caption={false}
       onPress={() => {
         onAsk(card);
-        say(why);
+        if (step) sayNow([{ id: why }, ...stepPhrases(step)]);
+        else say(why);
       }}
     />
   ) : null;
@@ -529,11 +557,8 @@ function Card({
         aria-label={text(name)}
         onClick={() => {
           onAsk(card);
-          if (card.state === 'ready' && why && !textLabels) {
-            // One line, said now, as a request's speaker does.
-            audio.cancelSpeech();
-            void audio.sayPhrases([{ id: name }, { id: why }]).catch(() => {});
-          } else say(name);
+          if (card.state === 'ready' && why && !textLabels) sayNow([{ id: name }, { id: why }]);
+          else say(name);
         }}
       >
         {/* Every building in the same box, whatever its shape: the drawing is cropped to what it
@@ -704,7 +729,7 @@ export default function BuildSheet({
       {open ? (
         <SheetPages
           at={at}
-          measureKey={`${mode} ${textLabels} ${cards
+          measureKey={`${mode} ${textLabels} ${JSON.stringify(growth)} ${cards
             .map(
               (c) =>
                 `${c.building.id}:${c.state}:${c.noRoom}:${way(c)}:${c.level}:${c.needs.map((n) => `${n.need}-${n.missing}`)}`,

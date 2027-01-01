@@ -1443,7 +1443,8 @@ describe('building on the island (05 §6, 06 §2 Build; #22 part 2)', () => {
     });
 
     it('a building whose room is kept says so in pictures, in writing and aloud, without a Build key', async () => {
-      const { say } = await home();
+      const { app, say } = await home();
+      const phrases = vi.spyOn(app.audio, 'sayPhrases');
       const garden = cardOf(await openSheet(), 'garden-terraces');
       expect(garden.getAttribute('data-state')).toBe('no-room');
       const why = within(garden).getByTestId('card-why');
@@ -1458,8 +1459,89 @@ describe('building on the island (05 §6, 06 §2 Build; #22 part 2)', () => {
       expect(document.activeElement).toBe(speaker);
       fireEvent.click(speaker);
       fireEvent.click(speaker);
-      expect(say.mock.calls.map((c) => c[0])).toEqual(['ui.build.held', 'ui.build.held']);
+      // The line, then the step itself (#417).
+      const said = [
+        { id: 'ui.build.held' },
+        { id: 'ui.build.locked.building' },
+        { id: 'game.building.lighthouse' },
+      ];
+      expect(phrases.mock.calls.map((c) => c[0])).toEqual([said, said]);
+      expect(say).not.toHaveBeenCalled();
       expect(within(garden).queryByRole('button', { name: 'Build it' })).toBeNull();
+    });
+
+    describe('nothing fits until the island has grown (#417)', () => {
+      const LATER = "There is no room for it now. Let's make the island bigger!";
+      /** The first shore (the road at `road`), with no spot of two by two left on it. */
+      const SHORE: [string, [number, number]][] = [
+        ['shell-cottage', [3, 4]],
+        ['road-crew', [1, 2]],
+        ['ten-boat-dock', [3, 3]],
+        ['treasure-beach', [6, 2]],
+        ['driftwood-hut', [2, 4]],
+        ['burrow-house', [5, 5]],
+        ['practice-pier', [8, 3]],
+      ];
+      const shore = (child: string, grade: '2' | 'K', road: number) =>
+        renderHome({
+          child,
+          grade,
+          before: async (a) => {
+            await produce(a, { stone: 60, light: 60, plank: 60, brick: 60, coin: 60 });
+            for (const [id, plot] of SHORE) await stand(a, id, plot);
+            await a.store.append(
+              'resident.arrived',
+              { residentId: 'hobb', homeInstanceId: 'shell-cottage', via: 'home' },
+              { childId: CHILD_G2 },
+            );
+            await a.store.append('road.extended', { to: road }, { childId: CHILD_G2 });
+            await a.store.append('island.named', { name: 'Stone' }, { childId: CHILD_G2 });
+          },
+        });
+      const hear = (card: HTMLElement) =>
+        fireEvent.click(within(card).getByRole('button', { name: 'Hear it again' }));
+
+      it.each([
+        ['2', CHILD_G2],
+        ['K', CHILD_K],
+      ] as const)(
+        'grade %s: the card shows and says the stone the road has to reach',
+        async (grade, child) => {
+          const { app } = await shore(child, grade, 12);
+          const phrases = vi.spyOn(app.audio, 'sayPhrases');
+          const card = cardOf(await openSheet(), 'lantern-grove');
+          expect(card.getAttribute('data-state')).toBe('no-room');
+          expect(card.querySelector('[data-stone-chip]')?.textContent).toBe('20');
+          // In writing where names show.
+          expect(card.querySelector('[data-why]')?.textContent ?? null).toBe(
+            grade === 'K' ? null : LATER,
+          );
+          expect(within(card).queryByRole('button', { name: 'Build it' })).toBeNull();
+          expect(within(card).queryByTestId('move-for')).toBeNull();
+          phrases.mockClear();
+          hear(card);
+          expect(phrases.mock.calls.map((c) => c[0])).toEqual([
+            [{ id: 'ui.build.later' }, { id: 'ui.build.locked.road' }, { number: 20 }],
+          ]);
+        },
+      );
+
+      it('the road gets there on another tablet: the open card follows', async () => {
+        const { app } = await shore(CHILD_G2, '2', 19);
+        await openSheet();
+        // Ready, it stands on an earlier page; every page is drawn.
+        const card = () =>
+          screen
+            .getByRole('dialog', { name: 'Build' })
+            .querySelector('[data-card="lantern-grove"]') as HTMLElement;
+        expect(card().querySelector('[data-stone-chip]')?.textContent).toBe('20');
+        await act(
+          async () =>
+            void (await app.store.append('road.extended', { to: 20 }, { childId: CHILD_K })),
+        );
+        await waitFor(() => expect(card().getAttribute('data-state')).toBe('ready'));
+        expect(card().querySelector('[data-stone-chip]')).toBeNull();
+      });
     });
 
     it('on an island that is blocked already the card shows the ground that is missing; the rest is as before', async () => {
