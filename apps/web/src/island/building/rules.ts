@@ -263,23 +263,20 @@ export function buildCards(
 /**
  * What makes the island bigger next, as a picture can show it: the first thing its next ring still
  * waits for (one step at a time); null when every ring is open. Where the ring's rule offers
- * alternatives, `sites` (the survey of this island) names the one its plan has room for; without a
- * plan, one that fits on the land there is. So a building that has no place is never the step
- * while there is another way (#417).
+ * alternatives, `sites` (the survey of this island) names the one there is room for, and what it
+ * waits for (`opensNext`): never a building that has no place itself (#417). Where it knows of no
+ * way, no building is named.
  */
 export function growthHint(
-  gameData: Pick<GameData, 'island' | 'buildings'>,
+  gameData: Pick<GameData, 'island'>,
   island: Pick<IslandState, 'ringsUnlocked'>,
   facts: UnlockFacts,
-  sites?: Pick<SiteSurvey, 'opensNext' | 'legal'>,
+  sites?: Pick<SiteSurvey, 'opensNext'>,
 ): RuleHint | null {
   const ring = gameData.island.rings[island.ringsUnlocked];
   if (!ring) return null;
-  const able =
-    sites &&
-    (sites.opensNext ??
-      gameData.buildings.map((b) => b.id).filter((id) => sites.legal(id).length > 0));
-  return unmetHints(ring.unlock, facts, able)[0] ?? null;
+  const step = unmetHints(ring.unlock, facts, sites?.opensNext ?? undefined)[0] ?? null;
+  return step?.kind === 'building' && sites?.opensNext === null ? null : step;
 }
 
 /** The road's next stone, when it can be laid at all: the first one past the road, on open land. */
