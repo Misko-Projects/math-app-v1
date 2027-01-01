@@ -2027,16 +2027,44 @@ describe('base-ten-trade layout fit in the short and narrow rooms 1024x640, 1024
       await toAnswer(template);
       if (typed() !== answer) bad.push(`${at}: after Back typed "${typed()}", was "${answer}"`);
       if (unit() !== size) bad.push(`${at}: pieces ${unit()} px, first ${size} px`);
-      // A right answer makes the play screen's header 6 px taller: the same layout in that room.
-      const look = () => `${root()?.dataset.short} ${all('.ni-pad')[0]?.dataset.shape}`;
-      const was = look();
-      const [w, h] = viewport.split('x').map(Number) as [number, number];
-      await setViewport(`${w}x${h - 6}`);
+      // A right answer makes the play screen's header 6 px taller: the two layouts of #330 stay in
+      // that room. (The frame is never under 600 px tall, so a shorter viewport would only scroll
+      // it. The stacked answer step of the other items is not asked here.)
+      const was = root()?.dataset.short;
+      if (was === undefined) continue;
+      const header = stageEl()?.closest('[data-phase]')?.querySelector<HTMLElement>('header');
+      if (!header) throw new Error('no header on the play screen');
+      header.style.marginBottom = '6px';
       await settle(template);
       bad.push(...rules(`${at}, 6 px shorter`, item));
-      if (look() !== was) bad.push(`${at}, 6 px shorter: ${look()}, was ${was}`);
+      if (root()?.dataset.short !== was)
+        bad.push(`${at}, 6 px shorter: ${root()?.dataset.short}, was ${was}`);
+      header.style.marginBottom = '';
     }
     expect(bad).toEqual([]);
+  });
+
+  it('98 − 89 at 1024 × 700: the pad centred in its column, which the take-away box makes wider', {
+    timeout: 120_000,
+  }, async () => {
+    const template = 'MDA.12.t1';
+    const base = itemOfCase(template, 1);
+    const item = {
+      ...base,
+      params: { ...base.params, a: 98, b: 89, op: '-' },
+      widget: { ...base.widget, start: hto(98), operation: { op: '-', operand: hto(89) } },
+    } as GeneratedItem;
+    await setViewport('1024x700');
+    show(item, 'k');
+    await settle(template);
+    expect(rules('98 − 89, pieces', item)).toEqual([]);
+    expect(root()?.dataset.short).toBe('pad-beside');
+    await toAnswer(template);
+    expect(rules('98 − 89, answer', item)).toEqual([]);
+    const pad = union(all('.ni-pad__key'));
+    const column = one('.ni-btt__stepside--tall').getBoundingClientRect();
+    expect(column.width, 'wider than the pad').toBeGreaterThan(pad.width + 8);
+    expect(Math.abs(centreX(pad) - centreX(column)), 'off centre, px').toBeLessThanOrEqual(2);
   });
 
   it('a turn to portrait and back keeps the trade, the step, the digit and the focused key', {

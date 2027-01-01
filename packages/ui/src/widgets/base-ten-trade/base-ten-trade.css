@@ -1084,6 +1084,10 @@ button.ni-btt__box:focus-visible {
   justify-content: center;
   min-width: 0;
 }
+/* The take-away box can make the column wider than the pad. */
+.ni-btt__stepside--tall > .ni-pad {
+  align-self: center;
+}
 /* Three columns of disks: the read-only mat over the card, and the pad's column, as one group. */
 .ni-btt__bsteps {
   justify-content: center;
