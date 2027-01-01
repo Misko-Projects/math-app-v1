@@ -18,6 +18,7 @@ import { useAppServices } from '@/app/AppServices';
 import { useSyncState } from '@/app/hooks';
 import { useSettings } from '@/data/hooks';
 import { ChildHeader, SyncLine, useChildChoice } from '../childChoice';
+import { strandTitle } from '../curriculumNames';
 import { PART_FAILED } from '../overview/model';
 import { useRebuild } from '../overview/useRebuild';
 import { placementStartedLine } from '../settings/model';
@@ -27,6 +28,8 @@ import {
   evidence,
   hasWaiting,
   NOT_READY_REASON,
+  type PathItem,
+  type Link as SkillLink,
   type SkillsInput,
   strandGroups,
   strandRows,
@@ -35,6 +38,7 @@ import {
   UNDO_TEXT,
 } from './model';
 import { skillPath } from './paths';
+import { type FromList, useReturnPlace } from './returnPlace';
 import { StatusIcon } from './StatusIcon';
 
 interface ChildData {
@@ -106,6 +110,8 @@ export function ParentSkills() {
       ? placementStartedLine(data.events, child.id as ChildId, settings.family.timezone)
       : null;
 
+  const { key, from } = useReturnPlace(input !== null);
+
   const override = async (to: 'mastered' | 'reset') => {
     if (!child || !skill) return;
     await store.append('skill.override', { skillId: skill, to }, { childId: child.id });
@@ -140,9 +146,9 @@ export function ParentSkills() {
                 : `Reading ${child?.name}’s skills on this device…`}
             </p>
           ) : skill && strand ? (
-            <SkillPage input={input} id={skill} onOverride={override} />
+            <SkillPage key={skill} input={input} id={skill} from={from} onOverride={override} />
           ) : strand ? (
-            <StrandPage input={input} strand={strand} />
+            <StrandPage input={input} strand={strand} entry={key} />
           ) : (
             <StrandsPage input={input} />
           )}
@@ -214,7 +220,16 @@ function TopLine({ parts }: { parts: readonly TopPart[] }) {
   );
 }
 
-function StrandPage({ input, strand }: { input: SkillsInput; strand: StrandId }) {
+function StrandPage({
+  input,
+  strand,
+  entry,
+}: {
+  input: SkillsInput;
+  strand: StrandId;
+  /** This list's history entry, which the skill pages opened from it lead back to. */
+  entry: string;
+}) {
   const row = strandRows(input).find((r) => r.strand === strand);
   if (!row) return <NotFound />;
   const groups = strandGroups(input, strand);
@@ -234,6 +249,7 @@ function StrandPage({ input, strand }: { input: SkillsInput; strand: StrandId })
                 <li key={s.id}>
                   <Link
                     to={skillPath(strand, s.id)}
+                    state={{ from: { strand, key: entry } }}
                     className={`${linkRow} flex-wrap max-[480px]:gap-x-3 max-[480px]:gap-y-0`}
                   >
                     <StatusIcon status={s.status} />
@@ -255,10 +271,13 @@ function StrandPage({ input, strand }: { input: SkillsInput; strand: StrandId })
 function SkillPage({
   input,
   id,
+  from,
   onOverride,
 }: {
   input: SkillsInput;
   id: SkillId;
+  /** The list this visit started from; null when the page was opened some other way. */
+  from: FromList | null;
   onOverride: (to: 'mastered' | 'reset') => Promise<void>;
 }) {
   const ev = evidence(input, id);
@@ -272,7 +291,12 @@ function SkillPage({
   if (!ev) return <NotFound />;
   return (
     <>
-      <BackLink to={skillPath(ev.strand)}>{ev.place.split(', ')[0]}</BackLink>
+      <BackLink
+        to={skillPath(from?.strand ?? ev.strand)}
+        state={from ? { placeOf: from.key } : undefined}
+      >
+        {strandTitle(from?.strand ?? ev.strand)}
+      </BackLink>
       <Panel as="section" title={ev.row.name} className="ni-parent-panel">
         <div className="flex flex-col gap-3 text-lg">
           <p className="text-base text-ink-soft">{ev.place}</p>
@@ -282,14 +306,26 @@ function SkillPage({
           </p>
           {ev.setByYou ? <p>{ev.setByYou}</p> : null}
           {ev.assumed ? <p>{ev.assumed}</p> : null}
-          {ev.onHold ? <p>{ev.onHold}</p> : null}
-          <p>{ev.chance}</p>
           {ev.next ? <p>{ev.next}</p> : null}
           {ev.badge ? <p>{ev.badge}</p> : null}
+          {ev.waits ? <p>{ev.waits}</p> : null}
+          <Path items={ev.path.items} name={ev.row.name} from={from} />
+          {ev.path.idea ? (
+            <p>
+              <span className="font-bold">
+                Try this together, away from the tablet ({ev.path.idea.area}):
+              </span>{' '}
+              {ev.path.idea.text}
+            </p>
+          ) : null}
         </div>
       </Panel>
 
       <Section title="Last tries counted">
+        <div>
+          <p>{ev.chance}</p>
+          {ev.chanceNote ? <p className="text-base text-ink-soft">{ev.chanceNote}</p> : null}
+        </div>
         {ev.triesEmpty ? (
           <p>{ev.triesEmpty}</p>
         ) : (
@@ -323,8 +359,12 @@ function SkillPage({
 
       {ev.needsFirst.length + ev.leadsTo.length > 0 ? (
         <Section title="Before and after">
-          {ev.needsFirst.length > 0 ? <Links title="Needs first" links={ev.needsFirst} /> : null}
-          {ev.leadsTo.length > 0 ? <Links title="Leads to" links={ev.leadsTo} /> : null}
+          {ev.needsFirst.length > 0 ? (
+            <Links part="needs" title="Needs first" links={ev.needsFirst} from={from} />
+          ) : null}
+          {ev.leadsTo.length > 0 ? (
+            <Links part="leads" title="Leads to" links={ev.leadsTo} from={from} />
+          ) : null}
         </Section>
       ) : null}
 
@@ -408,14 +448,93 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Links({ title, links }: { title: string; links: Evidence['needsFirst'] }) {
+/** The path, side by side where there is room, in reading order. The arrows are decoration. */
+function Path({
+  items,
+  name,
+  from,
+}: {
+  items: readonly PathItem[];
+  name: string;
+  from: FromList | null;
+}) {
+  return (
+    <ol
+      aria-label="The path, in order"
+      data-part="path"
+      className="flex flex-col gap-2 rounded-xl bg-sand/40 p-3 text-base md:flex-row"
+    >
+      {items.map((it, i) => (
+        <li key={it.title} className="flex min-w-0 flex-1 flex-col gap-2 md:flex-row">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-ink-soft">{it.title}</h3>
+            {it.link ? <NextLink link={it.link} from={from} /> : null}
+            {it.kind === 'this' ? <p className="my-1.5 font-bold">{name}</p> : null}
+            {it.open.length > 0 ? (
+              <ul className="my-1.5 flex flex-col gap-1">
+                {it.open.map((l) => (
+                  <li key={l.id}>
+                    <span className="font-bold">{l.name}</span>
+                    <span className="text-ink-soft">, {l.words}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {it.text ? <p>{it.text}</p> : null}
+          </div>
+          {i < items.length - 1 ? (
+            <svg
+              viewBox="0 0 12 12"
+              className="size-5 shrink-0 rotate-90 self-start md:rotate-0 md:self-center"
+              aria-hidden="true"
+            >
+              <path
+                d="M1 6h9M6.5 2.5 10 6 6.5 9.5"
+                className="fill-none stroke-current"
+                strokeWidth="1.6"
+              />
+            </svg>
+          ) : null}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function NextLink({ link, from }: { link: SkillLink; from: FromList | null }) {
+  return (
+    <Link
+      to={skillPath(link.strand, link.id)}
+      state={from ? { from } : undefined}
+      className="my-1.5 inline-flex min-h-11 min-w-11 items-center rounded font-bold underline decoration-2 underline-offset-4 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink"
+    >
+      {link.name}
+    </Link>
+  );
+}
+
+function Links({
+  part,
+  title,
+  links,
+  from,
+}: {
+  part: string;
+  title: string;
+  links: Evidence['needsFirst'];
+  from: FromList | null;
+}) {
   return (
     <div>
       <h3 className="font-bold">{title}</h3>
-      <ul className="mt-1 flex flex-col">
+      <ul data-part={part} className="mt-1 flex flex-col">
         {links.map((l) => (
           <li key={l.id}>
-            <Link to={skillPath(l.strand, l.id)} className={`${linkRow} min-h-12 flex-wrap`}>
+            <Link
+              to={skillPath(l.strand, l.id)}
+              state={from ? { from } : undefined}
+              className={`${linkRow} min-h-12 flex-wrap`}
+            >
               <span className="font-bold underline decoration-2 underline-offset-4">{l.name}</span>
               <span className="text-base text-ink-soft">{l.words}</span>
             </Link>
@@ -462,10 +581,12 @@ function TryMark({ right }: { right: boolean }) {
   );
 }
 
-function BackLink({ to, children }: { to: string; children: ReactNode }) {
+function BackLink({ to, state, children }: { to: string; state?: unknown; children: ReactNode }) {
   return (
     <Link
       to={to}
+      state={state}
+      data-part="back"
       className="-mb-2 inline-flex min-h-11 items-center gap-2 self-start rounded-lg font-bold underline decoration-2 underline-offset-4 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink"
     >
       <svg viewBox="0 0 12 12" className="size-3" aria-hidden="true">
