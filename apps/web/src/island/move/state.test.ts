@@ -563,6 +563,8 @@ describe('opened from a card, and no single move helps that building any more (#
 });
 
 describe('any order of everything that can happen', () => {
+  /** The Yard stands where the Grove's repair would go; the Grove has not moved. */
+  const YARD_IN_THE_WAY = movedTo(BLOCKED, 'builders-yard', [4, 0]);
   const ISLANDS = [
     PACKED,
     BLOCKED,
@@ -571,6 +573,7 @@ describe('any order of everything that can happen', () => {
     LIT,
     movedTo(BLOCKED, 'lantern-grove', [4, 2]),
     movedTo(BLOCKED, 'builders-yard', [6, 0]),
+    YARD_IN_THE_WAY,
     without(BLOCKED, 'lantern-grove'),
   ];
   type Happens =
@@ -615,128 +618,158 @@ describe('any order of everything that can happen', () => {
     },
   );
 
+  // Too rare to wait for: a card's repair, and the limit waits for the survey when the place goes.
+  const PLACE_GONE: Happens[] = [
+    { do: 'survey', steps: 12 },
+    {
+      do: 'press key',
+      n: survey(open(BLOCKED, { forBuilding: 'lighthouse' })).keys?.indexOf('lantern-grove') ?? -1,
+    },
+    { do: 'sync', island: ISLANDS.indexOf(BLOCKED) },
+    { do: 'press', event: LIMIT },
+    { do: 'sync', island: ISLANDS.indexOf(YARD_IN_THE_WAY) },
+  ];
+
   it('keeps every promise of the screen', () => {
     const reached = new Set<string>();
-    fc.assert(
-      fc.property(
+    let goneWhileDue = false;
+    const promises = fc.property(
+      // Most orders start where there is something to repair.
+      fc.oneof(
+        fc.constant(ISLANDS.indexOf(PACKED)),
+        fc.constant(ISLANDS.indexOf(BLOCKED)),
         fc.nat(ISLANDS.length - 1),
-        fc.boolean(),
-        fc.constantFrom<BuildingId | null>(null, null, 'lighthouse'),
-        fc.array(happens, { minLength: 1, maxLength: 40 }),
-        (first, limited, forBuilding, all) => {
-          let s = open(ISLANDS[first] as MoveIsland, { limited, forBuilding });
-          let told = 0;
-          for (const h of all) {
-            const was = s;
-            if (h.do === 'survey') {
-              // As the runner tells it: from the start for each new island, `settled` at the end.
-              const facts = factsOf(s.island);
-              for (let i = 0; i < h.steps && told <= facts.length; i++, told++) {
-                const fact = facts[told];
-                s = run(s, fact ? { type: 'fact', fact } : { type: 'settled' });
-              }
-            } else if (h.do === 'sync') {
-              told = 0;
-              s = sync(s, ISLANDS[h.island] as MoveIsland);
-            } else if (h.do === 'answer') {
-              s = run(s, { type: 'wrote', refusal: h.refusal, away: [] });
-            } else if (h.do === 'press key') {
-              const id = s.keys?.[h.n];
-              if (id && !s.chosen?.instanceId) s = run(s, choose(id));
-            } else s = run(s, h.event);
+      ),
+      fc.boolean(),
+      fc.constantFrom<BuildingId | null>(null, null, 'lighthouse'),
+      // Without `size` no order is longer than 12, and hardly any gets as far as a move.
+      fc.array(happens, { minLength: 1, maxLength: 40, size: 'max' }),
+      (first, limited, forBuilding, all) => {
+        let s = open(ISLANDS[first] as MoveIsland, { limited, forBuilding });
+        let told = 0;
+        for (const h of all) {
+          const was = s;
+          if (h.do === 'survey') {
+            // As the runner tells it: from the start for each new island, `settled` at the end.
+            const facts = factsOf(s.island);
+            for (let i = 0; i < h.steps && told <= facts.length; i++, told++) {
+              const fact = facts[told];
+              s = run(s, fact ? { type: 'fact', fact } : { type: 'settled' });
+            }
+          } else if (h.do === 'sync') {
+            told = 0;
+            s = sync(s, ISLANDS[h.island] as MoveIsland);
+          } else if (h.do === 'answer') {
+            s = run(s, { type: 'wrote', refusal: h.refusal, away: [] });
+          } else if (h.do === 'press key') {
+            const id = s.keys?.[h.n];
+            if (id && !s.chosen?.instanceId) s = run(s, choose(id));
+          } else s = run(s, h.event);
 
-            // Over is over.
-            if (was.left) expect(s).toBe(was);
-            if (s.left) {
-              reached.add(`left ${s.left}`);
-              // The child did not press home here: the limit ended it, or moving one building
-              // is not enough for the building of the card, whatever the limit.
-              if (s.left === 'all') {
-                expect(s.settled || (s.keys === null && s.chosen === null)).toBe(true);
-                expect(blockedOn(surveySites, gameData, s.island)).toContain(s.forBuilding);
-                expect(Object.keys(s.island.buildings).some((id) => wanted(s, id))).toBe(false);
-                continue;
-              }
-              expect(s.left).toBe('limit');
-              expect(s.limit).not.toBe('no');
-              // A sync, or what the survey says of it, never ends the repair of a card's building
-              // that still has no place.
-              if (!was.left && s.forBuilding && (h.do === 'sync' || h.do === 'survey'))
-                expect(blockedOn(surveySites, gameData, s.island)).not.toContain(s.forBuilding);
-              // A repair the child was looking at is not taken away by the limit itself.
-              if (h.do === 'press' && h.event.type === 'limit') {
-                const place = lookedAt(was);
-                expect(place !== null && isRepair(place)).toBe(false);
-              }
+          // Over is over, whatever still comes: the limit as well.
+          if (was.left) {
+            expect(s).toBe(was);
+            continue;
+          }
+          if (s.left) {
+            reached.add(`left ${s.left}`);
+            // The child did not press home here: the limit ended it, or moving one building
+            // is not enough for the building of the card, whatever the limit.
+            if (s.left === 'all') {
+              expect(s.settled || (s.keys === null && s.chosen === null)).toBe(true);
+              expect(blockedOn(surveySites, gameData, s.island)).toContain(s.forBuilding);
+              expect(Object.keys(s.island.buildings).some((id) => wanted(s, id))).toBe(false);
               continue;
             }
-            // Shown keys keep their places.
-            if (was.keys) expect(s.keys?.slice(0, was.keys.length)).toEqual(was.keys);
-            // Only a press puts a place under the finger, or the answer the child waits for.
-            if (s.to && (!was.to || !samePlot(s.to, was.to))) {
-              const waited = h.do === 'survey' && was.chosen !== null && !was.lost;
-              expect(h.do === 'press' || h.do === 'press key' || waited).toBe(true);
+            expect(s.left).toBe('limit');
+            expect(s.limit).not.toBe('no');
+            // A sync, or what the survey says of it, never ends the repair of a card's building
+            // that still has no place.
+            if (s.forBuilding && (h.do === 'sync' || h.do === 'survey'))
+              expect(blockedOn(surveySites, gameData, s.island)).not.toContain(s.forBuilding);
+            // A repair the child was looking at is not taken away by the limit itself.
+            if (h.do === 'press' && h.event.type === 'limit') {
+              const place = lookedAt(was);
+              expect(place !== null && isRepair(place)).toBe(false);
             }
-            // Where only repairs are offered, a new place is one on the island as it is now.
-            if (s.to && String(s.to) !== String(was.to) && (s.forBuilding || s.limit !== 'no')) {
-              const { to, forBuilding: card } = s;
-              const fact = factsOf(s.island).find(
-                (f) => f.kind === 'building' && f.instanceId === s.chosen?.instanceId,
-              );
-              const place =
-                fact?.kind === 'building' ? fact.places.find((p) => samePlot(p.plot, to)) : null;
-              expect(place && (card ? place.helps.includes(card) : isRepair(place))).toBe(true);
-              reached.add(card ? 'for the card' : 'past the limit');
-            }
-            // The limit let a repair stay only when it is one on the island as it is now.
-            if (was.limit === 'due' && s.limit === 'during') {
-              const place = lookedAt(s);
-              expect(
-                place !== null && isRepair(place) && !s.old.includes(s.chosen?.instanceId ?? ''),
-              ).toBe(true);
-            }
-            // The cross works at once, whatever is going on.
-            if (h.do === 'press' && h.event.type === 'back' && !s.done) expect(s.chosen).toBeNull();
-            if (s.chosen && !s.writing) {
-              // The building in hand stands where the child took it, and the place is free.
-              const b = s.island.buildings[s.chosen.instanceId];
-              expect(b && samePlot(b.plot, s.chosen.from)).toBe(true);
-              const { to } = s;
-              if (to) {
-                reached.add(isRepair(lookedAt(s) ?? { helps: [] }) ? 'repair' : 'casual');
-                expect(
-                  freePlaces(gameData, s.island, s.chosen.instanceId).some((p) => samePlot(p, to)),
-                ).toBe(true);
-                expect(canMove(s)).toBe(s.limit !== 'due');
-              }
-              if (s.lost) {
-                reached.add('lost');
-                expect(canMove(s)).toBe(false);
-                // There is a way on, or the survey is still to say whether there is.
-                expect(canLook(s) || !s.settled).toBe(true);
-              }
-            }
-            if (s.done) reached.add('done');
-            // Moving begins with the press alone, and only its answer (or its failure) ends it.
-            if (s.writing !== was.writing)
-              expect(
-                h.do === 'answer' ||
-                  (h.do === 'press' && ['write', 'failed'].includes(h.event.type)),
-              ).toBe(true);
-            // The words on screen are the ones for what is on screen.
-            if (s.said !== was.said)
-              expect(s.say.slice(-shownLines(s).length)).toEqual(shownLines(s));
+            continue;
           }
-          // Whatever happened, once the survey is over there is something to press, or it is over.
-          if (!s.left && !s.writing) {
-            s = survey(s);
-            if (!s.left && !s.done)
-              expect(s.chosen ? canMove(s) || canLook(s) : (s.keys?.length ?? 0) > 0).toBe(true);
+          // Shown keys keep their places.
+          if (was.keys) expect(s.keys?.slice(0, was.keys.length)).toEqual(was.keys);
+          // Only a press puts a place under the finger, or the answer the child waits for.
+          if (s.to && (!was.to || !samePlot(s.to, was.to))) {
+            const waited = h.do === 'survey' && was.chosen !== null && !was.lost;
+            expect(h.do === 'press' || h.do === 'press key' || waited).toBe(true);
           }
-        },
-      ),
-      { numRuns: 1500 },
+          // Where only repairs are offered, a new place is one on the island as it is now.
+          if (s.to && String(s.to) !== String(was.to) && (s.forBuilding || s.limit !== 'no')) {
+            const { to, forBuilding: card } = s;
+            const fact = factsOf(s.island).find(
+              (f) => f.kind === 'building' && f.instanceId === s.chosen?.instanceId,
+            );
+            const place =
+              fact?.kind === 'building' ? fact.places.find((p) => samePlot(p.plot, to)) : null;
+            expect(place && (card ? place.helps.includes(card) : isRepair(place))).toBe(true);
+            reached.add(card ? 'for the card' : 'past the limit');
+          }
+          // The limit let a repair stay only when it is one on the island as it is now, or when its
+          // place has gone and it is for the card: the child looks for another one.
+          if (was.limit === 'due' && s.limit === 'during' && s.lost) {
+            expect(s.forBuilding).not.toBeNull();
+            goneWhileDue = true;
+          } else if (was.limit === 'due' && s.limit === 'during') {
+            const place = lookedAt(s);
+            expect(
+              place !== null && isRepair(place) && !s.old.includes(s.chosen?.instanceId ?? ''),
+            ).toBe(true);
+          }
+          // The cross works at once, whatever is going on.
+          if (h.do === 'press' && h.event.type === 'back' && !s.done) expect(s.chosen).toBeNull();
+          if (s.chosen && !s.writing) {
+            // The building in hand stands where the child took it, and the place is free.
+            const b = s.island.buildings[s.chosen.instanceId];
+            expect(b && samePlot(b.plot, s.chosen.from)).toBe(true);
+            const { to } = s;
+            if (to) {
+              reached.add(isRepair(lookedAt(s) ?? { helps: [] }) ? 'repair' : 'casual');
+              expect(
+                freePlaces(gameData, s.island, s.chosen.instanceId).some((p) => samePlot(p, to)),
+              ).toBe(true);
+              expect(canMove(s)).toBe(s.limit !== 'due');
+            }
+            if (s.lost) {
+              reached.add('lost');
+              expect(canMove(s)).toBe(false);
+              // There is a way on, or the survey is still to say whether there is.
+              expect(canLook(s) || !s.settled).toBe(true);
+            }
+          }
+          if (s.done) reached.add('done');
+          // Moving begins with the press alone, and only its answer (or its failure) ends it.
+          if (s.writing !== was.writing)
+            expect(
+              h.do === 'answer' || (h.do === 'press' && ['write', 'failed'].includes(h.event.type)),
+            ).toBe(true);
+          // The words on screen are the ones for what is on screen.
+          if (s.said !== was.said)
+            expect(s.say.slice(-shownLines(s).length)).toEqual(shownLines(s));
+        }
+        // Whatever happened, once the survey is over there is something to press, or it is over.
+        if (!s.left && !s.writing) {
+          s = survey(s);
+          if (!s.left && !s.done)
+            expect(s.chosen ? canMove(s) || canLook(s) : (s.keys?.length ?? 0) > 0).toBe(true);
+        }
+      },
     );
+    fc.assert(promises, {
+      numRuns: 1,
+      examples: [[ISLANDS.indexOf(BLOCKED), false, 'lighthouse', PLACE_GONE]],
+    });
+    expect(goneWhileDue).toBe(true);
+    // The random orders reach all the rest by themselves, each in more than 3 of 100.
+    reached.clear();
+    fc.assert(promises, { numRuns: 500 });
     expect([...reached].sort()).toEqual([
       'casual',
       'done',

@@ -149,6 +149,8 @@ const show = (tapOnly = false) => {
   wrote = [];
   return render(<Decorating tapOnly={tapOnly} />).container;
 };
+/** The answer came long ago: no tap that follows is the second half of a double tap. */
+const LONG_AGO = -1000;
 const answer = () =>
   act(() =>
     send({
@@ -157,7 +159,7 @@ const answer = () =>
         ok: true,
         change: { instanceId: BENCH.instanceId, from: null, to: [3, 1], eventId: 'e' },
       },
-      at: 0,
+      at: LONG_AGO,
     }),
   );
 const tray = (item: DecorItem) =>
@@ -268,7 +270,7 @@ describe('a drag', () => {
           ok: true,
           change: { instanceId: 'shell-bench-1', from: [1, 1], to, eventId: 'e' },
         },
-        at: 0,
+        at: LONG_AGO,
       }),
     );
   /** The finger is lifted where it was, on the layer it pressed. */
