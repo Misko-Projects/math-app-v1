@@ -1488,6 +1488,7 @@ export function OrderWidget({
               it && !isFixed
                 ? dnd.placedProps(it.id, {
                     home: () => rootRef.current && byData(rootRef.current, 'slot-pad', String(k)),
+                    away: () => rootRef.current?.querySelector('.ni-ord__tray'),
                     onOut: () => sendBack(k, 'drag'),
                   })
                 : null;

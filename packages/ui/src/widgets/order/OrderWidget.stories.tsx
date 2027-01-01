@@ -396,8 +396,9 @@ export const DragPlacedCardOut: Story = {
     await pointerDrag(inBox(root, 1), center(slot(root, 4)), 'touch');
     await waitFor(() => expect(placed(root)).toEqual(['', '', '', '6']));
 
-    // Out and back into its own box: it stays.
+    // Out and back into its own box: it stays, and the click a mouse leaves there is no tap.
     const lift = await touchDragAndHold(inBox(root, 4), center(tray));
+    window.addEventListener('pointerup', () => inBox(root, 4).click(), { once: true });
     await lift('pointerup', center(padOf(root, 4)));
     await waitForSettled(root);
     await expect(placed(root)).toEqual(['', '', '', '6']);
@@ -407,6 +408,30 @@ export const DragPlacedCardOut: Story = {
     await lose('pointercancel');
     await waitForSettled(root);
     await expect(placed(root)).toEqual(['', '', '', '6']);
+
+    // Held near an edge, the place under the finger decides, not the card's middle: just inside box 2
+    // (the middle is over box 3), then just inside the tray (the middle is beside box 3).
+    const half = inBox(root, 4).getBoundingClientRect();
+    const two = slot(root, 2).getBoundingClientRect();
+    await pointerDrag(
+      inBox(root, 4),
+      { x: two.right - 4, y: center(slot(root, 2)).y },
+      'touch',
+      8,
+      0,
+      { x: 4 - half.width / 2, y: 0 },
+    );
+    await waitFor(() => expect(placed(root)).toEqual(['', '6', '', '']));
+    await pointerDrag(
+      inBox(root, 2),
+      { x: center(slot(root, 3)).x, y: tray.getBoundingClientRect().top + 6 },
+      'touch',
+      8,
+      0,
+      { x: 0, y: half.height / 2 - 4 },
+    );
+    await waitFor(() => expect(placed(root)).toEqual(['', '', '', '']));
+    await pointerDrag(card(root, '6'), center(slot(root, 4)), 'touch');
 
     // The row can then be put right and answered.
     await pointerDrag(card(root, '9'), center(slot(root, 1)), 'touch');

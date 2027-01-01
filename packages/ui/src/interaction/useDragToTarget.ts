@@ -50,10 +50,15 @@ export interface DragItemProps extends PlaceItemProps {
   onPointerDown: (e: ReactPointerEvent) => void;
 }
 
-/** An item lying in a place that is no target while it holds it (a card in a box for one card). */
+/**
+ * An item lying in a place that is no target while it holds it (a card in a box for one card). What is
+ * under the finger decides where it goes, however it is held; off every place its centre does.
+ */
 export interface PlacedItemOptions {
   /** The place it lies in. Carried out of it and let go in it again, the item stays. */
   home: () => Element | null | undefined;
+  /** Where it goes when it is out (the tray): let go over it, no target near by takes the item. */
+  away: () => Element | null | undefined;
   /**
    * The item was dragged out: let go on no target that takes it. So does a drag that never leaves its
    * place: a tap whose finger slid, which does what the tap does.
@@ -184,15 +189,12 @@ export function useDragToTarget<I extends string, T extends string>(
       elementOf(id) === el && el.isConnected && !isElementDisabled(el),
     [elementOf],
   );
-  /** Whether the finger is over the place a placed item lies in; null for an item that has none. */
-  const isOverHome = useCallback(
-    (drag: ActiveDrag<I>): boolean | null => {
+  /** Whether the finger is over a placed item's `home` or `away`; null for an item that has none. */
+  const isOver = useCallback(
+    (drag: ActiveDrag<I>, place: 'home' | 'away'): boolean | null => {
       if (!placedEls.has(drag.id)) return null;
-      const home = placedOptions.get(drag.id)?.home();
-      return (
-        Boolean(home) &&
-        distanceToRect(drag.finger, (home as Element).getBoundingClientRect()) === 0
-      );
+      const el = placedOptions.get(drag.id)?.[place]();
+      return el ? distanceToRect(drag.finger, el.getBoundingClientRect()) === 0 : false;
     },
     [placedEls, placedOptions],
   );
@@ -220,18 +222,18 @@ export function useDragToTarget<I extends string, T extends string>(
 
   const snapTargetFor = useCallback(
     (drag: ActiveDrag<I>): T | null => {
-      // Over its own place a placed item goes nowhere else, however near the next target is.
-      if (isOverHome(drag)) return null;
+      // Over its own place, or the one it goes out to, no target takes a placed item, however near.
+      if (isOver(drag, 'home') || isOver(drag, 'away')) return null;
       // Where the item is drawn right now (layout, widget transform and drag offset included).
       const center = rectCenter(drag.el.getBoundingClientRect());
       return findSnapTarget(
         center,
         candidates(drag.id),
         settings.current.snapRadius,
-        settings.current.homeOf && drag.finger,
+        settings.current.homeOf || placedEls.has(drag.id) ? drag.finger : undefined,
       );
     },
-    [candidates, isOverHome],
+    [candidates, isOver, placedEls],
   );
 
   const finish = useCallback(
@@ -264,7 +266,7 @@ export function useDragToTarget<I extends string, T extends string>(
         return;
       }
       trace?.('drop', 'none');
-      const overHome = isOverHome(drag);
+      const overHome = isOver(drag, 'home');
       if (commit && sourceOk && overHome !== null && !(overHome && drag.left)) {
         // Out of its place: the widget puts it where such items go.
         setOffset(drag.el, 0, 0);
@@ -277,7 +279,7 @@ export function useDragToTarget<I extends string, T extends string>(
         settings.current.onMiss?.(drag.id);
       }
     },
-    [core, isDraggable, isOverHome, markOver, placedOptions, snapTargetFor],
+    [core, isDraggable, isOver, markOver, placedOptions, snapTargetFor],
   );
 
   // Abandon a drag in flight if the widget unmounts or interaction is switched off.
@@ -314,7 +316,7 @@ export function useDragToTarget<I extends string, T extends string>(
         drag.dx = ev.clientX - drag.startX;
         drag.dy = ev.clientY - drag.startY;
         drag.finger = { x: ev.clientX, y: ev.clientY };
-        if (isOverHome(drag) === false) drag.left = true;
+        if (isOver(drag, 'home') === false) drag.left = true;
         if (!drag.dragging) {
           if (Math.hypot(drag.dx, drag.dy) < DRAG_START_PX) return;
           drag.dragging = true;
@@ -371,7 +373,7 @@ export function useDragToTarget<I extends string, T extends string>(
         },
       };
     },
-    [core, elementOf, finish, isOverHome, markOver, placedEls, snapTargetFor],
+    [core, elementOf, finish, isOver, markOver, placedEls, snapTargetFor],
   );
 
   const itemProps = useCallback(
