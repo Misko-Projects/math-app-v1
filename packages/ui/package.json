@@ -14,6 +14,7 @@
     "./avatar": "./src/art/avatar/index.ts",
     "./creator": "./src/patterns/creator/index.ts",
     "./treats-art": "./src/art/island/HomeTreats.tsx",
+    "./activity-art": "./src/art/activities/ActivityPicture.tsx",
     "./glim": "./src/art/characters/Glim.tsx"
   },
   "scripts": {

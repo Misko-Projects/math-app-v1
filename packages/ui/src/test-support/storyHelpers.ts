@@ -106,7 +106,8 @@ let pointerSeq = 10;
 
 /**
  * Starts a touch drag of `el` towards a point and holds it there. Call the returned function to
- * lift the finger. Lets a test change the page mid-drag.
+ * lift the finger, there or after one more move to `at`; with `pointercancel` the browser takes the
+ * touch away instead. Lets a test change the page mid-drag.
  */
 export async function touchDragAndHold(el: Element, to: { x: number; y: number }, steps = 8) {
   const from = center(el);
@@ -130,8 +131,12 @@ export async function touchDragAndHold(el: Element, to: { x: number; y: number }
     window.dispatchEvent(new PointerEvent('pointermove', init(x, y, 1)));
     await new Promise<void>((r) => requestAnimationFrame(() => r()));
   }
-  return async () => {
-    window.dispatchEvent(new PointerEvent('pointerup', init(to.x, to.y, 0)));
+  return async (end: 'pointerup' | 'pointercancel' = 'pointerup', at = to) => {
+    if (at !== to) {
+      window.dispatchEvent(new PointerEvent('pointermove', init(at.x, at.y, 1)));
+      await new Promise<void>((r) => requestAnimationFrame(() => r()));
+    }
+    window.dispatchEvent(new PointerEvent(end, init(at.x, at.y, 0)));
     await new Promise<void>((r) => requestAnimationFrame(() => r()));
   };
 }

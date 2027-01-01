@@ -46,6 +46,7 @@ export default function ClockTowerWorkshop({ request, runner, onExit }: AppWorks
   return (
     <RequestPlay
       runner={runner}
+      request={request}
       scene={scene}
       onLeave={(summary) =>
         onExit(

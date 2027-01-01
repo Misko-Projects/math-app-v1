@@ -57,6 +57,7 @@ export default function BuildersYardWorkshop({ request, runner, onExit }: AppWor
   return (
     <RequestPlay
       runner={runner}
+      request={request}
       scene={scene}
       onLeave={(summary) =>
         onExit(

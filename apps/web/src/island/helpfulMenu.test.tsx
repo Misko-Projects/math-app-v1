@@ -57,6 +57,10 @@ function Probe() {
   return null;
 }
 
+/** A card's name: what it makes, what it has the child do, where, and whether it has a twin (#363). */
+const LIGHT = /light [A-Z].* Practice Pier( Another card is the same\.)?$/;
+const STONES = /road stones [A-Z].* Practice Pier( Another card is the same\.)?$/;
+
 const STONE_FRIENDS = ['nib', 'wim', 'fig'];
 /** The planner's own plan, but each card is asked for by a friend who makes stone, at the pier. */
 const allStone = async () => {
@@ -92,9 +96,9 @@ const spend = (app: AppServices, materials: Record<string, number>, childId = CH
 
 async function renderIsland(
   stock: Record<string, number>,
-  { skipPlacement = true as boolean, sibling = true as boolean } = {},
+  { skipPlacement = true as boolean, sibling = true as boolean, plan = allStone } = {},
 ) {
-  await allStone();
+  await plan();
   const device = testDevice();
   restore = device.enableLiveQueries();
   const app = await device.boot({
@@ -186,9 +190,42 @@ describe('the menu of an island that is short of light (#362)', () => {
     await renderIsland({ stone: 200 });
     const shown = await cards();
     expect(shown.map((c) => c.id)).toEqual(planned().map((r) => r.id));
-    expect(making(shown, /light Practice Pier$/)).toBe(1);
-    expect(making(shown, /road stones Practice Pier$/)).toBe(shown.length - 1);
+    expect(making(shown, LIGHT)).toBe(1);
+    expect(making(shown, STONES)).toBe(shown.length - 1);
     expect(shown.map((c) => c.recommended)).toEqual(['true', ...shown.slice(1).map(() => null)]);
+  });
+
+  it('cards that look alike in the plan say so only while they do in the menu (#363)', async () => {
+    const twins = async () => {
+      const actual = await vi.importActual<typeof import('./planRequests')>('./planRequests');
+      vi.mocked(planIslandRequests).mockImplementation((engine, input) => {
+        const plan = actual.planIslandRequests(engine, input);
+        const first = plan.requests[0] as PlannedRequest;
+        const requests = plan.requests.slice(0, 2).map(
+          (r): PlannedRequest => ({
+            ...first,
+            id: r.id,
+            workshopId: 'practice-pier',
+            residentId: 'nib',
+            reward: { materials: { stone: 4 } },
+            vars: { ...first.vars, who: 'nib', material: 'stone' },
+          }),
+        );
+        return { ...plan, requests, pier: requests.map((r) => r.id) };
+      });
+    };
+    const same = /Another card is the same\.$/;
+    // Nothing is short: both stay as planned, the same friend's same offer twice.
+    const plenty = { stone: 400, light: 400, plank: 400, gem: 400, brick: 400 };
+    await renderIsland(plenty, { plan: twins });
+    expect(making(await cards(), same)).toBe(2);
+    cleanup();
+    // Short of light: another friend asks for one of them, so neither has a twin.
+    await renderIsland({ stone: 200 }, { plan: twins });
+    const shown = await cards();
+    expect(making(shown, LIGHT)).toBe(1);
+    expect(making(shown, STONES)).toBe(1);
+    expect(making(shown, same)).toBe(0);
   });
 
   it('the Build sheet’s hint then finds that friend', async () => {
@@ -199,7 +236,7 @@ describe('the menu of an island that is short of light (#362)', () => {
     fireEvent.click(open);
     await screen.findByTestId('build-sheet');
     fireEvent.click(await screen.findByRole('button', { name: 'Close this' }));
-    const helper = shown.find((c) => /light Practice Pier$/.test(c.says ?? ''));
+    const helper = shown.find((c) => LIGHT.test(c.says ?? ''));
     await waitFor(() =>
       expect(screen.getByTestId('help-hand').getAttribute('data-points-at')).toBe(helper?.id),
     );
@@ -208,7 +245,7 @@ describe('the menu of an island that is short of light (#362)', () => {
   it('nothing is short: the planner’s menu', async () => {
     const plenty = { stone: 400, light: 400, plank: 400, gem: 400, brick: 400 };
     await renderIsland(plenty);
-    expect(making(await cards(), /road stones Practice Pier$/)).toBe(planned().length);
+    expect(making(await cards(), STONES)).toBe(planned().length);
   });
 
   it('a menu that shows never changes: a sibling spends, stock and profiles arrive, a sheet opens', async () => {
@@ -310,7 +347,7 @@ describe('the menu of an island that is short of light (#362)', () => {
 
   it('a sibling who spends while a request is played changes nothing of it; the next menu follows', async () => {
     const { app, router, device } = await renderIsland({ stone: 200 });
-    const helper = (await cards()).find((c) => /light Practice Pier$/.test(c.says ?? ''));
+    const helper = (await cards()).find((c) => LIGHT.test(c.says ?? ''));
     fireEvent.click(document.querySelector(`button[data-request="${helper?.id}"]`) as HTMLElement);
     await waitFor(async () =>
       expect((await app.store.events()).map((e) => e.type)).toContain('request.accepted'),
@@ -332,7 +369,7 @@ describe('the menu of an island that is short of light (#362)', () => {
     await waitFor(async () => {
       const next = await cards();
       expect(next.map((c) => c.id)).not.toContain(helper?.id);
-      expect(making(next, /road stones Practice Pier$/)).toBe(next.length);
+      expect(making(next, STONES)).toBe(next.length);
     });
   });
 
@@ -354,7 +391,7 @@ describe('the menu of an island that is short of light (#362)', () => {
     for (const s of booted.splice(0)) s.dispose();
     restore();
     await renderIsland({ stone: 200, light: 1 });
-    expect(making(await cards(), /light Practice Pier$/)).toBe(1);
+    expect(making(await cards(), LIGHT)).toBe(1);
   });
 
   it('a first run keeps the planner’s menu until the first home stands', async () => {
@@ -364,7 +401,7 @@ describe('the menu of an island that is short of light (#362)', () => {
     await settle();
     const ids = [...document.querySelectorAll('button[data-request]')];
     expect(ids.length).toBeGreaterThan(0);
-    for (const b of ids) expect(b.getAttribute('aria-label')).toMatch(/road stones Practice Pier$/);
+    for (const b of ids) expect(b.getAttribute('aria-label')).toMatch(STONES);
     // The child closes the sheet: the island is free, and the first home is still to come.
     const plans = vi.mocked(planIslandRequests).mock.calls.length;
     fireEvent.click(await screen.findByRole('button', { name: 'Close this' }));
@@ -372,7 +409,7 @@ describe('the menu of an island that is short of light (#362)', () => {
       expect(vi.mocked(planIslandRequests).mock.calls.length).toBeGreaterThan(plans),
     );
     const free = await cards();
-    expect(making(free, /road stones Practice Pier$/)).toBe(free.length);
+    expect(making(free, STONES)).toBe(free.length);
     expect(offerHelpful).not.toHaveBeenCalled();
   });
 
@@ -386,7 +423,7 @@ describe('the menu of an island that is short of light (#362)', () => {
     expect(document.querySelector('button[data-request]')).toBeNull();
     await release();
     const shown = await cards();
-    expect(making(shown, /light Practice Pier$/)).toBe(1);
+    expect(making(shown, LIGHT)).toBe(1);
     await settle();
     expect(await cards()).toEqual(shown);
     expect(planIslandRequests).toHaveBeenCalledTimes(1);
@@ -394,14 +431,14 @@ describe('the menu of an island that is short of light (#362)', () => {
 
   it('a finished request’s late result: the next menu follows the stock it left', async () => {
     const { app } = await renderIsland({ stone: 200 });
-    expect(making(await cards(), /light Practice Pier$/)).toBe(1);
+    expect(making(await cards(), LIGHT)).toBe(1);
     await settle();
     await act(async () => {
       await produce(app, { light: 400 });
       handOver(CHILD_K, { requestId: 'late-1', materials: { light: 400 }, decor: [] });
     });
     await waitFor(() => expect(planIslandRequests).toHaveBeenCalledTimes(2));
-    await waitFor(async () => expect(making(await cards(), /light Practice Pier$/)).toBe(0));
+    await waitFor(async () => expect(making(await cards(), LIGHT)).toBe(0));
   });
 
   it('a result that overtakes a plan: the older plan never shows, however late it is ready', async () => {
@@ -413,7 +450,7 @@ describe('the menu of an island that is short of light (#362)', () => {
       handOver(CHILD_K, { requestId: 'late-1', materials: { light: 400 }, decor: [] });
     });
     const shown = await cards();
-    expect(making(shown, /light Practice Pier$/)).toBe(0);
+    expect(making(shown, LIGHT)).toBe(0);
     await release();
     await settle();
     expect(await cards()).toEqual(shown);
@@ -448,6 +485,6 @@ describe('the menu of an island that is short of light (#362)', () => {
       await app.session.start(CHILD_K);
       await router.navigate(`/play/${CHILD_K}`);
     });
-    expect(making(await cards(), /light Practice Pier$/)).toBe(0);
+    expect(making(await cards(), LIGHT)).toBe(0);
   });
 });

@@ -3809,3 +3809,128 @@ ui.widget.dec.1:
 ui.widget.dec.2:
   text: "{v|dec:2}"
   level: "3"
+
+# What a request has the child do (#363, 05 §2), one line per item format: said by the request
+# card's speaker and in its name after what it makes, and its caption from grade 1. Short: a caption
+# is one line beside the friend.
+ui.activity.tap-count:
+  text: "Count things"
+  level: K
+ui.activity.make-set:
+  text: "Make a group"
+  level: K
+ui.activity.dot-flash:
+  text: "Look fast!"
+  level: K
+ui.activity.numeral-pick:
+  text: "Pick a number"
+  level: K
+ui.activity.number-pad:
+  text: "Find a number"
+  level: K
+ui.activity.compare:
+  text: "Compare"
+  level: K
+ui.activity.order:
+  text: "Put in order"
+  level: K
+ui.activity.tenframe-fill:
+  text: "Ten frames"
+  level: K
+ui.activity.number-bond:
+  text: "Number bonds"
+  level: K
+ui.activity.rekenrek:
+  text: "Slide beads"
+  level: K
+ui.activity.number-line-place:
+  text: "Number line"
+  level: K
+ui.activity.number-line-jump:
+  text: "Hop on a line"
+  level: K
+ui.activity.hundred-chart:
+  text: "Number chart"
+  level: K
+ui.activity.base-ten-build:
+  text: "Build a number"
+  level: K
+ui.activity.base-ten-trade:
+  text: "Number blocks"
+  level: K
+ui.activity.expanded-form:
+  text: "Number parts"
+  level: K
+ui.activity.array-build:
+  text: "Equal rows"
+  level: K
+ui.activity.equal-groups:
+  text: "Equal groups"
+  level: K
+ui.activity.equal-share:
+  text: "Fair shares"
+  level: K
+ui.activity.fraction-cut:
+  text: "Cut equal parts"
+  level: K
+ui.activity.fraction-pick:
+  text: "Find the part"
+  level: K
+ui.activity.fraction-line:
+  text: "Parts on a line"
+  level: K
+ui.activity.clock-set:
+  text: "Show the time"
+  level: K
+ui.activity.clock-read:
+  text: "Tell the time"
+  level: K
+ui.activity.coin-pay:
+  text: "Pick coins"
+  level: K
+ui.activity.coin-count:
+  text: "Count money"
+  level: K
+ui.activity.make-change:
+  text: "Give change"
+  level: K
+ui.activity.measure-length:
+  text: "How long is it?"
+  level: K
+ui.activity.compare-length:
+  text: "Long and short"
+  level: K
+ui.activity.area-tiles:
+  text: "Count squares"
+  level: K
+ui.activity.perimeter-walk:
+  text: "Walk the edge"
+  level: K
+ui.activity.shape-compose:
+  text: "Make a picture"
+  level: K
+ui.activity.shape-sort:
+  text: "Sort and find"
+  level: K
+ui.activity.pattern-extend:
+  text: "Patterns"
+  level: K
+ui.activity.balance:
+  text: "Make it balance"
+  level: K
+ui.activity.bar-graph-read:
+  text: "Look at a graph"
+  level: K
+ui.activity.bar-graph-build:
+  text: "Make a graph"
+  level: K
+ui.activity.story-problem:
+  text: "Number story"
+  level: K
+ui.activity.puzzle-grid:
+  text: "Puzzle"
+  level: K
+# Said last by a card whose twin offers the same work.
+ui.activity.same-card:
+  text: "Another card is the same."
+  level: K

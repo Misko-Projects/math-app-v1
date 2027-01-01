@@ -39,6 +39,7 @@ export default function PuzzleTowerWorkshop({ request, runner, onExit }: AppWork
   return (
     <RequestPlay
       runner={runner}
+      request={request}
       scene={scene}
       onLeave={(summary) =>
         onExit(

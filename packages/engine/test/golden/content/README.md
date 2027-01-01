@@ -8,6 +8,8 @@ The live content is still exercised. The same test file replays the recorded log
 
 The compiler checks the fixed clip inventory (03 §8.3) against `narration/numbers.yaml`. So when a PR adds required inventory ids, it also adds those clip entries here, and only those. It then re-derives the snapshot, where only `contentVersion` moves. K01 part 2 (geometry and measurement) added the `word.*` shape, measure and position clips this way.
 
+#365 did the same for a resident's required lines: each resident's `thanks` and the shared `req.thanks`, and nothing else.
+
 ## Refreshing it
 
 Refresh the copy only when the compiler or schema changes so much that this directory no longer compiles, or when the golden test deliberately needs new content.

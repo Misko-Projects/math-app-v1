@@ -1649,9 +1649,15 @@ function checkGame(
     r.affinity.forEach((w, j) => {
       if (!workshops.has(w)) err('V04', sub(loc, `.affinity[${j}]`), `unknown workshop ${w}`);
     });
+    r.thanksAt?.forEach((w, j) => {
+      if (!workshops.has(w)) err('V04', sub(loc, `.thanksAt[${j}]`), `unknown workshop ${w}`);
+    });
     r.lines.forEach((l, j) => {
       key(sub(loc, `.lines[${j}]`), l);
     });
+    // Whoever asks for help says thank you for it (#365).
+    if (!r.lines.includes(`res.${r.id}.thanks`))
+      err('V16', sub(loc, '.lines'), `resident ${r.id} has no res.${r.id}.thanks line`);
     key(sub(loc, '.id'), `res.${r.id}`);
   });
   game.outfits.forEach((o, i) => {
@@ -1801,6 +1807,8 @@ function checkNarration(
     need('', '', k, null, 'required by every content set (03 §9.2 V16)');
   for (const k of requiredClipKeys())
     need('narration/numbers.yaml', '', k, null, 'clip inventory, 03 §8.3');
+  if (c.game?.residents.length)
+    need('game/residents.yaml', '', 'req.thanks', null, "a resident's thanks, #365");
   for (const r of c.game?.residents ?? []) referenced.set(`res.${r.id}`, []);
   for (const m of c.game?.materials ?? []) referenced.set(m.name, referenced.get(m.name) ?? []);
   for (const n of c.game?.island.names ?? [])

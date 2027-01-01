@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { edge, felt, outline } from '../core/emblem';
 import { paint } from '../core/paint';
 import type { BuildingArtId } from './design';
 
@@ -10,20 +11,6 @@ import type { BuildingArtId } from './design';
  * its box, centred within 1 px, in at most four colours and its edge's
  * (`PlaceTag.stories` measures all of it).
  */
-
-/** The felt edge's width, in box units (1 unit = 1 CSS px at the smallest tag). */
-const E = 2.6;
-
-type Tone = Parameters<typeof paint>[0];
-
-const edge = (c: Tone) => ({
-  stroke: paint(c),
-  strokeWidth: E,
-  strokeLinejoin: 'round' as const,
-  strokeLinecap: 'round' as const,
-});
-const felt = (fill: Tone, c: Tone) => ({ fill: paint(fill), ...edge(c) });
-const outline = (c: Tone) => ({ fill: 'none', ...edge(c) });
 
 /** Road Crew: a road cone. */
 function Cone() {

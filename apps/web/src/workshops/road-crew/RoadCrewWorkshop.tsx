@@ -79,6 +79,7 @@ export default function RoadCrewWorkshop({
   return (
     <RequestPlay
       runner={runner}
+      request={request}
       scene={scene}
       onLeave={(summary) =>
         onExit(

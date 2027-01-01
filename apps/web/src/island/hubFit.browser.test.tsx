@@ -19,6 +19,9 @@
 // Families of one and three children, the island named or not, the next stone offered or not,
 // "more" paged; the week's jar left out (#236); and at 1180 × 820 with a home-screen web app's
 // safe-area insets, one side's alone included.
+// And requests that look alike (#363: one friend, thing, count and place): two of them side by side
+// at 960 × 600, told apart by the ticket's picture, its caption and the card's name; the really
+// same ones say so; each caption is one whole line, clear of the row; hearing one starts nothing.
 //
 // Allowances: 1 px for centre lines, edges and gaps. Runs with the other fit checks (`web-fit`).
 
@@ -39,7 +42,19 @@ import { ChildHomePage } from './ChildHomePage';
 import { PlayLayout } from './PlayLayout';
 
 /** A scene's picture counts for its first material requests (`Scene.counts`), else the plan's. */
-const COUNTS = vi.hoisted(() => ({ now: null as readonly number[] | null, copies: false }));
+const COUNTS = vi.hoisted(() => ({
+  now: null as readonly number[] | null,
+  copies: false,
+  /** The plan's requests as look-alikes (#363), each with these items. */
+  alike: null as readonly string[] | null,
+  place: 'ten-boat-dock',
+  /** Where each look-alike is played, card by card; else all at `place`. */
+  places: null as readonly string[] | null,
+  /** Who asks, card by card. */
+  who: ['marlo'] as readonly string[],
+  /** The look-alikes that are the Puzzle Tower's instead, by index: one piece of decor. */
+  tower: [] as readonly number[],
+}));
 // The plan as the island makes it, with the first material requests' counts set by the scene: two
 // cards of different counts show that every bubble keeps the column's edges and centres its row.
 vi.mock('./planRequests', async (original) => {
@@ -47,7 +62,34 @@ vi.mock('./planRequests', async (original) => {
   return {
     ...real,
     planIslandRequests: (...args: Parameters<typeof real.planIslandRequests>) => {
-      const base = real.planIslandRequests(...args);
+      const planned = real.planIslandRequests(...args);
+      const like = planned.requests[0];
+      const base =
+        COUNTS.alike && like
+          ? {
+              ...planned,
+              requests: COUNTS.alike.map((templateId, i) => ({
+                ...like,
+                id: `alike-${i}`,
+                residentId: COUNTS.who[i % COUNTS.who.length] as string,
+                workshopId: COUNTS.tower.includes(i)
+                  ? 'puzzle-tower'
+                  : (COUNTS.places?.[i] ?? COUNTS.place),
+                reward: COUNTS.tower.includes(i)
+                  ? { materials: {}, decor: ['moon-lamp'] }
+                  : { materials: { plank: 7 } },
+                tasks: [
+                  {
+                    skillId: templateId.split('.').slice(0, 2).join('.'),
+                    templateId,
+                    seed: i,
+                    context: 'practice' as const,
+                    mode: 'item' as const,
+                  },
+                ],
+              })),
+            }
+          : planned;
       // More asking than any column holds (#236: in portrait three cards fit, so "more" shows
       // only with more requests than a plan makes): the plan's requests three times over (a
       // kindergarten plan makes two).
@@ -128,6 +170,8 @@ interface Scene {
   noJar?: boolean;
   /** Three times the plan's requests, more than any column holds: "more" shows at every size. */
   many?: boolean;
+  /** A weekly event is on: its sign stands above the cards (#25). */
+  festival?: boolean;
 }
 const SCENES: Scene[] = [
   { name: 'three children, next stone', family: 3, named: true, roadDone: false },
@@ -181,6 +225,8 @@ function profile(id: string, familyId: string, grade: ChildProfile['grade'], i: 
 
 let root: Root | null = null;
 let app: AppServices | null = null;
+/** Where the app is: its memory router keeps the address to itself. */
+let path = () => '';
 let host: HTMLElement;
 
 beforeAll(async () => {
@@ -196,6 +242,11 @@ afterAll(() => {
   root?.unmount();
   app?.dispose();
 });
+
+/** The browser's own text size (16 px unless a parent enlarged it): what every `rem` follows. */
+const browserText = (px: number | null) => {
+  document.documentElement.style.fontSize = px === null ? '' : `${px}px`;
+};
 
 const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 const frames = async (n = 4) => {
@@ -247,6 +298,13 @@ async function show(grade: ChildProfile['grade'], scene: Scene) {
   const name = island.names?.[0]?.name;
   if (scene.named && name)
     await services.store.append('island.named', { name }, { childId: me.id });
+  const [festival] = services.content.store.gameData.festivals;
+  if (scene.festival && festival)
+    await services.store.append(
+      'festival.started',
+      { festivalId: festival.id, kind: festival.kind, occurrence: 1 },
+      { childId: null },
+    );
   const started = await services.session.start(me.id);
   if (!started.ok) throw new Error(`session: ${started.reason}`);
   const router = createMemoryRouter(
@@ -260,6 +318,7 @@ async function show(grade: ChildProfile['grade'], scene: Scene) {
     ],
     { initialEntries: [`/play/${me.id}`] },
   );
+  path = () => router.state.location.pathname;
   root = createRoot(host);
   root.render(
     <AppProviders services={services}>
@@ -271,6 +330,8 @@ async function show(grade: ChildProfile['grade'], scene: Scene) {
     () => (document.querySelector('[data-testid="road-next"]') !== null) !== scene.roadDone,
     'the road button',
   );
+  if (scene.festival)
+    await until(() => document.querySelector('[data-testid="festival-sign"]') !== null, 'the sign');
   await frames(8);
   if ((document.querySelector('[data-testid="weekly-jar"]') === null) !== JAR.absent)
     throw new Error(`the jar is ${JAR.absent ? 'shown' : 'missing'}`);
@@ -752,6 +813,67 @@ function problems(what: string, kindergarten: boolean): string[] {
   return out;
 }
 
+/** What a caption draws: its letters across, its lines down. Its own box is wider (264 px). */
+function letters(cap: HTMLElement): Box {
+  const range = document.createRange();
+  range.selectNodeContents(cap);
+  // A drawn line's rect; a collapsed space's has no width.
+  const lines = [...range.getClientRects()].filter((r) => r.width >= 1);
+  const box = rect(cap) as Box;
+  const left = Math.min(...lines.map((r) => r.left));
+  const width = Math.max(...lines.map((r) => r.right)) - left;
+  return asBox({ left, top: box.t, width, height: box.h });
+}
+
+/** A card's ticket (#363): its pictures' size, its captions whole on one line each, nothing touching. */
+function ticketProblems(li: HTMLElement, kindergarten: boolean): string[] {
+  const out: string[] = [];
+  const ticket = rect(one('.ni-place-tag', li));
+  const friend = rect(one('svg[data-pebbling]', li));
+  const speaker = rect(one('.ni-card__speaker button', li));
+  if (!ticket || !friend || !speaker) return ['a card without its ticket, friend or speaker'];
+  for (const svg of li.querySelectorAll('.ni-place-tag > svg')) {
+    const r = rect(svg);
+    if (!r || r.w < 30 - 0.5 || Math.abs(r.w - r.h) > 0.5)
+      out.push(`a ticket's picture is ${r?.w.toFixed(1)} × ${r?.h.toFixed(1)} px`);
+  }
+  if (ticket.l - friend.r < 4)
+    out.push(`the ticket is ${(ticket.l - friend.r).toFixed(1)} px from the friend`);
+  if (speaker.l - ticket.r < 4)
+    out.push(`the ticket is ${(speaker.l - ticket.r).toFixed(1)} px from the speaker`);
+  const caps = all('.ni-card__place .ni-caption', li);
+  if (caps.length !== (kindergarten ? 0 : 2)) out.push(`${caps.length} captions`);
+  for (const cap of caps) {
+    const c = letters(cap);
+    const text = cap.textContent?.trim();
+    if (c.h > 1.5 * Number.parseFloat(getComputedStyle(cap).fontSize)) out.push(`"${text}" wraps`);
+    const card = rect(li) as Box;
+    if (c.l < card.l - 0.5 || c.r > card.r + 0.5) out.push(`"${text}" leaves its card`);
+    if (c.t - ticket.b < 4 - 0.5)
+      out.push(`"${text}" is ${(c.t - ticket.b).toFixed(1)} px under the ticket`);
+    for (const [name, b] of [
+      ['friend', friend],
+      ['speaker', speaker],
+    ] as const) {
+      const dx = Math.max(c.l - b.r, b.l - c.r);
+      const dy = Math.max(c.t - b.b, b.t - c.b);
+      if (Math.max(dx, dy) < 4 - 0.5)
+        out.push(`"${text}" is ${Math.max(dx, dy).toFixed(1)} px from the ${name}`);
+    }
+  }
+  return out;
+}
+
+/** The px over "more" that no card's press reaches, counted up to 13 (12 is the least, 06 §4). */
+function airOverMore(more: HTMLElement): number {
+  const m = rect(more) as Box;
+  for (let up = 1; up <= 12; up += 1)
+    for (let x = m.l; x <= m.r; x += 4)
+      if (document.elementFromPoint(x, m.t - up)?.closest('[data-testid="requests"] button'))
+        return up - 1;
+  return 13;
+}
+
 /** How much the suggested bubble's pulse widens it at its largest (0.05 for scale(1.05)). */
 function pulseGrowth(bubble: HTMLElement): number {
   const anim = bubble.getAnimations().find((a) => a instanceof CSSAnimation) as
@@ -808,6 +930,585 @@ describe('the fit check itself', () => {
       row.remove();
     }
   });
+});
+
+describe('requests that look alike are told apart (#363) at', () => {
+  // The first and the third are really the same offer; the second is other work.
+  const ITEMS = ['ADD.01.t3', 'ADD.05.t3', 'ADD.01.t3'];
+  // The widest place names, and the one that wrapped at 960 × 600.
+  const PLACES = ['ten-boat-dock', 'weigh-station'];
+  /** The end of the name of a card that has a twin. */
+  const TWIN = / Another card is the same\.$/;
+  for (const [w, h] of VIEWPORTS)
+    it(`${w}x${h}, both modes: by picture, caption and name, paged and heard without a start`, async () => {
+      await page.viewport(w, h);
+      const failing: string[] = [];
+      try {
+        for (const [grade, mode] of MODES)
+          for (const place of PLACES) {
+            const what = `${w}x${h} ${mode}, ${place}`;
+            COUNTS.alike = ITEMS;
+            COUNTS.place = place;
+            await show(grade, SCENES[0] as Scene);
+            const say = (m: string) => failing.push(`${what}: ${m}`);
+            failing.push(...problems(what, grade === 'K'));
+            const spoken = vi.spyOn((app as AppServices).audio, 'sayPhrases');
+            const home = path();
+            const seen = new Map<string, { name: string; picture: string }>();
+            for (let turn = 0; turn < 3 && seen.size < 3; turn += 1) {
+              const lis = all('[data-testid="requests"] > li');
+              // Two alternatives at once on every tablet (one was all 960 × 600 had). 1000 × 700
+              // is no tablet but the allowance's edge: there seven pictures take two rows.
+              const tablet = w !== 1000;
+              // All three where the design viewport and the 1180 × 820 tablet have captions.
+              const least = grade !== 'K' && (h === 800 || h === 820) ? 3 : 2;
+              if (turn === 0 && tablet && lis.length < least) say(`${lis.length} of 3 cards show`);
+              for (const li of lis) {
+                const pick = one('[data-request]', li) as HTMLElement;
+                const id = pick.dataset.request ?? '';
+                const name = pick.getAttribute('aria-label') ?? '';
+                const picture =
+                  one('.ni-place-tag [data-activity]', li)?.dataset.activity ?? 'no picture';
+                // Heard where it is first shown, never started: its own work, place and twin.
+                if (!seen.has(id)) {
+                  spoken.mockClear();
+                  await userEvent.click(one('.ni-replay', li) as HTMLElement);
+                  await frames(4);
+                  const said = spoken.mock.calls.flatMap(([parts]) =>
+                    parts.flatMap((part) => ('id' in part ? [part.id] : [])),
+                  );
+                  for (const key of [`ui.activity.${picture}`, `game.building.${place}`])
+                    if (!said.includes(key)) say(`${id} is heard without ${key}`);
+                  if (said.includes('ui.activity.same-card') !== TWIN.test(name))
+                    say(`${id} is named "${name}" but heard as ${said.join(', ')}`);
+                  if (path() !== home || !li.isConnected) say(`hearing ${id} left the island`);
+                }
+                seen.set(id, { name, picture });
+                failing.push(...ticketProblems(li, grade === 'K').map((m) => `${what}: ${m}`));
+              }
+              const more = one('[data-testid="requests-more"] button');
+              if (!more) break;
+              const air = airOverMore(more);
+              if (air < 12) say(`a card takes presses ${air} px over "more"`);
+              await userEvent.click(more, { timeout: 5_000 });
+              await frames(6);
+              if (!document.activeElement?.matches('[data-request]'))
+                say('after "more" the focus is not on a card');
+            }
+            const [a, b, c] = ['alike-0', 'alike-1', 'alike-2'].map((id) => seen.get(id));
+            if (!a || !b || !c) say(`only ${[...seen.keys()].join(', ')} can be reached`);
+            else {
+              if (a.picture === b.picture) say(`both pictures are ${a.picture}`);
+              if (a.name === b.name) say(`both are named "${a.name}"`);
+              if (!TWIN.test(a.name) || !TWIN.test(c.name) || a.name !== c.name)
+                say(`the same offers are named "${a.name}" and "${c.name}"`);
+              if (TWIN.test(b.name)) say(`other work is named "${b.name}"`);
+            }
+          }
+      } finally {
+        COUNTS.alike = null;
+        root?.unmount();
+        root = null;
+      }
+      expect(failing).toEqual([]);
+    });
+});
+
+describe('two alternatives stand whole at once (#363) at', () => {
+  // Rooms where the activity's caption cost a card its place: seven pictures take two rows, or a
+  // weekly event's sign takes some of the column.
+  const ROOMS: {
+    w: number;
+    h: number;
+    count: number;
+    festival: boolean;
+    tower?: readonly number[];
+    text?: number;
+    /** A third request, of a Ten Turtle family, waiting behind "more": how many pictures it has. */
+    turtles?: number;
+  }[] = [
+    { w: 1024, h: 720, count: 7, festival: false },
+    { w: 1000, h: 700, count: 7, festival: false },
+    { w: 1133, h: 744, count: 3, festival: true },
+    // Eight and ten pictures take two rows at every width but the widest.
+    { w: 960, h: 650, count: 8, festival: false },
+    { w: 960, h: 650, count: 10, festival: false },
+    { w: 1180, h: 790, count: 10, festival: true },
+    // The second card the Puzzle Tower's: its lone piece is as tall as two rows of pictures.
+    { w: 960, h: 645, count: 10, festival: false, tower: [1] },
+    // Larger browser text, where a card's captions grow but what setting it closer saves does not.
+    { w: 960, h: 665, count: 10, festival: false, text: 20 },
+    // A taller card behind "more" sets the column tight. In a wide column eight pictures keep their
+    // one row then (their cells only get smaller), so the first two cards still stand whole.
+    { w: 1280, h: 624, count: 8, festival: false, turtles: 10 },
+  ];
+  for (const { w, h, count, festival, tower = [], text = 16, turtles } of ROOMS)
+    it(`${w}x${h}, ${count} pictures${tower.length > 0 ? ' and a tower’s piece' : ''}${festival ? ' under an event’s sign' : ''}${text > 16 ? `, browser text ${text} px` : ''}${turtles ? `, a Ten Turtle family’s ${turtles} waiting` : ''}`, async () => {
+      await page.viewport(w, h);
+      const what = `${w}x${h}`;
+      const failing: string[] = [];
+      try {
+        COUNTS.alike = ['ADD.01.t3', 'ADD.05.t3', ...(turtles ? ['ADD.08.t2'] : [])];
+        COUNTS.place = 'road-crew';
+        COUNTS.tower = tower;
+        if (turtles) COUNTS.who = ['marlo', 'marlo', 'tenley'];
+        browserText(text);
+        // The road done in the larger text's room: the next stone's button would take its height.
+        const roadDone = text > 16;
+        const counts = [count, count, ...(turtles ? [turtles] : [])];
+        await show('2', { ...(SCENES[0] as Scene), counts, festival, roadDone });
+        const lis = all('[data-testid="requests"] > li');
+        if (turtles && !lis.every((li) => li.hasAttribute('data-tight')))
+          failing.push(`${what}: the column is not set tight, so this shows nothing`);
+        if (lis.length !== 2) failing.push(`${what}: ${lis.length} of 2 cards show`);
+        // The rest of the home is checked at the usual text only: at 20 px main's own corner captions
+        // already reach 4.4 px past a 665 px tall screen.
+        if (text === 16) failing.push(...problems(what, false));
+        const list = rect(one('[data-testid="requests"]')) as Box;
+        const last = rect(lis.at(-1) ?? null);
+        if (last && last.b > list.b + 0.05)
+          failing.push(`${what}: the last card ends ${(last.b - list.b).toFixed(2)} px low`);
+        for (const li of lis)
+          failing.push(...ticketProblems(li, false).map((m) => `${what}: ${m}`));
+      } finally {
+        browserText(null);
+        COUNTS.alike = null;
+        COUNTS.tower = [];
+        COUNTS.who = ['marlo'];
+        root?.unmount();
+        root = null;
+      }
+      expect(failing).toEqual([]);
+    });
+});
+
+/**
+ * No card is taller, set as close as it goes, than it was before the activity's caption (#363). So
+ * whatever cards ask together, the closest setting shows as many as before, and the column takes it
+ * where a looser one shows fewer. Every kind of card: one row of pictures, two, and the Puzzle
+ * Tower's lone piece, each asked by a friend up to ten and by Ten Turtle families of 40, 17 and 10.
+ * With larger browser text too, where the captions grow and what closer setting saves does not.
+ * `HEIGHT_BEFORE` is main's (7bad6cd2; 008f6be8 at the larger sizes), by this same test: the least
+ * it stood at, with a place whose name takes one line.
+ */
+const TEXT_SIZES = [16, 20, 24, 32] as const;
+const KINDS = ['three', 'seven', 'ten', 'tower'] as const;
+const ASKERS = ['marlo', 'fenno', 'pom', 'tenley'] as const;
+const HEIGHT_BEFORE: Record<string, readonly number[]> = {
+  '960x600 three': [163.55, 247.55, 257.28, 303.47],
+  '960x600 seven': [163.55, 247.55, 257.28, 303.47],
+  '960x600 ten': [188.55, 272.55, 282.28, 328.47],
+  '960x600 tower': [182.55, 266.55, 276.28, 322.47],
+  '960x700 three': [163.55, 247.55, 257.28, 303.47],
+  '960x700 seven': [197.55, 281.55, 291.28, 337.47],
+  '960x700 ten': [197.55, 281.55, 291.28, 337.47],
+  '960x700 tower': [183.55, 267.55, 277.28, 323.47],
+  '1024x768 three': [163.55, 247.55, 257.28, 303.47],
+  '1024x768 seven': [197.55, 281.55, 291.28, 337.47],
+  '1024x768 ten': [197.55, 281.55, 291.28, 337.47],
+  '1024x768 tower': [183.55, 267.55, 277.28, 323.47],
+  '1280x800 three': [163.55, 247.55, 257.28, 303.47],
+  '1280x800 seven': [163.55, 247.55, 257.28, 303.47],
+  '1280x800 ten': [197.55, 281.55, 291.28, 337.47],
+  '1280x800 tower': [183.55, 267.55, 277.28, 323.47],
+  '960x600 three 20px': [168.44, 252.44, 262.18, 308.36],
+  '960x600 seven 20px': [168.44, 252.44, 262.18, 308.36],
+  '960x600 ten 20px': [193.44, 277.44, 287.18, 333.36],
+  '960x600 tower 20px': [211.88, 295.88, 305.61, 351.8],
+  '960x700 three 20px': [168.44, 252.44, 262.18, 308.36],
+  '960x700 seven 20px': [202.44, 286.44, 296.18, 342.36],
+  '960x700 ten 20px': [202.44, 286.44, 296.18, 342.36],
+  '960x700 tower 20px': [212.88, 296.88, 306.61, 352.8],
+  '1024x768 three 20px': [168.44, 252.44, 262.18, 308.36],
+  '1024x768 seven 20px': [202.44, 286.44, 296.18, 342.36],
+  '1024x768 ten 20px': [202.44, 286.44, 296.18, 342.36],
+  '1024x768 tower 20px': [212.88, 296.88, 306.61, 352.8],
+  '1280x800 three 20px': [168.44, 252.44, 262.18, 308.36],
+  '1280x800 seven 20px': [168.44, 252.44, 262.18, 308.36],
+  '1280x800 ten 20px': [202.44, 286.44, 296.18, 342.36],
+  '1280x800 tower 20px': [212.88, 296.88, 306.61, 352.8],
+  '960x600 three 24px': [202.63, 286.63, 296.36, 342.55],
+  '960x600 seven 24px': [202.63, 286.63, 296.36, 342.55],
+  '960x600 ten 24px': [227.63, 311.63, 321.36, 367.55],
+  '960x600 tower 24px': [221.63, 305.63, 315.36, 361.55],
+  '960x700 three 24px': [202.63, 286.63, 296.36, 342.55],
+  '960x700 seven 24px': [236.63, 320.63, 330.36, 376.55],
+  '960x700 ten 24px': [236.63, 320.63, 330.36, 376.55],
+  '960x700 tower 24px': [222.63, 306.63, 316.36, 362.55],
+  '1024x768 three 24px': [202.63, 286.63, 296.36, 342.55],
+  '1024x768 seven 24px': [236.63, 320.63, 330.36, 376.55],
+  '1024x768 ten 24px': [236.63, 320.63, 330.36, 376.55],
+  '1024x768 tower 24px': [222.63, 306.63, 316.36, 362.55],
+  '1280x800 three 24px': [202.63, 286.63, 296.36, 342.55],
+  '1280x800 seven 24px': [202.63, 286.63, 296.36, 342.55],
+  '1280x800 ten 24px': [236.63, 320.63, 330.36, 376.55],
+  '1280x800 tower 24px': [222.63, 306.63, 316.36, 362.55],
+  '960x600 three 32px': [222.19, 310.99, 315.93, 362.11],
+  '960x600 seven 32px': [222.19, 310.99, 315.93, 362.11],
+  '960x600 ten 32px': [247.19, 335.99, 340.93, 387.11],
+  '960x600 tower 32px': [241.19, 329.99, 334.93, 381.11],
+  '960x700 three 32px': [222.19, 310.99, 315.93, 362.11],
+  '960x700 seven 32px': [256.19, 344.99, 349.93, 396.11],
+  '960x700 ten 32px': [256.19, 344.99, 349.93, 396.11],
+  '960x700 tower 32px': [242.19, 330.99, 335.93, 382.11],
+  '1024x768 three 32px': [222.19, 310.99, 315.93, 362.11],
+  '1024x768 seven 32px': [256.19, 344.99, 349.93, 396.11],
+  '1024x768 ten 32px': [256.19, 344.99, 349.93, 396.11],
+  '1024x768 tower 32px': [242.19, 330.99, 335.93, 382.11],
+  '1280x800 three 32px': [222.19, 310.99, 315.93, 362.11],
+  '1280x800 seven 32px': [222.19, 310.99, 315.93, 362.11],
+  '1280x800 ten 32px': [256.19, 344.99, 349.93, 396.11],
+  '1280x800 tower 32px': [242.19, 330.99, 335.93, 382.11],
+};
+describe('no card is taller at its closest than before (#363), at', () => {
+  for (const [w, h] of [
+    [960, 600],
+    [960, 700],
+    [1024, 768],
+    [1280, 800],
+  ] as const)
+    it(`${w}x${h}`, async () => {
+      await page.viewport(w, h);
+      const heights: Record<string, number[]> = {};
+      const at = (kind: string, px: number) => `${w}x${h} ${kind}${px > 16 ? ` ${px}px` : ''}`;
+      try {
+        COUNTS.alike = KINDS.flatMap(() => ASKERS.map(() => 'ADD.01.t3'));
+        COUNTS.place = 'road-crew';
+        COUNTS.who = ASKERS;
+        COUNTS.tower = ASKERS.map((_, i) => 3 * ASKERS.length + i);
+        await show('2', {
+          ...(SCENES[0] as Scene),
+          counts: [3, 7, 10].flatMap((n) => ASKERS.map(() => n)),
+        });
+        for (const px of TEXT_SIZES) {
+          browserText(px);
+          await frames(3);
+          for (const [k, kind] of KINDS.entries())
+            heights[at(kind, px)] = ASKERS.map((_, i) =>
+              Math.min(
+                ...all(`[data-ghost="alike-${k * ASKERS.length + i}"]`).map((c) =>
+                  Number.parseFloat(getComputedStyle(c).height),
+                ),
+              ),
+            );
+        }
+      } finally {
+        browserText(null);
+        COUNTS.alike = null;
+        COUNTS.who = ['marlo'];
+        COUNTS.tower = [];
+        root?.unmount();
+        root = null;
+      }
+      if (import.meta.env.VITE_HUBFIT_COUNTS === '1') {
+        await commands.writeFile(
+          `../../node_modules/.hubfit/heights-${w}x${h}.json`,
+          JSON.stringify(heights),
+        );
+        return;
+      }
+      const failing = TEXT_SIZES.flatMap((px) => KINDS.map((kind) => at(kind, px))).flatMap((key) =>
+        ASKERS.flatMap((who, i) => {
+          const now = heights[key]?.[i] as number;
+          const before = HEIGHT_BEFORE[key]?.[i] as number;
+          return now <= before + 0.01 ? [] : [`${key}, ${who}: ${now} px, ${before} before`];
+        }),
+      );
+      expect(failing).toEqual([]);
+    });
+});
+
+/**
+ * As many whole cards as before the activity's caption, at every size (#363): the heights from 600
+ * to 900 px in landscape, with cards of three, seven and ten pictures (two rows), of Ten Turtle
+ * families, and of ten pictures beside the Puzzle Tower's, with and without an event's sign. A card is whole when its own box ends in the column:
+ * on a short screen under the sign, a family's card alone can be too tall. (The list's scroll
+ * height would not tell: it also counts a caption's unseen letter box, about 4 px under a card.)
+ * `BEFORE` is what the column showed without the caption (main at 7bad6cd2), measured by this same
+ * sweep in steps of 4 px: each `height:cards` from which the count was another, at 960 px wide, at
+ * 1024 (1133 and 1180 were the same) and at 1280. Kindergarten has no captions and showed the same
+ * before and after: larger steps, as at the widths between.
+ * Evidence only: `VITE_HUBFIT_COUNTS=1` saves the counts under node_modules.
+ */
+const SWEEP_WIDTHS = [960, 1024, 1133, 1180, 1280];
+const SWEEP_CARDS: Record<
+  string,
+  { who: readonly string[]; count: number; tower?: readonly number[] }
+> = {
+  three: { who: ['marlo'], count: 3 },
+  seven: { who: ['marlo'], count: 7 },
+  ten: { who: ['marlo'], count: 10 },
+  turtles: { who: ['fenno', 'horo', 'tenley'], count: 7 },
+  'ten turtles': { who: ['fenno', 'horo', 'tenley'], count: 10 },
+  'ten and a tower': { who: ['marlo'], count: 10, tower: [1] },
+};
+const BEFORE: Record<string, readonly [at960: string, at1024: string, at1280: string]> = {
+  'text three': ['600:2 800:3', '600:1 624:2 800:3', '600:1 624:2 800:3'],
+  'text three sign': ['600:1 692:2 700:1 720:2 896:3', '600:1 720:2 896:3', '600:1 720:2 896:3'],
+  'text seven': ['600:2', '600:1 624:2', '600:1 624:2 800:3'],
+  'text seven sign': ['600:1 692:2 700:1 788:2', '600:1 788:2', '600:1 720:2 896:3'],
+  'text ten': ['600:1 648:2', '600:1 676:2', '600:1 676:2'],
+  'text ten sign': ['600:1 788:2', '600:1 788:2', '600:1 788:2'],
+  'text turtles': ['600:1 680:2 700:1 776:2', '600:1 776:2', '600:1 708:2'],
+  'text turtles sign': ['600:1 872:2', '600:0 628:1 872:2', '600:0 628:1 804:2'],
+  'text ten turtles': ['600:1 776:2', '600:1 776:2', '600:1 776:2'],
+  'text ten turtles sign': ['600:0 624:1 872:2', '600:0 652:1 872:2', '600:0 652:1 872:2'],
+  'text ten and a tower': ['600:1 640:2 888:3', '600:1 668:2 888:3', '600:1 668:2 888:3'],
+  'text ten and a tower sign': ['600:1 776:2', '600:1 776:2', '600:1 776:2'],
+  'text ten 20px': ['600:1 752:2', '600:1 752:2', '600:1 752:2'],
+  'text ten 20px sign': ['600:1 848:2', '600:0 624:1 848:2', '600:0 624:1 848:2'],
+  'text ten and a tower 20px': ['600:1 764:2', '600:1 764:2', '600:1 764:2'],
+  'text ten and a tower 20px sign': ['600:1 860:2', '600:0 624:1 860:2', '600:0 624:1 860:2'],
+  'text ten 24px': ['600:1 880:2', '600:1 852:2', '600:1 852:2'],
+  'text ten 24px sign': ['600:0 680:1 700:0 728:1', '600:0 688:1', '600:0 688:1'],
+  'text ten and a tower 24px': ['600:1 868:2', '600:1 836:2', '600:1 836:2'],
+  'text ten and a tower 24px sign': ['600:0 680:1 700:0 728:1', '600:0 688:1', '600:0 688:1'],
+  'kindergarten three': ['600:2 796:3', '600:2 796:3', '600:2 796:3'],
+  'kindergarten three sign': ['600:1 708:2 900:3', '600:1 708:2 900:3', '600:1 708:2 900:3'],
+  'kindergarten seven': ['600:2 852:3', '600:2 852:3', '600:2 796:3'],
+  'kindergarten seven sign': ['600:1 744:2', '600:1 744:2', '600:1 708:2 900:3'],
+  'kindergarten ten': ['600:1 604:2 852:3', '600:1 604:2 852:3', '600:1 604:2 852:3'],
+  'kindergarten ten sign': ['600:1 744:2', '600:1 744:2', '600:1 744:2'],
+  'kindergarten turtles': [
+    '600:1 692:2 700:1 740:2',
+    '600:1 692:2 700:1 740:2',
+    '600:1 692:2 700:1 704:2',
+  ],
+  'kindergarten turtles sign': ['600:0 608:1 844:2', '600:0 608:1 844:2', '600:0 608:1 808:2'],
+  'kindergarten ten turtles': ['600:1 740:2', '600:1 740:2', '600:1 740:2'],
+  'kindergarten ten turtles sign': ['600:0 612:1 844:2', '600:0 612:1 844:2', '600:0 612:1 844:2'],
+};
+const cardsBefore = (key: string, w: number, h: number) =>
+  (BEFORE[key]?.[w < 1024 ? 0 : w < 1280 ? 1 : 2] ?? '')
+    .split(' ')
+    .map((step) => step.split(':').map(Number))
+    .findLast(([from]) => h >= (from as number))?.[1] as number;
+/** One sweep, by itself a test: `text` is the browser's text size. */
+function sweepCards(
+  grade: (typeof MODES)[number][0],
+  mode: string,
+  cards: string,
+  { who, count, tower = [] }: (typeof SWEEP_CARDS)[string],
+  text = 16,
+) {
+  const COUNT = import.meta.env.VITE_HUBFIT_COUNTS === '1';
+  const named = `${mode} ${cards}${text > 16 ? ` ${text}px` : ''}`;
+  it(named.replace(' ', ', '), async () => {
+    const failing: string[] = [];
+    const seen: Record<string, Record<number, [height: number, cards: number][]>> = {};
+    try {
+      browserText(text);
+      for (const festival of [false, true]) {
+        const key = `${named}${festival ? ' sign' : ''}`;
+        COUNTS.alike = ['ADD.01.t3', 'ADD.05.t3', 'ADD.08.t2'];
+        COUNTS.place = 'road-crew';
+        COUNTS.who = who;
+        COUNTS.tower = tower;
+        await page.viewport(1024, 700);
+        await show(grade, {
+          ...(SCENES[0] as Scene),
+          counts: [count, count, count],
+          festival,
+        });
+        for (const w of SWEEP_WIDTHS) {
+          const steps: [height: number, cards: number][] = [];
+          const fine = COUNT || (grade !== 'K' && (w === 1024 || w === 1280));
+          for (let h = 600; h <= 900; h += fine ? 4 : 20) {
+            await page.viewport(w, h);
+            await frames(3);
+            const list = one('[data-testid="requests"]') as HTMLElement;
+            const past =
+              (list.lastElementChild as HTMLElement).getBoundingClientRect().bottom -
+              list.getBoundingClientRect().bottom;
+            const n = list.children.length - (past > 0.05 ? 1 : 0);
+            if (n !== steps.at(-1)?.[1]) steps.push([h, n]);
+            if (COUNT) continue;
+            const before = cardsBefore(key, w, h);
+            if (!(n >= before))
+              failing.push(`${key} ${w}x${h}: ${n} whole cards, ${before} before`);
+            if (past > 0.05 && n > 0)
+              failing.push(`${key} ${w}x${h}: the last card ends ${past.toFixed(2)} px low`);
+          }
+          seen[key] = { ...seen[key], [w]: steps };
+        }
+      }
+    } finally {
+      browserText(null);
+      COUNTS.alike = null;
+      COUNTS.tower = [];
+      COUNTS.who = ['marlo'];
+      root?.unmount();
+      root = null;
+    }
+    if (COUNT)
+      await commands.writeFile(
+        `../../node_modules/.hubfit/counts-${named.replace(' ', '-')}.json`,
+        JSON.stringify(seen),
+      );
+    else expect(failing).toEqual([]);
+  });
+}
+describe('no height shows fewer whole cards than before (#363):', () => {
+  for (const [grade, mode] of MODES)
+    for (const [cards, column] of Object.entries(SWEEP_CARDS)) {
+      // Without captions nothing about a card changed: the mixed column is for text mode.
+      if (grade === 'K' && column.tower) continue;
+      sweepCards(grade, mode, cards, column);
+    }
+});
+// The tallest cards again with the browser's text enlarged.
+describe('larger browser text shows no fewer whole cards than before (#363):', () => {
+  for (const text of [20, 24])
+    for (const cards of ['ten', 'ten and a tower'])
+      sweepCards('2', 'text', cards, SWEEP_CARDS[cards] as (typeof SWEEP_CARDS)[string], text);
+});
+
+/**
+ * Every place's and every activity's name, on the kinds of card that show it, set as close as the
+ * column may set it, in both orientations and with the browser's text up to twice its size (#363):
+ * the letters stay in their card, off the friend, the family's number, the tag and the speaker,
+ * and take one line at the usual size. The caption's own box, wider than its letters, stays in the
+ * card too and takes no press. The parent lock grows with the text (the column keeps 64 px for it)
+ * and can lie over a name's end; the lock, "more", the speakers and the cards still take a press on
+ * their middle, on the fullest screens too, and halfway out to each side up to 24 px text. (At 32 px
+ * the lock is 128 px wide and covers the end of "more" on small screens, as it did before, and at
+ * 960x600 the lower part of the speaker of a Ten Turtle family's card, more of which it covered.)
+ */
+describe('every caption stays in its card at every text size (#363), at', () => {
+  const WHO = ['marlo', 'tenley'];
+  const ROOMS = [
+    [960, 600],
+    [1024, 768],
+    [1280, 800],
+    [800, 1280],
+    [768, 1024],
+  ] as const;
+  for (const [w, h] of ROOMS)
+    it(`${w}x${h}, under an event’s sign: every button can be pressed`, async () => {
+      const failing: string[] = [];
+      try {
+        await page.viewport(w, h);
+        for (const who of WHO) {
+          COUNTS.alike = ['ADD.05.t2', 'DAT.02.t1', 'ADD.01.t3'];
+          COUNTS.places = ['weigh-station', 'clock-tower', 'garden-terraces'];
+          COUNTS.who = [who];
+          await show('2', { ...(SCENES[1] as Scene), counts: [10, 10, 10], festival: true });
+          for (const text of TEXT_SIZES) {
+            browserText(text);
+            await frames(4);
+            const lis = all('[data-testid="requests"] > li');
+            // Each button and what is pressed on it: a card by its bubble.
+            const presses: [name: string, button: Element | null, on: Element | null][] = [
+              ['the lock', one('[data-testid="home-gate"] button'), null],
+              ['"more"', one('[data-testid="requests-more"] button'), null],
+              ...lis.flatMap((li, i): [string, Element | null, Element | null][] => [
+                [`speaker ${i + 1}`, one('.ni-card__speaker button', li), null],
+                [`card ${i + 1}`, one('[data-request]', li), one('.ni-bubble', li)],
+              ]),
+            ];
+            for (const [name, button, on] of presses) {
+              const b = rect(on ?? button);
+              if (!button || !b) {
+                if (name !== '"more"' || lis.length < 3)
+                  failing.push(`${who}, ${text} px: no ${name}`);
+                continue;
+              }
+              const halfway: [number, number][] = [
+                [b.cx - b.w / 4, b.cy],
+                [b.cx + b.w / 4, b.cy],
+                [b.cx, b.cy - b.h / 4],
+                [b.cx, b.cy + b.h / 4],
+              ];
+              for (const [x, y] of [[b.cx, b.cy] as const, ...(text < 32 ? halfway : [])]) {
+                const hit = document.elementFromPoint(x, y)?.closest('button');
+                if (hit !== button)
+                  failing.push(
+                    `${who}, ${text} px: ${name} pressed at ${px(x)}, ${px(y)} is ${hit ? label(hit) : 'nothing'}`,
+                  );
+              }
+            }
+          }
+          browserText(null);
+        }
+      } finally {
+        browserText(null);
+        COUNTS.alike = null;
+        COUNTS.places = null;
+        COUNTS.who = ['marlo'];
+        root?.unmount();
+        root = null;
+      }
+      expect(failing).toEqual([]);
+    });
+  for (const [w, h] of ROOMS)
+    it(`${w}x${h}`, async () => {
+      const failing: string[] = [];
+      try {
+        await page.viewport(w, h);
+        await show('2', SCENES[0] as Scene);
+        const { gameData, graph } = (app as AppServices).content.store;
+        const template = new Map<string, string>();
+        for (const [id, t] of Object.entries(graph.templates)) template.set(t.format, id);
+        const items = [...template.values()];
+        const places = gameData.buildings.flatMap((b) => (b.workshopId ? [b.workshopId] : []));
+        const longest = 'weigh-station';
+        // Every place asked for by a friend up to ten and by a family, then every activity.
+        const cards = [
+          ...WHO.flatMap((who) => places.map((place, i) => ({ who, place, item: items[i] }))),
+          ...items.map((item) => ({ who: 'marlo', place: longest, item })),
+        ];
+        COUNTS.alike = cards.map((c) => c.item as string);
+        COUNTS.places = cards.map((c) => c.place);
+        COUNTS.who = cards.map((c) => c.who);
+        // Three pictures and ten in turn: a column with a card of ten may set its cards tight.
+        await show('2', { ...(SCENES[0] as Scene), counts: cards.map((_, i) => (i % 2 ? 10 : 3)) });
+        const named = new Set<string>();
+        for (const text of TEXT_SIZES) {
+          browserText(text);
+          await frames(3);
+          for (const card of all('[data-ghost]')) {
+            const box = rect(card) as Box;
+            const caps = all('.ni-card__place .ni-caption', card);
+            if (caps.length !== 2) failing.push(`${caps.length} captions`);
+            for (const cap of caps) {
+              const c = letters(cap);
+              const name = cap.textContent?.trim() ?? '';
+              named.add(name);
+              const say = (m: string) =>
+                failing.push(`${text} px, ${card.dataset.setting ?? 'roomy'}: "${name}" ${m}`);
+              if (c.l < box.l - 0.5 || c.r > box.r + 0.5) say('leaves its card');
+              const own = rect(cap) as Box;
+              if (own.l < box.l - 0.5 || own.r > box.r + 0.5) say('has a box wider than its card');
+              if (getComputedStyle(cap).pointerEvents !== 'none') say('takes presses');
+              if (text === 16 && c.h > 1.5 * 17) say('wraps');
+              for (const part of [
+                'svg[data-pebbling]',
+                '[data-family-tag]',
+                '.ni-place-tag',
+                '.ni-card__speaker button',
+              ]) {
+                const p = rect(one(part, card));
+                if (!p) continue;
+                const across = Math.min(c.r, p.r) - Math.max(c.l, p.l);
+                const down = Math.min(c.b, p.b) - Math.max(c.t, p.t);
+                if (Math.min(across, down) > 0.5)
+                  say(`lies ${px(across)} × ${px(down)} on ${part}`);
+              }
+            }
+          }
+        }
+        if (named.size !== places.length + items.length)
+          failing.push(`${named.size} names of ${places.length} places and ${items.length} items`);
+      } finally {
+        browserText(null);
+        COUNTS.alike = null;
+        COUNTS.places = null;
+        COUNTS.who = ['marlo'];
+        root?.unmount();
+        root = null;
+      }
+      expect(failing).toEqual([]);
+    });
 });
 
 describe('the island home lines up at', () => {

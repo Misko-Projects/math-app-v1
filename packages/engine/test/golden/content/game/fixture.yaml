@@ -64,7 +64,7 @@ residents:
     species: hermit crab
     number: 1
     palette: coral
-    lines: [res.nib.hello]
+    lines: [res.nib.hello, res.nib.thanks]
     affinity: [road-crew]
     arrival: { via: start, unlock: { start: true } }
     starterBuddy: true
@@ -73,7 +73,7 @@ residents:
     species: snail
     number: 2
     palette: moss
-    lines: [res.tuck.hello]
+    lines: [res.tuck.hello, res.tuck.thanks]
     affinity: [lantern-grove]
     arrival: { via: home, home: shell-cottage, unlock: { building: shell-cottage } }
     starterBuddy: true
@@ -82,7 +82,7 @@ residents:
     species: starfish
     number: 5
     palette: sunset
-    lines: [res.marlo.hello]
+    lines: [res.marlo.hello, res.marlo.thanks]
     affinity: [ten-boat-dock]
     arrival: { via: ferry, unlock: { building: ten-boat-dock } }
     starterBuddy: false
@@ -92,7 +92,7 @@ residents:
     number: 10
     family: tens
     palette: sea-glass
-    lines: [res.tenley.hello]
+    lines: [res.tenley.hello, res.tenley.thanks]
     affinity: [ten-boat-dock]
     arrival: { via: ferry, unlock: { skill: CPS.03, atLeast: practiced } }
     starterBuddy: false

@@ -1,7 +1,11 @@
+import type { ItemFormat } from '@number-island/shared';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import { ActivityPicture } from '../art/activities/ActivityPicture';
 import type { PebblingSpec } from '../art/characters/pebbling';
 import { inkBox } from '../art/core/inkBox';
+import { MATERIAL_IDS } from '../art/materials';
 import { expectTargetSize } from '../test-support/storyHelpers';
 import type { AgeMode } from '../tokens/tokens';
 import { LONE_PIECE_CLEAR, type RequestCardInfo, RequestColumn } from './RequestColumn';
@@ -80,6 +84,7 @@ function drawnBox(cell: Element) {
     left,
     top,
     right: left + b.width * k,
+    bottom: top + b.height * k,
     long: Math.max(b.width, b.height) * k,
     row: cell.getBoundingClientRect().top,
   };
@@ -253,6 +258,25 @@ export const FamilyAsking: Story = {
   },
 };
 
+/**
+ * What a part draws. A caption's own box is wider than its letters and lies beside the friend
+ * (#363, it takes no press): its letters across and its lines down.
+ */
+function drawn(el: Element): { left: number; right: number; top: number; bottom: number } {
+  const box = el.getBoundingClientRect();
+  if (!el.matches('.ni-card__place > .ni-caption')) return box;
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const lines = [...range.getClientRects()].filter((r) => r.width > 0);
+  if (lines.length === 0) return box;
+  return {
+    left: Math.min(...lines.map((r) => r.left)),
+    right: Math.max(...lines.map((r) => r.right)),
+    top: box.top,
+    bottom: box.bottom,
+  };
+}
+
 /** A card's parts that must each have their own room (#34): none may lie on another. */
 async function expectPartsApart(canvasElement: HTMLElement, discs = 0) {
   const cards = canvasElement.querySelectorAll('[data-testid="requests"] > li');
@@ -262,10 +286,11 @@ async function expectPartsApart(canvasElement: HTMLElement, discs = 0) {
       ['friend', li.querySelector('[data-request] svg[data-pebbling]')],
       ['badge', li.querySelector('[data-family-tag]')],
       ['tag', li.querySelector('.ni-place-tag')],
+      ['activity caption', li.querySelector('[data-activity-caption]')],
       ['caption', li.querySelector('[data-place-caption]')],
       ['speaker', li.querySelector('.ni-replay')],
     ].filter((p): p is [string, Element] => p[1] !== null);
-    const boxes = parts.map(([name, el]) => [name, el.getBoundingClientRect()] as const);
+    const boxes = parts.map(([name, el]) => [name, drawn(el)] as const);
     for (let i = 0; i < boxes.length; i += 1)
       for (let j = i + 1; j < boxes.length; j += 1) {
         const [an, a] = boxes[i] as (typeof boxes)[number];
@@ -371,6 +396,68 @@ export const PlacesNeverOverlap: Story = {
   },
 };
 
+const frames = async (n: number) => {
+  for (let i = 0; i < n; i += 1) await new Promise((r) => requestAnimationFrame(r));
+};
+
+function UnderASign() {
+  const [sign, setSign] = useState(false);
+  return (
+    <div className="bg-sea-light p-4">
+      <button type="button" onClick={() => setSign((s) => !s)}>
+        event
+      </button>
+      <div className="flex flex-col" style={{ width: 333, height: 477 }}>
+        <RequestColumn
+          requests={MOST.map((r) =>
+            placed({ ...r, pictures: r.pictures.slice(0, 3) }, 'garden-terraces'),
+          )}
+          onPick={() => {}}
+          onHear={() => {}}
+          screenHeight={744}
+          lead={sign ? <div style={{ height: 68, flex: 'none' }} data-testid="sign" /> : undefined}
+        />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The room changes under the cards (#363: the week's event sign comes in, then goes). The cards are
+ * set closer because that keeps the second one whole, and roomy again after. The frame that first
+ * has the new room is already drawn for it: this story's observer runs in that frame after the
+ * column's own and before the paint. No frame after it shows another setting.
+ */
+export const EventSignComesIn: Story = {
+  render: () => <UnderASign />,
+  play: async ({ canvasElement }) => {
+    const toggle = within(canvasElement).getByRole('button', { name: 'event' });
+    const list = canvasElement.querySelector('[data-testid="requests"]') as HTMLElement;
+    const now = () => ({
+      cards: list.children.length,
+      closer: list.querySelector('[data-dense]') !== null,
+      cut: list.scrollHeight > list.clientHeight + 1,
+    });
+    const roomy = { cards: 2, closer: false, cut: false };
+    await expect(now()).toEqual(roomy);
+    const resized: ReturnType<typeof now>[] = [];
+    const observer = new ResizeObserver(() => resized.push(now()));
+    observer.observe(list);
+    await frames(2);
+    for (const next of [{ cards: 2, closer: true, cut: false }, roomy]) {
+      resized.length = 0;
+      toggle.click();
+      await frames(2);
+      await expect(resized, 'before the paint').toEqual([next]);
+      for (let frame = 1; frame <= 6; frame += 1) {
+        await frames(1);
+        await expect(now(), `${frame} frames later`).toEqual(next);
+      }
+    }
+    observer.disconnect();
+  },
+};
+
 /** The same for the kindergartner: icons only, the speaker beside the card. */
 export const PlacesNeverOverlapK: Story = {
   globals: { ageMode: 'k' },
@@ -442,6 +529,139 @@ export const BeachAndTowerK: Story = {
     await expect(canvasElement.querySelector('svg[data-emblem="treasure-beach"]')).not.toBeNull();
     await expect(canvasElement.querySelector('svg[data-emblem="puzzle-tower"]')).not.toBeNull();
     await expectPartsApart(canvasElement);
+    await expectColumnFits(canvasElement, 'k');
+  },
+};
+
+/**
+ * Requests that look alike (#363): one friend, one thing, one count, one place, and work that
+ * differs. The ticket draws what each has the child do before the place, captioned from grade 1.
+ * At 960 × 600 two of them show at once, with the longest captions there are.
+ */
+const doing = (id: string, format: ItemFormat, words: string, place = 'weigh-station') => ({
+  ...placed({ ...request('Kip', crab, seven('plank')), id }, place),
+  label: `Kip Can you help me make some things? planks ${words} ${PLACE_NAMES[place]}`,
+  activity: { name: `ui.activity.${format}`, picture: <ActivityPicture format={format} /> },
+});
+const LOOK_ALIKES = [
+  doing('a', 'tenframe-fill', 'Ten frames'),
+  doing('b', 'balance', 'Make it balance'),
+  doing('c', 'measure-length', 'How long is it?'),
+];
+async function expectToldApart(canvasElement: HTMLElement, captions: string[]) {
+  const c = within(canvasElement);
+  const cards = c.getAllByRole('listitem');
+  await expect(cards).toHaveLength(2);
+  await expect(
+    cards.map((li) =>
+      li.querySelector('.ni-place-tag [data-activity]')?.getAttribute('data-activity'),
+    ),
+  ).toEqual(['tenframe-fill', 'balance']);
+  await expect(
+    cards.flatMap((li) =>
+      [...li.querySelectorAll('.ni-card__place .ni-caption')].map((x) => x.textContent?.trim()),
+    ),
+  ).toEqual(captions);
+  const names = cards.map((li) => li.querySelector('[data-request]')?.getAttribute('aria-label'));
+  await expect(new Set(names).size).toBe(2);
+  await expectPartsApart(canvasElement);
+}
+export const LookAlikesToldApart: Story = {
+  render: () => (
+    <div data-testid="look-alikes">
+      <InColumn requests={LOOK_ALIKES} at="960" mode="g" />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await expectToldApart(canvasElement, [
+      'Ten frames',
+      'Weigh Station and Lookout',
+      'Make it balance',
+      'Weigh Station and Lookout',
+    ]);
+    await expectColumnFits(canvasElement, 'g1-up');
+  },
+};
+const TWO_JOBS: [ItemFormat, string][] = [
+  ['tenframe-fill', 'Ten frames'],
+  ['number-bond', 'Number bonds'],
+];
+/**
+ * Ten pictures take two rows, which with two captions would cost the second card its place in the
+ * 395 px a 960 × 650 screen gives (#363): set tight, both stand whole. Every material, since each
+ * fills its cell differently: 22 px or more, and 8 px or more from the next, below it too. With
+ * room for both cards as every closer set card stands, they are: there too 22 px or more.
+ */
+export const TwoRowsSetTight: Story = {
+  render: () => (
+    <div className="flex flex-wrap">
+      {MATERIAL_IDS.map((art) => (
+        <div key={art} data-asks={art}>
+          <InColumn
+            requests={TWO_JOBS.map(([format, words]) => ({
+              ...doing(`${art} ${format}`, format, words, 'road-crew'),
+              pictures: Array.from({ length: 10 }, () => `material/${art}`),
+            }))}
+            at="960"
+            mode="g"
+          />
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const columns = [...canvasElement.querySelectorAll<HTMLElement>('[data-asks]')];
+    await expect(columns).toHaveLength(MATERIAL_IDS.length);
+    const list = (el: HTMLElement) => el.querySelector('[data-testid="requests"]') as HTMLElement;
+    const setRoom = async (px: number) => {
+      for (const el of columns) {
+        const area = el.querySelector('[data-testid="column-area"]') as HTMLElement;
+        area.style.height = `${area.offsetHeight + px - list(el).clientHeight}px`;
+      }
+      await frames(3);
+    };
+    await setRoom(395);
+    for (const el of columns) {
+      const what = el.dataset.asks as string;
+      await expect(list(el).children, what).toHaveLength(2);
+      await expect(list(el).querySelectorAll('[data-tight]'), what).toHaveLength(2);
+      await expectColumnFits(el, 'g1-up');
+      await expectPartsApart(el);
+      for (const card of list(el).querySelectorAll('[data-request]')) {
+        const pics = [...card.querySelectorAll('[data-picture]')].map(drawnBox);
+        const top = pics[0]?.row;
+        const above = Math.max(...pics.filter((p) => p.row === top).map((p) => p.bottom));
+        const under = pics.filter((p) => p.row !== top);
+        await expect(under, what).toHaveLength(3);
+        await expect(
+          Math.round(Math.min(...under.map((p) => p.top)) - above),
+          `${what}: drawn gap between the rows`,
+        ).toBeGreaterThanOrEqual(8);
+      }
+    }
+    await setRoom(440);
+    for (const el of columns) {
+      await expect(list(el).children, el.dataset.asks).toHaveLength(2);
+      await expect(list(el).querySelectorAll('[data-tight]'), el.dataset.asks).toHaveLength(0);
+      await expectColumnFits(el, 'g1-up');
+    }
+  },
+};
+export const LookAlikesToldApartK: Story = {
+  globals: { ageMode: 'k' },
+  parameters: { ui: { textLabels: false } },
+  render: () => (
+    <div data-short-screen>
+      <style>{'[data-short-screen] .ni-card[data-beside] { --target-icon: 84px; }'}</style>
+      <InColumn
+        requests={LOOK_ALIKES.map((r) => ({ ...r, pictures: r.pictures.slice(0, 4) }))}
+        at="960"
+        mode="k"
+      />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await expectToldApart(canvasElement, []);
     await expectColumnFits(canvasElement, 'k');
   },
 };

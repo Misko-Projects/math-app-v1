@@ -28,6 +28,7 @@ import type {
   BuildingId,
   ChildId,
   ChildProfile,
+  PhrasePart,
   PlannedRequest,
   Recipe,
 } from '@number-island/shared';
@@ -88,6 +89,7 @@ import { loadRunner, useRaise } from '@/runner/useRequestRunner';
 import { workshopFor } from '@/workshops/registry';
 import { ArrivalCard, useArrivals } from './ArrivalCard';
 import { ArrivedThings, arrivedLines } from './ArrivedThings';
+import type { ActivityCue } from './activityCue';
 import { BookIcon } from './book/BookIcon';
 import { HammerIcon, StoneChip, StorehouseIcon } from './building/BuildIcons';
 import { buildingName } from './building/rules';
@@ -309,6 +311,11 @@ export function IslandHub({
   const [mini, setMini] = useState<(PickedPlacement & { requestId: string }) | null>(null);
   /** The plan's verification reviews: assumed skills not attempted yet (04 §5 week one). */
   const [verifying, setVerifying] = useState<string[]>([]);
+  /** What each request has the child do (`activityCue.ts`, loaded with the plan). */
+  const [work, setWork] = useState<{
+    cues: ReadonlyMap<string, ActivityCue>;
+    module: typeof import('./activityCue');
+  } | null>(null);
   const requests = plan?.requests ?? null;
   const [storehouseOpen, setStorehouseOpen] = useState(false);
   const [bookOpen, setBookOpen] = useState(false);
@@ -646,8 +653,9 @@ export function IslandHub({
     let alive = true;
     (async () => {
       await moved;
-      const [engine, { offerHelpful }] = await Promise.all([
+      const [engine, activity, { offerHelpful }] = await Promise.all([
         import('@number-island/engine'),
+        import('./activityCue'),
         import('./askingFriend'),
       ]);
       // As it is now: the screen may not have heard of a write that is in the store already.
@@ -714,6 +722,16 @@ export function IslandHub({
       if (!alive) return;
       setVerifying([...checks].sort());
       setMini(placement);
+      // From the menu as it shows: another friend may ask now (#362), so other cards look alike.
+      setWork({
+        module: activity,
+        cues: activity.activityCues(
+          offered.requests,
+          graph.templates,
+          gameData,
+          placement?.requestId,
+        ),
+      });
       setPlan(offered);
       // Fetched ahead, so a tapped request never waits for its workshop (05 §2).
       void loadRunner().catch(() => {});
@@ -768,19 +786,26 @@ export function IslandHub({
     // A Ten Turtle family's number is its name, on its tag: said once, first.
     const resident = gameData.residents.find((r) => r.id === request.residentId);
     const family = familyNumber(resident ? pebblingFromResident(resident) : null);
-    // Where it is played, last (its building's own name clip), as the card shows it (#34).
+    // Where it is played (its building's own name clip), as the card shows it (#34).
     const place = requestPlace(request, gameData, island, mini?.requestId === request.id);
-    // One line, said now: it replaces what is being said (phrases would otherwise wait their
-    // turn), and whatever is said next (another speaker, a button's name) replaces all of it.
+    // What it has the child do, before the place; a card with a twin says so last (#363).
+    const cue = work?.cues.get(request.id);
+    // Said now: it replaces what is being said (phrases would otherwise wait their turn), and
+    // whatever is said next (another speaker, a button's name) replaces all of it. The activity is
+    // a line of its own: a line with a clip missing is all said by the device's voice, and the
+    // friend's and the place's keep their clips.
     audio.cancelSpeech();
-    void audio
-      .sayPhrases([
+    const lines: PhrasePart[][] = [
+      [
         ...(family !== null ? [{ number: family }] : []),
         { id: request.narration },
         ...names.map((id) => ({ id })),
-        ...(place ? [{ id: place.name }] : []),
-      ])
-      .catch(() => {});
+      ],
+      ...(work && cue ? [[{ id: work.module.activityName(cue.format) }]] : []),
+      ...(place ? [[{ id: place.name }]] : []),
+      ...(work && cue?.same ? [[{ id: work.module.SAME_CARD }]] : []),
+    ];
+    for (const line of lines) void audio.sayPhrases(line).catch(() => {});
   };
 
   // The request column's cards: who asks, what they say, what they make (one picture each).
@@ -793,23 +818,32 @@ export function IslandHub({
         const family = familyNumber(spec);
         // A strand's mini-placement is played on the pier's question screen: its card says so.
         const place = requestPlace(request, gameData, island, mini?.requestId === request.id);
+        const cue = work?.cues.get(request.id);
+        const doing = work && cue ? work.module.activityName(cue.format) : null;
         return {
           id: request.id,
-          // A Ten Turtle family's number is part of its name (its tag): said with it. The place
-          // comes last, as the card shows it.
+          // A Ten Turtle family's number is part of its name (its tag): said with it. What the
+          // request has the child do and the place come last, as the card shows them, and then
+          // that another card is the same, when one is.
           label: [
             ...(resident ? [resident.name] : []),
             ...(family !== null ? [String(family)] : []),
             text(request.narration, request.vars),
             ...names,
+            ...(doing ? [text(doing)] : []),
             ...(place ? [text(place.name)] : []),
+            ...(work && cue?.same ? [text(work.module.SAME_CARD)] : []),
           ].join(' '),
           resident: spec,
           pictures: requestPictures(request.reward, gameData),
           place: place ? { art: place.art, stage: place.stage, name: place.name } : null,
+          activity:
+            work && cue && doing
+              ? { name: doing, picture: <work.module.ActivityPicture format={cue.format} /> }
+              : null,
         };
       }) ?? null,
-    [requests, gameData, text, island, mini],
+    [requests, gameData, text, island, mini, work],
   );
 
   const goHome = async () => {
