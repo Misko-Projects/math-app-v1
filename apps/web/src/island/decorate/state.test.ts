@@ -204,6 +204,13 @@ it('holds in every order', () => {
     'sync',
   ];
   let orders = 0;
+  // Compared without `expect`, which is slow this many times over (CI ran out of its 5 s).
+  const wrong: string[] = [];
+  const check = (rule: string, good: boolean, s: DecorState) => {
+    if (!good && wrong.length < 5) wrong.push(`${rule}: ${JSON.stringify(s)}`);
+  };
+  const sameJob = (a: DecorState['job'], b: DecorState['job']) =>
+    JSON.stringify({ ...a, over: false }) === JSON.stringify({ ...b, over: false });
   const walk = (
     s: DecorState,
     at: Record<string, Plot | null>,
@@ -211,14 +218,15 @@ it('holds in every order', () => {
     n: number,
   ) => {
     orders += 1;
-    if (!s.open) expect([s.hand, s.last, s.late, s.refused]).toEqual([null, null, false, null]);
-    expect(s.last?.eventId ?? null).toBe(s.open ? wrote : null);
+    const empty = s.hand === null && s.last === null && !s.late && s.refused === null;
+    check('closed, it holds nothing', s.open || empty, s);
+    check('what can go back', (s.last?.eventId ?? null) === (s.open ? wrote : null), s);
     if (n === 0) return;
     const step = (e: DecorEvent, where = at) => {
       const next = decorNext(s, e);
-      expect(next.said).toBeGreaterThanOrEqual(s.said);
+      check('said never goes back', next.said >= s.said, next);
       // Only one write at a time: a job stays the same until it is answered.
-      if (s.job) expect({ ...next.job, over: false }).toEqual({ ...s.job, over: false });
+      if (s.job) check('one write at a time', next.job !== null && sameJob(next.job, s.job), next);
       walk(next, where, next.open && s.open ? wrote : null, n - 1);
     };
     if (s.job) {
@@ -248,5 +256,6 @@ it('holds in every order', () => {
     }
   };
   walk(run([open, take('A'), put(Q)]), { A: null, B: null }, null, 5);
+  expect(wrong).toEqual([]);
   expect(orders).toBeGreaterThan(10_000);
 });
