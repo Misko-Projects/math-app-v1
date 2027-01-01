@@ -103,11 +103,17 @@ assertType<Equals<z.infer<typeof islandStateSchema>, IslandState>>(true);
 export interface InventoryState {
   materials: Record<MaterialId, number>;
   producedByChild: Record<ChildId, Recipe>;
+  /**
+   * Who made what each shared project was paid with (02 §4.3 "Who made it"), each child once:
+   * badges only, never a number or a ranking.
+   */
+  projectMakers: Record<BuildingId, ChildId[]>;
 }
 
 export const inventoryStateSchema = z.object({
   materials: z.record(materialIdSchema, countSchema), // clamped at 0 (02 §4.3)
   producedByChild: z.record(childIdSchema, recipeSchema),
+  projectMakers: z.record(buildingIdSchema, z.array(childIdSchema)),
 });
 assertType<Equals<z.infer<typeof inventoryStateSchema>, InventoryState>>(true);
 

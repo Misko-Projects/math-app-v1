@@ -46,7 +46,8 @@ import { countedFamilyEvents, countedLearnerEvents, earlierEpochs } from './plac
  */
 // 12 (#367): from 2027-01-04 a K child's success offset no longer decays between sessions (04 §2.4).
 // 13 (#358): buildings move, and a building's level-1 price counts once after a move.
-export const PROJECTION_VERSION = 13;
+// 14 (#369): the inventory remembers who made what is in stock, and what each project was paid with.
+export const PROJECTION_VERSION = 14;
 
 export interface StoreContent {
   /** packages/content build hash; stamped on appended events and part of every row version. */

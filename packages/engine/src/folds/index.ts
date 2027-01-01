@@ -19,7 +19,7 @@ export {
   initGoals,
   weekMet,
 } from './goals';
-export { applyInventoryEvent, foldInventory, initInventory } from './inventory';
+export { applyInventoryEvent, foldInventory, initInventory, makersFor } from './inventory';
 export {
   applyIslandEvent,
   type DisplacedPlacement,
