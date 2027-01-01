@@ -23,6 +23,7 @@ import {
 } from '@number-island/shared';
 import { ensureGradePlacement } from '@/data/gradePlacement';
 import { currentAdventureId } from '@/data/placementEvents';
+import { festivalFor } from '@/festival/settle';
 import { offerHelpful } from '@/island/askingFriend';
 import {
   layNextStone,
@@ -97,6 +98,9 @@ const HOUR_MS = 3_600_000;
  * offset rule (04 §2.4, `kKeepsOffsetFromTs`), so the benchmark plays the rule children play now.
  */
 export const START = Date.UTC(2027, 0, 4, 15);
+
+/** What a gift to the crew of the weekly event is spent on (`Intervention.crew`). */
+export const CREW_REF = 'festival-crew';
 
 /** The name, the boxes, the first build, and one more look at what is next. */
 const FIRST_RUN_STEPS = 4;
@@ -329,6 +333,8 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
   let activeMs = 0;
   let sinceBuild = 0;
   let longestStall = 0;
+  /** The day of play on which the family last gave something to the crew of an event. */
+  let suppliedOn = 0;
   const builds: BuildFact[] = [];
   /** Recipes seen unlocked and not built yet: the family requests played when each was first seen. */
   const unbuilt = new Map<string, { card: BuildCard; since: number }>();
@@ -414,6 +420,26 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
     return learners;
   };
 
+  /**
+   * An intervention's use for what is spare (`crew`): once on each day of play a weekly event falls
+   * on. The benchmark plays no event, so the days since the last one are all days of play. Asked after
+   * building and again when the session ends, because its last request can bring what is spare.
+   */
+  const supplyCrew = async (id: ChildId, learners: UnlockFacts) => {
+    if (!intervention.crew || !evolving) return;
+    const { daysOfPlaySinceLast: played } = (await store.island()).festival;
+    const every = festivalFor(gameData, 1)?.everyDaysOfPlay;
+    if (!every || played === 0 || played % every !== 0 || suppliedOn === played) return;
+    const gift = intervention.crew(await viewNow(learners));
+    if (!gift) return;
+    suppliedOn = played;
+    await store.append(
+      'material.spent',
+      { materials: gift, purpose: { kind: 'decor', ref: CREW_REF } },
+      { childId: id },
+    );
+  };
+
   /** The build sheet as this child goes by it: the suggestion first, when they follow it. */
   const toChild = (child: Player, view: IslandView): IslandView =>
     child.going ? following(view, child.suggested, child.spec.policy) : view;
@@ -442,6 +468,7 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
       if (!laid.ok) break;
       clock.advance(ASSUMPTIONS.stoneMs);
     }
+    await supplyCrew(id, learners);
     return learners;
   };
 
@@ -541,6 +568,7 @@ export async function playFamily(input: FamilyInput): Promise<FamilyRun> {
     );
     const ended = await firstRun(child, session);
     if (!ended) await playIsland(child, session);
+    if (intervention.crew) await supplyCrew(id, await familyLearners());
     const still = new Set(await dueAtStart());
     counts.sessions += 1;
     counts.activeMs += session.elapsedMs();
