@@ -28,6 +28,15 @@
     height: 100%;
   }
 
+  /*
+   * A finger dragged down the page never refreshes it (a child would lose the activity). WebKit
+   * reads this from <html> alone, Chromium has read it from <body>: both say it.
+   */
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+
   body {
     margin: 0;
     font-family: var(--font-body);
@@ -36,7 +45,6 @@
     -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
-    overscroll-behavior: none;
   }
 
   :focus-visible {

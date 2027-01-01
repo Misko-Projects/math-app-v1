@@ -62,6 +62,7 @@ Parent-area UI uses normal-density, accessible web UI (still touch-friendly). Ev
 
   Outside the sizes the table names, kindergarten trading also takes grade 1 sizes in short or narrow landscape rooms (1024 × 640, 1024 × 700 and 1280 × 600, for example); these are known defects, recorded in `KNOWN_TOUCH_DEFECTS` (`pierKFitAllowlist.ts`) where the checks play them, not exceptions.
 - Every drag interaction has a **tap-to-select → tap-to-place** alternative. Snap to targets within 48 px. A mis-drop returns the item gently with no sound penalty.
+- A finger dragged down the page never refreshes or leaves it: the app sets `overscroll-behavior: none` on both `<html>` (the only one WebKit reads, so every iPad browser) and `<body>`.
 - No multi-finger gestures are required. Rotation (shapes) uses a rotate button.
 - No hover-only affordances. No long-press requirements for children, except the parent gate.
 - Number pad: 3 × 4 large keys, a backspace, and a big "check" button. Show the entered number large. Keyboard digits work on desktop. Where a point key is shown, it sits right after 0 on every pad (`… 9 0 . ⌫`, as on a calculator), so a child finds it in the same place on each decimal screen.

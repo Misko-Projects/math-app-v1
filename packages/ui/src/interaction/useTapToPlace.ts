@@ -89,6 +89,8 @@ export interface PlacementCore<I extends string, T extends string> extends TapTo
   place: (item: I, target: T, via: PlaceVia) => void;
   /** Ignore the click that a browser fires after a drag ends. */
   suppressNextClick: () => void;
+  /** That click is the one arriving now. */
+  isClickSuppressed: () => boolean;
   latest: { current: TapToPlaceOptions<I, T> };
 }
 
@@ -186,6 +188,8 @@ export function usePlacementCore<I extends string, T extends string>(
       clickSuppressed.current = false;
     }, 0);
   }, []);
+
+  const isClickSuppressed = useCallback(() => clickSuppressed.current, []);
 
   /**
    * Whether a click should act. The click a browser fires right after a drag does nothing, and so
@@ -407,6 +411,7 @@ export function usePlacementCore<I extends string, T extends string>(
       isItemAvailable,
       place,
       suppressNextClick,
+      isClickSuppressed,
       latest,
     }),
     [
@@ -420,6 +425,7 @@ export function usePlacementCore<I extends string, T extends string>(
       isItemAvailable,
       place,
       suppressNextClick,
+      isClickSuppressed,
     ],
   );
 }

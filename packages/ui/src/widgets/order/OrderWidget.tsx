@@ -46,8 +46,9 @@ import './order.css';
  * `order` (03 §5.5): numeral cards (or small pictures) start in a tray in the item's shuffled
  * order; the child puts each into the row of slots, left to right. Growing (or shrinking) pebbles
  * above the slots show the direction without words: small → big for `asc`, big → small for
- * `desc`. Drag, tap-to-place and keyboard all come from `useDragToTarget`; tapping a placed card
- * sends it back to the tray (trace `undo`). `fixed` slots hold a pinned card that cannot move.
+ * `desc`. Drag, tap-to-place and keyboard all come from `useDragToTarget`; tapping a placed card,
+ * or dragging it out of its slot, sends it back to the tray (trace `undo`); dragged to another empty
+ * slot it moves there. `fixed` slots hold a pinned card that cannot move.
  * "Check" waits until every slot is full, then answers `{ kind: 'numbers', values }` (values in
  * slot order) through the format model.
  *
@@ -728,7 +729,7 @@ export function OrderWidget({
   const dnd = useDragToTarget<string, SlotId>({
     disabled: !interactive,
     trace,
-    // One card per slot: a full slot takes no card until its card is tapped back to the tray.
+    // One card per slot: a full slot takes no card until its card goes back to the tray.
     // Keyboard play therefore jumps straight to the first empty slot.
     canPlace: (_item, target) => slotsRef.current[slotIndex(target)] === null,
     onSelect: (id) => {
@@ -743,14 +744,14 @@ export function OrderWidget({
     },
   });
 
-  const sendBack = (k: number, keyboard: boolean) => {
+  const sendBack = (k: number, via: 'tap' | 'keyboard' | 'drag') => {
     const id = slots[k];
     if (!interactive || id === null || id === undefined || fixedSlots.has(k)) return;
-    if (keyboard) focusMove.current = { key: 'card', id };
+    if (via === 'keyboard') focusMove.current = { key: 'card', id };
     trace('undo', id);
     // A tapped card speaks wherever it lies (06 §5), in a box as in the tray.
     const it = itemById.get(id);
-    if (it) speakItem(it);
+    if (it && via !== 'drag') speakItem(it);
     const next = [...slotsRef.current];
     next[k] = null;
     slotsRef.current = next;
@@ -1483,6 +1484,14 @@ export function OrderWidget({
             const isFixed = fixedSlots.has(k);
             const it = id === null ? undefined : itemById.get(id);
             const padLit = cue?.kind === 'slot' && cue.slot === k;
+            const held =
+              it && !isFixed
+                ? dnd.placedProps(it.id, {
+                    home: () => rootRef.current && byData(rootRef.current, 'slot-pad', String(k)),
+                    away: () => rootRef.current?.querySelector('.ni-ord__tray'),
+                    onOut: () => sendBack(k, 'drag'),
+                  })
+                : null;
             // A slot holding a card (placed or pinned) is no target: its pad is only the
             // backdrop, out of the tab order and of the arrow keys' way.
             const pad = it
@@ -1527,10 +1536,11 @@ export function OrderWidget({
                       <PinIcon />
                     </span>
                   </button>
-                ) : it ? (
+                ) : it && held ? (
                   <button
+                    {...held}
                     type="button"
-                    className={['ni-ord__card', cardLit(it.id) ? 'ni-invite' : '']
+                    className={[held.className, 'ni-ord__card', cardLit(it.id) ? 'ni-invite' : '']
                       .filter(Boolean)
                       .join(' ')}
                     data-placed={it.id}
@@ -1538,7 +1548,7 @@ export function OrderWidget({
                       places ? t(`ui.order.in.${places[k]}`, { n: itemName(it) }) : itemName(it)
                     }
                     disabled={!interactive}
-                    onClick={(event) => sendBack(k, event.detail === 0)}
+                    onClick={(event) => sendBack(k, event.detail === 0 ? 'keyboard' : 'tap')}
                   >
                     {face(it)}
                     {pointer(it.id, 'up')}

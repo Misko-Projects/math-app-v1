@@ -10,6 +10,7 @@ import {
   expectTargetSize,
   pointerDrag,
   spyAudio,
+  touchDragAndHold,
   waitForSettled,
 } from '../../test-support/storyHelpers';
 import {
@@ -338,6 +339,120 @@ export const DragMouseAndTouch: Story = {
       'drop:none',
       'undo:item-2',
     ]);
+  },
+};
+
+/** The card lying in box n. */
+const inBox = (root: HTMLElement, n: number) => {
+  const el = padOf(root, n).parentElement?.querySelector<HTMLElement>('[data-placed]');
+  if (!el) throw new Error(`box ${n} holds no card`);
+  return el;
+};
+const near = (el: Element, dx: number, dy: number) => {
+  const { x, y } = center(el);
+  return { x: x + dx, y: y + dy };
+};
+
+/**
+ * A wrong card comes out of its box however a child tries: a tap whose finger slides, a drag to the
+ * tray, a drag to nowhere in particular. A drag to another empty box moves it there. Carried out and
+ * put back in its own box it stays, and so it does when the browser takes the touch away.
+ */
+export const DragPlacedCardOut: Story = {
+  args: { config: { ...fourUp, direction: 'desc' } as WidgetConfig },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const tray = root.querySelector('.ni-ord__tray') as HTMLElement;
+    const board = root.querySelector('.ni-ord__board') as HTMLElement;
+    const putWrongCard = async () => {
+      await userEvent.click(card(root, '6'));
+      await userEvent.click(slot(root, 1));
+      await expect(placed(root)).toEqual(['6', '', '', '']);
+      // The touch is the card's own: the browser must not scroll or refresh the page with it.
+      await expect(getComputedStyle(inBox(root, 1)).touchAction).toBe('none');
+    };
+    const top = board.getBoundingClientRect().top;
+    const outs: [string, () => { x: number; y: number }][] = [
+      ['a tap that slides', () => near(inBox(root, 1), 12, 16)],
+      ['onto the tray', () => center(tray)],
+      ['above the board', () => ({ x: center(inBox(root, 1)).x, y: top - 40 })],
+    ];
+    for (const type of ['touch', 'mouse'] as const) {
+      for (const [how, to] of outs) {
+        await putWrongCard();
+        await pointerDrag(inBox(root, 1), to(), type);
+        await waitFor(() => expect(placed(root), `${type}: ${how}`).toEqual(['', '', '', '']));
+        await expect(card(root, '6')).toBeVisible();
+      }
+    }
+    await expect(
+      traceOf(args.onInteract)
+        .slice(-3)
+        .map((e) => `${e.t}:${e.target}`),
+    ).toEqual(['drag:item-1', 'drop:none', 'undo:item-1']);
+
+    // To another empty box: it moves, and its old box is free again.
+    await putWrongCard();
+    await pointerDrag(inBox(root, 1), center(slot(root, 4)), 'touch');
+    await waitFor(() => expect(placed(root)).toEqual(['', '', '', '6']));
+
+    // Out and back into its own box: it stays, and the click a mouse leaves there is no tap.
+    const lift = await touchDragAndHold(inBox(root, 4), center(tray));
+    window.addEventListener('pointerup', () => inBox(root, 4).click(), { once: true });
+    await lift('pointerup', center(padOf(root, 4)));
+    await waitForSettled(root);
+    await expect(placed(root)).toEqual(['', '', '', '6']);
+
+    // The browser takes the touch away: nothing moves.
+    const lose = await touchDragAndHold(inBox(root, 4), center(tray));
+    await lose('pointercancel');
+    await waitForSettled(root);
+    await expect(placed(root)).toEqual(['', '', '', '6']);
+
+    // Held near an edge, the place under the finger decides, not the card's middle: just inside box 2
+    // (the middle is over box 3), then just inside the tray (the middle is beside box 3).
+    const half = inBox(root, 4).getBoundingClientRect();
+    const two = slot(root, 2).getBoundingClientRect();
+    await pointerDrag(
+      inBox(root, 4),
+      { x: two.right - 4, y: center(slot(root, 2)).y },
+      'touch',
+      8,
+      0,
+      { x: 4 - half.width / 2, y: 0 },
+    );
+    await waitFor(() => expect(placed(root)).toEqual(['', '6', '', '']));
+    await pointerDrag(
+      inBox(root, 2),
+      { x: center(slot(root, 3)).x, y: tray.getBoundingClientRect().top + 6 },
+      'touch',
+      8,
+      0,
+      { x: 0, y: half.height / 2 - 4 },
+    );
+    await waitFor(() => expect(placed(root)).toEqual(['', '', '', '']));
+    await pointerDrag(card(root, '6'), center(slot(root, 4)), 'touch');
+
+    // The row can then be put right and answered.
+    await pointerDrag(card(root, '9'), center(slot(root, 1)), 'touch');
+    await pointerDrag(card(root, '8'), center(slot(root, 2)), 'touch');
+    await pointerDrag(card(root, '7'), center(slot(root, 3)), 'touch');
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'numbers', values: [9, 8, 7, 6] });
+  },
+};
+
+/** Tap-only play (06 §7): a placed card is not dragged; a tap still sends it back. */
+export const PlacedCardTapOnly: Story = {
+  parameters: { ui: { tapOnly: true } },
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await userEvent.click(card(root, '9'));
+    await userEvent.click(slot(root, 1));
+    await pointerDrag(inBox(root, 1), center(slot(root, 3)), 'touch');
+    await expect(placed(root)).toEqual(['9', '', '', '']);
+    await userEvent.click(inBox(root, 1));
+    await expect(placed(root)).toEqual(['', '', '', '']);
   },
 };
 
