@@ -65,12 +65,14 @@ export function contributorsOf(
   gameData: Pick<GameData, 'buildings'>,
   island: Pick<IslandState, 'projects'>,
   building: { buildingId: string; placedBy: ChildId | null },
+  inventory?: Pick<InventoryState, 'projectMakers'>,
 ): FamilyMember[] {
   const def = gameData.buildings.find((b) => b.id === building.buildingId);
   const gave = def?.shared ? (island.projects[building.buildingId]?.byChild ?? {}) : {};
   return members.filter(
     (m) =>
       sameId(m.profile.id, building.placedBy) ||
+      inventory?.projectMakers[building.buildingId]?.some((id) => sameId(id, m.profile.id)) ||
       Object.entries(gave).some(([id, n]) => sameId(id, m.profile.id) && n > 0),
   );
 }
@@ -236,6 +238,7 @@ export function BuildingBadges({
   gameData,
   island,
   buildings,
+  inventory,
   road = [],
 }: {
   /** The scene's mapping; null before the map is laid out (nothing is shown until then). */
@@ -244,6 +247,8 @@ export function BuildingBadges({
   gameData: Pick<GameData, 'buildings'>;
   island: Pick<IslandState, 'projects'>;
   buildings: readonly StandingBuilding[];
+  /** Who made what a shared project was paid with (#369). */
+  inventory?: Pick<InventoryState, 'projectMakers'>;
   /** The road's numerals as the scene draws them (island units): a tag keeps clear of them. */
   road?: readonly IslandBox[];
 }) {
@@ -254,7 +259,7 @@ export function BuildingBadges({
       data-testid="building-badges"
     >
       {buildings.map((b) => {
-        const who = contributorsOf(members, gameData, island, b);
+        const who = contributorsOf(members, gameData, island, b, inventory);
         if (who.length === 0) return null;
         const box = plotBox(
           b.plot,

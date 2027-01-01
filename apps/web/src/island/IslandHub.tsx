@@ -105,6 +105,7 @@ import { type HomeMoment, type Returned, useHomeMoments } from './homeMoments';
 import { type PickedPlacement, type RequestMoments, useHub } from './hub';
 import { inTurn, type Turn } from './inTurn';
 import { landBox, roomCrop, useIslandRoom } from './layout';
+import type { Reason } from './lighthouse/rules';
 import {
   type IslandNameChoice,
   islandNames,
@@ -130,6 +131,7 @@ import {
 } from './requestCards';
 import {
   BuildingBadges,
+  contributorsOf,
   displacedFor,
   displacedKeys,
   FamilyAvatars,
@@ -315,6 +317,8 @@ export function IslandHub({
   const [work, setWork] = useState<{
     cues: ReadonlyMap<string, ActivityCue>;
     module: typeof import('./activityCue');
+    /** The one card that says what it is for (#369): chosen with the menu, and kept with it. */
+    reason: Reason | null;
   } | null>(null);
   const requests = plan?.requests ?? null;
   const [storehouseOpen, setStorehouseOpen] = useState(false);
@@ -487,9 +491,20 @@ export function IslandHub({
   }, [island, displaced, child.id, store, raise]);
   // What the request brought, each kind said for where it is: the bubble shows the first line, and
   // its speaker says them all again.
+  // What it did for the Lighthouse (#369): known as it arrived, or not at all. From then on by what
+  // the Storehouse holds, so it goes back when a sibling spends, and goes once that is built.
+  const lamp = hub.lamp.current;
+  const helped = result?.lighthouse;
+  const delivery = useMemo(
+    () =>
+      helped && lamp && island && inventory
+        ? lamp.delivery(island, inventory, result.materials)
+        : helped,
+    [helped, lamp, island, inventory, result],
+  );
   const arrived = useMemo(
-    () => arrivedLines(made.length, earned.length),
-    [made.length, earned.length],
+    () => arrivedLines(made.length, earned.length, delivery?.line),
+    [made.length, earned.length, delivery?.line],
   );
   // A friend who can help with what the Build sheet's card is short of (#284): never while a
   // moment's card shows, and not before it is known that none is on its way: in the queue, in a
@@ -719,18 +734,28 @@ export function IslandHub({
             check: placement?.requestId ?? null,
             facts: learnerFacts,
           });
+      // The Lighthouse's own words and pictures, while it is not built (#369).
+      const lamp = onIsland.buildings.lighthouse
+        ? null
+        : await Promise.all([import('./lighthouse'), learnerFacts()])
+            .then(([m, learners]) => m.createLamp(store, gameData, learners))
+            .catch(() => null);
       if (!alive) return;
+      if (lamp) hub.lamp.current = lamp;
       setVerifying([...checks].sort());
       setMini(placement);
       // From the menu as it shows: another friend may ask now (#362), so other cards look alike.
+      const cues = activity.activityCues(
+        offered.requests,
+        graph.templates,
+        gameData,
+        placement?.requestId,
+      );
+      const first = recommendedRequest(offered.requests);
       setWork({
         module: activity,
-        cues: activity.activityCues(
-          offered.requests,
-          graph.templates,
-          gameData,
-          placement?.requestId,
-        ),
+        cues,
+        reason: lamp?.reason(onIsland, stock, offered.requests, cues, first) ?? null,
       });
       setPlan(offered);
       // Fetched ahead, so a tapped request never waits for its workshop (05 §2).
@@ -781,6 +806,12 @@ export function IslandHub({
     navigate(`/play/${child.id}/workshop/${request.workshopId}`);
   };
 
+  const reason = work?.reason;
+  const wordsOf = useCallback(
+    (r: PlannedRequest) => (reason?.requestId === r.id ? reason.line : r.narration),
+    [reason],
+  );
+
   const hear = (request: PlannedRequest) => {
     const names = rewardWords(request.reward, gameData);
     // A Ten Turtle family's number is its name, on its tag: said once, first.
@@ -798,7 +829,7 @@ export function IslandHub({
     const lines: PhrasePart[][] = [
       [
         ...(family !== null ? [{ number: family }] : []),
-        { id: request.narration },
+        { id: wordsOf(request) },
         ...names.map((id) => ({ id })),
       ],
       ...(work && cue ? [[{ id: work.module.activityName(cue.format) }]] : []),
@@ -828,7 +859,7 @@ export function IslandHub({
           label: [
             ...(resident ? [resident.name] : []),
             ...(family !== null ? [String(family)] : []),
-            text(request.narration, request.vars),
+            text(wordsOf(request), request.vars),
             ...names,
             ...(doing ? [text(doing)] : []),
             ...(place ? [text(place.name)] : []),
@@ -843,7 +874,7 @@ export function IslandHub({
               : null,
         };
       }) ?? null,
-    [requests, gameData, text, island, mini, work],
+    [requests, gameData, text, island, mini, work, wordsOf],
   );
 
   const goHome = async () => {
@@ -1155,6 +1186,7 @@ export function IslandHub({
               gameData={gameData}
               island={island}
               buildings={buildings}
+              inventory={inventory}
               road={roadMarks}
             />
           ) : null}
@@ -1186,6 +1218,19 @@ export function IslandHub({
                 <HammerIcon size={56} />
               </span>
             </div>
+          ) : null}
+          {lamp && island && build.construction?.instanceId === 'lighthouse' ? (
+            <lamp.Reveal
+              audio={audio}
+              level={island.buildings.lighthouse?.level}
+              makers={contributorsOf(
+                members,
+                gameData,
+                island,
+                { buildingId: 'lighthouse', placedBy: child.id },
+                inventory,
+              )}
+            />
           ) : null}
           {moment !== null && target?.residentId && door ? (
             <ResidentAtDoor
@@ -1316,6 +1361,11 @@ export function IslandHub({
             decor={earned}
             gameData={gameData}
             hidden={aside || moments.current !== null}
+            plan={
+              delivery && lamp ? (
+                <lamp.Plan delivery={delivery} members={members} gameData={gameData} />
+              ) : null
+            }
           />
           {devFlag() && (
             <Link
