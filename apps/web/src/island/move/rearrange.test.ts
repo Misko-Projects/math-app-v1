@@ -24,7 +24,7 @@ import {
   type Tablet,
   tablet,
 } from '../building/tablets.test-support';
-import { placeDecor } from '../decorate/actions';
+import { changeDecor } from '../decorate/actions';
 import { decorAnchors, decorItems } from '../decorate/rules';
 import { moveBuilding, rearrangeBuildings } from './actions';
 
@@ -177,7 +177,8 @@ describe('the dense island, played with the app’s own actions', () => {
     const [item] = await items();
     if (!item) throw new Error('no decoration');
     expect(decorAnchors(gameData, await a.island(), await items(), item)).toContainEqual([4, 0]);
-    expect(await placeDecor(a, gameData, CHILD_K, item.instanceId, [4, 0])).toBe('ok');
+    const put = { act: 'put', instanceId: item.instanceId, plot: [4, 0] as Plot } as const;
+    expect((await changeDecor(a, gameData, CHILD_K, put)).ok).toBe(true);
     await settle(relay, a, b);
 
     // Why each card cannot be built. Only a lack of space is something a plan can change.
@@ -568,7 +569,8 @@ describe('two tablets apart', () => {
     const decorated = await cross(true, async (b) => {
       const [item] = decorItems(gameData, await b.island(), await b.collection());
       id = item?.instanceId ?? '';
-      expect(await placeDecor(b, gameData, CHILD_G2, id, [4, 0])).toBe('ok');
+      const put = { act: 'put', instanceId: id, plot: [4, 0] as Plot } as const;
+      expect((await changeDecor(b, gameData, CHILD_G2, put)).ok).toBe(true);
     });
     expect(decorated.at).toEqual(['6,0', '4,0', []]);
     const items = decorItems(gameData, decorated.island, await decorated.a.collection());

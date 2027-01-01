@@ -689,16 +689,18 @@ it.each([
       await waitFor(() => expect(arriving()).toEqual({ materials: 5, decor: ['telescope'] }));
       await waitFor(() => expect(said(say, 'ui.island.made')).toBe(1));
       const keys = say.mock.calls.map(([key]) => key);
-      expect(said(say, 'ui.decor.closed')).toBe(1);
-      expect(keys.indexOf('ui.decor.closed')).toBeLessThan(keys.indexOf('ui.island.made'));
+      // No friend is promised while nobody asks for anything yet (`later`).
+      const closed = keys.findIndex((k) => k === 'ui.decor.closed' || k === 'ui.decor.later');
+      expect(closed).toBeGreaterThanOrEqual(0);
+      expect(closed).toBeLessThan(keys.indexOf('ui.island.made'));
       // The bubble (and its replay) says what the guide said last.
       const bubble = () => screen.getByTestId('island-line').textContent;
       const made = bubble();
       expect(made).not.toContain('Decorating is open after');
       // Asked again, decorating is still closed, and the bubble says that.
       await tap('Decorate');
-      expect(said(say, 'ui.decor.closed')).toBe(2);
-      expect(bubble()).toContain('Decorating is open after');
+      await waitFor(() => expect(bubble()).toContain('Decorating is open after'));
+      expect(said(say, 'ui.decor.closed')).toBeGreaterThan(0);
       expect(said(say, 'ui.island.made')).toBe(1);
     } finally {
       buildClock.current = real;

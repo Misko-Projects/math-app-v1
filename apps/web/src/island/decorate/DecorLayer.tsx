@@ -8,13 +8,10 @@ const drawn = (id: string): id is DecorId => Object.hasOwn(DECOR, id);
 
 export default function DecorLayer({
   items,
-  selected,
   terrain,
   lighting,
 }: {
   items: readonly DecorItem[];
-  /** The piece in hand, drawn a little see-through while it waits for its new plot. */
-  selected: string | null;
   /** The island's terrain per plot (`x,y`): a piece's edge follows the ground under its front. */
   terrain: ReadonlyMap<string, TerrainKind>;
   /** Sunset lights the pieces' lamps and lanterns (a festival's pieces at its end). */
@@ -39,7 +36,6 @@ export default function DecorLayer({
               key={item.instanceId}
               data-decor-instance={item.instanceId}
               data-plot={`${item.pos[0]},${item.pos[1]}`}
-              opacity={selected === item.instanceId ? 0.55 : undefined}
             >
               <DecorPiece
                 id={id}

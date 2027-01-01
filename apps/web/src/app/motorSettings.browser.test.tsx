@@ -22,7 +22,8 @@ import { useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
-import { type PlotTarget, PlotTargets, type SceneMap } from '@/island/building/PlotTargets';
+import { type PlotTarget, PlotTargets } from '@/island/building/PlotTargets';
+import type { SceneMap } from '@/island/building/sceneMap';
 import { DecorDrag } from '@/island/decorate/DecorTray';
 import type { DecorItem } from '@/island/decorate/rules';
 import '@/styles.css';
@@ -115,13 +116,17 @@ const decorLog: string[] = [];
 
 function DecorHarness() {
   const [selected, setSelected] = useState<DecorItem | null>(null);
+  const [over, setOver] = useState<Plot | null | undefined>(undefined);
   return (
     <div className="relative" style={{ width: 720, height: 240 }} data-testid="decor-harness">
       <DecorDrag
+        open
         map={MAP}
         items={[PIECE]}
         selected={selected}
         targets={selected ? [TARGET] : []}
+        shown={over ?? null}
+        onOver={setOver}
         onSelect={(id) => {
           decorLog.push(`select:${id}`);
           setSelected(PIECE);

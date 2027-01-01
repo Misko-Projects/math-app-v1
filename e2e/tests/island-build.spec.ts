@@ -123,8 +123,8 @@ test('build the first home: the recipe, a highlighted plot, the construction ste
   await expect(page.getByTestId('requests')).toHaveCount(0);
   const plot = await plots.first().boundingBox();
   expect(Math.min(plot?.width ?? 0, plot?.height ?? 0)).toBeGreaterThanOrEqual(64);
-  // The target lies on the plot the scene highlights.
-  const marker = await page.locator('[data-plot-marker]').first().boundingBox();
+  // The target lies on the plot the preview stands on.
+  const marker = await page.locator('[data-testid="placing"] [data-move-plot="to"]').boundingBox();
   const centre = {
     x: (plot?.x ?? 0) + (plot?.width ?? 0) / 2,
     y: (plot?.y ?? 0) + (plot?.height ?? 0) / 2,

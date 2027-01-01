@@ -118,7 +118,7 @@ Each workshop is a building with one mini-game hosting specific item formats (02
   - The search is limited, so sometimes it finds nothing. That is never told as "it cannot be done": the card keeps its words, and on the open screen the guide says "I see no new places for now. That is okay!".
 - **Upgrades:** buildings have 3 levels. Levels unlock new decor and new residents, not new math gates (math gating comes from the skill graph).
 - **Shared projects:** large builds (Lighthouse, Bridge to East Beach, Festival Stage) need materials from **both** children's workshops. A progress picture shows each child's contributions as their avatar badges stacking up, with no numbers compared.
-- **Decor:** flowers, lamps, flags, paths, fountains; earned through projects, festivals, gifts and Puzzle Tower stars. Decorating time is capped (§8).
+- **Decor:** flowers, lamps, flags, paths, fountains; earned through projects, festivals, gifts and Puzzle Tower stars. The last change (a piece placed, moved or put away) can be taken back while the child is decorating (06 §2). Decorating time is capped (§8).
 
 ## 7. Motivation systems (healthy by design)
 
@@ -137,7 +137,7 @@ Each workshop is a building with one mini-game hosting specific item formats (02
 
 ## 8. Pacing and math density
 
-- **Non-math time cap:** building, decorating and walking outside workshops ≤ 25% of session time. After the cap, decor mode shows "Decorating is open after your next request!", and the guide points to a request. Moving a building closes in the same way, except for a required repair (§6): that stays open after the cap and is never ended in the middle. A rearrangement is always a required repair: the cap never closes it or keeps it closed. What counts is the move at the moment of the cap: one that was no repair any more by then ends (when another tablet has just changed the island, the screen first finds that out, with the tick off), and one that was a repair may still be finished when its reason goes away later. The parent may allow a free-build period after the session's math budget is complete.
+- **Non-math time cap:** building, decorating and walking outside workshops ≤ 25% of session time. After the cap, decor mode shows "Decorating is open after your next request!", and the guide points to a request: its hand marks a friend who asks, the recommended one first (06 §2). While no friend asks for anything, the line is "We can decorate more later!" and nothing is marked. A piece in hand is let go and nothing is written. Taking a change back is decorating time too. Moving a building closes in the same way, except for a required repair (§6): that stays open after the cap and is never ended in the middle. A rearrangement is always a required repair: the cap never closes it or keeps it closed. What counts is the move at the moment of the cap: one that was no repair any more by then ends (when another tablet has just changed the island, the screen first finds that out, with the tick off), and one that was a repair may still be finished when its reason goes away later. The parent may allow a free-build period after the session's math budget is complete.
 - **Session length:** from settings (04 §6.1). At the budget, the child finishes the current item, the request ends with its parade, and the sunset wind-down starts (04 §6.4). There is no further overrun.
 - **Math density** is measured per session (04 §7) and shown to the parent.
 

@@ -3,7 +3,7 @@ import { act, renderHook } from '@testing-library/react';
 import { useState } from 'react';
 import { expect, it, vi } from 'vitest';
 import type { BuildCard } from './rules';
-import { type Hint, useHelp } from './useHelp';
+import { anyFriend, type Hint, useHelp } from './useHelp';
 
 // When the hint after the Build sheet shows, waits and ends (05 §6; #284): `over` says something
 // else has the home, `wait` that a moment's card may still come.
@@ -123,3 +123,25 @@ it.each([true, false])(
     expect(h.audio.say).toHaveBeenCalledTimes(before ? 1 : 0);
   },
 );
+
+// The way back when the time for decorating is up (#285): no card, any friend who asks.
+it.each([
+  ['friends ask', requests, true, 'hand', []],
+  ['the plan of who asks comes later', null, false, 'hand', ['ui.decor.closed']],
+  ['nobody asks', [], false, 'nothing', []],
+] as const)('any friend will do: %s', async (_, now, said, shows, lines) => {
+  const say = vi.fn(async () => {});
+  const audio = { speaking: false, say, subscribe: () => () => {} } as unknown as AudioManager;
+  const { result, rerender } = renderHook(
+    ({ asks }: { asks: readonly PlannedRequest[] | null }) =>
+      useHelp(audio, useState<Hint | null>(anyFriend(said)), [], asks, 0, false, false),
+    { initialProps: { asks: now as readonly PlannedRequest[] | null } },
+  );
+  expect(result.current.hand === null).toBe(now !== requests);
+  if (!now) rerender({ asks: requests });
+  await act(async () => void (await new Promise((done) => setTimeout(done, 0))));
+  expect(result.current.hand).toEqual(shows === 'hand' ? ['r0'] : null);
+  // The guide's line stays the one about decorating, not the one about a building.
+  expect(result.current.line).toBe(false);
+  expect(say.mock.calls.flat()).toEqual(lines);
+});

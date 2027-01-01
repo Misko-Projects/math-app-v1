@@ -92,9 +92,9 @@ import { ArrivedThings, arrivedLines } from './ArrivedThings';
 import type { ActivityCue } from './activityCue';
 import { BookIcon } from './book/BookIcon';
 import { HammerIcon, StoneChip, StorehouseIcon } from './building/BuildIcons';
-import { offeredPlots, PlotTargets, plotRects, useSceneMap } from './building/PlotTargets';
 import { buildingName } from './building/rules';
-import { type Hint, useHelp } from './building/useHelp';
+import { useSceneMap } from './building/sceneMap';
+import { anyFriend, type Hint, useHelp } from './building/useHelp';
 import { useIslandBuild } from './building/useIslandBuild';
 import { DressUpBadge } from './DressUpBadge';
 import { useDecorate } from './decorate/useDecorate';
@@ -158,9 +158,8 @@ const MoveScreen = lazy(() => import('./move/MoveScreen'));
 const StorehouseSheet = lazy(() => import('./Storehouse'));
 // Decorate mode, the decor on the map and the naming step load when they are first needed.
 const DecorTray = lazy(() => import('./decorate/DecorTray'));
-const DecorDrag = lazy(() =>
-  import('./decorate/DecorTray').then((m) => ({ default: m.DecorDrag })),
-);
+const PlaceLayer = lazy(() => import('./placing/PlaceLayer'));
+const InHand = lazy(() => import('./placing/InHand'));
 const DecorLayer = lazy(() => import('./decorate/DecorLayer'));
 // The weekly event's sign (#25 slice 3): only while an event is on.
 const FestivalLead = lazy(() => import('@/festival/FestivalLead'));
@@ -326,7 +325,11 @@ export function IslandHub({
   const [moveAll, setMoveAll] = useState(false);
   /** The time limit closed it, or kept it closed. */
   const [moveCapped, setMoveCapped] = useState(false);
-  const decorate = useDecorate(child);
+  const hint = useState<Hint | null>(null);
+  // The way back to it when its time is up (05 §8): a friend to help, once one asks.
+  const asked = !!requests?.length;
+  const decorClosed = asked ? 'ui.decor.closed' : 'ui.decor.later';
+  const decorate = useDecorate(child, decorClosed, () => hint[1](anyFriend(asked)));
   const [naming, setNaming] = useState<'closed' | 'open' | 'used'>('closed');
   // Counts the builds of this visit: the island plans again after each (a new workshop or a new
   // resident changes what the planner may use).
@@ -334,7 +337,6 @@ export function IslandHub({
   // Buildings stand elsewhere since the Move screen closed (what the family is short of may differ):
   // the plan before it is gone, and the next one waits until the move is written.
   const [moved, setMoved] = useState<Promise<unknown> | null>(null);
-  const hint = useState<Hint | null>(null);
   const build = useIslandBuild(
     child,
     useCallback(() => setBuilds((n) => n + 1), []),
@@ -508,18 +510,14 @@ export function IslandHub({
       ? build.placeLine
       : build.construction
         ? 'ui.build.working'
-        : decorate.open && decorate.ready
-          ? decorate.selected
-            ? 'ui.decor.place'
-            : decorate.items.some((i) => i.pos === null)
-              ? 'ui.decor.pick'
-              : 'ui.decor.all'
+        : decorate.line
+          ? decorate.line
           : help.line
             ? 'ui.build.point'
             : (moveCapped || decorate.capped) && !news
               ? moveCapped
                 ? 'ui.move.closed'
-                : 'ui.decor.closed'
+                : decorClosed
               : island && displaced?.some((key) => displacedKeys(island, child.id).includes(key))
                 ? 'ui.island.displaced'
                 : undone
@@ -533,6 +531,12 @@ export function IslandHub({
                         : welcome
                           ? welcome.welcome
                           : 'ui.island.hello';
+
+  // What is being put on the map: a new building, or a piece of decor.
+  const inHand = build.placing?.building ?? decorate.selected;
+  // Its marks and its picture load with the sheet or the tray, before a pick: what React has to wait
+  // for shows up to 300 ms late.
+  const canPlace = decorate.used || build.sheetUsed;
 
   // The building the line is about, named before it.
   const about =
@@ -881,10 +885,15 @@ export function IslandHub({
   // each screen width and family, starting again from 0, by the boxes of the row's own children
   // (its scrollWidth counts a few pixels the buttons do not take).
   const [crowd, setCrowd] = useState({ key: '', level: 0 });
+  // In portrait, what stands in the requests' place while the child puts something on the map (the
+  // tray, the way back) stands under the map, which gets the whole width (#285).
+  const [tall, setTall] = useState(false);
+  const under = tall && (busy || decorate.open);
   const layout = useIslandRoom(
     home,
-    `${line}:${aside}:${build.next?.n ?? 0}:${made.length}:${earned.length}:${island?.name ?? ''}:${treats}:${crowd.level}`,
+    `${line}:${aside}:${build.next?.n ?? 0}:${made.length}:${earned.length}:${island?.name ?? ''}:${treats}:${crowd.level}:${under}`,
   );
+  if (layout && layout.size.h > layout.size.w !== tall) setTall(!tall);
   const crowdKey = `${layout?.size.w}:${members.length}:${textLabels}:${island?.name ?? ''}`;
   if (crowd.key !== crowdKey) setCrowd({ key: crowdKey, level: 0 });
   useLayoutEffect(() => {
@@ -936,79 +945,6 @@ export function IslandHub({
       roadMarkBoxes(islandRoadPlan(sceneIsland, rings, island?.roadLength ?? 0, build.counting)),
     [sceneIsland, rings, island?.roadLength, build.counting],
   );
-  // The buttons that lie over the map while a plot is chosen (the corners, the guide's replay,
-  // the way back), as boxes inside the scene, measured after they are laid out: the way back
-  // only mounts with the placement, so it cannot be read while that render is computed.
-  const [controls, setControls] = useState<
-    { left: number; top: number; right: number; bottom: number }[]
-  >([]);
-  // What is being put on the map: a new building, or the piece of decor in hand.
-  const placing = useMemo(
-    () =>
-      build.placing
-        ? {
-            id: build.placing.building.id,
-            anchors: build.placing.anchors,
-            footprint: build.placing.building.footprint,
-          }
-        : decorate.open && decorate.selected
-          ? {
-              id: decorate.selected.instanceId,
-              anchors: decorate.anchors,
-              footprint: decorate.selected.def.footprint,
-            }
-          : null,
-    [build.placing, decorate.open, decorate.selected, decorate.anchors],
-  );
-  const placingId = placing?.id ?? null;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: measured again when the map is (a resize)
-  useLayoutEffect(() => {
-    const scene = sceneBox.current;
-    const home = scene?.closest('[data-testid="child-home"]');
-    if (placingId === null || !scene || !home) return;
-    const box = scene.getBoundingClientRect();
-    setControls(
-      Array.from(home.querySelectorAll('button'))
-        .filter((b) => !b.closest('[data-testid="plot-targets"]') && !b.closest('dialog'))
-        .map((b) => b.getBoundingClientRect())
-        .filter((r) => r.width > 0)
-        .map((r) => ({
-          left: r.left - box.left,
-          top: r.top - box.top,
-          right: r.right - box.left,
-          bottom: r.bottom - box.top,
-        })),
-    );
-  }, [placingId, sceneMap]);
-  const targets = useMemo(
-    () =>
-      placing
-        ? offeredPlots(
-            placing.anchors,
-            placing.footprint,
-            sceneMap,
-            // A point under another button of this screen takes no plot.
-            (left, top) =>
-              controls.some(
-                (r) => left >= r.left && left <= r.right && top >= r.top && top <= r.bottom,
-              ),
-          )
-        : [],
-    [placing, sceneMap, controls],
-  );
-  // Where a dragged decoration may land: every legal plot as drawn (#270), not only those with a
-  // tap button; the child's snap distance decides how near counts.
-  const dropTargets = useMemo(
-    () =>
-      decorate.open && decorate.selected && placing
-        ? plotRects(placing.anchors, placing.footprint, sceneMap)
-        : [],
-    [decorate.open, decorate.selected, placing, sceneMap],
-  );
-  const plotMarkers = useMemo(
-    () => (placing ? targets.map((t) => ({ plot: t.plot, footprint: placing.footprint })) : []),
-    [placing, targets],
-  );
   // Where the building going up stands, in CSS px, for the construction step's picture.
   const site = (() => {
     if (!build.construction || !sceneMap) return null;
@@ -1050,7 +986,6 @@ export function IslandHub({
         .sort((a, b) => a.plot[1] - b.plot[1] || a.plot[0] - b.plot[0]),
     [builtKey, gameData.buildings],
   );
-  const selectedDecor = decorate.open ? (decorate.selected?.instanceId ?? null) : null;
   // The map, drawn again only when something it shows changes: the requests, the guide's line,
   // the jar and the moments re-render the home many times as a return settles, and the whole map
   // re-rendered with each (#34).
@@ -1067,10 +1002,12 @@ export function IslandHub({
         ringsUnlocked={rings}
         roadLength={island?.roadLength ?? 0}
         counting={build.counting}
-        plotMarkers={plotMarkers}
+        onRoad={<g data-place="road" />}
         crop={crop}
         title="The island, seen from above, in a calm sea."
       >
+        {/* The marks of what is being put down go in the three `data-place` groups (`PlaceLayer`). */}
+        <g data-place="under" />
         {buildings.map((b) => {
           const id = b.art?.replace(/^building\//, '');
           return b.art && buildingArtFor(b.art) && id ? (
@@ -1084,9 +1021,10 @@ export function IslandHub({
         })}
         {decorate.items.some((i) => i.pos !== null) ? (
           <Suspense fallback={null}>
-            <DecorLayer items={decorate.items} terrain={terrain} selected={selectedDecor} />
+            <DecorLayer items={decorate.items} terrain={terrain} />
           </Suspense>
         ) : null}
+        <g data-place="over" />
       </IslandScene>
     ),
     [
@@ -1096,12 +1034,10 @@ export function IslandHub({
       rings,
       island?.roadLength,
       build.counting,
-      plotMarkers,
       crop,
       buildings,
       decorate.items,
       terrain,
-      selectedDecor,
     ],
   );
 
@@ -1113,6 +1049,7 @@ export function IslandHub({
       data-testid="child-home"
       // The recommended card's glow rests while the hand points: one invitation at a time.
       data-pointing={help.hand ? 'true' : undefined}
+      data-under={under ? 'true' : undefined}
       // Which request is a strand's mini-placement, and which assumed skills the plan verifies
       // (04 §5): read by tests, never shown.
       data-strand-placement={mini?.requestId}
@@ -1155,7 +1092,13 @@ export function IslandHub({
             {about ? (
               <SpeechBubble words={`${text(about)}: ${text(line)}`} onPress={sayLine} tail="left" />
             ) : (
-              <SpeechBubble say={line} tail="left" showText />
+              <SpeechBubble say={line} tail="left" showText>
+                {inHand ? (
+                  <Suspense fallback={null}>
+                    <InHand thing={inHand} />
+                  </Suspense>
+                ) : null}
+              </SpeechBubble>
             )}
             {/* A long line wraps in its bubble; the speaker keeps its size beside it, at the top
                 like All done and the column's buttons: their centres share one line (#36). */}
@@ -1215,20 +1158,19 @@ export function IslandHub({
               road={roadMarks}
             />
           ) : null}
-          {decorate.open ? (
+          {canPlace ? (
             <Suspense fallback={null}>
-              <DecorDrag
+              <PlaceLayer
+                home={home}
                 map={sceneMap}
-                items={decorate.items}
-                selected={decorate.selected}
-                targets={dropTargets}
-                onSelect={decorate.select}
-                onDrop={decorate.place}
+                land={landBox(gameData.island, rings)}
+                terrain={terrain}
+                build={build}
+                decorate={decorate}
               />
+              {/* Only loads it: the line's bubble keeps room for a picture that is there. */}
+              <InHand thing={null} />
             </Suspense>
-          ) : null}
-          {placing ? (
-            <PlotTargets targets={targets} onPick={build.placing ? build.place : decorate.place} />
           ) : null}
           {build.construction ? (
             <div
@@ -1390,7 +1332,7 @@ export function IslandHub({
         <div
           className="ni-home-column absolute top-[max(1rem,env(safe-area-inset-top))] right-[var(--home-right)] bottom-[max(1rem,env(safe-area-inset-bottom))] pointer-events-none z-20 flex flex-col gap-3 [&_button]:pointer-events-auto"
           style={{ width: 'var(--home-column)' }}
-          data-room="right"
+          data-room={under ? undefined : 'right'}
           data-testid="home-column"
         >
           <div
@@ -1403,6 +1345,7 @@ export function IslandHub({
             // above the first request card's corner (the room under the row is the cards', #35).
             style={textLabels ? { minHeight: 'calc(var(--target-icon) + 51px)' } : undefined}
             data-shore-clear=""
+            data-room={under ? 'top' : undefined}
           >
             <IconButton
               label="game.building.storehouse"
@@ -1444,20 +1387,29 @@ export function IslandHub({
             ) : null}
           </div>
           {decorate.used && decorate.open ? (
-            <div className="flex min-h-0 flex-1 flex-col justify-end pb-[76px]">
+            <div
+              className="ni-home-foot flex min-h-0 flex-1 flex-col justify-end"
+              data-room={under ? 'bottom' : undefined}
+            >
               <Suspense fallback={null}>
                 <DecorTray
                   items={decorate.items}
                   selected={decorate.selected}
-                  width={layout?.column ?? 1280}
+                  // Under the map, the screen's width less its margins.
+                  width={under && layout ? layout.size.w - 32 : (layout?.column ?? 1280)}
+                  canUndo={decorate.canUndo}
                   onSelect={decorate.select}
                   onPutAway={decorate.putAway}
+                  onUndo={decorate.undo}
                   onDone={decorate.done}
                 />
               </Suspense>
             </div>
           ) : busy ? (
-            <div className="flex min-h-0 flex-1 items-end justify-center pb-[76px]">
+            <div
+              className="ni-home-foot flex min-h-0 flex-1 items-end justify-center"
+              data-room={under ? 'bottom' : undefined}
+            >
               {build.placing ? (
                 <BigButton
                   label="ui.btn.close"
