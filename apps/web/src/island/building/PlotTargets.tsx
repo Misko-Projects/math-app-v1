@@ -7,7 +7,7 @@
 // the tap. As long as there is a legal plot, at least one is offered.
 
 import type { Plot } from '@number-island/shared';
-import { MIN_TARGET_PX, plotBox, useNarrationText } from '@number-island/ui';
+import { ISLAND_LAYOUT, MIN_TARGET_PX, plotBox, useNarrationText } from '@number-island/ui';
 import type { SceneMap } from './sceneMap';
 
 const GAP = 12;
@@ -41,27 +41,57 @@ export function plotRects(
   });
 }
 
+/** The least any target is, each way, and so how near two plots can be and both be offered. */
+const LEAST = MIN_TARGET_PX['g1-up'];
+
+/**
+ * Where targets `length` px long begin, along one way of the map, so that the larger ones of
+ * kindergarten cost no place: two plots that are far enough apart for the least targets can be a few
+ * px too near for theirs, and every second row was lost for it. There they stand that much further
+ * apart, spread from the middle of them all, as long as each one's own middle stays on its plot.
+ */
+function starts(middles: readonly number[], length: number, cell: number, plots: number) {
+  const least = Math.max(LEAST, plots * cell - EDGE) + EDGE;
+  const by = Math.max(1, (length + EDGE) / (Math.ceil(least / cell) * cell));
+  const [from, to] = [Math.min(...middles), Math.max(...middles)];
+  const spread = ((to - from) / 2) * (by - 1) < cell / 2 ? by : 1;
+  const middle = (from + to) / 2;
+  return middles.map((m) => middle + (m - middle) * spread - length / 2);
+}
+
 /** The plots offered: every anchor whose target keeps its gap from the ones already offered. */
 export function offeredPlots(
   anchors: readonly Plot[],
   footprint: readonly [number, number],
   map: SceneMap | null,
   /** The least a target may be, each way. */
-  size: number = MIN_TARGET_PX['g1-up'],
+  size: number = LEAST,
   /** True when another control lies over this point of the container: no target is offered there. */
   taken?: (left: number, top: number) => boolean,
 ): PlotTarget[] {
-  const out: PlotTarget[] = [];
-  for (const plot of anchors) {
+  if (!map) return anchors.map((plot) => ({ plot, left: 0, top: 0, width: size, height: size }));
+  const middles = anchors.map((plot) => {
     const b = plotBox(plot, footprint);
-    if (!map) {
-      out.push({ plot, left: 0, top: 0, width: size, height: size });
-      continue;
-    }
-    const c = map.point(b.x + b.w / 2, b.y + b.h / 2);
-    const width = Math.max(size, b.w * map.scale - EDGE);
-    const height = Math.max(size, b.h * map.scale - EDGE);
-    const t = { plot, left: c.left - width / 2, top: c.top - height / 2, width, height };
+    return map.point(b.x + b.w / 2, b.y + b.h / 2);
+  });
+  const cell = { w: ISLAND_LAYOUT.cellW * map.scale, h: ISLAND_LAYOUT.cellH * map.scale };
+  const width = Math.max(size, footprint[0] * cell.w - EDGE);
+  const height = Math.max(size, footprint[1] * cell.h - EDGE);
+  const lefts = starts(
+    middles.map((m) => m.left),
+    width,
+    cell.w,
+    footprint[0],
+  );
+  const tops = starts(
+    middles.map((m) => m.top),
+    height,
+    cell.h,
+    footprint[1],
+  );
+  const out: PlotTarget[] = [];
+  for (const [i, plot] of anchors.entries()) {
+    const t = { plot, left: lefts[i] ?? 0, top: tops[i] ?? 0, width, height };
     const clear = out.every(
       (o) =>
         t.left >= o.left + o.width + GAP ||
@@ -69,7 +99,7 @@ export function offeredPlots(
         t.top >= o.top + o.height + GAP ||
         o.top >= t.top + t.height + GAP,
     );
-    if (clear && !taken?.(c.left, c.top)) out.push(t);
+    if (clear && !taken?.(t.left + width / 2, t.top + height / 2)) out.push(t);
   }
   // All of them under a control: they are offered all the same, for the keyboard and the edges.
   return out.length === 0 && taken ? offeredPlots(anchors, footprint, map, size) : out;

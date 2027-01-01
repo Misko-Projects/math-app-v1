@@ -118,6 +118,21 @@ describe('the plots offered', () => {
     expect(offeredPlots([], ONE, at(1), 80, () => true)).toEqual([]);
   });
 
+  it('kindergarten’s larger targets cost no place: they stand a little apart, each still on its plot', () => {
+    // The land of a young family, as large as the home draws it at 960 × 600 and in portrait.
+    const open = gameData.island.rings.slice(0, 3).flatMap((r) => r.plots) as Plot[];
+    const legal = open.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+    for (const scale of [0.56, 0.612, 0.735, 0.747]) {
+      const [small, large] = [64, 80].map((size) => offeredPlots(legal, ONE, at(scale), size));
+      expect(large?.length, `at ${scale}`).toBe(small?.length);
+      for (const t of large ?? []) {
+        const b = plotBox(t.plot, ONE);
+        expect(Math.abs(t.left + t.width / 2 - (b.x + b.w / 2) * scale)).toBeLessThan(50 * scale);
+        expect(Math.abs(t.top + t.height / 2 - (b.y + b.h / 2) * scale)).toBeLessThan(35 * scale);
+      }
+    }
+  });
+
   it('kindergarten’s are at least 80 px and 12 px apart; those under a control are left out', () => {
     for (const scale of scales)
       for (const shape of shapes) {
