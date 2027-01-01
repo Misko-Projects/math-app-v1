@@ -2068,23 +2068,58 @@ describe('base-ten-trade layout fit in the short and narrow rooms 1024x640, 1024
   }, async () => {
     // Review round 3. 1024 × 625 has the pad column's 374 px, but not the 6 px more that the
     // right-answer screen takes: the room gets grade 1's sizes as soon as the child can answer.
+    // Review round 4: the focus stays where Next (the answer field) or Back (the mat) put it.
     const item = withSum('MDA.03.t1', 1, 59, 17);
-    await setViewport('1024x640');
-    show(item, 'k');
-    await settle(item.templateId);
+    const look = () => [root()?.dataset.short, root()?.dataset.age, root()?.dataset.step];
+    for (const [step, field] of [
+      ['answer', '.ni-btt__answer'],
+      ['pieces', '.ni-btt__mat'],
+    ] as const) {
+      const focused = () => document.activeElement === all(field)[0];
+      await setViewport('1024x640');
+      show(item, 'k');
+      await settle(item.templateId);
+      await toAnswer(item.templateId);
+      if (step === 'pieces') {
+        await tap('[data-cue="back"] button');
+        await settle(item.templateId);
+      }
+      expect(root()?.dataset.short).toBe('pad-beside');
+      show(item, 'k', { picture: { kind: 'none' } }, undefined, true);
+      await settle(item.templateId);
+      await setViewport('1024x625');
+      await settle(item.templateId);
+      expect.soft(focused(), `${step}: the focus before the unlock`).toBe(true);
+      show(item, 'k', {}, undefined, true);
+      await settle(item.templateId);
+      expect(look()).toEqual([undefined, 'g1-up', step]);
+      expect.soft(focused(), `${step}: the focus after the unlock`).toBe(true);
+      show(item, 'k', { right: true }, undefined, true);
+      await settle(item.templateId);
+      expect(look()).toEqual([undefined, 'g1-up', step]);
+    }
+  });
+
+  it('a turn keeps the focus on the box of the algorithm where Next put it', {
+    timeout: 120_000,
+  }, async () => {
+    const { item } = await renderCase({
+      template: 'MDA.07.t1',
+      seed: 4,
+      mode: 'k',
+      viewport: '1024x640',
+    });
     await toAnswer(item.templateId);
     expect(root()?.dataset.short).toBe('pad-beside');
-    show(item, 'k', { picture: { kind: 'none' } }, undefined, true);
-    await settle(item.templateId);
-    await setViewport('1024x625');
-    await settle(item.templateId);
-    show(item, 'k', {}, undefined, true);
-    await settle(item.templateId);
-    const look = () => [root()?.dataset.short, root()?.dataset.age, root()?.dataset.step];
-    expect(look()).toEqual([undefined, 'g1-up', 'answer']);
-    show(item, 'k', { right: true }, undefined, true);
-    await settle(item.templateId);
-    expect(look()).toEqual([undefined, 'g1-up', 'answer']);
+    const box = () => document.activeElement?.closest<HTMLElement>('.ni-btt__box')?.dataset.digit;
+    const first = box();
+    expect(first).toBeDefined();
+    for (const to of [PORTRAIT_VIEWPORT, '1024x640']) {
+      await setViewport(to);
+      await expect.poll(() => root()?.dataset.orient === 'portrait').toBe(to === PORTRAIT_VIEWPORT);
+      await settle(item.templateId);
+      expect.soft(box(), `the box with the focus at ${to}`).toBe(first);
+    }
   });
 
   it('98 − 89 at 1024 × 700: the pad centred in its column, which the take-away box makes wider', {

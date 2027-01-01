@@ -1304,7 +1304,8 @@ function TradeMat({
   });
   // Every control a turn may draw anew, by what names it: a pad key, "check", a trade, a put-back,
   // a waiting group or a grab item, a column's pad, Next and Back (the matrix in
-  // pierBaseTenTradeFit plays each across every turn).
+  // pierBaseTenTradeFit plays each across every turn); and where Next and Back put the focus
+  // themselves: the answer field, the algorithm's box, the mat (#330, review round 4).
   const focusedControl = () => {
     const el = document.activeElement;
     if (!el || !rootRef.current?.contains(el)) return null;
@@ -1317,6 +1318,10 @@ function TradeMat({
       const v = el.closest(`[${attr}]`)?.getAttribute(attr);
       if (v) return { sel: `[${attr}="${v}"]`, el };
     }
+    const digit = el.closest<HTMLElement>('.ni-btt__box')?.dataset.digit;
+    if (digit !== undefined) return { sel: `.ni-btt__box[data-digit="${digit}"]`, el };
+    for (const sel of ['.ni-btt__answer[tabindex]', '.ni-btt__mat[tabindex]'])
+      if (el.matches(sel)) return { sel, el };
     return null;
   };
   // The control focused at this render, noted before the commit that may take it away.
