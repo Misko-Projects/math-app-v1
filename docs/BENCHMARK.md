@@ -148,6 +148,14 @@ never follow it.
 were left unused there. They are kept for a fresh judgement of `keep-basics`; do not run it on them
 before its limits are written down.
 
+Seeds 61 to 80 were used once, by #368's trial of another look for a skill that comes back
+(04 §6.3).
+
+`recipeBalance.ts` holds what #371 tried: other recipes, and a gift of spare materials to the crew of
+the weekly event. Nothing of it was adopted (04 §6.3). The gift uses the hook `crew`: on the day of
+play a weekly event falls on it is asked after each time the family builds and when a session ends,
+until it returns something, which is then spent. The simulated family gives whenever it can, so what such a run shows is an upper bound.
+
 `planners-own-menu.ts` turns off the friend who asks for what the family is short of (04 §6.3). The
 benchmark plays that rule as the app does, so a run with it and one without show what it brings on
 one commit, whatever the content is by then.

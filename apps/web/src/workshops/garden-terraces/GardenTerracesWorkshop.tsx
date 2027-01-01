@@ -43,6 +43,7 @@ export default function GardenTerracesWorkshop({ request, runner, onExit }: AppW
   return (
     <RequestPlay
       runner={runner}
+      request={request}
       scene={scene}
       onLeave={(summary) =>
         onExit(

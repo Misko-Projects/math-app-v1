@@ -43,6 +43,7 @@ export default function TreasureBeachWorkshop({ request, runner, onExit }: AppWo
   return (
     <RequestPlay
       runner={runner}
+      request={request}
       scene={scene}
       onLeave={(summary) =>
         onExit(

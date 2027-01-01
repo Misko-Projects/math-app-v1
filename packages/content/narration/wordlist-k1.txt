@@ -951,3 +951,6 @@ something
 # Moving a building (#358): it asks for nothing
 free
 moving
+# Several buildings at once (#359): the ones on the map, and an island that is not as it was
+these
+changed

@@ -19,6 +19,7 @@ import type {
 import { widgetConfigSchema } from '@number-island/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { dress } from '../play/dress';
+import { catchView, countsFireflies } from './catch';
 import { GROVE_UNDRESSED, groveDressing, ROTATION_SPRITES } from './dressing';
 import { lanternGrove } from './index';
 
@@ -179,6 +180,42 @@ describe('Lantern Grove dressing (render-only)', () => {
     const stones = { ...shells, set: { ...shells.set, sprite: 'stone' } };
     expect(dress('X.01.t1', stones, groveDressing)).toBe(stones);
     expect(dress('X.01.t1', shells, undefined)).toBe(shells);
+  });
+
+  it('every question that counts fireflies lights the standing lantern with its own answer (#368)', () => {
+    const lit = new Set<string>();
+    const without = new Set<string>();
+    for (const t of templates) {
+      for (const item of items(t)) {
+        const { widget } = item;
+        if (!countsFireflies(t.id, widget)) {
+          const w = dress(t.id, widget, groveDressing);
+          if (w.format === 'make-set' && w.source.sprite === 'firefly' && w.target <= 20)
+            without.add(w.container === 'hands' ? 'hands' : t.id);
+          continue;
+        }
+        const response = engine.itemExampleCorrect(item, t);
+        expect(engine.checkResponse(item, response).correct, t.id).toBe(true);
+        const count =
+          widget.format === 'make-set'
+            ? widget.target
+            : response.kind === 'number' && response.value;
+        expect(
+          catchView({
+            phase: 'feedback',
+            cue: { kind: 'right', say: undefined },
+            given: { widget, response },
+            question: { templateId: t.id, widget },
+          }),
+          `${t.id} seed ${item.seed}`,
+        ).toEqual({ kind: 'lit', count });
+        lit.add(t.id);
+      }
+    }
+    expect(lit.size).toBeGreaterThan(12);
+    // Only the set split in two parts, which has no one number to gather, and fingers on two
+    // hands, which are not drawn as fireflies.
+    expect([...without].sort()).toEqual(['CPS.01.t1', 'hands']);
   });
 
   it('names the same rotation as the generators (engine DEFAULT_SPRITES)', () => {

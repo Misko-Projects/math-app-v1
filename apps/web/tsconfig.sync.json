@@ -8,7 +8,14 @@
     "types": ["vite/client", "@cloudflare/workers-types", "@cloudflare/vitest-pool-workers/types"],
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["sync-test", "src/data"],
+  "include": [
+    "sync-test",
+    "src/data",
+    "src/island/building/actions.ts",
+    "src/island/building/rules.ts",
+    "src/island/move/actions.ts",
+    "src/island/move/rules.ts"
+  ],
   "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/**/*.test-support.ts"],
   "references": [
     { "path": "../../packages/shared" },

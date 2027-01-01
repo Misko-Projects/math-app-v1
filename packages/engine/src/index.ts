@@ -427,6 +427,12 @@ export {
   generatorRegistered,
 } from './hooks';
 export {
+  REARRANGE_BUDGET,
+  type RearrangeBudget,
+  type Rearrangement,
+  rearrange,
+} from './island/rearrange';
+export {
   SITE_BUDGET,
   type SiteBudget,
   type SiteData,

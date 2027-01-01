@@ -2468,7 +2468,7 @@ Runs the compiler checks in `packages/content` (V01–V12, V16–V21, V23, V24, 
 | V01 | Every YAML file parses and matches its strict Zod schema. Errors name the file, the path and the expected type. | error |
 | V02 | Id formats (02 §4.1); the id prefix matches the file's strand; template id = `<skillId>.t<n>`; ids are unique; no id from `retired.yaml`; no skills in reserved strands (§1.2) | error |
 | V03 | Ids are sequential within each strand and skill, with gaps only for retired ids or for catalog ids listed in `graph.yaml: plannedIds` (not authored yet; a planned id that is authored is an error) | error |
-| V04 | References resolve: prerequisites, `encompasses` keys, `related`, `template.skillId`, lesson `templateId`s, misconception `skills`, `remediation` and `appliesTo`, `distractors[].rule`, context ids | error |
+| V04 | References resolve: prerequisites, `encompasses` keys, `related`, `template.skillId`, lesson `templateId`s, misconception `skills`, `remediation` and `appliesTo`, `distractors[].rule`, context ids, a resident's `thanksAt` workshops | error |
 | V05 | Every skill with no prerequisites is in the `graph.yaml` roots allowlist | error |
 | V06 | The prerequisite graph is a DAG (the error prints a cycle path); no skill lists a `PUZ` skill as a prerequisite | error |
 | V07 | Every `encompasses` key is an ancestor of the skill; weights are in (0, 1] | error |
@@ -2480,7 +2480,7 @@ Runs the compiler checks in `packages/content` (V01–V12, V16–V21, V23, V24, 
 | V13 | Template params are declared by the generator and match their types; constraint strings parse and use known identifiers; every feature a generator can emit has a weight; `difficulty.features` overrides name real features | error |
 | V14 | The template's generator is registered and lists `template.format` (engine hook `generatorRegistered(id, format)`) | error |
 | V15 | The property test passes for every template (§9.4) | error |
-| V16 | Narration completeness: every referenced key exists (`sk.<id>.intro` for every skill; template prompts and hints; lesson steps; misconception feedback; every key a generator declares; `fb.<format>.retry` for every format in use; `fb.correct.1`–`6`; `h.replay`; `h.show-me`; `fb.skip`; `fb.testout.to-lesson`). Every slot is numeric or typed (§8.4), and every noun, unit, shape, word and resident token has clips. Orphan keys warn. | error (orphans: warn) |
+| V16 | Narration completeness: every referenced key exists (`sk.<id>.intro` for every skill; template prompts and hints; lesson steps; misconception feedback; every key a generator declares; `fb.<format>.retry` for every format in use; `fb.correct.1`–`6`; `h.replay`; `h.show-me`; `fb.skip`; `fb.testout.to-lesson`; `res.<id>.thanks` in the lines of every resident, and the shared `req.thanks`, #365). Every slot is numeric or typed (§8.4), and every noun, unit, shape, word and resident token has clips. Orphan keys warn. | error (orphans: warn) |
 | V17 | Reading level and tone (§8.5); hint lines at levels 2–4 never contain the item's answer (checked on rendered items in V15) | error (vocabulary: warn) |
 | V18 | Every misconception's `examples` evaluate as declared; its rule is registered; its remediation skills are the skill itself or ancestors of at least one listed skill | error (remediation ancestry: warn) |
 | V19 | Standards codes exist in the code lists; the WI derivation (§2.2) yields only valid WI codes | error |

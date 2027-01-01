@@ -665,6 +665,11 @@ req.help:
   text: "Can you help me make some things?"
 req.idea:
   text: "I know a fun new trick! Want to try it with me?"
+# The friend's thanks after a request that helped, wherever their own `res.<id>.thanks` would claim
+# something this request did not do (`thanksAt` in game/residents.yaml, #365).
+req.thanks:
+  text: "Thank you for your help!"
+  level: K
 
 # ---------- the guide (05 §1: every guide says the same lines, none says its name) ----------
 game.guide.welcome:

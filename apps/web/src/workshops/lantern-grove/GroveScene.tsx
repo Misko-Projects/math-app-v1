@@ -21,6 +21,8 @@ import {
   trayLabelKey,
   useTrayTally,
 } from '../play/tray';
+import { catchView } from './catch';
+import { CatchPlace, FILL_MS, POST_GAP } from './GroveCatch';
 import './grove.css';
 
 // ---------------------------------------------------------------- the lights shown
@@ -227,13 +229,21 @@ export function GroveBottom({
   /** Lanterns on the string: the request's reward units. */
   reward: number;
   tally: GroveTally;
-  moment: Pick<SceneMoment, 'key' | 'cue'>;
+  moment: Pick<SceneMoment, 'key' | 'phase' | 'cue' | 'given' | 'question'>;
 }) {
   const { lit, glow } = useTrayTally(tally);
   return (
-    <div className="flex w-full items-center justify-between gap-4 px-12">
+    <div
+      className="ni-grove-foot flex w-full items-center gap-4 px-12"
+      data-many={reward > 8 ? 'true' : undefined}
+      data-long={total > 7 ? 'true' : undefined}
+    >
       <div className="ni-grove-beads flex min-w-0">
         <Beads done={done} total={total} />
+      </div>
+      {/* The standing lantern's place: its right side is always here, whatever is counted. */}
+      <div className="relative ml-auto h-7 w-0 flex-none" style={{ marginRight: POST_GAP - 16 }}>
+        <CatchPlace view={catchView(moment)} momentKey={moment.key} />
       </div>
       <LanternString
         total={reward}
@@ -262,8 +272,9 @@ function Light() {
 
 /**
  * Over the workshop area (`../play/tray`): when `materialEarned` rises (a right answer), the next
- * lantern lights at once and the light flies into it from the middle of the widget (700 ms); the
- * lantern swells as it arrives. A right answer with every lantern lit makes the string glow while
+ * lantern lights at once and the light flies into it (700 ms); the lantern swells as it arrives. The
+ * light comes out of the standing lantern once that is full, or from the middle of the widget where
+ * no fireflies were counted. A right answer with every lantern lit makes the string glow while
  * that answer's feedback shows. A new task stops the flight. Reduced motion: the lantern simply
  * lights.
  */
@@ -276,7 +287,12 @@ export function LightFlight(props: {
   momentKey: string | number;
 }) {
   return (
-    <TrayFlight {...props} target={(i) => `[data-grove-lantern="${i}"]`} testId="grove-light">
+    <TrayFlight
+      {...props}
+      target={(i) => `[data-grove-lantern="${i}"]`}
+      from={{ selector: '[data-catch="lit"]', wait: FILL_MS }}
+      testId="grove-light"
+    >
       <Light />
     </TrayFlight>
   );

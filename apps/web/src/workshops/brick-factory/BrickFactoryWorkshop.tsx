@@ -49,6 +49,7 @@ export default function BrickFactoryWorkshop({ request, runner, onExit }: AppWor
   return (
     <RequestPlay
       runner={runner}
+      request={request}
       scene={scene}
       onLeave={(summary) =>
         onExit(

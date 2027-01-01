@@ -116,6 +116,8 @@ export interface IslandSceneProps extends Omit<ArtProps, 'lighting'> {
   crop?: Box;
   /** Things on the island (buildings, decor, residents), positioned with plotBox/plotCenter. */
   children?: ReactNode;
+  /** Drawn on the road's strip, under its stones and numbers (the arrows of a plan of moves). */
+  onRoad?: ReactNode;
   /**
    * `fill`: a full-screen map. The scene fills its container, scaled to fit whole and centred
    * (06 §1: landscape or portrait), and its sky and sea bleed past it to every edge, so no edge is
@@ -147,6 +149,7 @@ export function IslandScene({
   plotMarkers = [],
   crop,
   children,
+  onRoad,
   fit,
   size,
   title,
@@ -274,7 +277,7 @@ export function IslandScene({
           the plot markers, and the next stone's tap target on top of all. */}
       <g data-layer="on-island" transform={`translate(${isl.x} ${isl.y})`}>
         {children}
-        <NumberedRoad road={island.road} roadLength={roadLength} plan={plan} />
+        <NumberedRoad road={island.road} roadLength={roadLength} plan={plan} onStrip={onRoad} />
         {plotMarkers.map((m) => (
           <PlotMarker key={plotKey(m.plot)} {...m} />
         ))}

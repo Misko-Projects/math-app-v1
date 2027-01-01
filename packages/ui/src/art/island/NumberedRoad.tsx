@@ -1,5 +1,5 @@
 import type { IslandDef } from '@number-island/shared';
-import { useMemo } from 'react';
+import { type ReactNode, useMemo } from 'react';
 import { feltPaint } from '../../tokens/tokens';
 import { paint } from '../core/paint';
 import { type StonePlacement, smoothPath } from './geometry';
@@ -30,6 +30,8 @@ export interface NumberedRoadProps {
   onLand?: (s: StonePlacement) => boolean;
   /** A plan already made with planRoad (the island scene shares one with its ground detail). */
   plan?: RoadPlan;
+  /** Drawn on the strip, under every stone and number. */
+  onStrip?: ReactNode;
 }
 
 /**
@@ -48,12 +50,13 @@ export function NumberedRoad({
   plannedAhead = 0,
   onLand,
   plan: given,
+  onStrip,
 }: NumberedRoadProps) {
   const plan = useMemo(
     () => given ?? planRoad({ road, roadLength, counting, showNext, plannedAhead, onLand }),
     [given, road, roadLength, counting, showNext, plannedAhead, onLand],
   );
-  if (plan.numbered.length === 0 && plan.beads.length === 0) return null;
+  if (plan.numbered.length === 0 && plan.beads.length === 0) return onStrip;
   const trail = plan.trail.length > 1 ? smoothPath(plan.trail) : '';
   const width = roadWidth(plan.scale);
   return (
@@ -70,6 +73,7 @@ export function NumberedRoad({
           strokeLinejoin="round"
         />
       ) : null}
+      {onStrip}
       {plan.beads.map((b) => (b.pin ? <Pin key={b.n} bead={b} /> : <Bead key={b.n} bead={b} />))}
       {plan.numbered.map((s) => (
         <Stone key={s.n} stone={s} scale={plan.scale} />

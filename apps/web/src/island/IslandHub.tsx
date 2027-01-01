@@ -322,6 +322,8 @@ export function IslandHub({
   const [bookOpen, setBookOpen] = useState(false);
   /** The Move screen is open: for any building, or to make room for one. */
   const [moving, setMoving] = useState<BuildingId | 'any' | null>(null);
+  /** That takes moving several at once (#359). */
+  const [moveAll, setMoveAll] = useState(false);
   /** The time limit closed it, or kept it closed. */
   const [moveCapped, setMoveCapped] = useState(false);
   const decorate = useDecorate(child);
@@ -1592,6 +1594,7 @@ export function IslandHub({
           <MoveScreen
             child={child}
             forBuilding={moving === 'any' ? null : moving}
+            all={moveAll}
             tray={<FlowerIcon />}
             onClose={(limit, changed) => {
               setMoving(null);
@@ -1656,10 +1659,11 @@ export function IslandHub({
             gameData={gameData}
             mode={child.grade === 'K' ? 'ten-frames' : 'base-ten'}
             onBuy={build.buy}
-            onMove={(id) => {
+            onMove={(id, all) => {
               build.closeSheet();
               setLateBefore(lateThings);
               setMoving(id ?? 'any');
+              setMoveAll(all);
             }}
             {...(target ? { highlight: target.building.id } : {})}
           />
