@@ -618,8 +618,8 @@ describe('any order of everything that can happen', () => {
     },
   );
 
-  // Too rare to wait for: a card's repair, and the limit waits for the survey when the place goes.
-  const PLACE_GONE: Happens[] = [
+  // Too rare to wait for: a card's repair, and the limit waits for the survey ...
+  const DUE: Happens[] = [
     { do: 'survey', steps: 12 },
     {
       do: 'press key',
@@ -627,12 +627,20 @@ describe('any order of everything that can happen', () => {
     },
     { do: 'sync', island: ISLANDS.indexOf(BLOCKED) },
     { do: 'press', event: LIMIT },
-    { do: 'sync', island: ISLANDS.indexOf(YARD_IN_THE_WAY) },
   ];
+  // ... when its place goes, and when the survey says that it is a repair still.
+  const GONE: Happens[] = [...DUE, { do: 'sync', island: ISLANDS.indexOf(YARD_IN_THE_WAY) }];
+  const KEPT: Happens[] = [...DUE, { do: 'survey', steps: 12 }];
+  /** What the survey says of a place for a building; undefined when it is none. */
+  const placeOn = (island: MoveIsland, id: string | undefined, plot: Plot | null) => {
+    const fact = factsOf(island).find((f) => f.kind === 'building' && f.instanceId === id);
+    if (fact?.kind !== 'building' || !plot) return undefined;
+    return fact.places.find((p) => samePlot(p.plot, plot));
+  };
 
   it('keeps every promise of the screen', () => {
     const reached = new Set<string>();
-    let goneWhileDue = false;
+    const afterDue = new Set<string>();
     const promises = fc.property(
       // Most orders start where there is something to repair.
       fc.oneof(
@@ -704,11 +712,7 @@ describe('any order of everything that can happen', () => {
           // Where only repairs are offered, a new place is one on the island as it is now.
           if (s.to && String(s.to) !== String(was.to) && (s.forBuilding || s.limit !== 'no')) {
             const { to, forBuilding: card } = s;
-            const fact = factsOf(s.island).find(
-              (f) => f.kind === 'building' && f.instanceId === s.chosen?.instanceId,
-            );
-            const place =
-              fact?.kind === 'building' ? fact.places.find((p) => samePlot(p.plot, to)) : null;
+            const place = placeOn(s.island, s.chosen?.instanceId, to);
             expect(place && (card ? place.helps.includes(card) : isRepair(place))).toBe(true);
             reached.add(card ? 'for the card' : 'past the limit');
           }
@@ -716,12 +720,15 @@ describe('any order of everything that can happen', () => {
           // place has gone and it is for the card: the child looks for another one.
           if (was.limit === 'due' && s.limit === 'during' && s.lost) {
             expect(s.forBuilding).not.toBeNull();
-            goneWhileDue = true;
+            const gone = placeOn(s.island, s.chosen?.instanceId, was.to);
+            expect(gone === undefined || !isRepair(gone)).toBe(true);
+            afterDue.add('gone');
           } else if (was.limit === 'due' && s.limit === 'during') {
             const place = lookedAt(s);
             expect(
               place !== null && isRepair(place) && !s.old.includes(s.chosen?.instanceId ?? ''),
             ).toBe(true);
+            afterDue.add('kept');
           }
           // The cross works at once, whatever is going on.
           if (h.do === 'press' && h.event.type === 'back' && !s.done) expect(s.chosen).toBeNull();
@@ -763,10 +770,10 @@ describe('any order of everything that can happen', () => {
       },
     );
     fc.assert(promises, {
-      numRuns: 1,
-      examples: [[ISLANDS.indexOf(BLOCKED), false, 'lighthouse', PLACE_GONE]],
+      numRuns: 2,
+      examples: [GONE, KEPT].map((all) => [ISLANDS.indexOf(BLOCKED), false, 'lighthouse', all]),
     });
-    expect(goneWhileDue).toBe(true);
+    expect([...afterDue]).toEqual(['gone', 'kept']);
     // The random orders reach all the rest by themselves, each in more than 3 of 100.
     reached.clear();
     fc.assert(promises, { numRuns: 500 });
