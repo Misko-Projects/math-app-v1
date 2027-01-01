@@ -915,12 +915,16 @@ function TradeMat({
     tradeRow: false,
     stack: false,
   });
-  // A short answer is planned FEEDBACK_HEADER under its room, and keeps that height when a right
-  // answer takes those pixels: nothing on the mat is drawn again in another size (#330).
-  const shortRoom = useRef(0);
+  // A short answer is planned FEEDBACK_HEADER under its room while the child can answer, and keeps
+  // that height when a right answer locks the item and takes those pixels: nothing on the mat is
+  // drawn again in another size (#330).
+  const shortPlanned = useRef(0);
   const shortHeight = (h: number) => {
-    if (h > shortRoom.current || h < shortRoom.current - FEEDBACK_HEADER) shortRoom.current = h;
-    return shortRoom.current - FEEDBACK_HEADER;
+    shortPlanned.current =
+      !disabled || h > shortPlanned.current + FEEDBACK_HEADER
+        ? h - FEEDBACK_HEADER
+        : Math.min(shortPlanned.current, h);
+    return shortPlanned.current;
   };
   // Three columns of disks may step with the algorithm too: it is the answer step's card (#35).
   const canStep =
@@ -1364,7 +1368,7 @@ function TradeMat({
             side.portrait ? undefined : stepsLayout.current.short,
           )
         : null,
-    [steps, budget, box, baseCaps, path, age, portraitRoom, room, side],
+    [steps, budget, box, baseCaps, path, age, portraitRoom, room, side, disabled],
   );
   // Two steps show the step of the child's last move (lastWork): a room that turns or shrinks into
   // them while the child is answering opens on the answer, the answer in view and the focus back on

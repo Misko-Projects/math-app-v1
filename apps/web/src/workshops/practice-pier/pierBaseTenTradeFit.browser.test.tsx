@@ -2030,27 +2030,32 @@ describe('base-ten-trade layout fit in the short and narrow rooms 1024x640, 1024
       await toAnswer(template);
       if (typed() !== answer) bad.push(`${at}: after Back typed "${typed()}", was "${answer}"`);
       if (unit() !== size) bad.push(`${at}: pieces ${unit()} px, first ${size} px`);
-      // A right answer makes the play screen's header 6 px taller: the two layouts of #330 stay in
-      // that room, their mat and pieces the same size. (The frame is never under 600 px tall, so a
-      // shorter viewport would only scroll it. The stacked answer step of the other items is not
-      // asked here.)
+      // The right-answer screen's header is 6 px taller: the two layouts of #330 stay in that room,
+      // their mat and pieces the same size, also when the window was made 1 px lower before the
+      // answer (review round 2; a frame of 600 px gets no lower). The stacked answer step of the
+      // other items is not asked here.
       const was = root()?.dataset.short;
       if (was === undefined) continue;
-      const header = stageEl()?.closest('[data-phase]')?.querySelector<HTMLElement>('header');
-      if (!header) throw new Error('no header on the play screen');
-      const mat = () => {
-        const r = one('.ni-btt__mat, .ni-btt__readmat').getBoundingClientRect();
-        return `${r.width.toFixed(1)} × ${r.height.toFixed(1)} px`;
-      };
-      const matWas = mat();
-      header.style.marginBottom = '6px';
-      await settle(template);
-      bad.push(...rules(`${at}, 6 px shorter`, item));
-      if (root()?.dataset.short !== was)
-        bad.push(`${at}, 6 px shorter: ${root()?.dataset.short}, was ${was}`);
-      if (unit() !== size) bad.push(`${at}, 6 px shorter: pieces ${unit()} px, were ${size} px`);
-      if (mat() !== matWas) bad.push(`${at}, 6 px shorter: the mat ${mat()}, was ${matWas}`);
-      header.style.marginBottom = '';
+      const [w, h] = viewport.split('x').map(Number) as [number, number];
+      for (const height of h > 600 ? [h, h - 1] : [h]) {
+        const on = `${at}, ${height} px high`;
+        // The child answering, and only then the window lower.
+        show(item, 'k', {}, undefined, true);
+        await settle(template);
+        await setViewport(`${w}x${height}`);
+        await settle(template);
+        const look = () => {
+          const mat = one('.ni-btt__mat, .ni-btt__readmat').getBoundingClientRect();
+          return `${root()?.dataset.short}, pieces ${unit()} px, the mat ${mat.width.toFixed(1)} × ${mat.height.toFixed(1)} px`;
+        };
+        const room = () => stageEl()?.clientHeight ?? Number.NaN;
+        const before = { look: look(), room: room() };
+        show(item, 'k', { right: true }, undefined, true);
+        await settle(template);
+        if (before.room - room() !== 6) bad.push(`${on}: the room lost ${before.room - room()} px`);
+        bad.push(...rules(`${on}, right`, item));
+        if (look() !== before.look) bad.push(`${on}, right: ${look()}, was ${before.look}`);
+      }
     }
     expect(bad).toEqual([]);
   });
