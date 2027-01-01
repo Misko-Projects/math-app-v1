@@ -215,6 +215,8 @@ const SHORT_DISKS: readonly (readonly [ShortAnswer, boolean])[] = [
   ['pad-beside', true],
 ];
 const SHORT_BLOCKS: typeof SHORT_DISKS = [...SHORT_DISKS, ['low-header', false]];
+/** What the play screen's header grows by once an answer is right: the widget's room loses it. */
+const FEEDBACK_HEADER = 6;
 
 /** The column an op argument names (the model's aliases: `tens`, `ten`, `rod`). */
 const columnArg = (v: unknown): Column | undefined =>
@@ -913,6 +915,13 @@ function TradeMat({
     tradeRow: false,
     stack: false,
   });
+  // A short answer is planned FEEDBACK_HEADER under its room, and keeps that height when a right
+  // answer takes those pixels: nothing on the mat is drawn again in another size (#330).
+  const shortRoom = useRef(0);
+  const shortHeight = (h: number) => {
+    if (h > shortRoom.current || h < shortRoom.current - FEEDBACK_HEADER) shortRoom.current = h;
+    return shortRoom.current - FEEDBACK_HEADER;
+  };
   // Three columns of disks may step with the algorithm too: it is the answer step's card (#35).
   const canStep =
     config.goal === 'compute' && Boolean(op) && config.thenAsk === true && (!showWork || disks);
@@ -952,7 +961,7 @@ function TradeMat({
         ? planSteps({
             age: stepsAge,
             width: contentW,
-            height: budgetH - 2 * ROOT_PAD_Y,
+            height: (short ? shortHeight(budgetH) : budgetH) - 2 * ROOT_PAD_Y,
             base: baseCaps,
             // The row is planned for every state the item's own moves reach, in any order, as
             // portrait's plans are (#263); the strips keep the expected path, as before. Three

@@ -1984,6 +1984,9 @@ describe('base-ten-trade layout fit in the short and narrow rooms 1024x640, 1024
         [viewport, null, () => withSum('MDA.05.t1', 1, 986, 47)],
         [viewport, null, () => withSum('MDA.07.t1', 1, 578, 494)],
       );
+    // 578 + 194 with the algorithm: the room's whole height would draw the disks 28 px, and 26
+    // once the answer is right (review round 1).
+    cases.push(['1024x640', 'pad-beside', () => itemOfCase('MDA.07.t1', 4)]);
     for (const viewport of ['1110x600', '1280x600'])
       cases.push(
         [viewport, 'low-header', () => itemOfCase('MDA.03.t1', 1)],
@@ -2028,17 +2031,25 @@ describe('base-ten-trade layout fit in the short and narrow rooms 1024x640, 1024
       if (typed() !== answer) bad.push(`${at}: after Back typed "${typed()}", was "${answer}"`);
       if (unit() !== size) bad.push(`${at}: pieces ${unit()} px, first ${size} px`);
       // A right answer makes the play screen's header 6 px taller: the two layouts of #330 stay in
-      // that room. (The frame is never under 600 px tall, so a shorter viewport would only scroll
-      // it. The stacked answer step of the other items is not asked here.)
+      // that room, their mat and pieces the same size. (The frame is never under 600 px tall, so a
+      // shorter viewport would only scroll it. The stacked answer step of the other items is not
+      // asked here.)
       const was = root()?.dataset.short;
       if (was === undefined) continue;
       const header = stageEl()?.closest('[data-phase]')?.querySelector<HTMLElement>('header');
       if (!header) throw new Error('no header on the play screen');
+      const mat = () => {
+        const r = one('.ni-btt__mat, .ni-btt__readmat').getBoundingClientRect();
+        return `${r.width.toFixed(1)} × ${r.height.toFixed(1)} px`;
+      };
+      const matWas = mat();
       header.style.marginBottom = '6px';
       await settle(template);
       bad.push(...rules(`${at}, 6 px shorter`, item));
       if (root()?.dataset.short !== was)
         bad.push(`${at}, 6 px shorter: ${root()?.dataset.short}, was ${was}`);
+      if (unit() !== size) bad.push(`${at}, 6 px shorter: pieces ${unit()} px, were ${size} px`);
+      if (mat() !== matWas) bad.push(`${at}, 6 px shorter: the mat ${mat()}, was ${matWas}`);
       header.style.marginBottom = '';
     }
     expect(bad).toEqual([]);
