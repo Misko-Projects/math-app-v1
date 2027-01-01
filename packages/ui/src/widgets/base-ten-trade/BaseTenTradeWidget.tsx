@@ -1014,6 +1014,12 @@ function TradeMat({
   const planRoom = useSmallestRoom(room, rootRef, arranged.current === 'tall' || turned || regrown);
   lastPlanRoom.current = planRoom;
   const arrangedFor = useRef(planRoom);
+  // A short answer until now, in landscape: one screen did not fit then, in a room no smaller.
+  const keptShort =
+    arranged.current === 'steps' &&
+    stepsLayout.current.short !== undefined &&
+    !isPortraitRoom(arrangedFor.current) &&
+    !isPortraitRoom(planRoom);
   if (arrangedFor.current !== planRoom) arranged.current = null;
   // The orientation the widget is drawn for (`data-orient`). A turn draws the other orientation's
   // DOM: its parts are measured as soon as it is committed, and until then the widths measured in
@@ -1044,6 +1050,16 @@ function TradeMat({
   // biome-ignore lint/correctness/useExhaustiveDependencies: stepsFor reads box, baseCaps, path, reach and age
   const { side } = useMemo((): { side: SideLayout; width: number } => {
     const measured = planRoom !== null && box.main > 0 && boxFits;
+    // A short answer that no longer fits (the item unlocked in a room made lower while it was
+    // locked, so the right answer's pixels are kept free again) is chosen for again.
+    const { short, tradeRow: keptRow } = stepsLayout.current;
+    if (
+      keptShort &&
+      arranged.current &&
+      measured &&
+      stepsFor(budget, rowW, keptRow, false, age, short)?.fits === false
+    )
+      arranged.current = null;
     // Portrait: the column (layout.ts portraitLayout), kept while the room stays portrait; taken
     // when every step of the item fits it with pieces a child can count (else the arrangements
     // below, as in any room they don't fit).
@@ -1143,7 +1159,10 @@ function TradeMat({
       base: baseCaps,
       path,
     });
+    // The two steps draw no side panel, so the one screen's parts measure 0 wide while they are on:
+    // a short answer does not ask them (#330).
     const fitsRoom =
+      !keptShort &&
       fit.fits &&
       fit.unit >= unitRange(baseCaps.disks).floor &&
       chosen.side.sideH <= budgetIn(planRoom) - 2 * ROOT_PAD_Y;
@@ -1238,6 +1257,7 @@ function TradeMat({
     planRoom,
     checkInRow,
     boxFits,
+    disabled,
   ]);
   const { problemInSide, padWide } = side;
   // K's parts fit no arrangement: grade 1's sizes for this room; a new room asks again.

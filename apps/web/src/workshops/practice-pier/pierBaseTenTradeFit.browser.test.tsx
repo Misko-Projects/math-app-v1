@@ -1987,6 +1987,9 @@ describe('base-ten-trade layout fit in the short and narrow rooms 1024x640, 1024
     // 578 + 194 with the algorithm: the room's whole height would draw the disks 28 px, and 26
     // once the answer is right (review round 1).
     cases.push(['1024x640', 'pad-beside', () => itemOfCase('MDA.07.t1', 4)]);
+    // 176 + 86 in a taller room: the right answer's shorter one once looked, wrongly, as if one
+    // screen fitted it (15 px disks).
+    cases.push(['960x831', 'pad-beside', () => itemOfCase('MDA.07.t1', 1)]);
     for (const viewport of ['1110x600', '1280x600'])
       cases.push(
         [viewport, 'low-header', () => itemOfCase('MDA.03.t1', 1)],
@@ -2058,6 +2061,30 @@ describe('base-ten-trade layout fit in the short and narrow rooms 1024x640, 1024
       }
     }
     expect(bad).toEqual([]);
+  });
+
+  it('a window made lower while the item is locked: the layout the child goes on with is the one a right answer keeps', {
+    timeout: 120_000,
+  }, async () => {
+    // Review round 3. 1024 × 625 has the pad column's 374 px, but not the 6 px more that the
+    // right-answer screen takes: the room gets grade 1's sizes as soon as the child can answer.
+    const item = withSum('MDA.03.t1', 1, 59, 17);
+    await setViewport('1024x640');
+    show(item, 'k');
+    await settle(item.templateId);
+    await toAnswer(item.templateId);
+    expect(root()?.dataset.short).toBe('pad-beside');
+    show(item, 'k', { picture: { kind: 'none' } }, undefined, true);
+    await settle(item.templateId);
+    await setViewport('1024x625');
+    await settle(item.templateId);
+    show(item, 'k', {}, undefined, true);
+    await settle(item.templateId);
+    const look = () => [root()?.dataset.short, root()?.dataset.age, root()?.dataset.step];
+    expect(look()).toEqual([undefined, 'g1-up', 'answer']);
+    show(item, 'k', { right: true }, undefined, true);
+    await settle(item.templateId);
+    expect(look()).toEqual([undefined, 'g1-up', 'answer']);
   });
 
   it('98 − 89 at 1024 × 700: the pad centred in its column, which the take-away box makes wider', {
