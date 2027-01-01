@@ -1,0 +1,267 @@
+// @vitest-environment node
+// What the family's help does for the Lighthouse (#369): the reason a card gives, and what a
+// delivery changed, over the real game data. Every state is folded from a log, as the app does.
+
+import { foldInventory, initIsland } from '@number-island/engine';
+import type {
+  AnyEventEnvelope,
+  IslandState,
+  MaterialId,
+  PlannedRequest,
+  Recipe,
+} from '@number-island/shared';
+import { describe, expect, it } from 'vitest';
+import { fixtureContent } from '@/data/store.test-support';
+import type { ActivityCue } from '../activityCue';
+import type { BuildCard } from '../building/rules';
+import { deliveryOf, type Family, openPlan, reasonFor } from './rules';
+
+const A = '019a0000-0000-7000-8000-00000000c001';
+const B = '019a0000-0000-7000-8000-00000000c002';
+
+const { gameData } = fixtureContent();
+
+let count = 0;
+const event = (type: string, payload: unknown, at: number, childId: string | null) => {
+  count += 1;
+  return {
+    id: `019a0000-0000-7000-8000-${count.toString(16).padStart(12, '0')}`,
+    familyId: '019a0000-0000-7000-8000-00000000f001',
+    childId,
+    deviceId: '019a0000-0000-7000-8000-00000000d001',
+    ts: Date.UTC(2026, 10, 2, 16) + at,
+    type,
+    v: 1,
+    payload,
+    contentVersion: 'test',
+  } as AnyEventEnvelope;
+};
+const made = (at: number, childId: string | null, materials: Recipe) =>
+  event(
+    'material.produced',
+    { sessionId: null, requestId: null, workshopId: null, materials },
+    at,
+    childId,
+  );
+const spent = (at: number, materials: Recipe, kind = 'build', ref = 'cottage') =>
+  event('material.spent', { materials, purpose: { kind, ref } }, at, B);
+
+/** The Dock stands and a child has the skill: the Lighthouse is open. */
+const learners = { skillAtLeast: () => true } as unknown as Family['learners'];
+const standing = (...ids: string[]): IslandState => ({
+  ...initIsland(gameData),
+  buildings: Object.fromEntries(
+    ids.map((buildingId, i) => [
+      buildingId,
+      { buildingId, level: 1, plot: [i * 2, 0], placedBy: A } as IslandState['buildings'][string],
+    ]),
+  ),
+});
+
+const family = (events: AnyEventEnvelope[], more: Partial<Family> = {}): Family => ({
+  gameData,
+  island: standing('ten-boat-dock'),
+  inventory: foldInventory(events),
+  learners,
+  ...more,
+});
+const delivery = (events: AnyEventEnvelope[], brought: Recipe, more: Partial<Family> = {}) => {
+  const f = family(events, more);
+  return deliveryOf(openPlan(f), f.inventory, brought);
+};
+const stages = (d: ReturnType<typeof delivery>) =>
+  d && Object.fromEntries(d.stages.map((s) => [s.materialId, s.stage]));
+const MORE = 'ui.project.lighthouse.more';
+const ALL = 'ui.project.lighthouse.all';
+
+describe('the Lighthouse the family gathers for', () => {
+  it('is its first card, while it is open and unbuilt', () => {
+    expect(openPlan(family([]))).toMatchObject({ level: 1, state: 'short' });
+  });
+  it('is nothing while it is locked', () => {
+    expect(openPlan(family([], { island: initIsland(gameData) }))).toBeNull();
+    expect(openPlan(family([], { learners: {} as Family['learners'] }))).toBeNull();
+  });
+  it('is nothing once it stands', () => {
+    expect(openPlan(family([], { island: standing('ten-boat-dock', 'lighthouse') }))).toBeNull();
+  });
+});
+
+describe('what a delivery changed', () => {
+  const all = { stone: 10, light: 10, plank: 10 };
+  const cases: {
+    name: string;
+    events: () => AnyEventEnvelope[];
+    brought: Recipe;
+    want: { line: string; stages: Record<MaterialId, string>; makers: string[] } | null;
+  }[] = [
+    {
+      name: 'one child alone begins it',
+      events: () => [made(0, A, { light: 4 })],
+      brought: { light: 4 },
+      want: {
+        line: MORE,
+        stages: { stone: 'waiting', light: 'begun', plank: 'waiting' },
+        makers: [A],
+      },
+    },
+    {
+      name: 'one child alone brings the last of it',
+      events: () => [made(0, A, { stone: 10, light: 6, plank: 10 }), made(1, A, { light: 4 })],
+      brought: { light: 4 },
+      want: { line: ALL, stages: { stone: 'here', light: 'here', plank: 'here' }, makers: [A] },
+    },
+    {
+      name: 'unequal help: each child once, in the same order whoever gave more',
+      events: () => [made(0, B, { stone: 10, light: 9 }), made(1, A, { light: 1 })],
+      brought: { light: 1 },
+      want: {
+        line: MORE,
+        stages: { stone: 'here', light: 'here', plank: 'waiting' },
+        makers: [A, B],
+      },
+    },
+    {
+      name: 'both tablets bring the last light at once: both are named, and it is all there once',
+      events: () => [
+        made(0, A, { stone: 10, plank: 10, light: 4 }),
+        made(5, A, { light: 4 }),
+        made(5, B, { light: 4 }),
+      ],
+      brought: { light: 4 },
+      want: { line: ALL, stages: { stone: 'here', light: 'here', plank: 'here' }, makers: [A, B] },
+    },
+    {
+      name: 'a sibling spends in between: it goes back',
+      events: () => [made(0, A, { ...all, light: 12 }), spent(1, { light: 8 })],
+      brought: { light: 4 },
+      want: { line: MORE, stages: { stone: 'here', light: 'begun', plank: 'here' }, makers: [A] },
+    },
+    {
+      name: 'a sibling spends all of it: nothing is claimed for the delivery',
+      events: () => [made(0, A, { light: 4, plank: 10 }), spent(1, { light: 4 })],
+      brought: { light: 4 },
+      want: null,
+    },
+    {
+      name: 'there was enough already',
+      events: () => [made(0, A, { light: 14 })],
+      brought: { light: 4 },
+      want: null,
+    },
+    {
+      name: 'something the Lighthouse does not need',
+      events: () => [made(0, A, { light: 4, brick: 4 })],
+      brought: { brick: 4 },
+      want: null,
+    },
+    {
+      name: 'nothing arrived (the only stone went to the road)',
+      events: () => [made(0, A, { light: 4 })],
+      brought: {},
+      want: null,
+    },
+    {
+      name: 'stock nobody is named for',
+      events: () => [made(0, null, { light: 4 })],
+      brought: { light: 4 },
+      want: {
+        line: MORE,
+        stages: { stone: 'waiting', light: 'begun', plank: 'waiting' },
+        makers: [],
+      },
+    },
+  ];
+  it.each(cases)('$name', ({ events, brought, want }) => {
+    const got = delivery(events(), brought);
+    if (!want) return expect(got).toBeNull();
+    expect(got).toMatchObject({ line: want.line, makers: want.makers });
+    expect(stages(got)).toEqual(want.stages);
+  });
+
+  it('is nothing while the Lighthouse is locked, and once it stands', () => {
+    const events = [made(0, A, { light: 4 })];
+    for (const island of [initIsland(gameData), standing('ten-boat-dock', 'lighthouse')])
+      expect(delivery(events, { light: 4 }, { island })).toBeNull();
+  });
+
+  it("says the same whatever order the tablets' events arrive in", () => {
+    const events = [
+      made(0, B, { stone: 6, light: 9 }),
+      made(1, A, { light: 3, plank: 4 }),
+      spent(2, { light: 2 }),
+      made(3, B, { plank: 2 }),
+    ];
+    const want = delivery(events, { plank: 2 });
+    expect(want?.makers).toEqual([A, B]);
+    expect(delivery([...events].reverse(), { plank: 2 })).toEqual(want);
+  });
+});
+
+describe('the reason a card gives', () => {
+  const request = (id: string, reward: Recipe, more: Partial<PlannedRequest> = {}) =>
+    ({
+      id,
+      residentId: id,
+      workshopId: 'practice-pier',
+      tasks: [],
+      reward: { materials: reward },
+      narration: 'req.help',
+      vars: {},
+      ...more,
+    }) as PlannedRequest;
+  const cue = (same = false): ActivityCue => ({ format: 'number-pad', same });
+  const cuesOf = (requests: PlannedRequest[], twins: string[] = []) =>
+    new Map(requests.map((r) => [r.id, cue(twins.includes(r.id))]));
+  /** Short of light and planks; the stones are there. */
+  const card = (): BuildCard | null => openPlan(family([made(0, A, { stone: 10, light: 3 })]));
+
+  const light = request('a', { light: 4 });
+  const planks = request('b', { plank: 4 });
+  const stones = request('c', { stone: 4 });
+
+  it("names the card's own product, on one card at most: the recommended one first", () => {
+    const menu = [light, stones, planks];
+    expect(reasonFor(card(), menu, cuesOf(menu), 0)).toEqual({
+      requestId: 'a',
+      line: 'req.lighthouse.light',
+    });
+    expect(reasonFor(card(), menu, cuesOf(menu), 2)).toEqual({
+      requestId: 'b',
+      line: 'req.lighthouse.plank',
+    });
+  });
+
+  it('is on no card that makes what is there already, or something else', () => {
+    const menu = [stones, request('d', { brick: 4 }), request('e', {})];
+    expect(reasonFor(card(), menu, cuesOf(menu), 0)).toBeNull();
+  });
+
+  it('passes over a remediation: its words stay', () => {
+    const menu = [{ ...light, narration: 'req.idea' } as PlannedRequest, planks];
+    expect(reasonFor(card(), menu, cuesOf(menu), 0)?.requestId).toBe('b');
+  });
+
+  it('passes over two cards that are said to be the same, or gives none', () => {
+    const twin = request('a2', { light: 4 });
+    const menu = [light, twin, planks];
+    expect(reasonFor(card(), menu, cuesOf(menu, ['a', 'a2']), 0)?.requestId).toBe('b');
+    expect(reasonFor(card(), [light, twin], cuesOf([light, twin], ['a', 'a2']), 0)).toBeNull();
+  });
+
+  it("passes over a strand's check, which has no cue", () => {
+    expect(reasonFor(card(), [light, planks], cuesOf([planks]), 0)?.requestId).toBe('b');
+  });
+
+  it('is never given when there is nothing to gather for', () => {
+    const menu = [light, planks, stones];
+    for (const more of [
+      { island: initIsland(gameData) },
+      { island: standing('ten-boat-dock', 'lighthouse') },
+    ])
+      expect(reasonFor(openPlan(family([], more)), menu, cuesOf(menu), 0)).toBeNull();
+    const ready = openPlan(family([made(0, A, { stone: 10, light: 10, plank: 10 })]));
+    expect(ready).not.toBeNull();
+    expect(reasonFor(ready, menu, cuesOf(menu), 0)).toBeNull();
+  });
+});
