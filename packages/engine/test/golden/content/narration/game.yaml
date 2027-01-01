@@ -14,21 +14,33 @@ res.nib:
   text: "Nib"
 res.nib.hello:
   text: "Hi, I'm Nib! I love counting stones on the road."
+res.nib.thanks:
+  text: "Thank you! The road is one stone longer."
 res.tuck:
   text: "Tuck"
 res.tuck.hello:
   text: "Hello, friend! Thank you for my new home."
+res.tuck.thanks:
+  text: "Thank you! Now my lanterns light the way."
 res.marlo:
   text: "Marlo"
 res.marlo.hello:
   text: "I came on the ferry! Can we fill the boat?"
+res.marlo.thanks:
+  text: "Thank you! Now the boat can sail."
 res.tenley:
   text: "Tenley"
 res.tenley.hello:
   text: "I carry ten pebbles in my shell. A full ten!"
+res.tenley.thanks:
+  text: "Thank you! Ten and ten more make twenty."
 
 # ---------- the guide ----------
 game.guide.welcome:
   text: "Welcome to the island! I'm the guide."
   voice: guide
   style: excited
+
+# The thanks every resident can say (#365).
+req.thanks:
+  text: "Thank you for your help!"

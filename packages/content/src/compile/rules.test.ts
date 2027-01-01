@@ -1100,6 +1100,21 @@ describe('V04: game data references', () => {
       /unknown workshop storehouse/,
     );
   });
+  it('every resident can say thank you: a line of their own, and places that are workshops (#365)', () => {
+    expectFinding(
+      gameVariant('residents', (doc) => (byId(doc.residents, 'marlo').thanksAt = ['storehouse'])),
+      'V04',
+      /unknown workshop storehouse/,
+    );
+    expectFinding(
+      gameVariant('residents', (doc) => {
+        const fig = byId(doc.residents, 'fig');
+        fig.lines = fig.lines.filter((l: string) => l !== 'res.fig.thanks');
+      }),
+      'V16',
+      /resident fig has no res\.fig\.thanks line/,
+    );
+  });
   it("the island's names are listed once each, and their spoken lines exist (05 §10 step 3)", () => {
     expectFinding(
       gameVariant('island', (doc) => {

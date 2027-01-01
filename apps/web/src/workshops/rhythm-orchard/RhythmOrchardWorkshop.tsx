@@ -119,6 +119,7 @@ export default function RhythmOrchardWorkshop({
   return (
     <RequestPlay
       runner={runner}
+      request={request}
       scene={scene}
       onLeave={(summary) =>
         onExit(

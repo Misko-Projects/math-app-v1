@@ -87,6 +87,11 @@ export interface ResidentDef {
   palette: string;
   lines: NarrationKey[];
   affinity: WorkshopId[];
+  /**
+   * Workshops where the `thanks` line is true of every request played there (#365). Absent: it is
+   * true anywhere. Elsewhere, and everywhere for [], the friend says `req.thanks`.
+   */
+  thanksAt?: WorkshopId[];
   arrival: { via: 'start' | 'home' | 'ferry'; home?: BuildingId; unlock: UnlockRule };
   starterBuddy: boolean;
 }
@@ -100,6 +105,7 @@ export const residentDefSchema = z.object({
   palette: z.string().min(1),
   lines: z.array(narrationKeySchema),
   affinity: z.array(workshopIdSchema),
+  thanksAt: z.array(workshopIdSchema).optional(),
   arrival: z.object({
     via: z.enum(['start', 'home', 'ferry']),
     home: buildingIdSchema.optional(),

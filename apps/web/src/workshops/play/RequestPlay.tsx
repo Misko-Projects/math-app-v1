@@ -34,6 +34,7 @@ import type {
   InteractionEvent,
   LessonStep,
   NarrationKey,
+  PlannedRequest,
   ResponseValue,
   StimulusSpec,
   WidgetAction,
@@ -47,6 +48,7 @@ import {
   icons,
   ReplayButton,
   SpeechBubble,
+  sayThrough,
   useUiPreferences,
   type WidgetDemo,
 } from '@number-island/ui';
@@ -79,6 +81,7 @@ import {
   type SpokenLine,
 } from './PlayScreen';
 import { tellItem } from './tellItem';
+import { FriendThanks, thanksLine } from './thanks';
 
 type PierTask = PierItemTask | PierLessonStep;
 
@@ -140,17 +143,26 @@ export function RequestPlay({
   runner,
   onLeave,
   scene,
+  request,
 }: {
   runner: PierTaskRunner;
   onLeave: (summary: RequestSummary) => void;
   scene?: PlayScene;
+  /** The request a friend asked for: they say thank you on its summary (`./thanks`). */
+  request?: Pick<PlannedRequest, 'residentId' | 'reward'>;
 }) {
   const done = scene?.done ?? 'ui.pier.done';
   const lineFor = useCallback(
     (s: RequestSummary): NarrationKey => (typeof done === 'function' ? done(s) : done),
     [done],
   );
-  const { audio } = useAppServices();
+  const { audio, content } = useAppServices();
+  const friend =
+    request && content.store.gameData.residents.find((r) => r.id === request.residentId);
+  const thanksFor = (s: RequestSummary) =>
+    thanksLine(friend, scene?.workshop, s, request?.reward.decor);
+  const thanksNow = useRef(thanksFor);
+  thanksNow.current = thanksFor;
   const raise = useRaise();
   // Text mode (06 §5, grade 1+): the words are on screen, so the widget need not wait for a line
   // to be said (`itemOpening`). As of now, for the effects and handlers.
@@ -655,10 +667,24 @@ export function RequestPlay({
       setTask(null);
       r.finish().then((s) => {
         setSummary(s);
-        speak(lineFor(s));
+        // Then the friend, once, and only if nothing cut the summary's line: a tap, the way out or
+        // a sleeping tablet that cuts it leaves the thanks to the child's own tap.
+        void sayThrough(audio, { key: lineFor(s) }).then((how) => {
+          const gone = !mounted.current || left.current || document.visibilityState === 'hidden';
+          const say = thanksNow.current(s);
+          if (how !== 'done' || gone || !say) return;
+          // A page put away stops them too, also while their clip still loads: the manager would
+          // start it in the background.
+          const hush = () => audio.cancelSpeech?.();
+          document.addEventListener('visibilitychange', hush);
+          void audio
+            .say(say)
+            .catch(() => {})
+            .finally(() => document.removeEventListener('visibilitychange', hush));
+        });
       }, raise);
     },
-    [raise, speak, lineFor, span],
+    [raise, lineFor, span, audio],
   );
 
   const onResponse = (response: ResponseValue) => {
@@ -813,9 +839,17 @@ export function RequestPlay({
 
   if (summary) {
     const doneLine = lineFor(summary);
+    const thanks = thanksFor(summary);
     return (
       <PlayFrame
-        top={<HomeButton onPress={leave} />}
+        top={
+          <>
+            <HomeButton onPress={leave} />
+            {friend && thanks && (
+              <FriendThanks friend={friend} say={thanks} pier={!scene?.ground} />
+            )}
+          </>
+        }
         testId="pier-summary"
         shore="full"
         workshop={scene?.workshop}

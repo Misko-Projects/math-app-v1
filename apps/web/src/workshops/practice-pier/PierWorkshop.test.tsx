@@ -108,7 +108,8 @@ async function summaryOf(end: End, reducedMotion = true) {
     ...game,
     summary,
     drawn,
-    shown: summary.querySelector('.ni-bubble__text')?.textContent,
+    // The summary's own line, on the mat: the friend's thanks are above it (thanks.test.tsx).
+    shown: summary.querySelector('main .ni-bubble__text')?.textContent,
     decor: summary.querySelectorAll('[data-decor-piece]').length,
     storehouse: summary.querySelector('[data-part="storehouse"]') !== null,
     beads: summary.querySelector('[data-testid="pier-progress"]') !== null,
