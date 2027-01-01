@@ -120,6 +120,7 @@ function DecorHarness() {
   return (
     <div className="relative" style={{ width: 720, height: 240 }} data-testid="decor-harness">
       <DecorDrag
+        open
         map={MAP}
         items={[PIECE]}
         selected={selected}

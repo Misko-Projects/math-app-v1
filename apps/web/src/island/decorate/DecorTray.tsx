@@ -225,8 +225,12 @@ export function dropPlot(
  * and dragging it shows it under the finger until it is let go on (or near) an offered plot. The
  * child's motor settings (06 §7) apply: in tap-only mode no drag begins (the press takes the piece
  * in hand, and a tap on a plot button puts it there), and the snap distance is theirs.
+ *
+ * While the mode is closed (`open`) it stays, and draws nothing: so a drag that the mode's end cuts
+ * off ends by the one rule below, and neither this layer nor the preview keeps anything of it.
  */
 export function DecorDrag({
+  open,
   map,
   items,
   selected,
@@ -236,6 +240,7 @@ export function DecorDrag({
   onDrop,
   onOver,
 }: {
+  open: boolean;
   map: SceneMap | null;
   items: readonly DecorItem[];
   selected: DecorItem | null;
@@ -263,13 +268,13 @@ export function DecorDrag({
   };
   const held = drag !== null && drag.piece === selected?.instanceId;
   // A drag belongs to one pick: it ends as soon as the piece is no longer in hand (let go with
-  // Escape, or another one taken), also when the same piece is taken again before the release. So
-  // it does when tap-only is turned on meanwhile (a synced setting).
+  // Escape, put away, another one taken, or the mode closed), also when the same piece is taken
+  // again before the release. So it does when tap-only is turned on meanwhile (a synced setting).
   const ended = drag !== null && (!held || tapOnly);
   useLayoutEffect(() => {
     if (ended) end();
   });
-  if (!map) return null;
+  if (!open || !map) return null;
   const origin = map.point(0, 0);
   const local = (e: ReactPointerEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -312,7 +317,9 @@ export function DecorDrag({
           onOver(plot);
         };
         // The preview goes to another plot, comes or goes: that is drawn before the next event is
-        // looked at, so a fast release finds it where it is. Any other move waits its turn.
+        // looked at, so a fast release finds it where it is. So is a drag's first move, once: a
+        // flick onto the plot where the preview stands already has to put the piece there. Any
+        // other move waits its turn.
         if (!drag.moved || !samePlot(plot, shown)) flushSync(draw);
         else draw();
       }}

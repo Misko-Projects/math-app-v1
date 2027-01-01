@@ -117,18 +117,17 @@ export default function PlaceLayer({
   const from = stands && plotBox(stands, footprint);
   return (
     <>
-      {decorate.open ? (
-        <DecorDrag
-          map={map}
-          items={decorate.items}
-          selected={decorate.selected}
-          targets={drops}
-          shown={over === undefined ? null : at}
-          onSelect={(instanceId) => decorate.select(instanceId, true)}
-          onDrop={decorate.place}
-          onOver={setOver}
-        />
-      ) : null}
+      <DecorDrag
+        open={decorate.open}
+        map={map}
+        items={decorate.items}
+        selected={decorate.selected}
+        targets={drops}
+        shown={over === undefined ? null : at}
+        onSelect={(instanceId) => decorate.select(instanceId, true)}
+        onDrop={decorate.place}
+        onOver={setOver}
+      />
       {id !== null ? (
         <PlotTargets
           targets={targets}

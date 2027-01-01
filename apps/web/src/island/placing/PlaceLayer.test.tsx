@@ -38,13 +38,21 @@ let wrote: unknown[] = [];
 let send: (e: DecorEvent) => void;
 /** A sync: these plots are free now. */
 let free: (plots: Plot[]) => void;
+/** A sync: the bench stands there now, or is no longer the family's. */
+let bench: (pos: Plot | 'gone') => void;
+/** The tablet is turned: the island is drawn somewhere else, at another size. */
+let turn: (map: SceneMap) => void;
 
 function Decorating({ tapOnly = false }: { tapOnly?: boolean }) {
   const home = useRef<HTMLDivElement>(null);
   const [s, setS] = useState<DecorState>(() => decorNext(CLOSED, { type: 'open', left: true }));
   const now = useRef(s);
   const [plots, setPlots] = useState(PLOTS);
+  const [at, setAt] = useState<Plot | 'gone'>([1, 1]);
+  const [map, setMap] = useState(MAP);
   free = setPlots;
+  bench = setAt;
+  turn = setMap;
   state = s;
   send = (e) => {
     const next = decorNext(now.current, e);
@@ -52,7 +60,7 @@ function Decorating({ tapOnly = false }: { tapOnly?: boolean }) {
     now.current = next;
     setS(next);
   };
-  const items = [BENCH, POT, STRING];
+  const items = [...(at === 'gone' ? [] : [{ ...BENCH, pos: at }]), POT, STRING];
   const selected = items.find((i) => i.instanceId === s.hand) ?? null;
   return (
     <UiProvider ageMode="k" tapOnly={tapOnly} snapRadiusPx={48}>
@@ -64,7 +72,7 @@ function Decorating({ tapOnly = false }: { tapOnly?: boolean }) {
         </svg>
         <PlaceLayer
           home={home}
-          map={MAP}
+          map={map}
           land={LAND}
           terrain={new Map()}
           build={{ placing: null, refused: null, place: () => {}, cancelPlacing: () => {} }}
@@ -197,6 +205,8 @@ describe('the preview', () => {
     cancelled = [];
     const page = render(<Building />).container;
     expect(page.querySelector('[data-copy] [data-building="bakery"]')).toBeTruthy();
+    // Nothing of a drag lies over the map: a new building is put down with a tap.
+    expect(screen.queryByTestId('decor-drag')).toBeNull();
     // Not on the plot that was refused.
     expect(preview()).not.toBe('6,1');
     fireEvent.keyDown(document.body, { key: 'Escape' });
@@ -245,23 +255,147 @@ describe('a drag', () => {
     expect(state.hand).toBe('flower-pot-1');
   });
 
-  it('ends with nothing written on Escape, a cancel, or the end of the mode', () => {
-    const ends: (() => void)[] = [
-      () => fireEvent.keyDown(document.body, { key: 'Escape' }),
-      () => fireEvent.pointerCancel(layer(), { pointerId: 1 }),
-      () => act(() => send({ type: 'cap' })),
-    ];
-    for (const end of ends) {
-      show();
-      const over = layer();
-      press([1, 1]);
-      move(middle([6, 5]));
-      end();
-      fireEvent.pointerUp(over, { ...middle([6, 5]), pointerId: 1 });
-      expect(wrote).toEqual([]);
-      expect(screen.queryByTestId('decor-ghost')).toBeNull();
-      cleanup();
+  // Every way a drag can end, or its ground can change, while the finger is down. The bench is
+  // dragged onto the plot on its right; the nearest plot is the one below it.
+  const RIGHT: Plot = [2, 1];
+  const BELOW: Plot = [1, 2];
+  const key = (testId: string) => fireEvent.click(screen.getByTestId(testId));
+  const done = (to: Plot | null) =>
+    act(() =>
+      send({
+        type: 'answer',
+        answer: {
+          ok: true,
+          change: { instanceId: 'shell-bench-1', from: [1, 1], to, eventId: 'e' },
+        },
+        at: 0,
+      }),
+    );
+  /** The finger is lifted where it was, on the layer it pressed. */
+  type Lift = () => void;
+  /** `writes`: the act that is written, when that is what the child did; else nothing is. */
+  const ENDS: Record<string, { end: (up: Lift) => void; writes?: string }> = {
+    'let go on the plot': { end: (up) => [up(), done(RIGHT)], writes: 'put' },
+    'let go on the plot, which is refused': {
+      end: (up) => {
+        up();
+        act(() => send({ type: 'answer', answer: { ok: false, why: 'taken' }, at: 0 }));
+        act(() => send({ type: 'take', instanceId: null }));
+      },
+      writes: 'put',
+    },
+    'let go out of reach': { end: () => [move(FAR), lift(FAR)] },
+    'a pointercancel': { end: () => fireEvent.pointerCancel(layer(), { pointerId: 1 }) },
+    Escape: { end: (up) => [fireEvent.keyDown(document.body, { key: 'Escape' }), up()] },
+    'a second finger on the map': {
+      end: () => [press([1, 6], 2), lift(middle([1, 6]), 2), move(FAR), lift(FAR)],
+    },
+    'a second finger on Okay': { end: (up) => [key('decor-done'), up()] },
+    'a second finger on Put it away': {
+      end: (up) => [key('decor-away'), done(null), up()],
+      writes: 'away',
+    },
+    'a second finger on a plot': {
+      end: (up) => [fireEvent.click(button('1,2')), done(BELOW), up()],
+      writes: 'put',
+    },
+    'another piece taken': { end: (up) => [fireEvent.click(tray(POT)), up()] },
+    'the piece taken anew': {
+      end: (up) => [
+        fireEvent.keyDown(document.body, { key: 'Escape' }),
+        fireEvent.click(tray(BENCH)),
+        up(),
+      ],
+    },
+    'the time cap': { end: (up) => [act(() => send({ type: 'cap' })), up()] },
+    'leaving the island': {
+      end: () => {
+        cleanup();
+        show();
+        act(() => free([RIGHT, BELOW]));
+      },
+    },
+    'the tablet turned': {
+      end: (up) => {
+        act(() => turn({ scale: 1, point: (x, y) => ({ left: x + 400, top: y + 300 }) }));
+        up();
+        act(() => turn(MAP));
+      },
+    },
+    'the plot gone and back by a sync': {
+      end: () => {
+        act(() => free([BELOW]));
+        act(() => free([RIGHT, BELOW]));
+        move(FAR);
+        lift(FAR);
+      },
+    },
+    'the piece moved by another tablet and back': {
+      end: () => {
+        act(() => bench([6, 5]));
+        move(FAR);
+        lift(FAR);
+        act(() => bench([1, 1]));
+      },
+    },
+    'the piece taken by a sync': {
+      end: (up) => {
+        act(() => bench('gone'));
+        act(() => send({ type: 'owned', ids: [POT.instanceId] }));
+        up();
+        act(() => bench([1, 1]));
+      },
+    },
+  };
+  it.each(Object.entries(ENDS))('leaves nothing behind: %s', (_, { end, writes }) => {
+    show();
+    act(() => free([RIGHT, BELOW]));
+    press([1, 1]);
+    move(middle(RIGHT));
+    expect(preview()).toBe('2,1');
+    const on = layer();
+    end(() => fireEvent.pointerUp(on, { ...middle(RIGHT), pointerId: 1 }));
+    expect(wrote.map((w) => (w as { act: string }).act)).toEqual(writes ? [writes] : []);
+    expect(screen.queryByTestId('decor-ghost')).toBeNull();
+    // While the mode is closed nothing of the drag is in the page.
+    if (!state.open) {
+      expect(screen.queryByTestId('decor-drag')).toBeNull();
+      act(() => send({ type: 'open', left: true }));
     }
+    // A plain tap on the standing piece, at the edge beside that plot, only takes it in hand.
+    wrote = [];
+    const b = plotBox([1, 1]);
+    const edge = { clientX: b.x + b.w - 6, clientY: b.y + b.h / 2, pointerId: 3 };
+    fireEvent.pointerDown(layer(), edge);
+    fireEvent.pointerUp(layer(), edge);
+    expect(wrote).toEqual([]);
+    expect(state.hand).toBe('shell-bench-1');
+    expect(preview()).toBe('1,2');
+  });
+
+  it('ends when tap-only is turned on meanwhile', () => {
+    wrote = [];
+    const page = render(<Decorating />);
+    press([1, 1]);
+    move(middle([6, 5]));
+    expect(preview()).toBe('6,5');
+    page.rerender(<Decorating tapOnly />);
+    expect(screen.queryByTestId('decor-ghost')).toBeNull();
+    expect(preview()).toBe('3,1');
+    lift(middle([6, 5]));
+    expect(wrote).toEqual([]);
+  });
+
+  it('a flick onto the plot where the copy stands already puts the piece there', () => {
+    show();
+    fireEvent.click(tray(BENCH));
+    expect(preview()).toBe('3,1');
+    press([1, 1]);
+    act(() => {
+      move(middle([3, 1]));
+      lift(middle([3, 1]));
+    });
+    expect(wrote).toEqual([{ act: 'put', instanceId: 'shell-bench-1', plot: [3, 1] }]);
   });
 
   it('ends when the piece is let go, also when the same one is taken again before the release', () => {
