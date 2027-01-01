@@ -322,6 +322,8 @@ it('a new building: its picture stands by the line, Escape lets it go, a tap on 
   fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' });
   await waitFor(() => expect(screen.queryByTestId('plot-targets')).toBeNull());
   expect(document.activeElement).toBe(key('build-open'));
+  // The words stand where they always do: no room is kept for a picture.
+  expect(document.querySelector('[data-testid="island-line"] .ni-bubble__pictures')).toBeNull();
   expect(await built()).toEqual([]);
 
   // Another tablet puts the same one up meanwhile: the choice ends, and nobody says that there is

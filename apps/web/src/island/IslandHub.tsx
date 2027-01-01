@@ -1059,7 +1059,7 @@ export function IslandHub({
               <SpeechBubble words={`${text(about)}: ${text(line)}`} onPress={sayLine} tail="left" />
             ) : (
               <SpeechBubble say={line} tail="left" showText>
-                {canPlace ? (
+                {inHand ? (
                   <Suspense fallback={null}>
                     <InHand thing={inHand} />
                   </Suspense>
@@ -1134,6 +1134,8 @@ export function IslandHub({
                 build={build}
                 decorate={decorate}
               />
+              {/* Only loads it: the line's bubble keeps room for a picture that is there. */}
+              <InHand thing={null} />
             </Suspense>
           ) : null}
           {build.construction ? (
