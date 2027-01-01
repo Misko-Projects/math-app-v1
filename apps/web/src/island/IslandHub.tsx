@@ -489,8 +489,6 @@ export function IslandHub({
       setDisplaced(lost);
     }, raise);
   }, [island, displaced, child.id, store, raise]);
-  // What the request brought, each kind said for where it is: the bubble shows the first line, and
-  // its speaker says them all again.
   // What it did for the Lighthouse (#369): known as it arrived, or not at all. From then on by what
   // the Storehouse holds, so it goes back when a sibling spends, and goes once that is built.
   const lamp = hub.lamp.current;
@@ -502,6 +500,8 @@ export function IslandHub({
         : helped,
     [helped, lamp, island, inventory, result],
   );
+  // What the request brought, each kind said for where it is: the bubble shows the first line, and
+  // its speaker says them all again.
   const arrived = useMemo(
     () => arrivedLines(made.length, earned.length, delivery?.line),
     [made.length, earned.length, delivery?.line],
