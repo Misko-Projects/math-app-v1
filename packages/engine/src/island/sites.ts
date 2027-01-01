@@ -184,10 +184,11 @@ export interface SiteSurvey {
   /** One plan that places them all (building → top-left plot), when `feasible`. */
   plan: Readonly<Record<BuildingId, Plot>> | null;
   /**
-   * The buildings the plan needs on the land open now for the next ring to open; null without a
-   * plan.
+   * The buildings that have to stand on the land open now for the next ring to open, with what
+   * they wait for themselves: the plan's; without a plan, those of the first way there is room
+   * for. Null when no such way is known.
    */
-  opensNext: readonly BuildingId[] | null;
+  readonly opensNext: readonly BuildingId[] | null;
   /**
    * What placing `buildingId` on `plot` does to the plan: `feasible` keeps it, `impossible` is
    * proven to end it, `unknown` is neither. On an island without a plan it is never `impossible`:
@@ -408,6 +409,18 @@ export function surveySites(
     return outcome;
   };
 
+  /** Without a plan: what the first way to the next ring needs that has a place for all of it. */
+  const firstWay = (): readonly BuildingId[] | null => {
+    if (island.ringsUnlocked > lastRing) return null;
+    const purse = { left: budget.building };
+    for (const order of ordersTo(data, island, island.ringsUnlocked + 1) ?? []) {
+      const needed = toCome.filter((b) => b.id in order);
+      if (search(purse, land, needed, order).places) return needed.map((b) => b.id);
+    }
+    return null;
+  };
+  let way: readonly BuildingId[] | null | undefined;
+
   const states = new Map<BuildingId, SiteState>();
   const stateOf = (id: BuildingId): SiteState => {
     const plots = legal(id);
@@ -423,9 +436,15 @@ export function surveySites(
     outcome: main.outcome,
     plan:
       main.places && Object.fromEntries([...main.places].map(([id, cell]) => [id, plotOf(cell)])),
-    opensNext:
-      main.order &&
-      toCome.map((b) => b.id).filter((id) => (main.order?.[id] ?? lastRing) < island.ringsUnlocked),
+    get opensNext() {
+      if (way === undefined) {
+        const { order } = main;
+        way = order
+          ? toCome.map((b) => b.id).filter((id) => (order[id] ?? lastRing) < island.ringsUnlocked)
+          : firstWay();
+      }
+      return way;
+    },
     after,
     legal,
     state: (id) => {

@@ -59,14 +59,15 @@ async function expectSheetFits(page: Page) {
           return r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight;
         })
         .map((el) => el.getAttribute('data-card') ?? el.getAttribute('aria-label') ?? el.tagName);
-      // Every building's name a reader sees is whole, at its size (24 px), inside its card.
+      // Every building's name a reader sees is whole, at its size (24 px), inside its card; so is
+      // the reason a card writes out, at its own (20 px).
       const cut = Array.from(dialog.querySelectorAll<HTMLElement>('[data-card] span.font-body'))
         .filter((el) => {
           const card = el.closest('[data-card]')?.getBoundingClientRect();
           const r = el.getBoundingClientRect();
           return (
             el.scrollWidth > el.clientWidth + 1 ||
-            Number.parseFloat(getComputedStyle(el).fontSize) < 24 ||
+            Number.parseFloat(getComputedStyle(el).fontSize) < ('why' in el.dataset ? 20 : 24) ||
             !card ||
             r.left < card.left ||
             r.right > card.right

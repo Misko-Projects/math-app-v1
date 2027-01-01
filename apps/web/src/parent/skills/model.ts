@@ -14,6 +14,9 @@ import type {
 } from '@number-island/shared';
 import { STRAND_TITLES, skillName, strandTitle } from '../curriculumNames';
 import { exampleText, type Rebuild } from '../overview/examples';
+import { STRAND_IDEAS } from '../summary/ideas';
+import { withName } from '../summary/template';
+import { canPractise, type PracticePath, practicePath } from './practicePath';
 import {
   chanceWords,
   FORMAT_WORDS,
@@ -106,11 +109,31 @@ export interface TryRow {
   question: string | null;
 }
 
+/** One item of the path. The items stand in the order the skills come in. */
+export interface PathItem {
+  kind: 'before' | 'this' | 'next';
+  title: string;
+  /** The next step's skill, a link; null when this skill is the next step, or there is none. */
+  link: Link | null;
+  /** Skills that are not known yet, by name and status. */
+  open: Link[];
+  text: string | null;
+}
+
+export interface PathView {
+  items: PathItem[];
+  /** The idea to try at home for the next step's area (07 §5), or for this skill's own. */
+  idea: { area: string; text: string } | null;
+}
+
 export interface Evidence {
   row: SkillRow;
   strand: StrandId;
   place: string;
+  path: PathView;
   chance: string;
+  /** For a skill that waits and has an estimate: the two are separate things. */
+  chanceNote: string | null;
   tries: TryRow[];
   triesEmpty: string | null;
   /** What the child answered right alone, without help (`formats`, `tiers` of `recent`). */
@@ -119,7 +142,8 @@ export interface Evidence {
   assumed: string | null;
   setByYou: string | null;
   badge: string | null;
-  onHold: string | null;
+  /** Why it waits, for a skill that is on hold or not ready yet. */
+  waits: string | null;
   needsFirst: Link[];
   leadsTo: Link[];
   canMarkLearned: boolean;
@@ -286,6 +310,82 @@ function linkOf(input: SkillsInput, map: Map<SkillId, SkillMapEntry>, id: SkillI
   return { id, strand: e.strand, name: skillName(input.graph, id), words: rowOf(input, e).words };
 }
 
+/**
+ * The path in the order the skills come in. While something the skill needs first is not known, the
+ * next step comes first, then what else is open, then the skill; otherwise what it needs first, the
+ * skill, and the next step after it.
+ */
+function pathView(
+  input: SkillsInput,
+  map: Map<SkillId, SkillMapEntry>,
+  id: SkillId,
+  { open, step }: PracticePath,
+): PathView {
+  const { graph, name } = input;
+  const links = open.map((s) => linkOf(input, map, s)).filter((l): l is Link => l !== null);
+  const item = (kind: PathItem['kind'], title: string, over: Partial<PathItem>): PathItem => ({
+    kind,
+    title,
+    link: null,
+    open: [],
+    text: null,
+    ...over,
+  });
+  const now = (s: SkillId) =>
+    map.get(s)?.status === 'learning' ? `${name} is learning it now.` : `${name} can start it now.`;
+  const link = step && step.id !== id ? linkOf(input, map, step.id) : null;
+  const strand = link?.strand ?? map.get(id)?.strand;
+  const text = strand ? STRAND_IDEAS[strand] : undefined;
+  const idea = strand && text ? { area: strandTitle(strand), text: withName(text, name) } : null;
+
+  if (step?.kind === 'first') {
+    const direct = open.includes(step.id);
+    const rest = links.filter((l) => l.id !== step.id);
+    const waits = map.get(id)?.status === 'locked';
+    const first = waits ? 'Waits for' : 'Still to learn';
+    const why = direct
+      ? waits
+        ? 'This skill waits for it.'
+        : 'This skill builds on it.'
+      : `It comes before what this skill ${waits ? 'waits for' : 'builds on'}.`;
+    return {
+      items: [
+        item('next', 'Next step', { link, text: `${now(step.id)} ${why}` }),
+        ...(rest.length > 0
+          ? [item('before', direct ? `Also ${first.toLowerCase()}` : first, { open: rest })]
+          : []),
+        item('this', 'This skill', {}),
+      ],
+      idea,
+    };
+  }
+
+  const needs = (graph.prereqs[id] ?? []).length;
+  const before = item('before', 'Needs first', {
+    text:
+      needs === 0
+        ? 'No other skill.'
+        : needs === 1
+          ? 'The skill it needs first counts as known.'
+          : `The ${needs} skills it needs first count as known.`,
+  });
+  if (step?.kind === 'this')
+    return { items: [before, item('this', 'Next step: this skill', { text: now(id) })], idea };
+  return {
+    items: [
+      before,
+      item('this', 'This skill', {}),
+      item('next', 'Next step', {
+        link,
+        text: step
+          ? `${now(step.id)} ${step.kind === 'after' ? 'It builds on this skill.' : 'It comes before a skill that builds on this one.'}`
+          : 'No skill that builds on this one is waiting.',
+      }),
+    ],
+    idea,
+  };
+}
+
 /** The latest override event for the skill that matches the override standing now. */
 function overrideTs(input: SkillsInput, e: SkillMapEntry): number | null {
   let at: number | null = null;
@@ -379,17 +479,25 @@ export function evidence(input: SkillsInput, id: SkillId): Evidence | null {
 
   const badge = badgeOf(input, id);
   const status = row.status;
-  const onHold =
+  const steps = practicePath(graph, (s) => map.get(s)?.status, id);
+  const open = steps.open.length;
+  const until = `It waits until ${name} can do the ${open === 1 ? 'skill' : `${open} skills`} it still needs first`;
+  const whyWaits =
     status === 'on-hold'
-      ? `${name} reached this skill before. It waits until the skills it needs first are steady again${badge ? '; the badge stays' : ''}.`
-      : null;
+      ? `${name} reached this skill before. ${until}${badge ? '; the badge stays' : ''}.`
+      : status === 'locked'
+        ? `${name} has not started this skill. ${until}.`
+        : null;
 
-  const needsFirst = (graph.prereqs[id] ?? [])
-    .map((p) => linkOf(input, map, p))
-    .filter((l): l is Link => l !== null);
-  const leadsTo = (graph.dependents[id] ?? [])
-    .map((d) => linkOf(input, map, d))
-    .filter((l): l is Link => l !== null);
+  const near = (ids: readonly SkillId[] | undefined) =>
+    (ids ?? [])
+      .map((s) => linkOf(input, map, s))
+      .filter((l): l is Link => l !== null)
+      .map((l) =>
+        canPractise(map.get(l.id)?.status) ? { ...l, words: `${l.words}, can practise now` } : l,
+      );
+  const needsFirst = near(graph.prereqs[id]);
+  const leadsTo = near(graph.dependents[id]);
 
   const onTrack = (s: SkillId) => {
     const x = map.get(s);
@@ -441,14 +549,20 @@ export function evidence(input: SkillsInput, id: SkillId): Evidence | null {
 
   const touched = e.recent.length > 0 || e.override !== null || e.assumed || ON_TRACK.has(e.status);
 
+  const guess = e.recent.length === 0 && !ON_TRACK.has(e.status);
+
   return {
     row,
     strand: e.strand,
     place,
-    chance:
-      e.recent.length === 0 && !ON_TRACK.has(e.status)
-        ? 'No answers yet, so this is the game’s first guess.'
-        : `How likely a right first answer is on a typical question: ${chanceWords(e.pRef)}.`,
+    path: pathView(input, map, id, steps),
+    chance: guess
+      ? 'No answers yet, so this is the game’s first guess.'
+      : `How likely a right first answer is on a typical question: ${chanceWords(e.pRef)}.`,
+    chanceNote:
+      whyWaits !== null && !guess
+        ? `This estimates how ${name} would do on this skill today. The wait is about the skills before it, not about ${name}’s answers here.`
+        : null,
     tries,
     triesEmpty:
       tries.length === 0
@@ -465,7 +579,7 @@ export function evidence(input: SkillsInput, id: SkillId): Evidence | null {
       badge && e.override !== 'mastered'
         ? `Badge earned on ${longDay(badge.ts, timezone, locale)}.`
         : null,
-    onHold,
+    waits: whyWaits,
     needsFirst,
     leadsTo,
     canMarkLearned: e.status !== 'mastered',

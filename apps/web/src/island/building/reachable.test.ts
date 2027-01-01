@@ -12,7 +12,7 @@ import type { DataStore } from '@/data/store';
 import { CHILD_G2, CHILD_K, fixtureContent, profile, testEnv } from '@/data/store.test-support';
 import { layout, layoutCases } from '@/festival/layouts.test-support';
 import { layNextStone, placeBuilding } from './actions';
-import { type BuildCard, buildCards, freeAnchors, growthHint } from './rules';
+import { type BuildCard, buildCards, freeAnchors, growthHint, unmetHints } from './rules';
 
 const { gameData } = fixtureContent();
 const open: DataStore[] = [];
@@ -335,6 +335,88 @@ describe('the cards and the survey read one rule for what fits', () => {
     const whole = { ...shore, ringsUnlocked: gameData.island.rings.length };
     expect(growthHint(gameData, whole, factsOf(whole))).toBeNull();
   });
+
+  it('without a plan, the step is one the family can take (#417)', async () => {
+    const store = await family();
+    // #357's seven buildings and three more, the road at 20: no site for the Lighthouse, one for
+    // the Bridge, which waits for the Lighthouse. Stone 100 opens the land.
+    await store.append(
+      'resident.arrived',
+      { residentId: 'hobb', homeInstanceId: null, via: 'home' },
+      { childId: CHILD_K },
+    );
+    await store.append('road.extended', { to: 20 }, { childId: CHILD_K });
+    for (const [id, plot] of [
+      ['shell-cottage', [3, 4]],
+      ['ten-boat-dock', [4, 5]],
+      ['storehouse', [2, 1]],
+      ['lantern-grove', [4, 1]],
+      ['builders-yard', [6, 1]],
+      ['brick-factory', [8, 1]],
+      ['puzzle-tower', [2, 3]],
+      ['driftwood-hut', [1, 2]],
+      ['burrow-house', [1, 4]],
+      ['practice-pier', [1, 5]],
+    ] as [BuildingId, Plot][])
+      await store.append(
+        'building.placed',
+        { instanceId: id, buildingId: id, plot },
+        { childId: CHILD_K },
+      );
+    const island = await store.island();
+    const survey = surveySites(gameData, island);
+    expect(survey.outcome).toBe('impossible');
+    expect(survey.state('clock-tower')).toBe('later');
+    expect(survey.state('lighthouse')).toBe('blocked');
+    expect(survey.legal('east-bridge')).toContainEqual([3, 3]);
+    expect(growthHint(gameData, island, factsOf(island), survey)).toEqual({
+      kind: 'road',
+      length: 100,
+    });
+    // No way known: no building is named, with or without a place.
+    expect(growthHint(gameData, island, factsOf(island), { opensNext: null })).toBeNull();
+  });
+
+  it('a card that waits for land has a step, and everything that step needs has a place (#417)', () => {
+    const wrong: string[] = [];
+    const seen = { plan: 0, none: 0, project: 0 };
+    for (const { seed, rings, count: n } of layoutCases(gameData)) {
+      const island = {
+        ringsUnlocked: rings,
+        buildings: layout(gameData, seed, rings, n),
+        roadLength: rings > 3 ? 100 : rings > 2 ? 20 : 0,
+        residents: rings > 1 ? { hobb: { homeInstanceId: null, arrivedTs: 0 } } : {},
+      } as unknown as IslandState;
+      const facts = factsOf(island);
+      // No such island: what opens its next ring is there already, or every ring is open.
+      if (!growthHint(gameData, island, facts)) continue;
+      const survey = surveySites(gameData, island);
+      const built = new Set(Object.values(island.buildings).map((b) => b.buildingId));
+      const waiting = gameData.buildings.filter(
+        (b) => !built.has(b.id) && ['later', 'held'].includes(survey.state(b.id)),
+      );
+      if (waiting.length === 0) continue;
+      const step = growthHint(gameData, island, facts, survey);
+      const at = `seed ${seed}, ${rings} rings, ${n} buildings`;
+      seen[survey.plan ? 'plan' : 'none'] += 1;
+      if (!step) {
+        wrong.push(`${at}: no step`);
+        continue;
+      }
+      // The project, and every building it waits for.
+      const needed: BuildingId[] = step.kind === 'building' ? [step.buildingId] : [];
+      for (const id of needed) {
+        seen.project += 1;
+        if (survey.state(id) !== 'open') wrong.push(`${at}: ${id} is ${survey.state(id)}`);
+        if (waiting.some((b) => b.id === id)) wrong.push(`${at}: ${id} waits for itself`);
+        const def = gameData.buildings.find((b) => b.id === id);
+        for (const h of def ? unmetHints(def.unlock, facts) : [])
+          if (h.kind === 'building' && !needed.includes(h.buildingId)) needed.push(h.buildingId);
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(Math.min(seen.plan, seen.none, seen.project), JSON.stringify(seen)).toBeGreaterThan(0);
+  }, 20_000);
 
   it('what makes the island bigger next is the shared project the plan has room for', async () => {
     const store = await family();
