@@ -628,9 +628,13 @@ describe('any order of everything that can happen', () => {
     { do: 'sync', island: ISLANDS.indexOf(BLOCKED) },
     { do: 'press', event: LIMIT },
   ];
-  // ... when its place goes, and when the survey says that it is a repair still.
+  // ... when its place goes, and when another sync leaves it and the survey says it is a repair.
   const GONE: Happens[] = [...DUE, { do: 'sync', island: ISLANDS.indexOf(YARD_IN_THE_WAY) }];
-  const KEPT: Happens[] = [...DUE, { do: 'survey', steps: 12 }];
+  const KEPT: Happens[] = [
+    ...DUE,
+    { do: 'sync', island: ISLANDS.indexOf(BLOCKED) },
+    { do: 'survey', steps: 12 },
+  ];
   /** What the survey says of a place for a building; undefined when it is none. */
   const placeOn = (island: MoveIsland, id: string | undefined, plot: Plot | null) => {
     const fact = factsOf(island).find((f) => f.kind === 'building' && f.instanceId === id);
@@ -716,19 +720,20 @@ describe('any order of everything that can happen', () => {
             expect(place && (card ? place.helps.includes(card) : isRepair(place))).toBe(true);
             reached.add(card ? 'for the card' : 'past the limit');
           }
-          // The limit let a repair stay only when it is one on the island as it is now, or when its
-          // place has gone and it is for the card: the child looks for another one.
-          if (was.limit === 'due' && s.limit === 'during' && s.lost) {
-            expect(s.forBuilding).not.toBeNull();
-            const gone = placeOn(s.island, s.chosen?.instanceId, was.to);
-            expect(gone === undefined || !isRepair(gone)).toBe(true);
-            afterDue.add('gone');
-          } else if (was.limit === 'due' && s.limit === 'during') {
-            const place = lookedAt(s);
-            expect(
-              place !== null && isRepair(place) && !s.old.includes(s.chosen?.instanceId ?? ''),
-            ).toBe(true);
-            afterDue.add('kept');
+          // The limit has its answer. What it has to be follows from what the child looked at and the
+          // island as it is now: a repair stays; if it is none any more, a card's goes on without it.
+          if (was.limit === 'due' && s.limit === 'during') {
+            const place = placeOn(s.island, was.chosen?.instanceId, was.to);
+            const kept = place !== undefined && isRepair(place);
+            const { chosen, to, lost } = s;
+            expect({ chosen, to, lost }).toEqual({
+              chosen: was.chosen,
+              to: kept ? was.to : null,
+              lost: !kept,
+            });
+            if (kept) expect(s.old).not.toContain(was.chosen?.instanceId);
+            else expect(s.forBuilding).not.toBeNull();
+            afterDue.add(kept ? 'kept' : 'gone');
           }
           // The cross works at once, whatever is going on.
           if (h.do === 'press' && h.event.type === 'back' && !s.done) expect(s.chosen).toBeNull();
