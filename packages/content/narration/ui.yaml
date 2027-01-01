@@ -268,6 +268,11 @@ ui.build.point:
 ui.build.noroom:
   text: "There is no place for it now."
   level: K
+# Nothing fits now and the island can still grow (#417). This line and the next one are followed by
+# what makes the island bigger next: `ui.build.locked.*`, then the stone's number or the building.
+ui.build.later:
+  text: "There is no room for it now. Let's make the island bigger!"
+  level: K
 ui.build.held:
   text: "We need this room for another building. Make the island bigger first!"
   level: K

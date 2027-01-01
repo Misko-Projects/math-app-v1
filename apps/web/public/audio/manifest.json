@@ -1,5 +1,5 @@
 {
-  "version": "29105bc047f3d4a5",
+  "version": "36a866936f5dcdec",
   "clips": {
     "den.1.many#0": { "file": "b77b3b0c73a5521b.ogg", "durationMs": 724 },
     "den.1.one#0": { "file": "bb897f1a3ae57fa8.ogg", "durationMs": 599 },
@@ -5500,6 +5500,8 @@
     "ui.btn.replay#0": { "file": "ebcd0f6be1224aab.ogg", "durationMs": 837 },
     "ui.build.build#0": { "file": "9a8d6d2fb26676be.ogg", "durationMs": 679 },
     "ui.build.done#0": { "file": "1b4523f8ef66b649.ogg", "durationMs": 901 },
+    "ui.build.held#0": { "file": "5ca7f9244e7e1a52.ogg", "durationMs": 5275 },
+    "ui.build.later#0": { "file": "f628e5e61ccdf6a1.ogg", "durationMs": 5306 },
     "ui.build.locked.building#0": { "file": "cfa2270b95092c3b.ogg", "durationMs": 1526 },
     "ui.build.locked.practice#0": { "file": "b9d95d556c9ac89b.ogg", "durationMs": 2210 },
     "ui.build.locked.residents#0": { "file": "a8be051c369dab52.ogg", "durationMs": 2657 },

@@ -8,7 +8,7 @@
 //   cards of a page are equal in height and every recipe line ends at least 12 px above its card's
 //   bottom edge;
 // - a card whose building has no place now (#357: its room is kept for another, or no spot that
-//   large is left) keeps its pictures, its line and its speaker clear of the recipe and inside it;
+//   large is left, now (#417) or ever) keeps its pictures, its line and its speaker clear of the recipe and inside it;
 // - the Storehouse is paged the same way, and no pile is cut by the sheet's edge;
 // - the milestone card's close button is a whole target (80 px K, 64 px from G1) inside the card,
 //   as far from its top as from its right edge, and the card's contents share one centre line
@@ -108,13 +108,14 @@ const near = (a: number, b: number) => Math.abs(a - b) <= SLACK;
 /** One of each of nine materials: small base-ten piles, each a loose grid five units wide. */
 const NINE = ['stone', 'light', 'plank', 'gem', 'brick', 'produce', 'bread', 'coin', 'ticket'];
 
-type Scene = 'big' | 'small' | 'late' | 'kept' | 'blocked' | 'short';
+type Scene = 'big' | 'small' | 'late' | 'kept' | 'blocked' | 'full' | 'short';
 /**
  * The family: big piles; or (`small`) one unit of each of nine materials and the Bridge to East
  * Beach at level 2, whose next level asks four lines of ten; or (`late`) every building at its
  * last level but the Festival Stage at level 2, with its last level's 50 planks, light and coins:
  * the Build sheet's only card, whose lines are five ten-frames each; or (`kept`, `blocked`) the
  * six and the seven buildings of #357: the large sites kept for the shared projects, then none left;
+ * or (`full`) a first shore without a large spot until the road reaches 20 (#417);
  * or (`short`) a new island whose first home still misses two stones and two lights.
  */
 async function show(grade: ChildProfile['grade'], named: boolean, scene: Scene = 'big') {
@@ -211,6 +212,24 @@ async function show(grade: ChildProfile['grade'], named: boolean, scene: Scene =
           by,
         );
     }
+  }
+  if (scene === 'full') {
+    for (const skillId of ['CPS.04', 'MUL.02', 'ADD.02'])
+      await services.store.append('skill.override', { skillId, to: 'mastered' }, by);
+    const placed: [BuildingId, [number, number]][] = [
+      ['shell-cottage', [3, 4]],
+      ['road-crew', [1, 2]],
+      ['ten-boat-dock', [3, 3]],
+      ['treasure-beach', [6, 2]],
+      ['driftwood-hut', [2, 4]],
+      ['burrow-house', [5, 5]],
+      ['practice-pier', [8, 3]],
+    ];
+    for (const [id, plot] of placed)
+      await services.store.append('building.placed', { instanceId: id, buildingId: id, plot }, by);
+    const hobb = { residentId: 'hobb', homeInstanceId: 'shell-cottage', via: 'home' as const };
+    await services.store.append('resident.arrived', hobb, by);
+    await services.store.append('road.extended', { to: 12 }, by);
   }
   if (scene === 'kept' || scene === 'blocked') {
     for (const skillId of ['CPS.03', 'MUL.02', 'ADD.02'])
@@ -605,6 +624,17 @@ describe('the home sheets and moment cards fit at', () => {
         for (const [scene, waits] of [
           ['kept', ['garden-terraces', 'rhythm-orchard']],
           ['blocked', ['garden-terraces', 'lighthouse', 'rhythm-orchard']],
+          [
+            'full',
+            [
+              'brick-factory',
+              'builders-yard',
+              'garden-terraces',
+              'lantern-grove',
+              'rhythm-orchard',
+              'storehouse',
+            ],
+          ],
         ] as const) {
           await show(grade, true, scene);
           for (let i = 0; i < 12 && one('dialog[open]'); i += 1) {

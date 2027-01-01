@@ -336,6 +336,24 @@ describe('the cards and the survey read one rule for what fits', () => {
     expect(growthHint(gameData, whole, factsOf(whole))).toBeNull();
   });
 
+  it('without a plan, what makes the island bigger next is something that fits now (#417)', async () => {
+    const store = await family();
+    await put(store, 'shell-cottage', [3, 4]);
+    const island = { ...(await store.island()), ringsUnlocked: 3, roadLength: 20 };
+    const facts = factsOf(island);
+    const fits = (...ids: BuildingId[]) => ({
+      opensNext: null,
+      legal: (id: BuildingId): readonly Plot[] => (ids.includes(id) ? [[1, 2]] : []),
+    });
+    const project = (buildingId: BuildingId) => ({ kind: 'building', buildingId, level: 1 });
+    expect(growthHint(gameData, island, facts, fits('lighthouse'))).toEqual(project('lighthouse'));
+    // The Lighthouse has no place itself: never "build this one first" for it.
+    expect(growthHint(gameData, island, facts, fits('east-bridge'))).toEqual(
+      project('east-bridge'),
+    );
+    expect(growthHint(gameData, island, facts, fits())).toEqual({ kind: 'road', length: 100 });
+  });
+
   it('what makes the island bigger next is the shared project the plan has room for', async () => {
     const store = await family();
     const stands: [BuildingId, Plot][] = [
