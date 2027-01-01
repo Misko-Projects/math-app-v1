@@ -1051,10 +1051,16 @@ function TradeMat({
   const { side } = useMemo((): { side: SideLayout; width: number } => {
     const measured = planRoom !== null && box.main > 0 && boxFits;
     // A short answer that no longer fits (the item unlocked in a room made lower while it was
-    // locked, so the right answer's pixels are kept free again) is chosen for again.
+    // locked, so the right answer's pixels are kept free again) is chosen for again. Not while a
+    // smaller room waits for a move to end (useSmallestRoom): that room is planned for after it.
     const { short, tradeRow: keptRow } = stepsLayout.current;
+    const waits =
+      room !== null &&
+      planRoom !== null &&
+      (room.width < planRoom.width || room.height < planRoom.height);
     if (
       keptShort &&
+      !waits &&
       arranged.current &&
       measured &&
       stepsFor(budget, rowW, keptRow, false, age, short)?.fits === false
