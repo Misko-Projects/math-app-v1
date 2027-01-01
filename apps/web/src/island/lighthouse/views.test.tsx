@@ -53,6 +53,23 @@ describe('the plan', () => {
     expect(badges.map((b) => b.getAttribute('data-badge'))).toEqual([CHILD_K, CHILD_G2]);
   });
 
+  it("keeps the badges' place until the family is read, and names nobody in it", () => {
+    const two = {
+      ...delivery,
+      makers: [CHILD_G2, CHILD_K].map((id) => id.toLowerCase()),
+    } as Delivery;
+    const draw = (family: typeof members) =>
+      ui(<LighthousePlan delivery={two} members={family} gameData={gameData} />);
+    const { rerender } = render(draw([]));
+    const place = document.querySelector<HTMLElement>('[data-part="makers-place"]');
+    // Two badges of 28 px, the second 6 px over the first.
+    expect(place?.style.width).toBe('50px');
+    expect(place?.textContent).toBe('');
+    rerender(draw(members));
+    expect(document.querySelector('[data-part="makers-place"]')).toBeNull();
+    expect(document.querySelectorAll('[data-badge]')).toHaveLength(2);
+  });
+
   it('needs no maker at all', () => {
     render(
       ui(
@@ -117,6 +134,8 @@ describe('the lamp', () => {
     await pass(1);
     expect(lamp()?.querySelector('[data-part="beams"]')).toBeTruthy();
     expect(lamp()?.querySelectorAll('[data-badge]')).toHaveLength(2);
+    // What is said stands there too.
+    expect(lamp()?.textContent).toContain('ui.project.lighthouse.up');
     expect(audio.say.mock.calls).toEqual([['ui.project.lighthouse.up']]);
   });
 

@@ -112,8 +112,9 @@ export function ArrivedThings({
   return (
     <div
       // Above the family's own line when it has one (styles.css, `.ni-home-family`).
-      // With a plan it is wider where the requests leave it room, so it stays as low.
-      className={`absolute bottom-full left-0 mb-3 flex w-max max-w-[26rem] flex-wrap items-center gap-x-3 gap-y-1 rounded-[20px] bg-paper/95 px-3 py-2 shadow-soft ring-4 ring-sunshine data-[hidden=true]:invisible ${plan ? 'landscape:max-w-[38rem]' : ''}`}
+      // With a plan it is wider where the requests leave it room, so it stays as low; upright each
+      // group has its own row, and the box is as wide as the widest.
+      className={`absolute bottom-full left-0 mb-3 flex w-max max-w-[26rem] flex-wrap items-center gap-x-3 gap-y-1 rounded-[20px] bg-paper/95 px-3 py-2 shadow-soft ring-4 ring-sunshine data-[hidden=true]:invisible ${plan ? 'landscape:max-w-[38rem] portrait:max-w-min' : ''}`}
       aria-hidden={hidden || undefined}
       data-hidden={String(hidden)}
       data-room="bottom"

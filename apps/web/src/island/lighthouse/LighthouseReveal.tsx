@@ -5,7 +5,7 @@
 // map the Lighthouse is lit at sunset, as before.
 
 import type { AudioManager, NarrationKey } from '@number-island/shared';
-import { BuildingArtView, useNarrationText } from '@number-island/ui';
+import { BuildingArtView, SpeechBubble, useNarrationText } from '@number-island/ui';
 import { useEffect, useRef, useState } from 'react';
 import { buildClock, CONSTRUCTION_MS } from '../building/clock';
 import { inTurn, type Turn } from '../inTurn';
@@ -68,11 +68,13 @@ export function LighthouseReveal({
         <BuildingArtView
           id="lighthouse"
           stage={1}
-          size={264}
+          size={240}
           crop={LIT}
           lighting="sunset"
           style={{ maskImage: FADE, WebkitMaskImage: FADE }}
         />
+        {/* Its words: the guide's bubble still has the step's. */}
+        <SpeechBubble words={t(LINE)} tail="none" />
         <span className="flex gap-3" data-part="makers" data-children={makers.length}>
           {makers.map((m) => (
             <ChildBadge key={m.profile.id} member={m} size={56} />

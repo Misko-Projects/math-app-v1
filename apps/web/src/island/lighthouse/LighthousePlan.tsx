@@ -105,6 +105,13 @@ export function LighthousePlan({
             </span>
           ))}
         </span>
+      ) : members.length === 0 && delivery.makers.length > 0 ? (
+        // The family is read a moment after the box: its badges' place is kept, so the box is as
+        // wide from its first frame.
+        <span
+          data-part="makers-place"
+          style={{ width: BADGE + (delivery.makers.length - 1) * (BADGE - OVERLAP) }}
+        />
       ) : null}
     </div>
   );

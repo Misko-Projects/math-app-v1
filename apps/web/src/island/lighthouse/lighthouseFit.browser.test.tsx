@@ -41,11 +41,11 @@ const times = (id: string, n: number) => Array.from({ length: n }, () => id);
 
 /**
  * The most the box may take, px. Landscape: no higher than without a plan, and clear of the request
- * column (634 px on the smallest screen). Upright it wraps: there the map has height to spare.
+ * column (634 px on the smallest screen). Upright each group has a row: the map has height to spare.
  */
 const ROOM = {
   '960x600': { height: 100, right: 626 },
-  '800x1280': { height: 170, right: 440 },
+  '800x1280': { height: 240, right: 440 },
 };
 const CASES: Record<string, { stored: string[]; d: Delivery; laid?: number; decor?: string[] }> = {
   'one light, the first': { stored: ['light'], d: delivery(0, 1, 0) },
@@ -97,6 +97,13 @@ describe.each(['960x600', '800x1280'] as const)("the Lighthouse's layout fit at 
     const box = el.getBoundingClientRect();
     expect(box.height).toBeLessThanOrEqual(room.height);
     expect(box.right).toBeLessThanOrEqual(room.right);
+    // No empty end: its widest row reaches from side to side.
+    const rows = [...el.children].map((c) => c.getBoundingClientRect());
+    const free = [
+      Math.min(...rows.map((r) => r.left)) - box.left,
+      box.right - Math.max(...rows.map((r) => r.right)),
+    ] as const;
+    expect(Math.abs(free[0] - free[1])).toBeLessThanOrEqual(4);
     for (const part of el.querySelectorAll('svg, [data-stage], [data-badge]'))
       expect(inside(part.getBoundingClientRect(), box), part.outerHTML.slice(0, 80)).toBe(true);
 
@@ -117,11 +124,12 @@ describe.each(['960x600', '800x1280'] as const)("the Lighthouse's layout fit at 
         expect(s.getBoundingClientRect().right).toBeLessThanOrEqual(makers.left);
   });
 
-  it('the lit lamp is whole on the smallest map, its glow and its beams too', async () => {
+  it('the lit lamp, its words and its makers are whole in the smallest room', async () => {
     await page.viewport(width, height);
     const audio = { speaking: false, subscribe: () => () => {}, say: async () => {} };
     await show(
-      <div className="relative h-[330px] w-[600px]">
+      // The room between the two rows of controls at 960 × 600.
+      <div className="relative h-[390px] w-[600px]">
         <LighthouseReveal audio={audio as unknown as AudioManager} level={1} makers={members} />
       </div>,
     );
@@ -141,7 +149,16 @@ describe.each(['960x600', '800x1280'] as const)("the Lighthouse's layout fit at 
     expect(ink.top).toBeGreaterThanOrEqual(frameOf.top);
     expect(ink.left).toBeGreaterThanOrEqual(frameOf.left);
     expect(ink.right).toBeLessThanOrEqual(frameOf.right);
-    for (const part of [svg, ...veil.querySelectorAll('[data-badge]')])
+    const words = veil.querySelector('.ni-bubble') as Element;
+    for (const part of [svg, words, ...veil.querySelectorAll('[data-badge]')])
       expect(inside(part.getBoundingClientRect(), map)).toBe(true);
+    // On one line, clear of the lamp above and the badges below.
+    const line = words.getBoundingClientRect();
+    const text = document.createRange();
+    text.selectNodeContents(words.querySelector('.ni-bubble__text') as Element);
+    expect(new Set([...text.getClientRects()].map((r) => r.top)).size).toBe(1);
+    expect(line.top).toBeGreaterThanOrEqual(frameOf.bottom + 4);
+    for (const badge of veil.querySelectorAll('[data-badge]'))
+      expect(badge.getBoundingClientRect().top).toBeGreaterThanOrEqual(line.bottom + 4);
   });
 });
