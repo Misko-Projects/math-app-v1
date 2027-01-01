@@ -123,6 +123,7 @@ export default function PlaceLayer({
           items={decorate.items}
           selected={decorate.selected}
           targets={drops}
+          shown={over === undefined ? null : at}
           onSelect={(instanceId) => decorate.select(instanceId, true)}
           onDrop={decorate.place}
           onOver={setOver}

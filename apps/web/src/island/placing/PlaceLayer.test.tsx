@@ -318,6 +318,44 @@ describe('a drag', () => {
     expect(wrote).toEqual([{ act: 'put', instanceId: 'shell-bench-1', plot: [4, 1] }]);
   });
 
+  it('lands only on the copy as it is drawn, however fast the release follows the move', () => {
+    show();
+    press([1, 1]);
+    move(middle([3, 1]));
+    expect(preview()).toBe('3,1');
+    // Both in one go, before React would draw by itself: the move has drawn the copy already.
+    let drawn: string | null | undefined;
+    act(() => {
+      move(middle([6, 5]));
+      drawn = preview();
+      lift(middle([6, 5]));
+    });
+    const at = (wrote[0] as { plot?: Plot } | undefined)?.plot?.join();
+    expect({ drawn, at }).toEqual({ drawn: '6,5', at: '6,5' });
+    // A move that leaves the copy where it is does not draw at once.
+    answer();
+    press([1, 6]);
+    move(middle([3, 1]));
+    const ghost = () => screen.getByTestId('decor-ghost').style.left;
+    const { clientX, clientY } = middle([3, 1]);
+    act(() => {
+      move({ clientX: clientX + 5, clientY });
+      expect(ghost()).toBe(`${clientX}px`);
+    });
+    expect(ghost()).toBe(`${clientX + 5}px`);
+    act(() => {
+      move(FAR);
+      expect(screen.getByTestId('placing').hasAttribute('data-preview')).toBe(false);
+    });
+    lift(FAR);
+    // A release beside the copy, with no move before it, writes nothing.
+    wrote = [];
+    press([1, 6]);
+    move(middle([3, 1]));
+    lift(middle([6, 5]));
+    expect(wrote).toEqual([]);
+  });
+
   it('begins nowhere in tap-only mode: the press takes the piece, a tap puts it down', () => {
     show(true);
     press([1, 1]);

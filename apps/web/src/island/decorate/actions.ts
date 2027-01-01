@@ -6,8 +6,8 @@
 // Taking the last change back (#285) writes the same events. It is refused (`late`) unless that
 // change is still the last word on the piece: the family owns it, no other event has touched it
 // since, it stands where the change left it, and its old plot is free. So it never undoes what
-// somebody else did. Nor is it written while the device's clock is behind the change (it was set
-// back): the island goes by the events' times, and the older one would change nothing.
+// somebody else did. Nor is it written unless it is later than the change by the device's clock (it
+// was set back): the island goes by the events' times, and an older one would change nothing.
 
 import type { ChildId, EventPayloads, GameData, Plot } from '@number-island/shared';
 import type { DataStore } from '@/data/store';
@@ -49,7 +49,7 @@ export async function changeDecor(
       const last = log.findLast(
         (e) => (e.payload as DecorEvent['payload']).instanceId === instanceId,
       );
-      if (last?.id !== undo.eventId || at < last.ts || !same(item.pos, undo.to)) return 'late';
+      if (last?.id !== undo.eventId || at <= last.ts || !same(item.pos, undo.to)) return 'late';
     }
     const from = item.pos;
     if (to === null) return { event: { type: 'decor.removed', payload: { instanceId } }, from };

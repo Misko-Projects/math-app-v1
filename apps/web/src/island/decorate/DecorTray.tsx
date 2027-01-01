@@ -30,6 +30,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { flushSync } from 'react-dom';
 import type { PlotTarget } from '../building/PlotTargets';
 import type { SceneMap } from '../building/sceneMap';
 import { samePlot } from '../placing/preview';
@@ -230,6 +231,7 @@ export function DecorDrag({
   items,
   selected,
   targets,
+  shown,
   onSelect,
   onDrop,
   onOver,
@@ -240,9 +242,11 @@ export function DecorDrag({
   /** Every legal plot for the piece in hand, as drawn, in this layer's px (`plotRects`). */
   targets: readonly PlotTarget[];
   onSelect: (instanceId: string) => void;
+  /** The plot the preview of this drag is drawn on: the only one a release writes. */
+  shown: Plot | null;
   onDrop: (plot: Plot) => void;
-  /** Where the piece would land if it were let go now (null: nowhere); undefined: no drag. */
-  onOver?: (plot: Plot | null | undefined) => void;
+  /** Where the preview has to be drawn now (null: nowhere); undefined: no drag. */
+  onOver: (plot: Plot | null | undefined) => void;
 }) {
   const { tapOnly, snapRadiusPx } = useUiPreferences();
   const [drag, setDrag] = useState<{
@@ -253,16 +257,9 @@ export function DecorDrag({
     top: number;
     moved: boolean;
   } | null>(null);
-  const landed = useRef<Plot | null | undefined>(undefined);
-  /** Tells where it would land, when that changes. */
-  const over = (plot: Plot | null | undefined) => {
-    if (plot === landed.current || (plot && samePlot(plot, landed.current ?? null))) return;
-    landed.current = plot;
-    onOver?.(plot);
-  };
   const end = () => {
     setDrag(null);
-    over(undefined);
+    onOver(undefined);
   };
   const held = drag !== null && drag.piece === selected?.instanceId;
   // A drag belongs to one pick: it ends as soon as the piece is no longer in hand (let go with
@@ -309,17 +306,23 @@ export function DecorDrag({
         const at = local(e);
         const moved = drag.moved || Math.hypot(at.left - drag.left, at.top - drag.top) > 8;
         if (!moved) return;
-        setDrag({ ...drag, ...at, moved });
-        over(dropPlot(targets, at, snapRadiusPx));
+        const plot = dropPlot(targets, at, snapRadiusPx);
+        const draw = () => {
+          setDrag({ ...drag, ...at, moved });
+          onOver(plot);
+        };
+        // The preview goes to another plot, comes or goes: that is drawn before the next event is
+        // looked at, so a fast release finds it where it is. Any other move waits its turn.
+        if (!drag.moved || !samePlot(plot, shown)) flushSync(draw);
+        else draw();
       }}
       onPointerUp={(e) => {
         if (drag?.id !== e.pointerId) return;
-        // Let go out of reach, or where the preview did not stand (its plot went meanwhile, and a
+        // Let go out of reach, or where no preview is drawn (its plot went meanwhile, and a
         // neighbour is in reach): nothing moves, and the piece stays where it stood.
-        const shown = landed.current;
         end();
         const plot = dropPlot(targets, local(e), snapRadiusPx);
-        if (plot && shown && samePlot(plot, shown)) onDrop(plot);
+        if (plot && samePlot(plot, shown)) onDrop(plot);
       }}
       onPointerCancel={(e) => {
         if (drag?.id === e.pointerId) end();

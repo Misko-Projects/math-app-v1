@@ -116,6 +116,7 @@ const decorLog: string[] = [];
 
 function DecorHarness() {
   const [selected, setSelected] = useState<DecorItem | null>(null);
+  const [over, setOver] = useState<Plot | null | undefined>(undefined);
   return (
     <div className="relative" style={{ width: 720, height: 240 }} data-testid="decor-harness">
       <DecorDrag
@@ -123,6 +124,8 @@ function DecorHarness() {
         items={[PIECE]}
         selected={selected}
         targets={selected ? [TARGET] : []}
+        shown={over ?? null}
+        onOver={setOver}
         onSelect={(id) => {
           decorLog.push(`select:${id}`);
           setSelected(PIECE);

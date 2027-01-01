@@ -198,7 +198,11 @@ describe('taking the last change back (#285)', () => {
       return r.change;
     };
     const put = (plot: Plot, instanceId = BENCH) => make({ act: 'put', instanceId, plot });
-    const undo = (made: DecorChange) => change(store, CHILD_K, { act: 'undo', change: made });
+    /** Pressed `later` ms after the change: nobody presses in the same millisecond. */
+    const undo = (made: DecorChange, later = 1) => {
+      env.clock.advance(later);
+      return change(store, CHILD_K, { act: 'undo', change: made });
+    };
     const at = async () => (await itemsOf(store)).find((i) => i.instanceId === BENCH)?.pos;
     const log = async () =>
       (await store.events()).filter((e) => e.type.startsWith('decor.')).map((e) => e.type);
@@ -241,6 +245,23 @@ describe('taking the last change back (#285)', () => {
     env.clock.advance(1_000);
     expect(await undo(made)).toBe('ok');
     expect(await at()).toBeNull();
+  });
+
+  it('is too late at the very time of the change, where the ids decide the order', async () => {
+    // A server has bounded the change's time, and this tablet's clock stands on that time now.
+    const { env, store, a, put, undo, at, log } = await withBench();
+    const made = await put(a);
+    const [placed] = await store.eventsOfType(['decor.placed']);
+    if (!placed) throw new Error('not placed');
+    const ts = placed.ts - 60_000;
+    await store.ingest([{ ...placed, ts, clientTs: placed.ts } as AnyEventEnvelope], {
+      source: 'server',
+    });
+    env.clock.advance(-60_000);
+    expect((await store.eventsOfType(['decor.placed']))[0]?.ts).toBe(env.clock.now());
+    expect(await undo(made, 0)).toBe('late');
+    expect(await at()).toEqual(a);
+    expect(await log()).toEqual(['decor.placed']);
   });
 
   it('two at once write one event', async () => {
