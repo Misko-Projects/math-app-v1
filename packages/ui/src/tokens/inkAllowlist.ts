@@ -54,6 +54,13 @@ export const INK_ALLOWLIST: readonly InkAllowed[] = [
     reason: 'a material the child does not have yet: the dashed empty state',
   },
   {
+    file: 'apps/web/src/island/lighthouse/LighthousePlan.tsx',
+    where: 'DASHED',
+    category: 'maths',
+    hits: 1,
+    reason: 'the Lighthouse not built yet and a material not all there: the dashed empty state',
+  },
+  {
     file: 'packages/ui/src/art/buildings/shore.tsx',
     where: 'ClockFace',
     category: 'maths',

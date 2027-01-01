@@ -1,5 +1,5 @@
 {
-  "version": "f534c6de3cb9ae1b",
+  "version": "d5aea9d7ae79faa8",
   "clips": {
     "den.1.many#0": { "file": "b77b3b0c73a5521b.ogg", "durationMs": 724 },
     "den.1.one#0": { "file": "bb897f1a3ae57fa8.ogg", "durationMs": 599 },
@@ -5906,7 +5906,7 @@
     "ui.placement.to-island#0": { "file": "95ccda812e6fbcd8.ogg", "durationMs": 1966 },
     "ui.profile.who-is-playing#0": { "file": "51babc5de9b55415.ogg", "durationMs": 1478 },
     "ui.project.lighthouse.all#0": { "file": "37839add575bcaa3.ogg", "durationMs": 2940 },
-    "ui.project.lighthouse.more#0": { "file": "e8d4c57a47c9ec36.ogg", "durationMs": 2610 },
+    "ui.project.lighthouse.more#0": { "file": "f5d99c04531310fb.ogg", "durationMs": 2573 },
     "ui.project.lighthouse.up#0": { "file": "3d359915df17b996.ogg", "durationMs": 3080 },
     "ui.puzzle.card#0": { "file": "e69b8543bd9cff19.ogg", "durationMs": 2047 },
     "ui.puzzle.done#0": { "file": "9899232a1d657d2b.ogg", "durationMs": 3590 },
