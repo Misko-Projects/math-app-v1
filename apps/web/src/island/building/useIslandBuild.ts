@@ -27,6 +27,7 @@ import { buildClock, CONSTRUCTION_MS, COUNT_STEP_MS } from './clock';
 import {
   type BuildCard,
   buildCards,
+  builtInstance,
   countingWalk,
   growthHint,
   nextStone,
@@ -56,7 +57,7 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
   /** From the start of a write until its answer, and the residents it brought, are known. */
   const [writingNow, setWritingNow] = useState(false);
   /** The plot the child tapped was refused: the guide's line asks for another one. */
-  const [refused, setRefused] = useState(false);
+  const [refused, setRefused] = useState<Plot | null>(null);
   const [engine, setEngine] = useState<typeof EngineModule | null>(null);
   const [construction, setConstruction] = useState<Construction | null>(null);
   const [counting, setCounting] = useState<number | null>(null);
@@ -156,14 +157,17 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
     setPlacing(null);
     setSheetOpen(true);
   }, [asks]);
-  // The last place went to another tablet's building while the child was choosing. The answer of a
+  // The choice ends by itself when another tablet has put the same building up meanwhile (it stands
+  // on the map, and no line is needed), or when the last place went to another one. The answer of a
   // write comes first: it may be about the price.
-  const noneLeft = placing?.anchors.length === 0 && !writingNow && !asks;
+  const settled = !placing || writingNow || asks;
+  const stands = !settled && island && builtInstance(island, placing.building.id) !== null;
+  const over = stands || (!settled && !placing.anchors.length);
   useEffect(() => {
-    if (!noneLeft) return;
+    if (!over) return;
     setPlacing(null);
-    say('ui.build.noroom');
-  }, [noneLeft, say]);
+    if (!stands) say('ui.build.noroom');
+  }, [over, stands, say]);
   const next = useMemo(() => (island ? nextStone(gameData, island) : null), [gameData, island]);
 
   // The residents this tablet's own build, upgrade or stone brought: the ones the settle pass after
@@ -212,7 +216,7 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
       if (card.state !== 'ready') return;
       setSheetOpen(false);
       if (card.instanceId === null) {
-        setRefused(false);
+        setRefused(null);
         setPlacing(card);
         say('ui.build.place');
         return;
@@ -238,13 +242,14 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
         }
         // Refused only because of the plot: nothing was written, and the child picks another one.
         if (!r.ok && (r.reason === 'taken' || r.reason === 'held')) {
-          setRefused(true);
+          setRefused(plot);
           say('ui.build.other');
           return;
         }
         setPlacing(null);
         if (r.ok) startConstruction({ ...r, footprint: card.building.footprint });
-        else say(r.reason === 'short' ? 'ui.build.short.wait' : 'ui.build.noroom');
+        else if (r.reason === 'short') say('ui.build.short.wait');
+        // Else another tablet has just put it up: it stands on the map, and no line is needed.
       });
     },
     [placing, chosen, store, child.id, gameData, say, write, startConstruction, bring],
@@ -324,6 +329,7 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void, hinting
     placing,
     /** What the guide says while a plot is chosen (shown, and said again by its speaker). */
     placeLine: refused ? ('ui.build.other' as const) : ('ui.build.place' as const),
+    refused,
     place,
     cancelPlacing: () => setPlacing(null),
     construction,

@@ -4,7 +4,9 @@
 // - The tray: every piece the family owns, as a picture button (80 px, 12 px apart). One that is
 //   on the island wears a ring. It pages and never scrolls. A tap takes the piece in hand; the
 //   island then offers the plots where it fits.
-// - A piece in hand that is on the island can be put away. "Okay" leaves the mode.
+// - A piece in hand that is on the island can be put away. The curved arrow takes the last change
+//   back (#285): it always has its place, in the row under the page arrows, and is off while there
+//   is nothing to take back. "Okay" leaves the mode.
 // - `DecorDrag`: a piece on the map can also be pressed and dragged; it snaps to the nearest
 //   offered plot within the child's snap distance when it is let go (06 §2 "drag decor with
 //   snap", 06 §7). In tap-only mode a press only takes the piece in hand.
@@ -21,8 +23,17 @@ import {
   useNarrationText,
   useUiPreferences,
 } from '@number-island/ui';
-import { type PointerEvent as ReactPointerEvent, useEffect, useState } from 'react';
-import type { PlotTarget, SceneMap } from '../building/PlotTargets';
+import {
+  type PointerEvent as ReactPointerEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import { flushSync } from 'react-dom';
+import type { PlotTarget } from '../building/PlotTargets';
+import type { SceneMap } from '../building/sceneMap';
+import { samePlot } from '../placing/preview';
 import type { DecorItem } from './rules';
 
 /** A tray button, each way: the kindergarten tap target (06 §4). */
@@ -51,7 +62,9 @@ export default function DecorTray({
   selected,
   width,
   onSelect,
+  canUndo,
   onPutAway,
+  onUndo,
   onDone,
 }: {
   items: readonly DecorItem[];
@@ -59,7 +72,10 @@ export default function DecorTray({
   /** The room the tray has, in px. */
   width: number;
   onSelect: (instanceId: string | null) => void;
+  /** The last change can be asked back. */
+  canUndo: boolean;
   onPutAway: () => void;
+  onUndo: () => void;
   onDone: () => void;
 }) {
   const text = useNarrationText();
@@ -73,6 +89,13 @@ export default function DecorTray({
     if (selectedAt >= 0) setPage(Math.floor(selectedAt / size));
   }, [selectedAt, size]);
   const shown = items.slice(at * size, (at + 1) * size);
+  // A key that goes off takes the focus with it: the keyboard goes on from the next one.
+  const keys = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const on = document.activeElement;
+    if (!on?.matches(':disabled') || !keys.current?.contains(on)) return;
+    keys.current.querySelector<HTMLElement>(':enabled')?.focus({ preventScroll: true });
+  });
   return (
     <div
       className="flex h-full flex-col items-center justify-end gap-3"
@@ -107,27 +130,27 @@ export default function DecorTray({
           );
         })}
       </ul>
-      <div className="flex flex-wrap items-start justify-center gap-4">
-        {pages > 1 ? (
-          <>
-            <IconButton
-              label="ui.build.prev"
-              icon={<icons.BackIcon />}
-              tone="cloud"
-              disabled={at === 0}
-              onPress={() => setPage(at - 1)}
-              data={{ 'data-testid': 'decor-prev' }}
-            />
-            <IconButton
-              label="ui.btn.next"
-              icon={<icons.ArrowIcon />}
-              tone="cloud"
-              disabled={at === pages - 1}
-              onPress={() => setPage(at + 1)}
-              data={{ 'data-testid': 'decor-next' }}
-            />
-          </>
-        ) : null}
+      {pages > 1 ? (
+        <div className="flex items-start justify-center gap-4">
+          <IconButton
+            label="ui.sheet.prev"
+            icon={<icons.BackIcon />}
+            tone="cloud"
+            disabled={at === 0}
+            onPress={() => setPage(at - 1)}
+            data={{ 'data-testid': 'decor-prev' }}
+          />
+          <IconButton
+            label="ui.btn.next"
+            icon={<icons.ArrowIcon />}
+            tone="cloud"
+            disabled={at === pages - 1}
+            onPress={() => setPage(at + 1)}
+            data={{ 'data-testid': 'decor-next' }}
+          />
+        </div>
+      ) : null}
+      <div ref={keys} className="flex items-start justify-center gap-4">
         <IconButton
           label="ui.decor.away"
           icon={<icons.CloseIcon />}
@@ -135,6 +158,14 @@ export default function DecorTray({
           disabled={!selected?.pos}
           onPress={onPutAway}
           data={{ 'data-testid': 'decor-away' }}
+        />
+        <IconButton
+          label="ui.avatar.undo"
+          icon={<icons.UndoArrowIcon />}
+          tone="cloud"
+          disabled={!canUndo}
+          onPress={onUndo}
+          data={{ 'data-testid': 'decor-undo' }}
         />
         <IconButton
           label="ui.btn.okay"
@@ -194,31 +225,56 @@ export function dropPlot(
  * and dragging it shows it under the finger until it is let go on (or near) an offered plot. The
  * child's motor settings (06 §7) apply: in tap-only mode no drag begins (the press takes the piece
  * in hand, and a tap on a plot button puts it there), and the snap distance is theirs.
+ *
+ * While the mode is closed (`open`) it stays, and draws nothing: so a drag that the mode's end cuts
+ * off ends by the one rule below, and neither this layer nor the preview keeps anything of it.
  */
 export function DecorDrag({
+  open,
   map,
   items,
   selected,
   targets,
+  shown,
   onSelect,
   onDrop,
+  onOver,
 }: {
+  open: boolean;
   map: SceneMap | null;
   items: readonly DecorItem[];
   selected: DecorItem | null;
   /** Every legal plot for the piece in hand, as drawn, in this layer's px (`plotRects`). */
   targets: readonly PlotTarget[];
   onSelect: (instanceId: string) => void;
+  /** The plot the preview of this drag is drawn on: the only one a release writes. */
+  shown: Plot | null;
   onDrop: (plot: Plot) => void;
+  /** Where the preview has to be drawn now (null: nowhere); undefined: no drag. */
+  onOver: (plot: Plot | null | undefined) => void;
 }) {
   const { tapOnly, snapRadiusPx } = useUiPreferences();
   const [drag, setDrag] = useState<{
     id: number;
+    /** The piece that was pressed: only it is dragged. */
+    piece: string;
     left: number;
     top: number;
     moved: boolean;
   } | null>(null);
-  if (!map) return null;
+  const end = () => {
+    setDrag(null);
+    onOver(undefined);
+  };
+  const held = drag !== null && drag.piece === selected?.instanceId;
+  // A drag belongs to one pick: it ends as soon as the piece is no longer in hand (let go with
+  // Escape, put away, another one taken, or the mode closed), also when the same piece is taken
+  // again before the release. So it does when tap-only is turned on meanwhile (a synced setting).
+  const ended = drag !== null && (!held || tapOnly);
+  useLayoutEffect(() => {
+    if (ended) end();
+  });
+  if (!open || !map) return null;
   const origin = map.point(0, 0);
   const local = (e: ReactPointerEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -234,6 +290,8 @@ export function DecorDrag({
       className="absolute inset-0 z-10 touch-none"
       data-testid="decor-drag"
       onPointerDown={(e) => {
+        // A second finger does nothing to a piece that is being dragged.
+        if (drag) return;
         const at = local(e);
         const s = scene(at);
         const item = itemAt(items, s.x, s.y);
@@ -246,31 +304,38 @@ export function DecorDrag({
           // A pointer the browser no longer tracks (or a synthetic one): the layer's own move and
           // up handlers still see it while it stays over the map (as `useDragToTarget` does).
         }
-        setDrag({ id: e.pointerId, ...at, moved: false });
+        setDrag({ id: e.pointerId, piece: item.instanceId, ...at, moved: false });
       }}
       onPointerMove={(e) => {
         if (drag?.id !== e.pointerId) return;
-        // Tap-only turned on while the piece was pressed (a synced setting): the drag ends here.
-        if (tapOnly) {
-          setDrag(null);
-          return;
-        }
         const at = local(e);
         const moved = drag.moved || Math.hypot(at.left - drag.left, at.top - drag.top) > 8;
-        if (moved) setDrag({ id: drag.id, ...at, moved });
+        if (!moved) return;
+        const plot = dropPlot(targets, at, snapRadiusPx);
+        const draw = () => {
+          setDrag({ ...drag, ...at, moved });
+          onOver(plot);
+        };
+        // The preview goes to another plot, comes or goes: that is drawn before the next event is
+        // looked at, so a fast release finds it where it is. So is a drag's first move, once: a
+        // flick onto the plot where the preview stands already has to put the piece there. Any
+        // other move waits its turn.
+        if (!drag.moved || !samePlot(plot, shown)) flushSync(draw);
+        else draw();
       }}
       onPointerUp={(e) => {
         if (drag?.id !== e.pointerId) return;
-        setDrag(null);
-        // Let go out of reach, or after tap-only turned on mid-press: nothing moves, and the piece
-        // stays where it stood.
-        if (!drag.moved || !selected || tapOnly) return;
+        // Let go out of reach, or where no preview is drawn (its plot went meanwhile, and a
+        // neighbour is in reach): nothing moves, and the piece stays where it stood.
+        end();
         const plot = dropPlot(targets, local(e), snapRadiusPx);
-        if (plot) onDrop(plot);
+        if (plot && samePlot(plot, shown)) onDrop(plot);
       }}
-      onPointerCancel={() => setDrag(null)}
+      onPointerCancel={(e) => {
+        if (drag?.id === e.pointerId) end();
+      }}
     >
-      {drag?.moved && !tapOnly && Icon ? (
+      {drag?.moved && held && Icon ? (
         <span
           className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 opacity-80"
           style={{ left: drag.left, top: drag.top }}

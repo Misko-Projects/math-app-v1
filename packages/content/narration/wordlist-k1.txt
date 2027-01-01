@@ -954,3 +954,5 @@ moving
 # Several buildings at once (#359): the ones on the map, and an island that is not as it was
 these
 changed
+# No friend asks for anything now (#285): decorating comes back, not today perhaps
+later

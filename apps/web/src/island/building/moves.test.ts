@@ -22,7 +22,7 @@ import {
   testEnv,
   testIds,
 } from '@/data/store.test-support';
-import { placeDecor } from '../decorate/actions';
+import { changeDecor } from '../decorate/actions';
 import { decorAnchors, decorItems } from '../decorate/rules';
 import { layNextStone, placeBuilding, ROAD_REF, upgradeBuilding } from './actions';
 import { ROAD_STONE_COST } from './rules';
@@ -556,7 +556,8 @@ describe('what a move changes on the island', () => {
     const item = await piece();
     const [pos] = decorAnchors(gameData, await store.island(), await items(), item);
     if (!pos) throw new Error('no plot for it');
-    expect(await placeDecor(store, gameData, CHILD_K, item.instanceId, pos)).toBe('ok');
+    const put = { act: 'put', instanceId: item.instanceId, plot: pos } as const;
+    expect((await changeDecor(store, gameData, CHILD_K, put)).ok).toBe(true);
     expect((await piece()).pos).toEqual(pos);
     const count = await store.db.events.count();
     await move(store, { instanceId: 'shell-cottage', from: [3, 4], to: pos });

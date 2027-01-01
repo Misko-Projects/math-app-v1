@@ -10,6 +10,10 @@
 // - the hand ends the moment the child touches anything or presses a key, and holds nothing back;
 // - the guide's line stays, to be heard again by its speaker, until the child presses another
 //   control.
+//
+// The same hand shows the way back when the time cap closes decorating (05 §8; #285): any friend
+// who asks for something opens it again. Its line was said as it closed, unless nobody asked yet:
+// then it is said with the hand.
 
 import type { AudioManager, PlannedRequest } from '@number-island/shared';
 import { type Dispatch, type SetStateAction, useEffect } from 'react';
@@ -17,15 +21,18 @@ import { inTurn } from '../inTurn';
 import { helpersFor } from './helpFor';
 import type { BuildCard } from './rules';
 
-/** The card the child closed the sheet from. */
+/** The card the child closed the sheet from; an `id` of null: no card, any friend who asks. */
 export interface Hint {
-  id: string;
+  id: string | null;
   level: number;
   /** The hand is still part of it: no touch has come. */
   hand: boolean;
   /** Its line has been said, or is being said. */
   said: boolean;
 }
+
+/** Decorating is closed: any friend who asks opens it again. `said`: the guide has said so. */
+export const anyFriend = (said: boolean): Hint => ({ id: null, level: 0, hand: true, said });
 
 export function useHelp(
   audio: AudioManager,
@@ -40,9 +47,13 @@ export function useHelp(
   wait: boolean,
 ) {
   // Asked anew each time: what the card misses now, and what the island offers now.
-  const card = help && cards.find((c) => c.building.id === help.id && c.level === help.level);
+  const any = help?.id === null;
+  const card = any
+    ? 'any'
+    : help && cards.find((c) => c.building.id === help.id && c.level === help.level);
   const helpers = card ? helpersFor(card, requests, recommended) : [];
-  if (help && (over || helpers.length === 0)) setHelp(null);
+  // Any friend will do, and the plan of who asks is still being made: it waits for that.
+  if (help && (over || (helpers.length === 0 && !(any && !requests)))) setHelp(null);
   const ids = over || wait ? [] : helpers;
   const pointing = help?.hand === true && ids.length > 0;
   const said = help?.said === true;
@@ -69,17 +80,17 @@ export function useHelp(
     if (!pointing || said) return;
     const turn = inTurn(audio, () => {
       setHelp((h) => h && { ...h, said: true });
-      return audio.say('ui.build.point');
+      return audio.say(any ? 'ui.decor.closed' : 'ui.build.point');
     });
     return () => turn.drop();
-  }, [pointing, said, audio, setHelp]);
+  }, [pointing, said, any, audio, setHelp]);
 
   return {
     /** The Build sheet closed: point at who helps with this card (none, or nobody: nothing). */
     point: (from: BuildCard | null) =>
       setHelp(from && { id: from.building.id, level: from.level, hand: true, said: false }),
     /** The guide's line is about the friend who helps. */
-    line: ids.length > 0,
+    line: ids.length > 0 && !any,
     /** The requests that help, the one to point at first, while the hand points; else null. */
     hand: pointing ? ids : null,
   };

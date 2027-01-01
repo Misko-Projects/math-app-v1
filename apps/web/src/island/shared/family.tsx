@@ -24,7 +24,7 @@ import type {
 } from '@number-island/shared';
 import { ISLAND_LAYOUT, plotBox } from '@number-island/ui';
 import { ChildAvatar } from '@/app/picker/ChildAvatar';
-import type { SceneMap } from '../building/PlotTargets';
+import type { SceneMap } from '../building/sceneMap';
 
 /** A child of the family and their place in it (the picker's order: it picks the accent). */
 export interface FamilyMember {
