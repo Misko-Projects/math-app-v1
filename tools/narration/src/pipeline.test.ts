@@ -35,6 +35,8 @@ function options(overrides: Partial<PipelineOptions> = {}): PipelineOptions {
     encoder: wavEncoder,
     outDir,
     maxUsd: 5,
+    // A fixed day: the prices change on 2027-01-01 (cost.ts), and with them what fits under a cap.
+    now: Date.UTC(2026, 10, 18),
     concurrency: 2,
     dryRun: false,
     ...overrides,
