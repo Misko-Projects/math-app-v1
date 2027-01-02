@@ -104,7 +104,7 @@ export interface InventoryState {
   materials: Record<MaterialId, number>;
   producedByChild: Record<ChildId, Recipe>;
   /**
-   * Who made what each shared project was paid with (02 §4.3 "Who made it"), each child once:
+   * Who made what each shared project was first paid with (02 §4.3 "Who made it"), each child once:
    * badges only, never a number or a ranking.
    */
   projectMakers: Record<BuildingId, ChildId[]>;

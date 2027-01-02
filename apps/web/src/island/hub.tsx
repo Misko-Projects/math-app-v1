@@ -31,8 +31,7 @@ import {
   takeWaiting,
   together,
 } from './handover';
-import type { Lamp } from './lighthouse';
-import type { Delivery } from './lighthouse/rules';
+import type { Arrived, Lamp } from './lighthouse';
 
 export interface RequestResult {
   requestId: string;
@@ -48,7 +47,7 @@ export interface RequestResult {
    */
   moments?: Promise<RequestMoments>;
   /** What its materials did for the Lighthouse, when they did something (#369, `lighthouse/`). */
-  lighthouse?: Delivery | null;
+  lighthouse?: Arrived | null;
 }
 
 export interface RequestMoments {

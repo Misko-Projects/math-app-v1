@@ -247,7 +247,7 @@ export function BuildingBadges({
   gameData: Pick<GameData, 'buildings'>;
   island: Pick<IslandState, 'projects'>;
   buildings: readonly StandingBuilding[];
-  /** Who made what a shared project was paid with (#369). */
+  /** Who made what the Lighthouse was first paid with (#369). */
   inventory?: Pick<InventoryState, 'projectMakers'>;
   /** The road's numerals as the scene draws them (island units): a tag keeps clear of them. */
   road?: readonly IslandBox[];
@@ -259,7 +259,9 @@ export function BuildingBadges({
       data-testid="building-badges"
     >
       {buildings.map((b) => {
-        const who = contributorsOf(members, gameData, island, b, inventory);
+        // The makers only on the Lighthouse: the other shared projects are no part of the pilot.
+        const made = b.buildingId === 'lighthouse' ? inventory : undefined;
+        const who = contributorsOf(members, gameData, island, b, made);
         if (who.length === 0) return null;
         const box = plotBox(
           b.plot,

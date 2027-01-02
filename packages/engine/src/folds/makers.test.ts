@@ -3,7 +3,8 @@
 import type { AnyEventEnvelope, Recipe } from '@number-island/shared';
 import { inventoryStateSchema } from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
-import { applyInventoryEvent, foldInventory, initInventory, makersFor } from './inventory';
+import { applyInventoryEvent, foldInventory, initInventory } from './inventory';
+import { makersFor, unitsLeft } from './makers';
 import { sortEvents } from './order';
 
 const A = '019a0000-0000-7000-8000-00000000c001';
@@ -125,14 +126,14 @@ const cases: Case[] = [
     stock: { stone: 4 },
   },
   {
-    name: 'a later level adds its makers',
+    name: 'a later level names nobody new',
     events: [
       made(0, A, { stone: 4 }),
       project(1, A, { stone: 4 }),
       made(2, B, { stone: 4 }),
       project(3, A, { stone: 4 }),
     ],
-    built: [A, B],
+    built: [A],
   },
   {
     name: 'an id is one child however it is spelled',
@@ -177,6 +178,28 @@ describe('who made what a project is built from', () => {
     // In any arrival order, and event by event.
     expect(foldInventory([...events].reverse())).toEqual(s);
     expect(sortEvents(events).reduce(applyInventoryEvent, initInventory())).toEqual(s);
+  });
+
+  it('knows how much of what a child made is still there: the oldest units go first', () => {
+    const log = [
+      made(0, A, { light: 4 }),
+      spent(1, B, { light: 4 }, 'upgrade', 'shell-cottage'),
+      made(2, B, { light: 4 }),
+      made(3, A, { light: 3 }),
+      spent(4, B, { light: 5 }, 'upgrade', 'shell-cottage'),
+    ];
+    const left = (n: number) => {
+      const s = foldInventory(log.slice(0, n));
+      return [A.toUpperCase(), B].map((id) => unitsLeft(s, id, 'light'));
+    };
+    expect([1, 2, 3, 4, 5].map(left)).toEqual([
+      [4, 0],
+      [0, 0],
+      [0, 4],
+      [3, 4],
+      [2, 0],
+    ]);
+    expect(unitsLeft(initInventory(), A, 'light')).toBe(0);
   });
 
   it('names the same children before it is paid as right after', () => {

@@ -65,9 +65,14 @@ const family = (events: AnyEventEnvelope[], more: Partial<Family> = {}): Family 
   learners,
   ...more,
 });
-const delivery = (events: AnyEventEnvelope[], brought: Recipe, more: Partial<Family> = {}) => {
+const delivery = (
+  events: AnyEventEnvelope[],
+  brought: Recipe,
+  more: Partial<Family> = {},
+  by: string = A,
+) => {
   const f = family(events, more);
-  return deliveryOf(openPlan(f), f.inventory, brought);
+  return deliveryOf(openPlan(f), f.inventory, brought, by);
 };
 const stages = (d: ReturnType<typeof delivery>) =>
   d && Object.fromEntries(d.stages.map((s) => [s.materialId, s.stage]));
@@ -144,6 +149,22 @@ describe('what a delivery changed', () => {
       want: null,
     },
     {
+      name: 'a sibling spends all of it and makes as much again: that is not the delivery',
+      events: () => [made(0, A, { light: 4 }), spent(1, { light: 4 }), made(2, B, { light: 4 })],
+      brought: { light: 4 },
+      want: null,
+    },
+    {
+      name: 'a sibling spends some of it and makes some again: what is left of it still helps',
+      events: () => [made(0, A, { light: 4 }), spent(1, { light: 3 }), made(2, B, { light: 3 })],
+      brought: { light: 4 },
+      want: {
+        line: MORE,
+        stages: { stone: 'waiting', light: 'begun', plank: 'waiting' },
+        makers: [A, B],
+      },
+    },
+    {
       name: 'there was enough already',
       events: () => [made(0, A, { light: 14 })],
       brought: { light: 4 },
@@ -162,13 +183,13 @@ describe('what a delivery changed', () => {
       want: null,
     },
     {
-      name: 'stock nobody is named for',
-      events: () => [made(0, null, { light: 4 })],
+      name: 'older stock nobody is named for',
+      events: () => [made(0, null, { light: 4 }), made(1, A, { light: 4 })],
       brought: { light: 4 },
       want: {
         line: MORE,
         stages: { stone: 'waiting', light: 'begun', plank: 'waiting' },
-        makers: [],
+        makers: [A],
       },
     },
   ];
@@ -192,9 +213,9 @@ describe('what a delivery changed', () => {
       spent(2, { light: 2 }),
       made(3, B, { plank: 2 }),
     ];
-    const want = delivery(events, { plank: 2 });
+    const want = delivery(events, { plank: 2 }, {}, B);
     expect(want?.makers).toEqual([A, B]);
-    expect(delivery([...events].reverse(), { plank: 2 })).toEqual(want);
+    expect(delivery([...events].reverse(), { plank: 2 }, {}, B)).toEqual(want);
   });
 });
 

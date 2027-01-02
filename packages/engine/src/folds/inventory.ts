@@ -9,7 +9,7 @@
 // differ, is charged only as far as there is stock (02 §4.3 "One price").
 //
 // The units of a material are all alike, so whose a cost takes is a convention: the oldest first
-// (#369; 02 §4.3 "Who made it"). A shared project names the makers of what it was paid with.
+// (#369; 02 §4.3 "Who made it"). A shared project names the makers of what it was first paid with.
 
 import type {
   AnyEventEnvelope,
@@ -52,8 +52,8 @@ const mapValues = <V>(rec: Record<string, V>, f: (v: V) => V): Record<string, V>
 /** What a road stone's cost is for: a `build` too, but of no building (`ROAD_REF` in the app). */
 const ROAD = 'road';
 
-/** The stock without `cost`, as far as there is any, oldest units first, and who made those. */
-function take(state: EngineInventoryState, cost: Recipe) {
+/** The stock without `cost`, as far as there is any, oldest units first, and who made those (by id). */
+export function take(state: EngineInventoryState, cost: Recipe) {
   const makers = new Set<ChildId>();
   const materials = { ...state.materials };
   const _lots = { ...state._lots };
@@ -67,23 +67,16 @@ function take(state: EngineInventoryState, cost: Recipe) {
       return used < units ? [[maker, units - used]] : [];
     });
   }
-  return { left: { materials, _lots }, makers: [...makers] };
+  return { left: { materials, _lots }, makers: [...makers].sort() };
 }
-
-/**
- * The children who made what `cost` would take from the stock now, each once (in the order of
- * their ids, which compares nobody). Paid for a project, it would add exactly these to its makers.
- */
-export const makersFor = (state: InventoryState, cost: Recipe): ChildId[] =>
-  take(state, cost).makers.sort();
 
 /** Charges a cost, as far as there is stock; `project` is the shared project it pays for. */
 function charge(state: EngineInventoryState, cost: Recipe, project?: string): EngineInventoryState {
   const { left, makers } = take(state, cost);
   const next = { ...state, ...left };
-  if (project === undefined) return next;
-  const all = new Set([...(own(state.projectMakers, project) ?? []), ...makers]);
-  return { ...next, projectMakers: { ...state.projectMakers, [project]: [...all].sort() } };
+  // Its first payment, which builds it: a later level names nobody yet (05 §6, a pilot).
+  if (project === undefined || own(state.projectMakers, project)) return next;
+  return { ...next, projectMakers: { ...state.projectMakers, [project]: makers } };
 }
 
 export function applyInventoryEvent(

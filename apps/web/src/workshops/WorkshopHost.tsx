@@ -267,11 +267,11 @@ function OwnedRequest({ child, session, request }: HostedProps) {
         : undefined;
       const result = requestResult(request.id, summary?.materials ?? {}, decor, laid);
       // What it did for the Lighthouse (#369), when that code is here: it is never waited for.
-      const lighthouse = await lamp.current?.delivered(result.materials).catch(() => null);
+      const lighthouse = await lamp.current?.delivered(result.materials);
       complete({
         ...result,
         ...(moments ? { moments } : {}),
-        ...(lighthouse ? { lighthouse } : {}),
+        lighthouse,
       });
       // The badges are part of what the child earned: the caller holds a reload for them too. So is
       // the decor: a grant still owed rejects here, and the caller keeps this call to be made

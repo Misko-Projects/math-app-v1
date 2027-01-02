@@ -8,7 +8,7 @@
 //   when somebody spends it on something else.
 // - The makers are the engine's `makersFor`: those the Lighthouse would carry if it were paid now.
 
-import { makersFor, surveySites } from '@number-island/engine';
+import { makersFor, surveySites, unitsLeft } from '@number-island/engine';
 import { islandFacts, type UnlockFacts } from '@number-island/engine/shell';
 import type {
   ChildId,
@@ -83,32 +83,33 @@ export function reasonFor(
 export type Stage = 'waiting' | 'begun' | 'here';
 
 export interface Delivery {
-  stages: { materialId: MaterialId; stage: Stage; have: number; need: number }[];
+  stages: { materialId: MaterialId; stage: Stage }[];
   /** Who made what is there for it, each once. */
   makers: ChildId[];
   line: NarrationKey;
 }
 
 /**
- * What a delivery did for the Lighthouse, by what is in the Storehouse now: null when `brought`
- * (what really arrived) is no part of what lies there for it.
+ * What `by`'s delivery did for the Lighthouse, by what is in the Storehouse now: null when `brought`
+ * (what really arrived) is no part of what lies there for it. What is left of it: the oldest units
+ * go first and it is the newest this child made, so as many as the child still has in stock. What a
+ * sibling spent and made again meanwhile is not it.
  */
 export function deliveryOf(
   card: BuildCard | null,
   inventory: InventoryState,
   brought: Recipe,
+  by: ChildId,
 ): Delivery | null {
   if (!card) return null;
-  const helped = card.needs.some((n) => {
-    const before = (inventory.materials[n.materialId] ?? 0) - (brought[n.materialId] ?? 0);
-    return n.have > Math.min(n.need, Math.max(0, before));
+  const helped = card.needs.some(({ materialId, have, need }) => {
+    const left = Math.min(brought[materialId] ?? 0, unitsLeft(inventory, by, materialId));
+    return have > Math.min(need, (inventory.materials[materialId] ?? 0) - left);
   });
   if (!helped) return null;
   return {
-    stages: card.needs.map(({ materialId, have, need, missing }) => ({
+    stages: card.needs.map(({ materialId, have, missing }) => ({
       materialId,
-      have,
-      need,
       stage: missing === 0 ? 'here' : have > 0 ? 'begun' : 'waiting',
     })),
     makers: makersFor(inventory, card.recipe),

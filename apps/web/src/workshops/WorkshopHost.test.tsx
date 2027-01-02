@@ -115,11 +115,10 @@ it('what the materials did for the Lighthouse comes with the result, by what rea
 it.each([
   ['its code is not there: it is not waited for', null],
   ['the materials are no help', { delivered: async () => null }],
-  ['the Storehouse cannot be read', { delivered: () => Promise.reject(new Error('closed')) }],
 ])('the result is the general one when %s', async (_name, lamp) => {
   at.append.mockResolvedValue({});
   at.lamp.current = lamp;
   await at.finished?.(summary);
   expect(told()).toEqual([{ materials: { stone: 2 }, decor: ['telescope'] }]);
-  expect(at.complete.mock.calls[0]?.[0]).not.toHaveProperty('lighthouse');
+  expect(at.complete.mock.calls[0]?.[0].lighthouse ?? null).toBeNull();
 });

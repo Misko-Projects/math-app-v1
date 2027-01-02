@@ -1,7 +1,7 @@
 // The Lighthouse beside what came back, and its lamp as it is built (#369): what is drawn and said,
 // and that skipping or leaving ends both at once.
 
-import type { AudioManager, ChildProfile } from '@number-island/shared';
+import type { AudioManager, ChildProfile, IslandState } from '@number-island/shared';
 import { UiProvider } from '@number-island/ui';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -27,9 +27,9 @@ afterEach(cleanup);
 describe('the plan', () => {
   const delivery: Delivery = {
     stages: [
-      { materialId: 'stone', stage: 'here', have: 10, need: 10 },
-      { materialId: 'light', stage: 'begun', have: 4, need: 10 },
-      { materialId: 'plank', stage: 'waiting', have: 0, need: 10 },
+      { materialId: 'stone', stage: 'here' },
+      { materialId: 'light', stage: 'begun' },
+      { materialId: 'plank', stage: 'waiting' },
     ],
     makers: [CHILD_G2.toLowerCase(), CHILD_K.toLowerCase(), 'somebody-who-left'],
     line: 'ui.project.lighthouse.more' as Delivery['line'],
@@ -43,7 +43,7 @@ describe('the plan', () => {
     expect(places.map((p) => p.querySelectorAll('svg').length)).toEqual([2, 2, 1]);
     expect(screen.getByRole('img', { name: /^ui\.project\.lighthouse\.more / })).toBeTruthy();
     expect(document.querySelector('[data-arrived="lighthouse"]')?.getAttribute('aria-label')).toBe(
-      'ui.project.lighthouse.more game.material.stone: 10 / 10, game.material.light: 4 / 10, game.material.plank: 0 / 10 Fern, Moss',
+      'ui.project.lighthouse.more game.material.stone: all, game.material.light: some, game.material.plank: none yet Fern, Moss',
     );
   });
 
@@ -114,13 +114,16 @@ describe('the lamp', () => {
     endLine();
     buildClock.current = before;
   });
-  const show = (level: number | undefined = 1) =>
+  const cut = { current: false };
+  const show = (level: number | undefined = 1, makers = [CHILD_K, CHILD_G2]) =>
     render(
       ui(
         <LighthouseReveal
           audio={audio as unknown as AudioManager}
-          level={level}
-          makers={members}
+          island={{ buildings: { lighthouse: { level } } } as unknown as IslandState}
+          inventory={{ projectMakers: { lighthouse: makers } }}
+          members={members}
+          cut={cut}
         />,
       ),
     );
@@ -137,6 +140,25 @@ describe('the lamp', () => {
     // What is said stands there too.
     expect(lamp()?.textContent).toContain('ui.project.lighthouse.up');
     expect(audio.say.mock.calls).toEqual([['ui.project.lighthouse.up']]);
+  });
+
+  it('names only who made its materials', async () => {
+    show(1, [CHILD_G2]);
+    await pass(HAMMER_MS);
+    const badges = [...(lamp()?.querySelectorAll('[data-badge]') ?? [])];
+    expect(badges.map((b) => b.getAttribute('data-badge'))).toEqual([CHILD_G2]);
+    expect(lamp()?.getAttribute('aria-label')).toBe('ui.project.lighthouse.up Moss');
+  });
+
+  it('skipped in the last moment before the step ends: its words end too', async () => {
+    const view = show();
+    await pass(CONSTRUCTION_MS - 50);
+    cut.current = true;
+    view.unmount();
+    expect(audio.cancelSpeech).toHaveBeenCalledTimes(1);
+    // The next one starts uncut.
+    show();
+    expect(cut.current).toBe(false);
   });
 
   it('skipped while it speaks: picture and words end at once', async () => {

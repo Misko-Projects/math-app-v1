@@ -4,12 +4,18 @@
 // Lighthouse was just built, goes with the step (Skip ends both), and leaves nothing behind: on the
 // map the Lighthouse is lit at sunset, as before.
 
-import type { AudioManager, NarrationKey } from '@number-island/shared';
+import type {
+  AudioManager,
+  InventoryState,
+  IslandState,
+  NarrationKey,
+} from '@number-island/shared';
 import { BuildingArtView, SpeechBubble, useNarrationText } from '@number-island/ui';
-import { useEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 import { buildClock, CONSTRUCTION_MS } from '../building/clock';
 import { inTurn, type Turn } from '../inTurn';
 import { ChildBadge, type FamilyMember } from '../shared/family';
+import { LIGHTHOUSE } from './rules';
 
 const LINE = 'ui.project.lighthouse.up' as NarrationKey;
 /** The hammer's time before the lamp lights. */
@@ -23,21 +29,31 @@ const ENDING_MS = CONSTRUCTION_MS - 100;
 
 export function LighthouseReveal({
   audio,
-  level,
-  makers,
+  island,
+  inventory,
+  members,
+  cut,
 }: {
   audio: AudioManager;
-  /** Its level on the island now: an upgrade lights nothing new, so it keeps the hammer. */
-  level: number | undefined;
-  makers: readonly FamilyMember[];
+  /** Its level there now: an upgrade lights nothing new, so it keeps the hammer. */
+  island: Pick<IslandState, 'buildings'> | undefined;
+  /** Who made what it is built from: not who placed it, who has a badge on the map. */
+  inventory: Pick<InventoryState, 'projectMakers'> | undefined;
+  members: readonly FamilyMember[];
+  /** True once the child skipped the step or left: its words end then, however late that is. */
+  cut: RefObject<boolean>;
 }) {
   const t = useNarrationText();
+  const level = island?.buildings[LIGHTHOUSE]?.level;
+  const makers = inventory?.projectMakers[LIGHTHOUSE] ?? [];
+  const who = members.filter((m) => makers.includes(m.profile.id.toLowerCase()));
   const [lit, setLit] = useState(false);
   const now = useRef(level);
   now.current = level;
   useEffect(() => {
     let turn: Turn | null = null;
     let ending = false;
+    cut.current = false;
     const timers = [
       buildClock.current.after(HAMMER_MS, () => {
         if (now.current !== 1) return;
@@ -51,17 +67,17 @@ export function LighthouseReveal({
     return () => {
       for (const cancel of timers) cancel();
       // Skipped or left: the picture is gone, and its words with it.
-      if (turn?.speaking() && !ending) audio.cancelSpeech?.();
+      if (turn?.speaking() && (cut.current || !ending)) audio.cancelSpeech?.();
       turn?.drop();
     };
-  }, [audio]);
+  }, [audio, cut]);
   if (!lit) return null;
   return (
     <div
       className="motion-entrance pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-sea-dark/80"
       style={{ animation: 'var(--animate-pop-in)' }}
       role="img"
-      aria-label={[t(LINE), ...makers.map((m) => m.profile.name)].join(' ')}
+      aria-label={[t(LINE), ...who.map((m) => m.profile.name)].join(' ')}
       data-testid="lighthouse-reveal"
     >
       <div className="flex flex-col items-center gap-3">
@@ -75,8 +91,8 @@ export function LighthouseReveal({
         />
         {/* Its words: the guide's bubble still has the step's. */}
         <SpeechBubble words={t(LINE)} tail="none" />
-        <span className="flex gap-3" data-part="makers" data-children={makers.length}>
-          {makers.map((m) => (
+        <span className="flex gap-3" data-part="makers" data-children={who.length}>
+          {who.map((m) => (
             <ChildBadge key={m.profile.id} member={m} size={56} />
           ))}
         </span>

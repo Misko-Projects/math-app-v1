@@ -4,7 +4,13 @@
 //
 // Named "layout fit" so that `stories (fit K)` runs it (ci.yml FIT_K); a second or two.
 
-import type { AudioManager, ChildProfile, DecorId, MaterialId } from '@number-island/shared';
+import type {
+  AudioManager,
+  ChildProfile,
+  DecorId,
+  IslandState,
+  MaterialId,
+} from '@number-island/shared';
 import { inkBox, planLine, UiProvider } from '@number-island/ui';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
@@ -30,8 +36,6 @@ const members = familyMembers([child('child-1', 'Fern', 1), child('child-2', 'Mo
 const delivery = (stone: number, light: number, plank: number): Delivery => ({
   stages: Object.entries({ stone, light, plank }).map(([materialId, have]) => ({
     materialId: materialId as MaterialId,
-    have,
-    need: 10,
     stage: have === 10 ? 'here' : have > 0 ? 'begun' : 'waiting',
   })),
   makers: ['child-1', 'child-2'],
@@ -130,7 +134,13 @@ describe.each(['960x600', '800x1280'] as const)("the Lighthouse's layout fit at 
     await show(
       // The room between the two rows of controls at 960 × 600.
       <div className="relative h-[390px] w-[600px]">
-        <LighthouseReveal audio={audio as unknown as AudioManager} level={1} makers={members} />
+        <LighthouseReveal
+          audio={audio as unknown as AudioManager}
+          island={{ buildings: { lighthouse: { level: 1 } } } as unknown as IslandState}
+          inventory={{ projectMakers: { lighthouse: ['child-1', 'child-2'] } }}
+          members={members}
+          cut={{ current: false }}
+        />
       </div>,
     );
     await expect

@@ -45,6 +45,8 @@ function unseen(childId: ChildId, done: RequestResult): RequestResult | null {
     decor,
     ...(road !== undefined ? { road } : {}),
     ...(moments ? { moments } : {}),
+    // What the materials did (#369) goes with them.
+    lighthouse: had?.materials ? undefined : done.lighthouse,
   };
 }
 
@@ -101,6 +103,7 @@ export function together(a: RequestResult, b: RequestResult): RequestResult {
     decor: [...a.decor, ...b.decor],
     ...(road > 0 ? { road } : {}),
     ...(moments ? { moments } : {}),
+    lighthouse: b.lighthouse ?? a.lighthouse,
   };
 }
 

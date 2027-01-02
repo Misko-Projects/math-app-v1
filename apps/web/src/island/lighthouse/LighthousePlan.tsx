@@ -18,6 +18,9 @@ const BADGE = 28;
 const OVERLAP = 6;
 const CHECK = 16;
 
+/** The stages for a screen reader, as the picture shows them: no numbers. Never said by the guide. */
+const WORDS: Readonly<Record<Stage, string>> = { waiting: 'none yet', begun: 'some', here: 'all' };
+
 const DASHED = { outline: '2px dashed rgb(58 45 41 / 0.5)', outlineOffset: -2 };
 
 function Place({ art, stage }: { art: string; stage: Stage }) {
@@ -66,7 +69,7 @@ export function LighthousePlan({
     delivery.stages
       .map((s) => {
         const name = material(s.materialId)?.name;
-        return `${name ? t(name as NarrationKey) : s.materialId}: ${s.have} / ${s.need}`;
+        return `${name ? t(name as NarrationKey) : s.materialId}: ${WORDS[s.stage]}`;
       })
       .join(', '),
     makers.map((m) => m.profile.name).join(', '),
