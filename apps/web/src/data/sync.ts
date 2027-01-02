@@ -30,6 +30,7 @@ export type SyncReason =
   | 'request-completed'
   | 'wind-down'
   | 'online'
+  | 'settings' // a grown-up changed a setting
   | 'retry'
   | 'manual';
 
