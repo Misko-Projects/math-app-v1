@@ -697,6 +697,53 @@
   display: inline-flex;
 }
 
+/*
+ * The panel in a room the usual one leaves too little mat in (shapes.ts): the tray under the goal
+ * and chips and over "check" (`stack`), beside both (`cols`), beside "check" (`rows`), or the whole
+ * panel under the mat (`below`). The parts and their order stay, so the focus does too.
+ */
+.ni-btb__side[data-shape]:not([data-shape="stack"]) {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-content: center;
+  align-items: center;
+  justify-content: center;
+  justify-items: center;
+}
+.ni-btb__side:is([data-shape="rows"], [data-shape="below"]) > .ni-btb__ask {
+  grid-column: 1 / 3;
+}
+.ni-btb__side[data-shape="below"] > .ni-btb__ask {
+  flex-direction: row;
+}
+.ni-btb__side[data-shape="cols"] > .ni-btb__tray {
+  grid-row: 1 / 3;
+  grid-column: 2;
+}
+.ni-btb__side[data-shape="cols"] > :not(.ni-btb__tray) {
+  grid-column: 1;
+}
+.ni-btb__side[data-shape] .ni-btb__piles {
+  gap: var(--target-gap);
+}
+/* Beside the mat: a lower tray head (`--head`, inline), and plain piles at 80 px (one with a stock
+   tag keeps its size). */
+.ni-btb__side[data-low] > .ni-btb__tray {
+  padding: var(--head) 10px 12px;
+}
+.ni-btb__side[data-shape]:not([data-shape="stack"]) > .ni-btb__tray {
+  width: auto;
+}
+.ni-btb__side[data-low] .ni-btb__return {
+  top: calc((var(--head) - 36px) / 2);
+  width: 36px;
+  height: 36px;
+  margin-left: -18px;
+}
+.ni-btb__side[data-low="plain"] .ni-btb__piles {
+  --pile: 80px;
+}
+
 /* ---------- read: the picture, the answer blank and the pad ---------- */
 
 .ni-btb__picture {

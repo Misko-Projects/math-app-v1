@@ -67,34 +67,6 @@ export const PORTRAIT_FIT_TRACKED: Readonly<
 > = {
   //
   //
-  // ── base-ten-build: no owning issue yet
-  'base-ten-build': [
-    {
-      template: 'CPS.10.t1',
-      mode: 'g1-up',
-      breaks: [{ seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9], kinds: ['floor'] }],
-      measured: 'pieces drawn under their floor',
-    },
-    {
-      template: 'CPS.10.t1',
-      mode: 'k',
-      breaks: [{ seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9], kinds: ['floor'] }],
-      measured: 'pieces drawn under their floor',
-    },
-    {
-      template: 'PV.04.t1',
-      mode: 'k',
-      breaks: [{ seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9], kinds: ['floor'] }],
-      measured: 'pieces drawn under their floor',
-    },
-    {
-      template: 'PV.16.t1',
-      mode: 'k',
-      breaks: [{ seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9], kinds: ['floor'] }],
-      measured: 'pieces drawn under their floor',
-    },
-  ],
-  // ── end base-ten-build
   //
   //
   //
