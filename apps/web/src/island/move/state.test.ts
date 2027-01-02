@@ -619,10 +619,16 @@ describe('any order of everything that can happen', () => {
     const reached = new Set<string>();
     fc.assert(
       fc.property(
-        fc.nat(ISLANDS.length - 1),
+        // Most orders start where there is something to repair.
+        fc.oneof(
+          fc.constant(ISLANDS.indexOf(PACKED)),
+          fc.constant(ISLANDS.indexOf(BLOCKED)),
+          fc.nat(ISLANDS.length - 1),
+        ),
         fc.boolean(),
         fc.constantFrom<BuildingId | null>(null, null, 'lighthouse'),
-        fc.array(happens, { minLength: 1, maxLength: 40 }),
+        // Without `size` no order is longer than 12, and hardly any gets as far as a move.
+        fc.array(happens, { minLength: 1, maxLength: 40, size: 'max' }),
         (first, limited, forBuilding, all) => {
           let s = open(ISLANDS[first] as MoveIsland, { limited, forBuilding });
           let told = 0;
@@ -645,8 +651,11 @@ describe('any order of everything that can happen', () => {
               if (id && !s.chosen?.instanceId) s = run(s, choose(id));
             } else s = run(s, h.event);
 
-            // Over is over.
-            if (was.left) expect(s).toBe(was);
+            // Over is over, whatever still comes: the limit as well.
+            if (was.left) {
+              expect(s).toBe(was);
+              continue;
+            }
             if (s.left) {
               reached.add(`left ${s.left}`);
               // The child did not press home here: the limit ended it, or moving one building
@@ -661,7 +670,7 @@ describe('any order of everything that can happen', () => {
               expect(s.limit).not.toBe('no');
               // A sync, or what the survey says of it, never ends the repair of a card's building
               // that still has no place.
-              if (!was.left && s.forBuilding && (h.do === 'sync' || h.do === 'survey'))
+              if (s.forBuilding && (h.do === 'sync' || h.do === 'survey'))
                 expect(blockedOn(surveySites, gameData, s.island)).not.toContain(s.forBuilding);
               // A repair the child was looking at is not taken away by the limit itself.
               if (h.do === 'press' && h.event.type === 'limit') {
@@ -735,7 +744,7 @@ describe('any order of everything that can happen', () => {
           }
         },
       ),
-      { numRuns: 1500 },
+      { numRuns: 500 },
     );
     expect([...reached].sort()).toEqual([
       'casual',

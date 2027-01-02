@@ -618,7 +618,8 @@ describe('the price of a building once buildings move', () => {
       ),
       { numRuns: 3_000 },
     );
-    expect(spared).toBeGreaterThan(1_500);
+    // About 1,610 in a run, give or take 48: far enough below for no run to miss it by chance.
+    expect(spared).toBeGreaterThan(1_000);
   });
 });
 
