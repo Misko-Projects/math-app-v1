@@ -12,12 +12,18 @@ import { own } from './records';
 export const makersFor = (state: InventoryState, cost: Recipe): ChildId[] =>
   take(state, cost).makers;
 
-/** How many of the units in stock these requests made. */
+/** One play of a request: on one tablet, in one session. */
+export interface Played {
+  sessionId: string;
+  requestId: string;
+}
+
+/** How many of the units in stock were made in these plays. */
 export const unitsLeft = (
   state: InventoryState,
-  requests: readonly string[],
+  plays: readonly Played[],
   material: MaterialId,
 ): number =>
   (own((state as EngineInventoryState)._lots ?? {}, material) ?? [])
-    .filter(([, , request]) => request !== null && requests.includes(request))
+    .filter(([, , play]) => plays.some((p) => `${p.sessionId} ${p.requestId}` === play))
     .reduce((sum, [, units]) => sum + units, 0);

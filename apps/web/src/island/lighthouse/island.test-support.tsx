@@ -3,9 +3,9 @@
 import '../island.test-support';
 import * as engine from '@number-island/engine';
 import type { BuildingId, Recipe } from '@number-island/shared';
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, beforeEach, vi } from 'vitest';
+import { afterEach, beforeEach, expect, vi } from 'vitest';
 import { AppProviders } from '@/app/AppServices';
 import type { AppServices } from '@/app/boot/boot';
 import { testDevice } from '@/app/boot/boot.test-support';
@@ -126,6 +126,27 @@ export const cards = () =>
     .getAllByRole('button', { name: /\?/ })
     .map((b) => b.getAttribute('aria-label') ?? '');
 
+/** The Lighthouse taken from the Build sheet: the first place it can stand, still to be pressed. */
+export async function choosePlot(home: { said: string[] }): Promise<HTMLElement> {
+  await settle();
+  const open = screen.getByRole('button', { name: 'Build' }) as HTMLButtonElement;
+  await waitFor(() => expect(open.disabled).toBe(false));
+  fireEvent.click(open);
+  await screen.findByTestId('build-sheet');
+  // Each page is a sheet of its own.
+  const found = () =>
+    screen.getByTestId('build-sheet').querySelector<HTMLElement>('[data-card="lighthouse"]');
+  const pages = Number(screen.getByTestId('build-sheet').getAttribute('data-pages'));
+  for (let p = 1; p < pages && !found(); p += 1) fireEvent.click(screen.getByTestId('build-next'));
+  home.said.length = 0;
+  fireEvent.click(
+    await waitFor(() => within(found() as HTMLElement).getByRole('button', { name: 'Build it' })),
+  );
+  const [plot] = within(await screen.findByTestId('plot-targets')).getAllByRole('button');
+  if (!plot) throw new Error('no place for the Lighthouse');
+  return plot;
+}
+
 export const box = () => screen.queryByTestId('arrived');
 export const plan = () => box()?.querySelector('[data-arrived="lighthouse"]') ?? null;
 
@@ -143,7 +164,11 @@ export async function deliver(
   if (late && hubNow.current) hubNow.current.lamp.current = null;
   const requestId = `r-${Math.random()}`;
   await act(async () => void (await produce(app, materials, CHILD_K, requestId)));
-  const lighthouse = await hubNow.current?.lamp.current?.delivered(requestId, materials);
+  const lighthouse = await hubNow.current?.lamp.current?.delivered(
+    { sessionId: 's0' },
+    { id: requestId },
+    materials,
+  );
   act(() =>
     hubNow.current?.complete({
       requestId,

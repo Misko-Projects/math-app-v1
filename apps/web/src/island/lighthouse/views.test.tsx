@@ -153,10 +153,11 @@ describe('the lamp', () => {
 
   it('its code comes while the step runs: that step keeps the hammer, the next one has the lamp', async () => {
     const steps = [0, 1].map((x) => ({ instanceId: 'lighthouse', plot: [x, 0] }) as Construction);
-    const at = (step: Construction | null | undefined) =>
+    const at = (step: Construction | null | undefined, late = steps[0] ?? null) =>
       ui(
         <StepReveal
           step={step ?? null}
+          late={late}
           audio={audio as unknown as AudioManager}
           island={{ buildings: { lighthouse: { level: 1 } } } as unknown as IslandState}
           inventory={{ projectMakers: { lighthouse: [CHILD_K] } }}
@@ -171,6 +172,9 @@ describe('the lamp', () => {
     view.rerender(at(null));
     view.rerender(at(steps[1]));
     await pass(HAMMER_MS);
+    expect(lamp()).not.toBeNull();
+    // The next menu's answers come in the middle of it: it goes on.
+    view.rerender(at(steps[1], steps[1]));
     expect(lamp()).not.toBeNull();
     // Another building's step has none.
     view.rerender(at({ ...steps[1], instanceId: 'shell-cottage' } as Construction));

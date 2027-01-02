@@ -15,7 +15,7 @@ const at = vi.hoisted(() => ({
   /** The Lighthouse's code, once the island has loaded it (#369). */
   lamp: {
     current: null as null | {
-      delivered: (request: string, materials: unknown) => Promise<unknown>;
+      delivered: (session: unknown, request: unknown, materials: unknown) => Promise<unknown>;
     },
   },
   request: {
@@ -111,7 +111,9 @@ it('what the materials did for the Lighthouse comes with the result, by what rea
   const delivered = vi.fn(async () => delivery);
   at.lamp.current = { delivered };
   await at.finished?.(summary);
-  expect(delivered.mock.calls).toEqual([['r1', { stone: 2 }]]);
+  expect(delivered.mock.calls).toEqual([
+    [expect.objectContaining({ sessionId: 's1' }), at.request, { stone: 2 }],
+  ]);
   expect(at.complete).toHaveBeenCalledTimes(1);
   expect(at.complete.mock.calls[0]?.[0].lighthouse).toBe(delivery);
 });

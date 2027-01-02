@@ -72,7 +72,8 @@ export function contributorsOf(
   return members.filter(
     (m) =>
       sameId(m.profile.id, building.placedBy) ||
-      inventory?.projectMakers[building.buildingId]?.some((id) => sameId(id, m.profile.id)) ||
+      (building.buildingId === 'lighthouse' &&
+        inventory?.projectMakers.lighthouse?.some((id) => sameId(id, m.profile.id))) ||
       Object.entries(gave).some(([id, n]) => sameId(id, m.profile.id) && n > 0),
   );
 }
@@ -259,9 +260,7 @@ export function BuildingBadges({
       data-testid="building-badges"
     >
       {buildings.map((b) => {
-        // The makers only on the Lighthouse: the other shared projects are no part of the pilot.
-        const made = b.buildingId === 'lighthouse' ? inventory : undefined;
-        const who = contributorsOf(members, gameData, island, b, made);
+        const who = contributorsOf(members, gameData, island, b, inventory);
         if (who.length === 0) return null;
         const box = plotBox(
           b.plot,

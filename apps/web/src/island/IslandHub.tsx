@@ -598,7 +598,10 @@ export function IslandHub({
   );
   const laid = hub.result?.road;
   const { countOn, counting } = build;
-  const Lamp = hub.lamp.current?.Reveal;
+  const lamp = hub.lamp.current;
+  /** The step the island shows: the lamp's code may come in the middle of one. */
+  const step = useRef(build.construction);
+  step.current = build.construction;
   // A card showing, or next in the queue and free to show (between two cards none shows for a
   // moment); a card that cannot show now (the first run's build) does not hold the guide back.
   const cardShows = moments.current !== null || (moments.pending && cardFree);
@@ -691,7 +694,7 @@ export function IslandHub({
     (async () => {
       if ((await store.island()).buildings.lighthouse) return;
       const { createLamp } = await import('./lighthouse');
-      lamp = createLamp(store, gameData, learnerFacts);
+      lamp = createLamp(store, gameData, learnerFacts, step.current);
       hub.lamp.current = lamp;
     })().catch(() => {});
     (async () => {
@@ -1231,9 +1234,10 @@ export function IslandHub({
               </span>
             </div>
           ) : null}
-          {Lamp && (
-            <Lamp
+          {lamp && (
+            <lamp.Reveal
               step={build.construction}
+              late={lamp.late}
               audio={audio}
               island={island}
               inventory={inventory}

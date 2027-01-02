@@ -31,7 +31,7 @@ export {
 export { constraintHolds, ExprError } from './content/expr';
 export { render, renderForms } from './content/render';
 export * from './folds';
-export { makersFor, unitsLeft } from './folds/makers';
+export { makersFor, type Played, unitsLeft } from './folds/makers';
 export type { FormatModel, FormatState } from './formats';
 export { formatFeatures, formatModel, formatModels, UnsupportedOpError } from './formats';
 // U04 (#13) format state types and the helpers their widgets render from.

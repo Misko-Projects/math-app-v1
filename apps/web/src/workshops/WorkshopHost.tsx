@@ -267,7 +267,7 @@ function OwnedRequest({ child, session, request }: HostedProps) {
         : undefined;
       const result = requestResult(request.id, summary?.materials ?? {}, decor, laid);
       // What it did for the Lighthouse (#369), when that code is here: it is never waited for.
-      const lighthouse = await lamp.current?.delivered(request.id, result.materials);
+      const lighthouse = await lamp.current?.delivered(session, request, result.materials);
       complete({
         ...result,
         ...(moments ? { moments } : {}),
@@ -279,7 +279,7 @@ function OwnedRequest({ child, session, request }: HostedProps) {
       await moments;
       if (owed.length > 0) throw owed[0];
     },
-    [complete, lamp, request, store, child.id],
+    [complete, lamp, request, session, store, child.id],
   );
   const base = useRequestRunner(child, session, request, finished);
   const runner = useMemo(() => {

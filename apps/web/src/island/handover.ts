@@ -103,7 +103,7 @@ export function together(a: RequestResult, b: RequestResult): RequestResult {
     decor: [...a.decor, ...b.decor],
     ...(road > 0 ? { road } : {}),
     ...(moments ? { moments } : {}),
-    lighthouse: b.lighthouse ? { ...b.lighthouse, before: a.lighthouse } : a.lighthouse,
+    lighthouse: b.lighthouse?.after(a.lighthouse) ?? a.lighthouse,
   };
 }
 

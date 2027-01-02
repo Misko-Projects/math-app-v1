@@ -2,7 +2,7 @@
 // lamp as it is built. Its code is there, late, or cannot be loaded: the island is the same one.
 import type { UnlockFacts } from '@number-island/engine/shell';
 import type { PlannedRequest, Recipe } from '@number-island/shared';
-import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, configure, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHILD_G2, CHILD_K, fixtureContent } from '@/data/store.test-support';
 import { CONSTRUCTION_MS, COUNT_STEP_MS } from '../building/clock';
@@ -11,6 +11,7 @@ import { createLamp } from '.';
 import {
   box,
   cards,
+  choosePlot,
   clock,
   deliver,
   hubNow,
@@ -240,7 +241,11 @@ describe('what came back', () => {
     const hub = hubNow.current;
     await act(async () => void (await home.router.navigate('/')));
     await act(async () => void (await produce(home.app, { light: 4 }, CHILD_K, 'gone')));
-    const lighthouse = await hub?.lamp.current?.delivered('gone', { light: 4 });
+    const lighthouse = await hub?.lamp.current?.delivered(
+      { sessionId: 's0' },
+      { id: 'gone' },
+      { light: 4 },
+    );
     act(() => hub?.complete({ requestId: 'gone', materials: { light: 4 }, decor: [], lighthouse }));
     home.said.length = 0;
     const seen: string[] = [];
@@ -274,14 +279,14 @@ describe('what came back', () => {
     const facts = { skillAtLeast: () => true } as unknown as UnlockFacts;
     const { gameData } = fixtureContent();
     const store = { island: closed, inventory: closed };
-    const lamp = actual.createLamp(store, gameData, async () => facts);
-    expect(await lamp.delivered('r1', { light: 4 })).toBeNull();
+    const lamp = actual.createLamp(store, gameData, async () => facts, null);
+    expect(await lamp.delivered({ sessionId: 's0' }, { id: 'r1' }, { light: 4 })).toBeNull();
   });
 
   it('the menu shows all the same when the children cannot be read', async () => {
     const actual = await vi.importActual<typeof import('.')>('.');
     vi.mocked(createLamp).mockImplementation((store, gameData) =>
-      actual.createLamp(store, gameData, () => Promise.reject(new Error('closed'))),
+      actual.createLamp(store, gameData, () => Promise.reject(new Error('closed')), null),
     );
     await planMakes({ light: 4 });
     await renderIsland({ stone: 10 });
@@ -316,26 +321,11 @@ describe('what came back', () => {
 describe('the lamp', () => {
   type Home = Awaited<ReturnType<typeof renderIsland>>;
   const build = async (home: Home) => {
-    await settle();
-    const open = screen.getByRole('button', { name: 'Build' }) as HTMLButtonElement;
-    await waitFor(() => expect(open.disabled).toBe(false));
-    fireEvent.click(open);
-    await screen.findByTestId('build-sheet');
-    // Each page is a sheet of its own.
-    const found = () =>
-      screen.getByTestId('build-sheet').querySelector<HTMLElement>('[data-card="lighthouse"]');
-    const pages = Number(screen.getByTestId('build-sheet').getAttribute('data-pages'));
-    for (let p = 1; p < pages && !found(); p += 1)
-      fireEvent.click(screen.getByTestId('build-next'));
-    home.said.length = 0;
-    fireEvent.click(
-      await waitFor(() => within(found() as HTMLElement).getByRole('button', { name: 'Build it' })),
-    );
-    const [plot] = within(await screen.findByTestId('plot-targets')).getAllByRole('button');
+    const plot = await choosePlot(home);
     // Its preview stands on the map (#285): nothing is built, so no lamp, however long it stands.
     act(() => clock.current.advance(HAMMER_MS + CONSTRUCTION_MS));
     expect(screen.queryByTestId('lighthouse-reveal')).toBeNull();
-    fireEvent.click(plot as HTMLElement);
+    fireEvent.click(plot);
     await screen.findByTestId('construction');
     await settle();
   };

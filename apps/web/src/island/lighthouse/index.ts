@@ -3,6 +3,7 @@
 // for it: a menu that is ready first asks in the general words, a request that ends first has a box
 // without a plan, and nothing is added to what shows.
 
+import type { Played } from '@number-island/engine';
 import type { UnlockFacts } from '@number-island/engine/shell';
 import type {
   GameData,
@@ -12,6 +13,7 @@ import type {
   Recipe,
 } from '@number-island/shared';
 import type { DataStore } from '@/data/store';
+import type { Construction } from '../building/useIslandBuild';
 import { LighthousePlan } from './LighthousePlan';
 import { StepReveal } from './LighthouseReveal';
 import { type Delivery, deliveryOf, openPlan, reasonFor } from './rules';
@@ -26,9 +28,10 @@ export type Shown = Delivery & { Plan: typeof LighthousePlan };
 
 /** The same as it arrived. */
 export interface Arrived extends Shown {
-  request: string;
-  /** What arrived before it and shows in the same box (`handover.ts`). */
-  before?: Arrived | null | undefined;
+  /** The plays whose goods show in one box: its own, and those it came `after`. */
+  plays: readonly Played[];
+  /** In one box with what arrived before it (`handover.ts`), if that helped too. */
+  after(this: Arrived, earlier: Arrived | null | undefined): Arrived;
   /** By this island and Storehouse, for all that came; as it arrived while they are not read. */
   now(
     this: Arrived,
@@ -38,29 +41,35 @@ export interface Arrived extends Shown {
   ): Shown | null;
 }
 
-/** The requests whose goods show in one box. */
-const requestsOf = (arrived: Arrived): string[] => [
-  arrived.request,
-  ...(arrived.before ? requestsOf(arrived.before) : []),
-];
-
 export interface Lamp {
   Reveal: typeof StepReveal;
+  /** The step that was running already when this came: it keeps the hammer. */
+  late: Construction | null;
   /** What `brought` did, by what is stored now: for a request just written. Null if unknown. */
-  delivered(request: string, brought: Recipe): Promise<Arrived | null>;
+  delivered(
+    session: { sessionId: string },
+    request: { id: string },
+    brought: Recipe,
+  ): Promise<Arrived | null>;
   /** The one card of a new menu that says why, if any: its words by its request's id. */
   words(island: IslandState, inventory: InventoryState, ...menu: Menu): Promise<Words>;
 }
 
-/** `facts`: what the unlock rules read of the children now, asked for each time. */
+/**
+ * `facts`: what the unlock rules read of the children now, asked for each time. `late`: the step the
+ * island shows as this is made.
+ */
 export function createLamp(
   store: Pick<DataStore, 'island' | 'inventory'>,
   gameData: GameData,
   facts: () => Promise<UnlockFacts>,
+  late: Construction | null,
 ): Lamp {
   return {
     Reveal: StepReveal,
-    delivered: async (request, brought) => {
+    late,
+    delivered: async ({ sessionId }, { id }, brought) => {
+      const play = { sessionId, requestId: id };
       try {
         const [learners, land, stock] = await Promise.all([
           facts(),
@@ -71,25 +80,28 @@ export function createLamp(
           island: IslandState,
           inventory: InventoryState,
           all: Recipe,
-          requests: readonly string[],
+          plays: readonly Played[],
         ): Shown | null => {
           const card = openPlan({ gameData, island, inventory, learners });
-          const did = deliveryOf(card, inventory, all, requests);
+          const did = deliveryOf(card, inventory, all, plays);
           return did && { ...did, Plan: LighthousePlan };
         };
-        const arrived = delivery(land, stock, brought, [request]);
+        const arrived = delivery(land, stock, brought, [play]);
         if (!arrived) return null;
         // The island asks at every render: the last answer is kept while nothing has changed.
         let asked: readonly unknown[] = [];
         let answer: Shown | null = arrived;
         return {
           ...arrived,
-          request,
+          plays: [play],
+          after(earlier) {
+            return { ...this, plays: [...(earlier?.plays ?? []), ...this.plays] };
+          },
           now(...by) {
             const [island, inventory, all] = by;
             if (!island || !inventory) return answer;
             if (by.some((x, i) => x !== asked[i]))
-              answer = delivery(island, inventory, all, requestsOf(this));
+              answer = delivery(island, inventory, all, this.plays);
             asked = by;
             return answer;
           },

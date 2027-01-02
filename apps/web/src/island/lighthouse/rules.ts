@@ -8,7 +8,7 @@
 //   when somebody spends it on something else.
 // - The makers are the engine's `makersFor`: those the Lighthouse would carry if it were paid now.
 
-import { makersFor, surveySites, unitsLeft } from '@number-island/engine';
+import { makersFor, type Played, surveySites, unitsLeft } from '@number-island/engine';
 import { islandFacts, type UnlockFacts } from '@number-island/engine/shell';
 import type {
   ChildId,
@@ -92,17 +92,17 @@ export interface Delivery {
 /**
  * What a delivery did for the Lighthouse, by what is in the Storehouse now: null when `brought`
  * (what really arrived) is no part of what lies there for it. What is left of it are the units its
- * own `requests` made that no cost has taken: what was made again meanwhile is not it, whoever did.
+ * own `plays` made that no cost has taken: what was made again meanwhile is not it, whoever did.
  */
 export function deliveryOf(
   card: BuildCard | null,
   inventory: InventoryState,
   brought: Recipe,
-  requests: readonly string[],
+  plays: readonly Played[],
 ): Delivery | null {
   if (!card) return null;
   const helped = card.needs.some(({ materialId, have, need }) => {
-    const left = Math.min(brought[materialId] ?? 0, unitsLeft(inventory, requests, materialId));
+    const left = Math.min(brought[materialId] ?? 0, unitsLeft(inventory, plays, materialId));
     return have > Math.min(need, (inventory.materials[materialId] ?? 0) - left);
   });
   if (!helped) return null;

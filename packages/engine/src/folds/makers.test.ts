@@ -31,8 +31,9 @@ const made = (
   childId: string | null,
   materials: Recipe,
   requestId: string | null = null,
-) =>
-  ev('material.produced', { sessionId: null, requestId, workshopId: null, materials }, at, childId);
+  sessionId: string | null = 's0',
+) => ev('material.produced', { sessionId, requestId, workshopId: null, materials }, at, childId);
+const played = (requestId: string, sessionId = 's0') => ({ sessionId, requestId });
 const spent = (at: number, childId: string | null, materials: Recipe, kind: string, ref: string) =>
   ev('material.spent', { materials, purpose: { kind, ref } }, at, childId);
 const project = (at: number, childId: string | null, materials: Recipe, ref = 'lighthouse') =>
@@ -191,7 +192,7 @@ describe('who made what a project is built from', () => {
     ];
     const left = (n: number) => {
       const s = foldInventory(log.slice(0, n));
-      return ['r1', 'r2', 'r3'].map((id) => unitsLeft(s, [id], 'light'));
+      return ['r1', 'r2', 'r3'].map((id) => unitsLeft(s, [played(id)], 'light'));
     };
     expect([1, 2, 3, 4, 5, 6].map(left)).toEqual([
       [4, 0, 0],
@@ -202,11 +203,22 @@ describe('who made what a project is built from', () => {
       [0, 0, 2],
     ]);
     const s = foldInventory(log.slice(0, 4));
-    expect(unitsLeft(s, ['r2', 'r3'], 'light')).toBe(7);
-    expect(unitsLeft(initInventory(), ['r1'], 'light')).toBe(0);
+    expect(unitsLeft(s, [played('r2'), played('r3')], 'light')).toBe(7);
+    expect(unitsLeft(initInventory(), [played('r1')], 'light')).toBe(0);
     // A deleted child's units are nobody's, and still that request's.
     const gone = applyInventoryEvent(s, ev('child.deleted', { childId: A }, 9, null));
-    expect(unitsLeft(gone, ['r2'], 'light')).toBe(4);
+    expect(unitsLeft(gone, [played('r2')], 'light')).toBe(4);
+  });
+
+  it('knows two plays of one request id by their sessions', () => {
+    // Two tablets planned for the same child at the same moment.
+    const s = foldInventory([
+      made(0, A, { light: 4 }, 'r1', 's1'),
+      spent(1, B, { light: 3 }, 'upgrade', 'shell-cottage'),
+      made(2, A, { light: 2 }, 'r1', 's2'),
+    ]);
+    expect(unitsLeft(s, [played('r1', 's1')], 'light')).toBe(1);
+    expect(unitsLeft(s, [played('r1', 's2')], 'light')).toBe(2);
   });
 
   it('names the same children before it is paid as right after', () => {

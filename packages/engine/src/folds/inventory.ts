@@ -31,12 +31,15 @@ export type EngineInventoryState = InventoryState & {
   _moves?: true;
   /** The buildings whose level-1 price was charged, by instance id. */
   _paid?: Record<string, true>;
-  /** The units in stock, oldest first, by the request that made them. */
+  /** The units in stock, oldest first, by the play of a request that made them. */
   _lots?: Record<MaterialId, Lot[]>;
 };
 
-/** `maker` null: nobody the log names. */
-type Lot = [maker: ChildId | null, units: number, requestId: string | null];
+/**
+ * `maker` null: nobody the log names. `play`: the session and the request the units were made in
+ * (`unitsLeft`); two tablets can plan the same request id, each in a session of its own.
+ */
+type Lot = [maker: ChildId | null, units: number, play: string];
 
 export function initInventory(): EngineInventoryState {
   return { materials: {}, producedByChild: {}, projectMakers: {} };
@@ -46,9 +49,6 @@ const amounts = (r: Recipe): [string, number][] =>
   Object.entries(r)
     .filter((kv): kv is [string, number] => typeof kv[1] === 'number' && kv[1] > 0)
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-
-const mapValues = <V>(rec: Record<string, V>, f: (v: V) => V): Record<string, V> =>
-  Object.fromEntries(Object.entries(rec).map(([k, v]) => [k, f(v)]));
 
 /** What a road stone's cost is for: a `build` too, but of no building (`ROAD_REF` in the app). */
 const ROAD = 'road';
@@ -61,11 +61,11 @@ export function take(state: EngineInventoryState, cost: Recipe) {
   for (const [m, n] of amounts(cost)) {
     let owed = n;
     materials[m] = Math.max(0, (own(materials, m) ?? 0) - n);
-    _lots[m] = (own(_lots, m) ?? []).flatMap(([maker, units, request]): Lot[] => {
+    _lots[m] = (own(_lots, m) ?? []).flatMap(([maker, units, play]): Lot[] => {
       const used = Math.min(owed, units);
       owed -= used;
-      if (used > 0 && maker !== null) makers.add(maker);
-      return used < units ? [[maker, units - used, request]] : [];
+      if (used > 0 && maker !== null && !state._deleted?.includes(maker)) makers.add(maker);
+      return used < units ? [[maker, units - used, play]] : [];
     });
   }
   return { left: { materials, _lots }, makers: [...makers].sort() };
@@ -93,7 +93,10 @@ export function applyInventoryEvent(
     const _lots = { ...state._lots };
     for (const [m, n] of produced) {
       materials[m] = (own(materials, m) ?? 0) + n;
-      _lots[m] = [...(own(_lots, m) ?? []), [maker, n, e.payload.requestId]];
+      _lots[m] = [
+        ...(own(_lots, m) ?? []),
+        [maker, n, `${e.payload.sessionId} ${e.payload.requestId}`],
+      ];
     }
     let producedByChild = state.producedByChild;
     if (maker !== null) {
@@ -119,10 +122,8 @@ export function applyInventoryEvent(
     return {
       ...state,
       producedByChild: rest,
-      projectMakers: mapValues(state.projectMakers, (ids) => ids.filter((id) => id !== key)),
-      // What they made stays in the Storehouse, as nobody's.
-      _lots: mapValues(state._lots ?? {}, (lots) =>
-        lots.map(([maker, ...lot]): Lot => [maker === key ? null : maker, ...lot]),
+      projectMakers: Object.fromEntries(
+        Object.entries(state.projectMakers).map(([p, ids]) => [p, ids.filter((id) => id !== key)]),
       ),
       _deleted: [...(state._deleted ?? []), key].sort(),
     };

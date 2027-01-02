@@ -29,18 +29,18 @@ const FADE = 'linear-gradient(90deg, transparent, #000 32%, #000 68%, transparen
 const ENDING_MS = CONSTRUCTION_MS - 100;
 
 /**
- * The lamp of the construction step that runs, while that is the Lighthouse's. A step that was
- * running already when this came (its code was late) keeps the hammer to its end: the lamp's times
- * count from the step's start.
+ * The lamp of the construction step that runs, while that is the Lighthouse's. `late`, the step that
+ * was running already when this code came, keeps the hammer to its end: the lamp's times count from
+ * the step's start.
  */
 export function StepReveal({
   step,
+  late,
   ...lamp
-}: ComponentProps<typeof LighthouseReveal> & { step: Construction | null }) {
-  const [running] = useState(step);
-  return step?.instanceId === LIGHTHOUSE && step !== running ? (
-    <LighthouseReveal {...lamp} />
-  ) : null;
+}: ComponentProps<typeof LighthouseReveal> & Record<'step' | 'late', Construction | null>) {
+  // By the code it was first drawn with: a later menu's answers change nothing in a step that runs.
+  const [kept] = useState(late);
+  return step?.instanceId === LIGHTHOUSE && step !== kept ? <LighthouseReveal {...lamp} /> : null;
 }
 
 export function LighthouseReveal({

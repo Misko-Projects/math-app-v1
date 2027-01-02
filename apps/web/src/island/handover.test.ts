@@ -45,7 +45,11 @@ describe('what a request earned while its island was gone (#376)', () => {
   });
 
   it('keeps what the materials did for the Lighthouse with them (#369)', () => {
-    const lighthouse = { line: 'ui.project.lighthouse.more' } as RequestResult['lighthouse'];
+    const lighthouse = {
+      line: 'ui.project.lighthouse.more',
+      // Its own code's (`lighthouse/rules.test.ts`).
+      after: (earlier: unknown) => ({ earlier }),
+    } as unknown as RequestResult['lighthouse'];
     handOver(ADA, result({ lighthouse }));
     expect(takeWaiting(ADA)).toEqual(result({ lighthouse }));
     // The materials were shown: what comes later brings neither again.
@@ -56,9 +60,9 @@ describe('what a request earned while its island was gone (#376)', () => {
     const shows = result({ lighthouse });
     expect(together(shows, later as RequestResult).lighthouse).toBe(lighthouse);
     expect(together(shows, result({ lighthouse: null })).lighthouse).toBe(lighthouse);
-    expect(together(result({}), shows).lighthouse).toEqual(lighthouse);
-    // Two that helped are one box: the later one knows of the first.
-    expect(together(shows, shows).lighthouse).toEqual({ ...lighthouse, before: lighthouse });
+    expect(together(result({}), shows).lighthouse).toEqual({ earlier: undefined });
+    // Two that helped are one box: the later one is told of the first.
+    expect(together(shows, shows).lighthouse).toEqual({ earlier: lighthouse });
   });
 
   it('brings only what no island has shown', async () => {

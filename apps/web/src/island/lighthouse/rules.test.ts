@@ -39,14 +39,20 @@ const event = (type: string, payload: unknown, at: number, childId: string | nul
   } as AnyEventEnvelope;
 };
 /** Its request: `r<at>`, and `r<at>b` when B made it. */
-const made = (at: number, childId: string | null, materials: Recipe) =>
+const made = (
+  at: number,
+  childId: string | null,
+  materials: Recipe,
+  play: { sessionId?: string; requestId?: string } = {},
+) =>
   event(
     'material.produced',
     {
-      sessionId: null,
+      sessionId: 's0',
       requestId: `r${at}${childId === B ? 'b' : ''}`,
       workshopId: null,
       materials,
+      ...play,
     },
     at,
     childId,
@@ -80,7 +86,7 @@ const delivery = (
   from = 'r0',
 ) => {
   const f = family(events, more);
-  return deliveryOf(openPlan(f), f.inventory, brought, [from]);
+  return deliveryOf(openPlan(f), f.inventory, brought, [{ sessionId: 's0', requestId: from }]);
 };
 const stages = (d: ReturnType<typeof delivery>) =>
   d && Object.fromEntries(d.stages.map((s) => [s.materialId, s.stage]));
@@ -253,12 +259,13 @@ describe('what a delivery changed', () => {
 describe('what came back, as the tablets sync', () => {
   const island = standing('ten-boat-dock');
   /** What `request` did, by the log as it is when the request ends. */
-  const ended = (log: AnyEventEnvelope[], request: string) =>
+  const ended = (log: AnyEventEnvelope[], id: string, sessionId = 's0') =>
     createLamp(
       { island: async () => island, inventory: async () => foldInventory(log) },
       gameData,
       async () => learners,
-    ).delivered(request, { light: 4 });
+      null,
+    ).delivered({ sessionId }, { id }, { light: 4 });
   const older = made(0, A, { light: 4 });
   const spend = spent(1, { light: 4 });
   const newer = made(2, A, { light: 4 });
@@ -294,6 +301,44 @@ describe('what came back, as the tablets sync', () => {
     expect(stages(both.lighthouse?.now(island, stock, both.materials) ?? null)?.light).toBe(
       'begun',
     );
+  });
+
+  it('two that waited join the box of a third: as long as the units of any are there', async () => {
+    const log = [made(0, A, { stone: 4 }), made(1, A, { light: 4 }), made(2, A, { plank: 4 })];
+    const [a, b, c] = await Promise.all(
+      (['stone', 'light', 'plank'] as const).map(async (material, i) => ({
+        requestId: `r${i}`,
+        materials: { [material]: 4 } as Recipe,
+        decor: [],
+        lighthouse: await createLamp(
+          { island: async () => island, inventory: async () => foldInventory(log) },
+          gameData,
+          async () => learners,
+          null,
+        ).delivered({ sessionId: 's0' }, { id: `r${i}` }, { [material]: 4 }),
+      })),
+    );
+    if (!a || !b || !c) throw new Error('three');
+    const stock = foldInventory([...log, spent(3, { stone: 4, plank: 4 })]);
+    // Whichever of them were put together first.
+    for (const box of [together(a, together(b, c)), together(together(a, b), c)])
+      expect(stages(box.lighthouse?.now(island, stock, box.materials) ?? null)).toEqual({
+        stone: 'waiting',
+        light: 'begun',
+        plank: 'waiting',
+      });
+    const none = foldInventory([...log, spent(3, { stone: 4, light: 4, plank: 4 })]);
+    const all = together(a, together(b, c));
+    expect(all.lighthouse?.now(island, none, all.materials)).toBeNull();
+  });
+
+  it('another tablet played the same request id in its own session: that is not this delivery', async () => {
+    const here = made(0, A, { light: 4 }, { requestId: 'r', sessionId: 's1' });
+    const there = made(2, A, { light: 4 }, { requestId: 'r', sessionId: 's2' });
+    const arrived = await ended([here], 'r', 's1');
+    expect(arrived?.now(island, foldInventory([here, there]), { light: 4 })).not.toBeNull();
+    const after = foldInventory([here, spent(1, { light: 4 }), there]);
+    expect(arrived?.now(island, after, { light: 4 })).toBeNull();
   });
 });
 
