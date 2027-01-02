@@ -201,23 +201,23 @@ export interface PlannedRoom extends WidgetRoom {
  * taller header will take.
  * - While the child can answer: the measured room without the reserve, so the pieces keep their size
  *   when the header takes it. So is the first plan of an item that opens locked.
- * - While the item is locked (the answer is judged, the prompt plays): the plan it has, as long as
- *   it fits: no higher than the room, of the same width, the window not turned. If it does not fit,
- *   the measured room as it is: after a right answer the header has its height already.
- *   `plans` holds the plan on the screen, then one that waits for a move to end, if there is one.
- * So no piece changes size on a right answer, and nothing is clipped in any phase. A window resized
- * while the item is locked may change the pieces by the reserve once the lock ends.
+ * - While the item is locked (the answer is judged, the prompt plays): `open`, the plan made when
+ *   the child could last answer, as long as it fits: no higher than the room, of the same width, the
+ *   window not turned. If it does not fit, the measured room as it is: after a right answer the
+ *   header has its height already.
+ * So a locked item's plan depends on that plan and the room now, never on the rooms in between; no
+ * piece changes size on a right answer; and nothing is clipped in any phase. A window resized while
+ * the item is locked may change the pieces by the reserve, then or once the lock ends.
  */
 export function plannedRoom(
-  plans: readonly PlannedRoom[],
+  open: PlannedRoom | null,
   room: WidgetRoom,
   landscape: boolean,
   locked: boolean,
   reserve: number,
 ): PlannedRoom {
   const { width, height } = room;
-  if (!locked || plans.length === 0) return { width, height: height - reserve, landscape };
-  const fits = (p: PlannedRoom) =>
-    p.height <= height && p.width === width && p.landscape === landscape;
-  return plans.find(fits) ?? { width, height, landscape };
+  if (!locked || open === null) return { width, height: height - reserve, landscape };
+  const fits = open.height <= height && open.width === width && open.landscape === landscape;
+  return fits ? open : { width, height, landscape };
 }

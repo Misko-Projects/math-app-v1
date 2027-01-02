@@ -590,23 +590,26 @@ export function BaseTenBuildWidget({
   // hidden host) has no room to plan for: it keeps the last one.
   const room = useWidgetRoom(rootRef);
   const landscape = useWindowLandscape();
-  /** The plan on the screen, and the last one made: it waits while a drag or a move plays. */
-  const shownPlan = useRef<PlannedRoom | null>(null);
+  const locked = disabled ?? false;
   const lastPlan = useRef<PlannedRoom | null>(null);
+  /** The plan made when the child could last answer. */
+  const openPlan = useRef<PlannedRoom | null>(null);
   if (room && room.width > 0) {
-    const plans = [shownPlan.current, lastPlan.current].filter((p) => p !== null);
     const reserve = kMode ? RIGHT_ANSWER_PX : 0;
-    lastPlan.current = plannedRoom(plans, room, landscape, disabled ?? false, reserve);
+    lastPlan.current = plannedRoom(openPlan.current, room, landscape, locked, reserve);
+    if (!locked || openPlan.current === null) openPlan.current = lastPlan.current;
   }
   const planned = lastPlan.current;
-  const turned = shownPlan.current !== null && shownPlan.current.landscape !== planned?.landscape;
+  // The turn the arrangement on the screen was made for: the next one starts afresh.
+  const shownLandscape = useRef<boolean | null>(null);
+  const turned = shownLandscape.current !== null && shownLandscape.current !== planned?.landscape;
   const smallest = useSmallestRoom(planned, rootRef, turned);
   // Taken up once a drag or a move has ended, as the smallest one is.
   const now = useSmallestRoom(planned, rootRef, true);
   const waits = (taken: WidgetRoom | null) =>
     taken?.width !== planned?.width || taken?.height !== planned?.height;
   const held = waits(now);
-  if (!held && !(turned && waits(smallest))) shownPlan.current = planned;
+  if (planned && !held && !(turned && waits(smallest))) shownLandscape.current = planned.landscape;
   const sideH = Math.min(MAT_H, heightIn(smallest));
   const headH = HEAD_H[prefs.ageMode];
   const chrome = 2 * FRAME + headH + 2 * BODY_PAD;

@@ -503,6 +503,7 @@ describe('base-ten-build keeps its blocks readable in any order of events (#331)
     ['800x840', '1360x1400', 'move', '1440x1400', 'end'],
     // Made lower while a move plays, then locked: taken up with the height kept free.
     ['960x640', 'move', '960x616', 'lock', 'end', 'right'],
+    ['1280x608', 'move', '1280x604', 'lock', 'end', 'right'],
   ];
   it('the table of orders: resizes, turns, locks, a move still playing, a hidden page', {
     timeout: 600_000,
@@ -574,8 +575,8 @@ describe('base-ten-build keeps its blocks readable in any order of events (#331)
     expect(sizes()).toBe(JSON.stringify(sizesOf(wide)));
   });
 
-  it('a window made lower and back while a move plays in a locked item changes nothing', {
-    timeout: 120_000,
+  it('sizes a window had while a move played in a locked item leave no trace', {
+    timeout: 240_000,
   }, async () => {
     for (const [template, seed] of [
       ['CPS.10.t1', 1],
@@ -584,17 +585,25 @@ describe('base-ten-build keeps its blocks readable in any order of events (#331)
       ['PV.01.t2', 9],
     ] as const) {
       const item = itemOf({ template, seed });
-      for (const [size, low] of [
-        ['800x1280', '800x840'],
-        ['960x640', '960x616'],
-        ['960x640', '800x1280'],
-      ] as const) {
-        await setViewport(size);
+      // Opened in the first window and locked; then the others, all while a move plays.
+      const after = async (...windows: string[]) => {
+        await setViewport(windows[0] as string);
         await put(item, 'k', {}, false);
-        for (const s of ['lock', 'move']) await step(item, 'k', s);
-        const was = layout();
-        for (const s of [low, size, 'end']) await step(item, 'k', s);
-        expect(layout(), `${template}: ${size} ${low}`).toBe(was);
+        for (const s of ['lock', 'move', ...windows.slice(1), 'end']) await step(item, 'k', s);
+        return layout();
+      };
+      for (const [first, between, last] of [
+        ['800x1280', '800x840', '800x1280'],
+        ['960x640', '960x616', '960x640'],
+        ['960x640', '800x1280', '960x640'],
+        ['1280x640', '1280x600', '1280x620'],
+        ['960x640', '960x600', '960x616'],
+        ['800x1280', '960x600', '800x1100'],
+      ] as const) {
+        const straight = first === last ? await after(first) : await after(first, last);
+        expect(await after(first, between, last), `${template}: ${first} ${between} ${last}`).toBe(
+          straight,
+        );
       }
     }
   });
