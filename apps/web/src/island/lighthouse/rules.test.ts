@@ -70,9 +70,10 @@ const delivery = (
   brought: Recipe,
   more: Partial<Family> = {},
   by: string = A,
+  since?: Recipe,
 ) => {
   const f = family(events, more);
-  return deliveryOf(openPlan(f), f.inventory, brought, by);
+  return deliveryOf(openPlan(f), f.inventory, brought, by, since);
 };
 const stages = (d: ReturnType<typeof delivery>) =>
   d && Object.fromEntries(d.stages.map((s) => [s.materialId, s.stage]));
@@ -200,6 +201,15 @@ describe('what a delivery changed', () => {
     expect(stages(got)).toEqual(want.stages);
   });
 
+  it('what the same child made since is not it, by how much is left', () => {
+    const events = [made(0, A, { light: 4 }), spent(1, { light: 3 }), made(2, A, { light: 3 })];
+    // One of the four is left: it still helps, and the other three are another request's.
+    expect(stages(delivery(events, { light: 4 }, {}, A, { light: 3 }))).toMatchObject({
+      light: 'begun',
+    });
+    const gone = [made(0, A, { light: 4 }), spent(1, { light: 4 }), made(2, A, { light: 4 })];
+    expect(delivery(gone, { light: 4 }, {}, A, { light: 4 })).toBeNull();
+  });
   it('is nothing while the Lighthouse is locked, and once it stands', () => {
     const events = [made(0, A, { light: 4 })];
     for (const island of [initIsland(gameData), standing('ten-boat-dock', 'lighthouse')])

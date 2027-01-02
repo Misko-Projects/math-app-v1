@@ -28,6 +28,7 @@ import type {
   BuildingId,
   ChildId,
   ChildProfile,
+  NarrationKey,
   PhrasePart,
   PlannedRequest,
   Recipe,
@@ -105,7 +106,7 @@ import { type HomeMoment, type Returned, useHomeMoments } from './homeMoments';
 import { type PickedPlacement, type RequestMoments, useHub } from './hub';
 import { inTurn, type Turn } from './inTurn';
 import { landBox, roomCrop, useIslandRoom } from './layout';
-import type { Words } from './lighthouse';
+import type { Lamp as LampCode, Words } from './lighthouse';
 import {
   type IslandNameChoice,
   islandNames,
@@ -551,14 +552,27 @@ export function IslandHub({
     buildingName(island?.buildings[undone?.instanceId ?? '']?.buildingId ?? '');
   // Back from a request, what it brought is named, each kind for where it is (#364).
   const said = useMemo(
-    () => (about ? [about, line] : line === arrived[0] ? arrived : [line]).map((key) => ({ key })),
+    () => (about ? [about, line] : line === arrived[0] ? arrived : [line]),
     [about, line, arrived],
   );
+  // What helped the Lighthouse is said as it is when its turn comes: a sibling may have spent some
+  // of it while the goods were named (#369). True: something else cut it.
+  const helpsNow = useRef(helps);
+  helpsNow.current = helps;
+  const sayAll = useCallback(
+    async (keys: readonly NarrationKey[]) => {
+      for (const k of keys) {
+        const key = k === helps ? helpsNow.current : k;
+        if (key && (await sayThrough(audio, { key })) === 'cut') return true;
+      }
+    },
+    [audio, helps],
+  );
   const sayLine = useCallback(async () => {
-    for (const part of said) if ((await sayThrough(audio, part)) === 'cut') return;
+    if (await sayAll(said)) return;
     // Explained once: cut off by something else that speaks, it is still owed on the next visit.
     if (about && undone) markDisplacedTold([undone.eventId]);
-  }, [audio, said, about, undone]);
+  }, [sayAll, said, about, undone]);
 
   // The guide speaks once per visit: that a building has to be placed again, what the request
   // just made, the island's name, or the greeting. Back from a request that laid a road stone
@@ -585,19 +599,12 @@ export function IslandHub({
   const laid = hub.result?.road;
   const { countOn, counting } = build;
   const Lamp = hub.lamp.current?.Reveal;
-  /** A walk to a laid stone is on: what helped the Lighthouse is said once it is over. */
-  const afterWalk = useRef(false);
-  useEffect(() => {
-    if (counting !== null || bookOpen || !afterWalk.current) return;
-    afterWalk.current = false;
-    // Not when the bubble has something else to say first, as after any other request.
-    if (helps && line === arrived[0]) greetings.current.push(inTurn(audio, sayLine));
-  }, [counting, bookOpen, helps, line, arrived, audio, sayLine]);
   // A card showing, or next in the queue and free to show (between two cards none shows for a
   // moment); a card that cannot show now (the first run's build) does not hold the guide back.
   const cardShows = moments.current !== null || (moments.pending && cardFree);
   useEffect(() => {
     if (!idle || bookOpen || cardShows || displaced === null || welcome === undefined) return;
+    if (counting !== null) return;
     const again = greeted.current;
     const more = lateThings > named.current;
     greeted.current = true;
@@ -607,22 +614,15 @@ export function IslandHub({
       counted.current = laid;
       greetings.current.push(
         inTurn(audio, async () => {
-          afterWalk.current = true;
+          // What helped the Lighthouse is said once the walk is over, as after any request (#369).
+          greeted.current = !helpsNow.current;
           countOn(laid);
         }),
       );
       return;
     }
     if (again) {
-      if (more)
-        greetings.current.push(
-          inTurn(audio, () =>
-            sayLines(
-              audio,
-              arrivedLines(1, 0, helps).map((key) => ({ key })),
-            ),
-          ),
-        );
+      if (more) greetings.current.push(inTurn(audio, () => sayAll(arrivedLines(1, 0, helps))));
       return;
     }
     // A sibling's first build: welcomed to the island by its name first (05 §10 step 3).
@@ -646,9 +646,11 @@ export function IslandHub({
     sayLine,
     lateThings,
     countOn,
+    counting,
     audio,
     target,
     helps,
+    sayAll,
   ]);
 
   // The first run's sheets open by themselves, as the guide says what they are for: the name
@@ -684,10 +686,13 @@ export function IslandHub({
     if (!idle || sessionId === '') return;
     let alive = true;
     // The Lighthouse's own words and pictures, while it is not built (#369): fetched beside the
-    // plan, which never waits for them.
-    let lampCode: typeof import('./lighthouse') | undefined;
+    // plan, which never waits for them. Once here they are the hub's, for a request that ends later.
+    let lamp: LampCode | undefined;
     (async () => {
-      if (!(await store.island()).buildings.lighthouse) lampCode = await import('./lighthouse');
+      if ((await store.island()).buildings.lighthouse) return;
+      const { createLamp } = await import('./lighthouse');
+      lamp = createLamp(store, gameData, learnerFacts, child.id);
+      hub.lamp.current = lamp;
     })().catch(() => {});
     (async () => {
       await moved;
@@ -757,11 +762,6 @@ export function IslandHub({
             check: placement?.requestId ?? null,
             facts: learnerFacts,
           });
-      const lamp = await lampCode?.createLamp(store, gameData, learnerFacts, child.id);
-      if (!alive) return;
-      if (lamp) hub.lamp.current = lamp;
-      setVerifying([...checks].sort());
-      setMini(placement);
       // From the menu as it shows: another friend may ask now (#362), so other cards look alike.
       const cues = activity.activityCues(
         offered.requests,
@@ -770,11 +770,11 @@ export function IslandHub({
         placement?.requestId,
       );
       const first = recommendedRequest(offered.requests);
-      setWork({
-        module: activity,
-        cues,
-        words: lamp?.words(onIsland, stock, offered.requests, cues, first),
-      });
+      const words = await lamp?.words(onIsland, stock, offered.requests, cues, first);
+      if (!alive) return;
+      setVerifying([...checks].sort());
+      setMini(placement);
+      setWork({ module: activity, cues, words });
       setPlan(offered);
       // Fetched ahead, so a tapped request never waits for its workshop (05 §2).
       void loadRunner().catch(() => {});
@@ -1231,9 +1231,16 @@ export function IslandHub({
               </span>
             </div>
           ) : null}
-          {Lamp && build.construction?.instanceId === 'lighthouse' ? (
-            <Lamp audio={audio} island={island} inventory={inventory} members={members} cut={cut} />
-          ) : null}
+          {Lamp && (
+            <Lamp
+              step={build.construction}
+              audio={audio}
+              island={island}
+              inventory={inventory}
+              members={members}
+              cut={cut}
+            />
+          )}
           {moment !== null && target?.residentId && door ? (
             <ResidentAtDoor
               gameData={gameData}

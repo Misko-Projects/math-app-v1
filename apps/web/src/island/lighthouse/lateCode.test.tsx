@@ -3,7 +3,7 @@ import type { PlannedRequest } from '@number-island/shared';
 import { act, configure } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { planIslandRequests } from '../planRequests';
-import { cards, renderIsland, settle } from './island.test-support';
+import { cards, deliver, renderIsland, settle } from './island.test-support';
 
 const code = vi.hoisted(() => {
   let arrive = () => {};
@@ -35,7 +35,7 @@ vi.mock('../building/familyFacts', async (original) => {
 configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 30_000 });
 
-it('the menu shows while the code loads, and no card changes when it comes', async () => {
+it('the menu shows while the code loads and keeps its words; the next request is told all the same', async () => {
   const actual = await vi.importActual<typeof import('../planRequests')>('../planRequests');
   vi.mocked(planIslandRequests).mockImplementation((e, input) => {
     const plan = actual.planIslandRequests(e, input);
@@ -45,7 +45,7 @@ it('the menu shows while the code loads, and no card changes when it comes', asy
     return { ...plan, requests, pier: [] };
   });
   // Resolves only once the requests are on the island: the code has not come.
-  await renderIsland({ stone: 10 });
+  const home = await renderIsland({ stone: 10 });
   expect(code.asked).toHaveBeenCalledTimes(1);
   const before = cards();
   expect(before.length).toBeGreaterThan(0);
@@ -53,4 +53,6 @@ it('the menu shows while the code loads, and no card changes when it comes', asy
   await act(async () => code.arrive());
   await settle();
   expect(cards()).toEqual(before);
+  // No other menu was planned since: the code is the hub's as soon as it is here.
+  expect(await deliver(home, { light: 4 })).toEqual(['with the plan']);
 });

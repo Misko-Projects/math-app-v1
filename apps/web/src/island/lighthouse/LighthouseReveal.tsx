@@ -11,8 +11,9 @@ import type {
   NarrationKey,
 } from '@number-island/shared';
 import { BuildingArtView, SpeechBubble, useNarrationText } from '@number-island/ui';
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { type ComponentProps, type RefObject, useEffect, useRef, useState } from 'react';
 import { buildClock, CONSTRUCTION_MS } from '../building/clock';
+import type { Construction } from '../building/useIslandBuild';
 import { inTurn, type Turn } from '../inTurn';
 import { ChildBadge, type FamilyMember } from '../shared/family';
 import { LIGHTHOUSE } from './rules';
@@ -26,6 +27,14 @@ const LIT = { x: -106, y: -222, w: 212, h: 192 };
 const FADE = 'linear-gradient(90deg, transparent, #000 32%, #000 68%, transparent)';
 /** Just before the step ends by itself: from here the line may finish, as every line does. */
 const ENDING_MS = CONSTRUCTION_MS - 100;
+
+/** The lamp of the construction step that runs, while that is the Lighthouse's. */
+export function StepReveal({
+  step,
+  ...lamp
+}: ComponentProps<typeof LighthouseReveal> & { step: Construction | null }) {
+  return step?.instanceId === LIGHTHOUSE ? <LighthouseReveal {...lamp} /> : null;
+}
 
 export function LighthouseReveal({
   audio,

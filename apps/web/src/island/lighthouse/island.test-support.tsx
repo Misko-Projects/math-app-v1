@@ -125,3 +125,47 @@ export const cards = () =>
   within(screen.getByTestId('requests'))
     .getAllByRole('button', { name: /\?/ })
     .map((b) => b.getAttribute('aria-label') ?? '');
+
+export const box = () => screen.queryByTestId('arrived');
+export const plan = () => box()?.querySelector('[data-arrived="lighthouse"]') ?? null;
+
+/** A request away from the island that makes this, as the workshop's host ends it. */
+export async function deliver(
+  { app, router }: Pick<Awaited<ReturnType<typeof renderIsland>>, 'app' | 'router'>,
+  materials: Recipe,
+  { late = false, road }: { late?: boolean; road?: number } = {},
+) {
+  await act(async () => {
+    await router.navigate(`/play/${CHILD_K}/probe`);
+  });
+  await screen.findByText('probe');
+  // Not there yet as the request ends; the next menu has it.
+  if (late && hubNow.current) hubNow.current.lamp.current = null;
+  await act(async () => void (await produce(app, materials)));
+  const lighthouse = await hubNow.current?.lamp.current?.delivered(materials).catch(() => null);
+  act(() =>
+    hubNow.current?.complete({
+      requestId: `r-${Math.random()}`,
+      materials,
+      decor: [],
+      ...(road !== undefined ? { road } : {}),
+      ...(lighthouse ? { lighthouse } : {}),
+    }),
+  );
+  // Every state of the box from its first frame on.
+  const seen: string[] = [];
+  const look = new MutationObserver(() => {
+    if (!box()) return;
+    const now = plan() ? 'with the plan' : 'without';
+    if (seen.at(-1) !== now) seen.push(now);
+  });
+  look.observe(document.body, { childList: true, subtree: true, attributes: true });
+  await act(async () => {
+    await router.navigate(`/play/${CHILD_K}`);
+  });
+  // The walk to a laid stone comes before the requests.
+  await screen.findByTestId(road === undefined ? 'requests' : 'child-home');
+  await settle();
+  look.disconnect();
+  return seen;
+}

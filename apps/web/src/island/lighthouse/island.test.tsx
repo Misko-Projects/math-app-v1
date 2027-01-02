@@ -8,7 +8,18 @@ import { CHILD_G2, CHILD_K, fixtureContent } from '@/data/store.test-support';
 import { CONSTRUCTION_MS, COUNT_STEP_MS } from '../building/clock';
 import { planIslandRequests } from '../planRequests';
 import { createLamp } from '.';
-import { cards, clock, hubNow, produce, renderIsland, settle, spend } from './island.test-support';
+import {
+  box,
+  cards,
+  clock,
+  deliver,
+  hubNow,
+  plan,
+  produce,
+  renderIsland,
+  settle,
+  spend,
+} from './island.test-support';
 import { HAMMER_MS } from './LighthouseReveal';
 
 vi.mock('../planRequests', async (original) => {
@@ -60,53 +71,10 @@ const actualLamp = async () => {
   vi.mocked(createLamp).mockImplementation(actual.createLamp);
 };
 
-const box = () => screen.queryByTestId('arrived');
-const plan = () => box()?.querySelector('[data-arrived="lighthouse"]') ?? null;
 const stages = () =>
   [...(plan()?.querySelectorAll('[data-stage]:not([data-building])') ?? [])].map((p) =>
     p.getAttribute('data-stage'),
   );
-
-/** A request away from the island that makes this, as the workshop's host ends it. */
-async function deliver(
-  { app, router }: Pick<Awaited<ReturnType<typeof renderIsland>>, 'app' | 'router'>,
-  materials: Recipe,
-  { late = false, road }: { late?: boolean; road?: number } = {},
-) {
-  await act(async () => {
-    await router.navigate(`/play/${CHILD_K}/probe`);
-  });
-  await screen.findByText('probe');
-  // Not there yet as the request ends; the next menu has it.
-  if (late && hubNow.current) hubNow.current.lamp.current = null;
-  await act(async () => void (await produce(app, materials)));
-  const lighthouse = await hubNow.current?.lamp.current?.delivered(materials).catch(() => null);
-  act(() =>
-    hubNow.current?.complete({
-      requestId: `r-${Math.random()}`,
-      materials,
-      decor: [],
-      ...(road !== undefined ? { road } : {}),
-      ...(lighthouse ? { lighthouse } : {}),
-    }),
-  );
-  // Every state of the box from its first frame on.
-  const seen: string[] = [];
-  const look = new MutationObserver(() => {
-    if (!box()) return;
-    const now = plan() ? 'with the plan' : 'without';
-    if (seen.at(-1) !== now) seen.push(now);
-  });
-  look.observe(document.body, { childList: true, subtree: true, attributes: true });
-  await act(async () => {
-    await router.navigate(`/play/${CHILD_K}`);
-  });
-  // The walk to a laid stone comes before the requests.
-  await screen.findByTestId(road === undefined ? 'requests' : 'child-home');
-  await settle();
-  look.disconnect();
-  return seen;
-}
 
 describe('why a card asks', () => {
   beforeEach(actualLamp);
@@ -185,19 +153,25 @@ describe('what came back', () => {
     expect(box()).not.toBeNull();
   });
 
-  it('a sibling spends it all and makes as much again, in one sync: nothing is claimed', async () => {
-    await actualLamp();
-    await planMakes({ light: 4 });
-    const home = await renderIsland({});
-    await deliver(home, { light: 4 });
-    expect(stages()).toEqual(['waiting', 'begun', 'waiting']);
-    await act(async () => {
-      await Promise.all([spend(home.app, { light: 4 }), produce(home.app, { light: 4 }, CHILD_G2)]);
-    });
-    await settle();
-    expect(plan()).toBeNull();
-    expect(box()).not.toBeNull();
-  });
+  it.each([
+    ['a sibling', CHILD_G2],
+    ['the same child, in another request', CHILD_K],
+  ])(
+    'a sibling spends it all and %s makes as much again, in one sync: nothing is claimed',
+    async (_who, maker) => {
+      await actualLamp();
+      await planMakes({ light: 4 });
+      const home = await renderIsland({});
+      await deliver(home, { light: 4 });
+      expect(stages()).toEqual(['waiting', 'begun', 'waiting']);
+      await act(async () => {
+        await Promise.all([spend(home.app, { light: 4 }), produce(home.app, { light: 4 }, maker)]);
+      });
+      await settle();
+      expect(plan()).toBeNull();
+      expect(box()).not.toBeNull();
+    },
+  );
 
   it('beside a stone that was laid: it is said once the walk is over, and nobody has to press', async () => {
     await actualLamp();
@@ -216,6 +190,40 @@ describe('what came back', () => {
     await settle();
     expect(lines()).toEqual([MADE, MORE]);
     await act(async () => clock.current.advance(COUNT_STEP_MS * 4));
+    await settle();
+    expect(lines()).toEqual([MADE, MORE]);
+  });
+
+  it('a sibling spends while the goods are named: what follows says how it is now', async () => {
+    await actualLamp();
+    await planMakes({ stone: 4 });
+    const home = await renderIsland({ stone: 6, light: 10, plank: 10 });
+    await act(
+      async () =>
+        void (await home.app.store.append('road.extended', { to: 1 }, { childId: CHILD_K })),
+    );
+    await settle();
+    await deliver(home, { stone: 4 }, { road: 1 });
+    expect(stages()).toEqual(['here', 'here', 'here']);
+    // The goods' line is held open.
+    home.said.length = 0;
+    let end = () => {};
+    vi.mocked(home.app.audio.say).mockImplementation((key) => {
+      home.said.push(key);
+      return key === MADE
+        ? new Promise<void>((done) => {
+            end = done;
+          })
+        : Promise.resolve();
+    });
+    await act(async () => clock.current.advance(COUNT_STEP_MS));
+    await settle();
+    const lines = () => home.said.filter((k) => k.startsWith('ui.'));
+    expect(lines()).toEqual([MADE]);
+    await act(async () => void (await spend(home.app, { light: 2 })));
+    await settle();
+    expect(stages()).toEqual(['here', 'begun', 'here']);
+    await act(async () => end());
     await settle();
     expect(lines()).toEqual([MADE, MORE]);
   });
@@ -266,13 +274,24 @@ describe('what came back', () => {
     const facts = { skillAtLeast: () => true } as unknown as UnlockFacts;
     const { gameData } = fixtureContent();
     const store = { island: closed, inventory: closed };
-    const lamp = await actual.createLamp(store, gameData, async () => facts, CHILD_K);
-    expect(await lamp?.delivered({ light: 4 })).toBeNull();
-    expect(await actual.createLamp(store, gameData, closed, CHILD_K)).toBeNull();
+    const lamp = actual.createLamp(store, gameData, async () => facts, CHILD_K);
+    expect(await lamp.delivered({ light: 4 })).toBeNull();
   });
 
-  it('what it goes by cannot be read: the menu shows, and the box has no plan', async () => {
-    vi.mocked(createLamp).mockResolvedValue(null);
+  it('the menu shows all the same when the children cannot be read', async () => {
+    const actual = await vi.importActual<typeof import('.')>('.');
+    vi.mocked(createLamp).mockImplementation((store, gameData, _facts, id) =>
+      actual.createLamp(store, gameData, () => Promise.reject(new Error('closed')), id),
+    );
+    await planMakes({ light: 4 });
+    await renderIsland({ stone: 10 });
+    for (const words of cards()) expect(words).toContain('Can you help me make some things?');
+  });
+
+  it('its code cannot be loaded: the menu shows, and the box has no plan', async () => {
+    vi.mocked(createLamp).mockImplementation(() => {
+      throw new Error('no such chunk');
+    });
     await planMakes({ light: 4 });
     const home = await renderIsland({ stone: 10 });
     for (const words of cards()) expect(words).toContain('Can you help me make some things?');
@@ -388,8 +407,10 @@ describe('the lamp', () => {
     expect(cancel).toHaveBeenCalled();
   });
 
-  it('without it the step is the one before the pilot', async () => {
-    vi.mocked(createLamp).mockResolvedValue(null);
+  it('without its code the step is the one before the pilot', async () => {
+    vi.mocked(createLamp).mockImplementation(() => {
+      throw new Error('no such chunk');
+    });
     await planMakes({ light: 4 });
     const home = await renderIsland(everything);
     await build(home);
