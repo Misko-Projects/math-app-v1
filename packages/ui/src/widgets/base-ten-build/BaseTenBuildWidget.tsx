@@ -62,6 +62,13 @@ import {
   valueSpeech,
 } from './layout';
 import { PieceArt, PileArt, PlaceIcon, TradeIcon } from './pieces';
+import {
+  type Arrangement,
+  arrange,
+  type PlannedRoom,
+  plannedRoom,
+  RIGHT_ANSWER_PX,
+} from './shapes';
 import './base-ten-build.css';
 
 /**
@@ -105,9 +112,11 @@ const OPS: readonly string[] = [...FORMAT_SUPPORT['base-ten-build'].ops, 'answer
  * the rest for the pieces (at 666 px: 596 px; 578 px in K).
  */
 const WIDGET_H = 666;
-const heightIn = (room: WidgetRoom | null) =>
-  room && Number.isFinite(room.height) ? Math.min(WIDGET_H, room.height) : WIDGET_H;
 const ROOT_PAD_Y = 2;
+/** The height the widget's parts have in `room`: all of it (a page that grows: the mat's most). */
+const heightIn = (room: WidgetRoom | null) =>
+  (room && Number.isFinite(room.height) ? room.height : WIDGET_H) - 2 * ROOT_PAD_Y;
+const MAT_H = WIDGET_H - 2 * ROOT_PAD_Y;
 const BODY_PAD = 8;
 const HEAD_H = { k: 58, 'g1-up': 40 } as const;
 const FRAME = 5;
@@ -203,14 +212,21 @@ function neededKinds(config: Config): PieceKind[] {
   return out;
 }
 
+type Counts = Record<PieceKind, number>;
+const startPieces = (config: Config): Counts => ({
+  thousands: 0,
+  hundreds: 0,
+  tens: 0,
+  ones: 0,
+  ...config.prebuilt,
+});
+
 /**
- * The most pieces of each kind an item's start and its answer put on the mat (place-value disks
- * are sized for these, so they do not change size as the child builds): the prebuilt pieces, and
- * the target's own pieces or, for `build-exact`, the named counts and the fewest pieces of the
- * rest. A `read` shows its prebuilt pieces only.
+ * The pieces of an item's answer: the target's own or, for `build-exact`, the named counts and the
+ * fewest pieces of the rest. A `read` shows its prebuilt pieces only.
  */
-function plannedPieces(config: Config): Record<PieceKind, number> {
-  const out = { thousands: 0, hundreds: 0, tens: 0, ones: 0, ...config.prebuilt };
+function answerPieces(config: Config): Counts {
+  const out = startPieces(config);
   if (config.mode === 'read') return out;
   const exact = config.mode === 'build-exact' ? (config.exact ?? {}) : {};
   let rest = config.target;
@@ -219,9 +235,47 @@ function plannedPieces(config: Config): Record<PieceKind, number> {
     const named = k === 'thousands' ? undefined : exact[k];
     const n = named ?? Math.floor(Math.max(0, rest) / PIECE_VALUE[k]);
     if (named === undefined) rest -= n * PIECE_VALUE[k];
-    out[k] = Math.max(out[k], n);
+    out[k] = n;
   }
   return out;
+}
+
+/**
+ * The most pieces of each kind an item's start and its answer put on the mat: place-value disks
+ * are sized for these, so they do not change size as the child builds.
+ */
+function plannedPieces(config: Config): Counts {
+  const answer = answerPieces(config);
+  const start = startPieces(config);
+  return Object.fromEntries(KINDS.map((k) => [k, Math.max(start[k], answer[k])])) as Counts;
+}
+
+/**
+ * The mats an item leads through, for pieces drawn to scale (layout.ts MatLayoutInput `path`): its
+ * start and its answer, and where the child adds to the start, the added pieces from the tray
+ * before and after each ten of them is made into one.
+ */
+function pathCounts(config: Config): Counts[] {
+  const start = startPieces(config);
+  const path = [start, answerPieces(config)];
+  if (config.mode !== 'build' || KINDS.every((k) => start[k] === 0)) return path;
+  let rest = config.target - KINDS.reduce((a, k) => a + start[k] * PIECE_VALUE[k], 0);
+  if (rest <= 0) return path;
+  let mat = { ...start };
+  for (const k of KINDS) {
+    if (!config.pieces[k]) continue;
+    mat[k] += Math.floor(rest / PIECE_VALUE[k]);
+    rest %= PIECE_VALUE[k];
+  }
+  path.push(mat);
+  for (const k of ['ones', 'tens', 'hundreds'] as const) {
+    const up = larger(k) as PieceKind;
+    while (mat[k] >= 10) {
+      mat = { ...mat, [k]: mat[k] - 10, [up]: mat[up] + 1 };
+      path.push(mat);
+    }
+  }
+  return path;
 }
 
 /**
@@ -379,6 +433,22 @@ function TradeButton({
   );
 }
 
+/**
+ * Whether the window is wider than tall: the widget's own room is, in a low portrait window too.
+ * Observed on the page, so it changes in the same render as the room (`useWidgetRoom`) does, and
+ * also when a window turns and leaves the widget, at its widest, the room it had.
+ */
+function useWindowLandscape(): boolean {
+  const [landscape, setLandscape] = useState(() => window.innerWidth > window.innerHeight);
+  useLayoutEffect(() => {
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setLandscape(window.innerWidth > window.innerHeight));
+    ro.observe(document.documentElement);
+    return () => ro.disconnect();
+  }, []);
+  return landscape;
+}
+
 export function BaseTenBuildWidget({
   config,
   tier,
@@ -510,14 +580,39 @@ export function BaseTenBuildWidget({
   const kMode = prefs.ageMode === 'k';
   const targetMin = TARGET_PX[prefs.ageMode].min;
   const gutter = read ? COL_GAP : targetMin + 2 * GUTTER_PAD;
-  // The mat's height follows the room as it is now. The side panel's arrangement is chosen for
-  // the smallest room the item has had (`useSmallestRoom`): a room that grows moves none of its
-  // parts, one that shrinks gets the panel that fits it.
+  // The mat's height follows the room as it is now. The usual side panel's arrangement is chosen
+  // for the smallest room the item has had (`useSmallestRoom`) since the window last turned: a room
+  // that grows moves none of its parts, one that shrinks gets the panel that fits it. Where that
+  // panel leaves the pieces too little room, the arrangement is the one for the room as it is now
+  // (shapes.ts arrange).
+  // In kindergarten everything is planned for a room a little shorter than it is (plannedRoom),
+  // so the pieces keep their size when the answer is judged. A widget that is not laid out (a
+  // hidden host) has no room to plan for: it keeps the last one.
   const room = useWidgetRoom(rootRef);
-  const widgetH = heightIn(room);
-  const sideH = heightIn(useSmallestRoom(room, rootRef)) - 2 * ROOT_PAD_Y;
+  const landscape = useWindowLandscape();
+  const locked = disabled ?? false;
+  const lastPlan = useRef<PlannedRoom | null>(null);
+  /** The plan made when the child could last answer. */
+  const openPlan = useRef<PlannedRoom | null>(null);
+  if (room && room.width > 0) {
+    const reserve = kMode ? RIGHT_ANSWER_PX : 0;
+    lastPlan.current = plannedRoom(openPlan.current, room, landscape, locked, reserve);
+    if (!locked || openPlan.current === null) openPlan.current = lastPlan.current;
+  }
+  const planned = lastPlan.current;
+  // The turn the arrangement on the screen was made for: the next one starts afresh.
+  const shownLandscape = useRef<boolean | null>(null);
+  const turned = shownLandscape.current !== null && shownLandscape.current !== planned?.landscape;
+  const smallest = useSmallestRoom(planned, rootRef, turned);
+  // Taken up once a drag or a move has ended, as the smallest one is.
+  const now = useSmallestRoom(planned, rootRef, true);
+  const waits = (taken: WidgetRoom | null) =>
+    taken?.width !== planned?.width || taken?.height !== planned?.height;
+  const held = waits(now);
+  if (planned && !held && !(turned && waits(smallest))) shownLandscape.current = planned.landscape;
+  const sideH = Math.min(MAT_H, heightIn(smallest));
   const headH = HEAD_H[prefs.ageMode];
-  const bodyH = widgetH - 2 * ROOT_PAD_Y - 2 * FRAME - headH - 2 * BODY_PAD;
+  const chrome = 2 * FRAME + headH + 2 * BODY_PAD;
   // Read mode's panel (the answer, the pad, "check"), from their sizes as mounted.
   const padRef = useRef<HTMLDivElement | null>(null);
   const blankRef = useRef<HTMLSpanElement | null>(null);
@@ -529,7 +624,7 @@ export function BaseTenBuildWidget({
   }));
   useLayoutEffect(() => {
     const r = blankRef.current?.getBoundingClientRect();
-    if (!r) return;
+    if (!r || r.width === 0) return; // not laid out: a hidden part measures nothing
     const next = { w: Math.ceil(r.width), h: Math.ceil(r.height) };
     setBlank((b) => (b.w === next.w && b.h === next.h ? b : next));
   });
@@ -570,6 +665,7 @@ export function BaseTenBuildWidget({
     });
     const tiles = trayKinds.map((k) => box(`[data-m="tile-${k}"]`));
     const check = box('[data-m="check"]');
+    if (!check || check.width === 0) return; // not laid out: a hidden part measures nothing
     const next: SideSizes = {
       pileW: tiles[0]?.width ?? 0,
       tileH: tiles.map((r) => r?.height ?? 0),
@@ -584,8 +680,8 @@ export function BaseTenBuildWidget({
             }
           : null,
       chips,
-      checkW: check?.width ?? 0,
-      checkH: check?.height ?? 0,
+      checkW: check.width,
+      checkH: check.height,
     };
     setMeasured((prev) => (prev && JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
   };
@@ -627,12 +723,13 @@ export function BaseTenBuildWidget({
     }),
   };
   const baseSideMin = kMode ? 150 : 156;
-  const matInput = {
+  const matInput: PlanInput['mat'] = {
     units: disks ? diskCandidates() : unitCandidates(kMode),
     disks,
     // Half a px of slack: computed widths are fractional.
-    width: avail - 0.5,
-    height: bodyH,
+    width: (held && now ? now.width : avail) - 0.5,
+    height: Math.min(MAT_H, heightIn(now)) - chrome,
+    path: read || disks ? undefined : pathCounts(config),
     gutter,
     columnPad: COL_PAD,
     frame: FRAME + INSET,
@@ -645,10 +742,29 @@ export function BaseTenBuildWidget({
         read ? 0 : TARGET_PX[prefs.ageMode].min + 2 * GRAB_INSET - 2 * COL_PAD,
       ),
   };
-  planInput.current = {
-    mat: matInput,
-    side: read ? { fixed: padSide } : { spec: sideSpec, min: baseSideMin },
-  };
+  // Chosen for the mats the item leads to, not for the one on screen.
+  const arranged: Arrangement = read
+    ? { shape: null, input: { mat: matInput, side: { fixed: padSide } } }
+    : arrange(
+        {
+          mat: matInput,
+          spec: sideSpec,
+          min: baseSideMin,
+          height: heightIn(now),
+          smallest: {
+            width: Math.min(matInput.width, (smallest?.width ?? avail) - 0.5),
+            height: heightIn(smallest),
+          },
+          matMax: MAT_H,
+          chrome,
+        },
+        columnKinds(config, startPieces(config)),
+        disks ? diskPlan : startPieces(config),
+      );
+  const shape = arranged.shape;
+  planInput.current = arranged.input;
+  // The mat is drawn in the whole room (the height kept free above is not taken from it).
+  const bodyH = (arranged.matHeight ?? Math.min(MAT_H, heightIn(held ? now : room))) - chrome;
   // Disks keep one size through the item: the mat is planned for the fullest columns its start
   // and its answer need (a mat the child fills further is planned again, as it is).
   const planCounts = disks
@@ -1061,9 +1177,17 @@ export function BaseTenBuildWidget({
     },
   });
 
-  // The pad's room (and the blank's width) comes from the picture's kinds, never the answer's length:
-  // five digits when cubes are shown (up to 11 389 within MAT_MAX), else four (up to 2389).
-  const maxDigits = (config.prebuilt?.thousands ?? 0) > 0 ? 5 : 4;
+  // The digits the pad takes come from the picture's kinds, never the answer's length: five when
+  // cubes are shown (up to 11 389 within MAT_MAX), four with flats (up to 2389) or on the decimal
+  // mat, three for rods and units (up to 489). The blank is four digits wide at least, but
+  // where it stands beside the keys the mat needs the fourth one's width.
+  const maxDigits =
+    (config.prebuilt?.thousands ?? 0) > 0
+      ? 5
+      : decimal || (config.prebuilt?.hundreds ?? 0) > 0 || config.pieces.hundreds
+        ? 4
+        : 3;
+  const blankDigits = pad.beside ? maxDigits : Math.max(4, maxDigits);
   const onKey = (key: PadKey) => {
     if (!interactive) return;
     if (key === '.' && !decimal) return;
@@ -1308,8 +1432,9 @@ export function BaseTenBuildWidget({
   );
 
   const rootStyle = {
-    gridTemplateColumns: `minmax(0, 1fr) ${layout.sideWidth}px`,
-    columnGap: `${SIDE_GAP}px`,
+    gridTemplateColumns:
+      shape === 'below' ? 'minmax(0, 1fr)' : `minmax(0, 1fr) ${layout.sideWidth}px`,
+    gap: `${SIDE_GAP}px`,
     ...handRootStyle,
   } as CSSProperties;
 
@@ -1343,7 +1468,7 @@ export function BaseTenBuildWidget({
               ]
                 .filter(Boolean)
                 .join(' ')}
-              style={{ minWidth: `${maxDigits * 0.62 + 0.8}em` }}
+              style={{ minWidth: `${blankDigits * 0.62 + 0.8}em` }}
               data-state={disabled ? 'idle' : 'active'}
               data-empty={text === '' ? 'true' : undefined}
               aria-label={`${name}: ${text}`.trim()}
@@ -1377,8 +1502,15 @@ export function BaseTenBuildWidget({
 
   // The panel as it lays out at its width: balanced pile rows, the goal and chips (two to a row
   // when crowded), the goal large only when there is room (layout.ts sidePlan).
-  const plan = sidePlan(sideSpec, layout.sideWidth, side.crowded, side.split);
-  const pileCols = plan.pileCols;
+  const plan = sidePlan(
+    'spec' in arranged.input.side ? arranged.input.side.spec : sideSpec,
+    layout.sideWidth,
+    side.crowded,
+    side.split,
+  );
+  const across = shape === 'rows' || shape === 'below';
+  const pileCols = shape === null ? plan.pileCols : across ? Math.max(1, trayKinds.length) : 1;
+  const askCols = shape === null ? plan.askCols : shape === 'rows' && exactKinds.length > 0 ? 2 : 1;
   const ready = model.toResponse(state) !== null;
 
   // The goal card. `measure`: an inert copy for the side-panel measurer (no name, no handler).
@@ -1524,11 +1656,21 @@ export function BaseTenBuildWidget({
       style={rootStyle}
     >
       {work}
-      <div className="ni-btb__side" data-split={plan.split ? 'true' : undefined}>
+      <div
+        className="ni-btb__side"
+        data-split={shape === null && plan.split ? 'true' : undefined}
+        data-shape={shape ?? undefined}
+        data-low={arranged.head === undefined ? undefined : limitedAny ? 'tagged' : 'plain'}
+        style={
+          arranged.head === undefined
+            ? undefined
+            : ({ '--head': `${arranged.head}px` } as CSSProperties)
+        }
+      >
         {goalHidden ? null : (
-          <div className="ni-btb__ask" data-cols={plan.askCols === 2 ? '2' : undefined}>
-            {goalButton(plan.lg, false)}
-            {exactKinds.map((k) => chipButton(k, plan.askCols === 2, false))}
+          <div className="ni-btb__ask" data-cols={askCols === 2 ? '2' : undefined}>
+            {goalButton(shape === null && plan.lg, false)}
+            {exactKinds.map((k) => chipButton(k, askCols === 2, false))}
           </div>
         )}
         <div className="ni-btb__tray">

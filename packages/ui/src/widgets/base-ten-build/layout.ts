@@ -208,7 +208,10 @@ export interface MatLayout {
   matWidth: number;
   /** The side panel's width (px). */
   sideWidth: number;
-  /** False only if the pieces needed a unit below U_FLOOR (disks: a disk below DISK_FLOOR). */
+  /**
+   * False only if the pieces needed a unit below U_FLOOR (disks: a disk below DISK_FLOOR), or no one
+   * unit holds every mat of the item's `path`.
+   */
   fits: boolean;
   /**
    * True when the mat is wider than the room beside the side panel even at the smallest unit,
@@ -242,15 +245,26 @@ export interface MatLayoutInput {
   headerWidth: (kind: PieceKind) => number;
   /** Place-value disks: `units` are disk sizes, and every column lays its pieces in frames. */
   disks?: boolean;
+  /**
+   * The mats an item leads through, from its start to its answer (pathCounts). Every one of them
+   * and `counts` get the largest unit and the one packing that fit them all, so a piece keeps its
+   * size as the child builds. `counts` past what that unit holds is planned on its own.
+   */
+  path?: readonly Readonly<Record<PieceKind, number>>[];
+  /** An empty column is as wide as its header, with no room kept for a first piece. */
+  bare?: boolean;
 }
 
 /** The largest unit at which every column fits beside the side panel, and the plans that follow. */
 export function matLayout(input: MatLayoutInput): MatLayout {
   const { kinds, counts, width, height, gutter, columnPad, frame, gap, sideMin, sideMax } = input;
-  const attempt = (u: number, pack: Pack) => {
+  const attempt = (u: number, pack: Pack, of: MatLayoutInput['counts'] = counts) => {
     const columns: MatColumn[] = [];
     for (const kind of kinds) {
-      const plan = columnPlan(kind, counts[kind], u, height, pack, input.disks);
+      const plan =
+        input.bare && of[kind] === 0
+          ? { cols: 1, rows: 1, w: 0, h: 0 }
+          : columnPlan(kind, of[kind], u, height, pack, input.disks);
       if (plan === null) return null;
       columns.push({
         kind,
@@ -264,20 +278,32 @@ export function matLayout(input: MatLayoutInput): MatLayout {
       2 * frame;
     return { columns, matWidth };
   };
+  let pathFits = true;
   const finish = (u: number, pack: Pack, columns: MatColumn[], matWidth: number): MatLayout => ({
     u,
     orient: pack === 'loose' ? 'h' : 'v',
     columns,
     matWidth,
     sideWidth: Math.max(sideMin, Math.min(sideMax, width - matWidth - gap)),
-    fits: u >= (input.disks ? DISK_FLOOR : U_FLOOR),
+    fits: pathFits && u >= (input.disks ? DISK_FLOOR : U_FLOOR),
     overflow: false,
   });
-  const units = input.units.length > 0 ? input.units : [U_MIN];
-  const fitting = (u: number, pack: Pack) => {
-    const a = attempt(u, pack);
+  let units = input.units.length > 0 ? input.units : [U_MIN];
+  const fitting = (u: number, pack: Pack, of?: MatLayoutInput['counts']) => {
+    const a = attempt(u, pack, of);
     return a && a.matWidth + gap + sideMin <= width ? finish(u, pack, a.columns, a.matWidth) : null;
   };
+  const path = input.path ?? [];
+  if (path.length > 0) {
+    const one = units
+      .flatMap((u) => (['loose', 'compact'] as const).map((pack) => ({ u, pack })))
+      .find(({ u, pack }) => path.every((of) => fitting(u, pack, of) !== null));
+    if (one) {
+      const l = fitting(one.u, one.pack);
+      if (l) return l;
+      units = units.filter((u) => u <= one.u);
+    } else pathFits = false;
+  }
   // Disks sit in rows of five wherever those fit at DISK_ROWS_MIN or more; a mat too narrow for
   // that turns its fives upright (compact) if the disks are then larger.
   if (input.disks) {

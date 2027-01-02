@@ -2740,6 +2740,56 @@ export const PierSmallOnes39: Story = {
   tags: ['!visual'],
 };
 export const PierSmallAdd: Story = { ...pierMat(pierAdd, 'small', '- - -'), tags: ['!visual'] };
+/**
+ * 960 × 600, make 100 from 8 tens and 2 ones in K (CPS.10.t1, #331): the usual panel would leave the
+ * fullest mat half-size blocks, so the tray stands in one narrow column over Check. The blocks
+ * stay one size from the first tap to the hundred: the ones are made into a ten, the tens into 100.
+ */
+export const PierSmallMakeHundredK: Story = {
+  args: {
+    config: {
+      ...pierAdd,
+      target: 100,
+      prebuilt: { hundreds: 0, tens: 8, ones: 2 },
+    } satisfies Config,
+    tier: 'concrete',
+  },
+  globals: { ageMode: 'k', motion: 'reduced' },
+  // A fit check in a pier-sized room, not a look to keep a baseline of.
+  tags: ['!visual'],
+  render: inRoom('small'),
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await stableLayout(root);
+    const unit = () =>
+      root.querySelector<HTMLElement>('.ni-btb__work')?.style.getPropertyValue('--u');
+    const first = unit();
+    const fitsAtOneSize = async () => {
+      await expectFitsRoom(canvasElement, root, 'k', PIER_ACTIONS);
+      await expectTargetGaps(
+        shown(root, '.ni-btb__pile, .ni-btb__grab, .ni-btb__trade, .ni-btb__checkslot .ni-btn'),
+      );
+      await expect(root.querySelector('[data-fits="false"]')).toBeNull();
+      await expectUnit(root, 22);
+      await expect(unit()).toBe(first);
+      await expectNoOverlapFast(root);
+    };
+    await expect(root.querySelector('.ni-btb__side')).toHaveAttribute('data-shape', 'stack');
+    await fitsAtOneSize();
+    await tapPlace(root, 'tens', 1);
+    await tapPlace(root, 'ones', 8);
+    await expectMat(root, { tens: 9, ones: 10 });
+    await fitsAtOneSize();
+    await pressTrade(root, 'fuse-ones');
+    await expectMat(root, { tens: 10 });
+    await fitsAtOneSize();
+    await pressTrade(root, 'fuse-tens');
+    await expectMat(root, { hundreds: 1 });
+    await fitsAtOneSize();
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith(state({ hundreds: 1 }));
+  },
+};
 /** 960 × 600, read: the answer and Check beside the 64 px keys. */
 export const PierSmallRead: Story = {
   ...pierMat(pierRead, 'small', '- true 3x4'),
