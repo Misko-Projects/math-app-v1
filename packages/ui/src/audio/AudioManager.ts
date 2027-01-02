@@ -136,7 +136,7 @@ export const LOAD_TIMEOUT_MS = 5000;
 
 type LineRequest =
   | { kind: 'key'; key: NarrationKey; vars?: Record<string, string | number> }
-  | { kind: 'phrases'; parts: PhrasePart[]; helper: boolean }
+  | { kind: 'phrases'; parts: PhrasePart[]; helper: boolean; heardOnly: boolean }
   | { kind: 'text'; text: string; voice: NarrationVoice; helper: boolean };
 
 interface Line {
@@ -273,10 +273,15 @@ export class WebAudioManager implements AudioManager {
 
   sayPhrases(
     parts: ({ id: string } | { number: number })[],
-    opts?: { helper?: boolean },
+    opts?: { helper?: boolean; heardOnly?: boolean },
   ): Promise<void> {
     return this.#submit(
-      { kind: 'phrases', parts: [...parts], helper: opts?.helper === true },
+      {
+        kind: 'phrases',
+        parts: [...parts],
+        helper: opts?.helper === true,
+        heardOnly: opts?.heardOnly === true,
+      },
       true,
     );
   }
@@ -487,7 +492,11 @@ export class WebAudioManager implements AudioManager {
       this.#warnOnce('audio: narration.json is taking too long; a line was skipped');
       return null;
     }
-    if (request.kind === 'phrases') return planPhrases(narration, request.parts);
+    if (request.kind === 'phrases') {
+      const plan = planPhrases(narration, request.parts);
+      // Keep an assessed listening stimulus out of both playback paths' display text.
+      return request.heardOnly ? { ...plan, text: '' } : plan;
+    }
     const plan = planLine(narration, request.key, request.vars);
     if (!plan) this.#warnOnce(`audio: narration key "${request.key}" is not in narration.json`);
     return plan;

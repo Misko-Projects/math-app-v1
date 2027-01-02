@@ -2,13 +2,11 @@
 // obeys have a control (the owner's rule for #23: a control that is shown must work):
 // - child: session length, daily limit and quiet hours (`SessionController`, the resting screen),
 //   the weekly goal (`foldGoals`, the jar), the Rhythm Orchard's best-run marker
-//   (`timedChallenges`, `ghostShown`), "say numbers when tapped" (`speakOnTap`, `UiProvider`) and
+//   (`timedChallenges`, `ghostShown`), narration captions, "say numbers when tapped" (`speakOnTap`) and
 //   the motor settings, tap only and snap distance (`tapOnly`, `snapRadiusPx`: `ChildUi` gives
 //   them to `UiProvider`, which every drag in the game reads, 06 §7, #270);
 // - family: music, the three volumes and the voice speed (`AudioManager.applyFamilySettings`),
 //   and the time zone (weeks, quiet hours, the daily limit's day).
-// Captions and free building after a session are read by nothing yet, and no AI feature exists:
-// they have no control here.
 //
 // Saving writes the whole document (last writer wins per document, 02 §4.4): the save reads the
 // newest stored copy, changes the one field and writes it, so a change made since on this device
@@ -185,6 +183,7 @@ export function childHelp(grade: Grade, name: string) {
     speakOnTap: isK
       ? 'Tapping a number, coin or shape says its name, and buttons say their label.'
       : 'Tapping a number, coin or shape says its name.',
+    captions: `Show the words as the island speaks, even with the voice turned down. Written questions stay the same. ${d.captions ? 'On' : 'Off'} by default for ${g}.`,
     tapOnly:
       'Pieces move with two taps: one on the piece, one where it goes. Nothing in the game can be dragged, decorating included. Off at first.',
     snapRadiusPx: `How near its place a dragged piece must be let go to land there. Farther forgives a shaky hand. Used while dragging is on. Standard: ${d.snapRadiusPx} px.`,

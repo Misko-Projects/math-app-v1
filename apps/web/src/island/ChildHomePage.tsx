@@ -314,7 +314,10 @@ export function SunsetScreen({ child, session }: { child: ChildProfile; session:
       ?.focus({ preventScroll: true });
   }, []);
   return (
-    <div className="relative h-dvh min-h-[600px] w-full overflow-hidden" data-testid="sunset">
+    <div
+      className="ni-sunset relative h-dvh min-h-[600px] w-full overflow-hidden"
+      data-testid="sunset"
+    >
       <SunsetShore
         className="absolute inset-0 size-full"
         title="The sun sets over the sea behind the island."

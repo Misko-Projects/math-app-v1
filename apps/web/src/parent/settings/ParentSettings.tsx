@@ -175,6 +175,12 @@ function ChildPanel({
             on={value.speakOnTap}
             onChange={(on) => set('say numbers when tapped', { speakOnTap: on })}
           />
+          <Switch
+            label="Narration captions"
+            hint={help.captions}
+            on={value.captions}
+            onChange={(on) => set('narration captions', { captions: on })}
+          />
         </Group>
         <Group title="Moving pieces">
           <Switch

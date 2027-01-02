@@ -20,6 +20,7 @@ import {
 } from 'react';
 import { DataProvider, useSettings } from '@/data/hooks';
 import type { AppServices } from './boot/boot';
+import { NarrationCaption } from './NarrationCaption';
 import { SessionProvider } from './session/SessionProvider';
 
 const ServicesContext = createContext<AppServices | null>(null);
@@ -59,7 +60,7 @@ function useNarrationResolver(services: AppServices) {
 
 /**
  * A child's stored settings (02 §5.8 `ChildSettings`), read live; undefined until loaded and
- * without a child. `ChildUi` reads `speakOnTap`, `tapOnly` and `snapRadiusPx` here; the Rhythm
+ * without a child. `ChildUi` reads `captions`, `speakOnTap`, `tapOnly` and `snapRadiusPx` here; the Rhythm
  * Orchard, `timedChallenges`. Right after a switch to another child it is undefined until that
  * child's settings are read: never the previous child's.
  */
@@ -115,6 +116,13 @@ export function ChildUi({
       audio={services.audio}
       narrationText={narrationText}
     >
+      {childId && (
+        <NarrationCaption
+          key={childId}
+          audio={services.audio}
+          enabled={settings?.captions === true}
+        />
+      )}
       <GuideProvider guide={guide}>{children}</GuideProvider>
     </UiProvider>
   );

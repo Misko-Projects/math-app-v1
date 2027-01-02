@@ -229,7 +229,7 @@ export function ExpandedFormWidget({
   const model = requireModel();
   const t = useNarrationText();
   const group = config.groupThousands === true;
-  const { say, sayNumber } = useSpeech();
+  const { say, sayNumber, audio } = useSpeech();
   const { speakOnTap, ageMode } = useUiPreferences();
   const reduced = useReducedMotion();
   const rawTrace = useInteractionTrace(onInteract);
@@ -459,7 +459,7 @@ export function ExpandedFormWidget({
     if (!interactive) return;
     trace('tap', 'hear');
     setInvite(null);
-    sayNumber(config.target);
+    void audio?.sayPhrases([{ number: config.target }], { heardOnly: true }).catch(() => {});
   };
 
   const clearBlank = (i: number) => {

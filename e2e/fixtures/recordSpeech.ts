@@ -2,11 +2,12 @@ import type { Page } from '@playwright/test';
 
 /**
  * Headless Chromium has no voices: one local English voice (and a plain utterance that takes it)
- * makes the Web Speech path available; every utterance is recorded in order and ends at once.
+ * makes the Web Speech path available; every utterance is recorded in order and ends at once
+ * unless held for a caption check. A held line ends on the spec's signal.
  * Returns a reader of what was said. Call before the page loads.
  */
-export async function recordSpeech(page: Page): Promise<() => Promise<string[]>> {
-  await page.addInitScript(() => {
+export async function recordSpeech(page: Page, hold = false): Promise<() => Promise<string[]>> {
+  await page.addInitScript((held) => {
     const said: string[] = [];
     (window as unknown as { __said: string[] }).__said = said;
     const synth = window.speechSynthesis;
@@ -37,9 +38,11 @@ export async function recordSpeech(page: Page): Promise<() => Promise<string[]>>
     synth.speak = (u: SpeechSynthesisUtterance) => {
       const utterance = u as unknown as Utterance;
       said.push(utterance.text);
-      setTimeout(() => utterance.onend?.(), 0);
+      if (held && utterance.text.trim()) {
+        window.addEventListener('finish-speech', () => utterance.onend?.(), { once: true });
+      } else setTimeout(() => utterance.onend?.(), 0);
     };
-  });
+  }, hold);
   return () => page.evaluate(() => [...(window as unknown as { __said: string[] }).__said]);
 }
 
