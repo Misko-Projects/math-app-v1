@@ -42,10 +42,10 @@ function Probe() {
   return <p>probe</p>;
 }
 
-export const produce = (app: AppServices, materials: Recipe, childId = CHILD_K) =>
+export const produce = (app: AppServices, materials: Recipe, childId = CHILD_K, requestId = 'r0') =>
   app.store.append(
     'material.produced',
-    { sessionId: 's0', requestId: 'r0', workshopId: 'practice-pier', materials },
+    { sessionId: 's0', requestId, workshopId: 'practice-pier', materials },
     { childId },
   );
 export const spend = (app: AppServices, materials: Recipe) =>
@@ -141,11 +141,12 @@ export async function deliver(
   await screen.findByText('probe');
   // Not there yet as the request ends; the next menu has it.
   if (late && hubNow.current) hubNow.current.lamp.current = null;
-  await act(async () => void (await produce(app, materials)));
-  const lighthouse = await hubNow.current?.lamp.current?.delivered(materials).catch(() => null);
+  const requestId = `r-${Math.random()}`;
+  await act(async () => void (await produce(app, materials, CHILD_K, requestId)));
+  const lighthouse = await hubNow.current?.lamp.current?.delivered(requestId, materials);
   act(() =>
     hubNow.current?.complete({
-      requestId: `r-${Math.random()}`,
+      requestId,
       materials,
       decor: [],
       ...(road !== undefined ? { road } : {}),

@@ -267,7 +267,7 @@ function OwnedRequest({ child, session, request }: HostedProps) {
         : undefined;
       const result = requestResult(request.id, summary?.materials ?? {}, decor, laid);
       // What it did for the Lighthouse (#369), when that code is here: it is never waited for.
-      const lighthouse = await lamp.current?.delivered(result.materials);
+      const lighthouse = await lamp.current?.delivered(request.id, result.materials);
       complete({
         ...result,
         ...(moments ? { moments } : {}),

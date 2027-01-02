@@ -28,12 +28,19 @@ const FADE = 'linear-gradient(90deg, transparent, #000 32%, #000 68%, transparen
 /** Just before the step ends by itself: from here the line may finish, as every line does. */
 const ENDING_MS = CONSTRUCTION_MS - 100;
 
-/** The lamp of the construction step that runs, while that is the Lighthouse's. */
+/**
+ * The lamp of the construction step that runs, while that is the Lighthouse's. A step that was
+ * running already when this came (its code was late) keeps the hammer to its end: the lamp's times
+ * count from the step's start.
+ */
 export function StepReveal({
   step,
   ...lamp
 }: ComponentProps<typeof LighthouseReveal> & { step: Construction | null }) {
-  return step?.instanceId === LIGHTHOUSE ? <LighthouseReveal {...lamp} /> : null;
+  const [running] = useState(step);
+  return step?.instanceId === LIGHTHOUSE && step !== running ? (
+    <LighthouseReveal {...lamp} />
+  ) : null;
 }
 
 export function LighthouseReveal({

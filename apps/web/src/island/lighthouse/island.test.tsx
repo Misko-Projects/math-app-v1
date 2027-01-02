@@ -239,8 +239,8 @@ describe('what came back', () => {
     await screen.findByText('probe');
     const hub = hubNow.current;
     await act(async () => void (await home.router.navigate('/')));
-    await act(async () => void (await produce(home.app, { light: 4 })));
-    const lighthouse = await hub?.lamp.current?.delivered({ light: 4 });
+    await act(async () => void (await produce(home.app, { light: 4 }, CHILD_K, 'gone')));
+    const lighthouse = await hub?.lamp.current?.delivered('gone', { light: 4 });
     act(() => hub?.complete({ requestId: 'gone', materials: { light: 4 }, decor: [], lighthouse }));
     home.said.length = 0;
     const seen: string[] = [];
@@ -274,14 +274,14 @@ describe('what came back', () => {
     const facts = { skillAtLeast: () => true } as unknown as UnlockFacts;
     const { gameData } = fixtureContent();
     const store = { island: closed, inventory: closed };
-    const lamp = actual.createLamp(store, gameData, async () => facts, CHILD_K);
-    expect(await lamp.delivered({ light: 4 })).toBeNull();
+    const lamp = actual.createLamp(store, gameData, async () => facts);
+    expect(await lamp.delivered('r1', { light: 4 })).toBeNull();
   });
 
   it('the menu shows all the same when the children cannot be read', async () => {
     const actual = await vi.importActual<typeof import('.')>('.');
-    vi.mocked(createLamp).mockImplementation((store, gameData, _facts, id) =>
-      actual.createLamp(store, gameData, () => Promise.reject(new Error('closed')), id),
+    vi.mocked(createLamp).mockImplementation((store, gameData) =>
+      actual.createLamp(store, gameData, () => Promise.reject(new Error('closed'))),
     );
     await planMakes({ light: 4 });
     await renderIsland({ stone: 10 });

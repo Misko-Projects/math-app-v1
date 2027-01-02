@@ -56,7 +56,9 @@ describe('what a request earned while its island was gone (#376)', () => {
     const shows = result({ lighthouse });
     expect(together(shows, later as RequestResult).lighthouse).toBe(lighthouse);
     expect(together(shows, result({ lighthouse: null })).lighthouse).toBe(lighthouse);
-    expect(together(result({}), shows).lighthouse).toBe(lighthouse);
+    expect(together(result({}), shows).lighthouse).toEqual(lighthouse);
+    // Two that helped are one box: the later one knows of the first.
+    expect(together(shows, shows).lighthouse).toEqual({ ...lighthouse, before: lighthouse });
   });
 
   it('brings only what no island has shown', async () => {

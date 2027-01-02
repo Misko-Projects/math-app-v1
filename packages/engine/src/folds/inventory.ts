@@ -31,11 +31,12 @@ export type EngineInventoryState = InventoryState & {
   _moves?: true;
   /** The buildings whose level-1 price was charged, by instance id. */
   _paid?: Record<string, true>;
-  /** The units in stock, oldest first, in runs by who made them (null: nobody the log names). */
+  /** The units in stock, oldest first, by the request that made them. */
   _lots?: Record<MaterialId, Lot[]>;
 };
 
-type Lot = [maker: ChildId | null, units: number];
+/** `maker` null: nobody the log names. */
+type Lot = [maker: ChildId | null, units: number, requestId: string | null];
 
 export function initInventory(): EngineInventoryState {
   return { materials: {}, producedByChild: {}, projectMakers: {} };
@@ -60,11 +61,11 @@ export function take(state: EngineInventoryState, cost: Recipe) {
   for (const [m, n] of amounts(cost)) {
     let owed = n;
     materials[m] = Math.max(0, (own(materials, m) ?? 0) - n);
-    _lots[m] = (own(_lots, m) ?? []).flatMap(([maker, units]): Lot[] => {
+    _lots[m] = (own(_lots, m) ?? []).flatMap(([maker, units, request]): Lot[] => {
       const used = Math.min(owed, units);
       owed -= used;
       if (used > 0 && maker !== null) makers.add(maker);
-      return used < units ? [[maker, units - used]] : [];
+      return used < units ? [[maker, units - used, request]] : [];
     });
   }
   return { left: { materials, _lots }, makers: [...makers].sort() };
@@ -92,10 +93,7 @@ export function applyInventoryEvent(
     const _lots = { ...state._lots };
     for (const [m, n] of produced) {
       materials[m] = (own(materials, m) ?? 0) + n;
-      const lots = own(_lots, m) ?? [];
-      const last = lots.at(-1);
-      _lots[m] =
-        last?.[0] === maker ? [...lots.slice(0, -1), [maker, last[1] + n]] : [...lots, [maker, n]];
+      _lots[m] = [...(own(_lots, m) ?? []), [maker, n, e.payload.requestId]];
     }
     let producedByChild = state.producedByChild;
     if (maker !== null) {
@@ -124,7 +122,7 @@ export function applyInventoryEvent(
       projectMakers: mapValues(state.projectMakers, (ids) => ids.filter((id) => id !== key)),
       // What they made stays in the Storehouse, as nobody's.
       _lots: mapValues(state._lots ?? {}, (lots) =>
-        lots.map(([maker, units]): Lot => [maker === key ? null : maker, units]),
+        lots.map(([maker, ...lot]): Lot => [maker === key ? null : maker, ...lot]),
       ),
       _deleted: [...(state._deleted ?? []), key].sort(),
     };

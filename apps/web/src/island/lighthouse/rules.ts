@@ -90,22 +90,19 @@ export interface Delivery {
 }
 
 /**
- * What `by`'s delivery did for the Lighthouse, by what is in the Storehouse now: null when `brought`
- * (what really arrived) is no part of what lies there for it. What is left of it: the oldest units
- * go first, so of what this child still has in stock, all but what it made `since`. Nothing that was
- * spent and made again meanwhile is it, whoever made it.
+ * What a delivery did for the Lighthouse, by what is in the Storehouse now: null when `brought`
+ * (what really arrived) is no part of what lies there for it. What is left of it are the units its
+ * own `requests` made that no cost has taken: what was made again meanwhile is not it, whoever did.
  */
 export function deliveryOf(
   card: BuildCard | null,
   inventory: InventoryState,
   brought: Recipe,
-  by: ChildId,
-  since: Recipe = {},
+  requests: readonly string[],
 ): Delivery | null {
   if (!card) return null;
   const helped = card.needs.some(({ materialId, have, need }) => {
-    const mine = unitsLeft(inventory, by, materialId) - (since[materialId] ?? 0);
-    const left = Math.min(brought[materialId] ?? 0, Math.max(0, mine));
+    const left = Math.min(brought[materialId] ?? 0, unitsLeft(inventory, requests, materialId));
     return have > Math.min(need, (inventory.materials[materialId] ?? 0) - left);
   });
   if (!helped) return null;

@@ -5,11 +5,9 @@
 
 import type { UnlockFacts } from '@number-island/engine/shell';
 import type {
-  ChildId,
   GameData,
   InventoryState,
   IslandState,
-  MaterialId,
   NarrationKey,
   Recipe,
 } from '@number-island/shared';
@@ -28,18 +26,28 @@ export type Shown = Delivery & { Plan: typeof LighthousePlan };
 
 /** The same as it arrived. */
 export interface Arrived extends Shown {
+  request: string;
+  /** What arrived before it and shows in the same box (`handover.ts`). */
+  before?: Arrived | null | undefined;
   /** By this island and Storehouse, for all that came; as it arrived while they are not read. */
   now(
+    this: Arrived,
     island: IslandState | undefined,
     inventory: InventoryState | undefined,
     brought: Recipe,
   ): Shown | null;
 }
 
+/** The requests whose goods show in one box. */
+const requestsOf = (arrived: Arrived): string[] => [
+  arrived.request,
+  ...(arrived.before ? requestsOf(arrived.before) : []),
+];
+
 export interface Lamp {
   Reveal: typeof StepReveal;
   /** What `brought` did, by what is stored now: for a request just written. Null if unknown. */
-  delivered(brought: Recipe): Promise<Arrived | null>;
+  delivered(request: string, brought: Recipe): Promise<Arrived | null>;
   /** The one card of a new menu that says why, if any: its words by its request's id. */
   words(island: IslandState, inventory: InventoryState, ...menu: Menu): Promise<Words>;
 }
@@ -49,14 +57,10 @@ export function createLamp(
   store: Pick<DataStore, 'island' | 'inventory'>,
   gameData: GameData,
   facts: () => Promise<UnlockFacts>,
-  childId: ChildId,
 ): Lamp {
-  /** All this child ever made, by this Storehouse. */
-  const made = (inventory: InventoryState): Recipe =>
-    inventory.producedByChild[childId.toLowerCase() as ChildId] ?? {};
   return {
     Reveal: StepReveal,
-    delivered: async (brought) => {
+    delivered: async (request, brought) => {
       try {
         const [learners, land, stock] = await Promise.all([
           facts(),
@@ -67,30 +71,25 @@ export function createLamp(
           island: IslandState,
           inventory: InventoryState,
           all: Recipe,
-          since?: Recipe,
+          requests: readonly string[],
         ): Shown | null => {
           const card = openPlan({ gameData, island, inventory, learners });
-          const did = deliveryOf(card, inventory, all, childId, since);
+          const did = deliveryOf(card, inventory, all, requests);
           return did && { ...did, Plan: LighthousePlan };
         };
-        const arrived = delivery(land, stock, brought);
+        const arrived = delivery(land, stock, brought, [request]);
         if (!arrived) return null;
-        const before = made(stock);
         // The island asks at every render: the last answer is kept while nothing has changed.
         let asked: readonly unknown[] = [];
         let answer: Shown | null = arrived;
         return {
           ...arrived,
-          now: (...by) => {
+          request,
+          now(...by) {
             const [island, inventory, all] = by;
             if (!island || !inventory) return answer;
-            if (by.some((x, i) => x !== asked[i])) {
-              const since = Object.entries(made(inventory)).map(([m, n]) => [
-                m,
-                Math.max(0, (n ?? 0) - (before[m as MaterialId] ?? 0)),
-              ]);
-              answer = delivery(island, inventory, all, Object.fromEntries(since));
-            }
+            if (by.some((x, i) => x !== asked[i]))
+              answer = delivery(island, inventory, all, requestsOf(this));
             asked = by;
             return answer;
           },

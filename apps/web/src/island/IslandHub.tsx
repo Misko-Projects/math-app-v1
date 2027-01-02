@@ -691,7 +691,7 @@ export function IslandHub({
     (async () => {
       if ((await store.island()).buildings.lighthouse) return;
       const { createLamp } = await import('./lighthouse');
-      lamp = createLamp(store, gameData, learnerFacts, child.id);
+      lamp = createLamp(store, gameData, learnerFacts);
       hub.lamp.current = lamp;
     })().catch(() => {});
     (async () => {

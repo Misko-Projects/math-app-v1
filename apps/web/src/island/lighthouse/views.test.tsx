@@ -7,9 +7,10 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHILD_G2, CHILD_K, fixtureContent, profile } from '@/data/store.test-support';
 import { buildClock, CONSTRUCTION_MS, manualClock } from '../building/clock';
+import type { Construction } from '../building/useIslandBuild';
 import { familyMembers } from '../shared/family';
 import { LighthousePlan } from './LighthousePlan';
-import { HAMMER_MS, LighthouseReveal } from './LighthouseReveal';
+import { HAMMER_MS, LighthouseReveal, StepReveal } from './LighthouseReveal';
 import type { Delivery } from './rules';
 
 const { gameData } = fixtureContent();
@@ -148,6 +149,32 @@ describe('the lamp', () => {
     const badges = [...(lamp()?.querySelectorAll('[data-badge]') ?? [])];
     expect(badges.map((b) => b.getAttribute('data-badge'))).toEqual([CHILD_G2]);
     expect(lamp()?.getAttribute('aria-label')).toBe('ui.project.lighthouse.up Moss');
+  });
+
+  it('its code comes while the step runs: that step keeps the hammer, the next one has the lamp', async () => {
+    const steps = [0, 1].map((x) => ({ instanceId: 'lighthouse', plot: [x, 0] }) as Construction);
+    const at = (step: Construction | null | undefined) =>
+      ui(
+        <StepReveal
+          step={step ?? null}
+          audio={audio as unknown as AudioManager}
+          island={{ buildings: { lighthouse: { level: 1 } } } as unknown as IslandState}
+          inventory={{ projectMakers: { lighthouse: [CHILD_K] } }}
+          members={members}
+          cut={cut}
+        />,
+      );
+    const view = render(at(steps[0]));
+    await pass(CONSTRUCTION_MS);
+    expect(lamp()).toBeNull();
+    expect(audio.say).not.toHaveBeenCalled();
+    view.rerender(at(null));
+    view.rerender(at(steps[1]));
+    await pass(HAMMER_MS);
+    expect(lamp()).not.toBeNull();
+    // Another building's step has none.
+    view.rerender(at({ ...steps[1], instanceId: 'shell-cottage' } as Construction));
+    expect(lamp()).toBeNull();
   });
 
   it('skipped in the last moment before the step ends: its words end too', async () => {

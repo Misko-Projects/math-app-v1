@@ -14,6 +14,8 @@ import { describe, expect, it } from 'vitest';
 import { fixtureContent } from '@/data/store.test-support';
 import type { ActivityCue } from '../activityCue';
 import type { BuildCard } from '../building/rules';
+import { together } from '../handover';
+import { createLamp } from '.';
 import { deliveryOf, type Family, openPlan, reasonFor } from './rules';
 
 const A = '019a0000-0000-7000-8000-00000000c001';
@@ -36,10 +38,16 @@ const event = (type: string, payload: unknown, at: number, childId: string | nul
     contentVersion: 'test',
   } as AnyEventEnvelope;
 };
+/** Its request: `r<at>`, and `r<at>b` when B made it. */
 const made = (at: number, childId: string | null, materials: Recipe) =>
   event(
     'material.produced',
-    { sessionId: null, requestId: null, workshopId: null, materials },
+    {
+      sessionId: null,
+      requestId: `r${at}${childId === B ? 'b' : ''}`,
+      workshopId: null,
+      materials,
+    },
     at,
     childId,
   );
@@ -69,11 +77,10 @@ const delivery = (
   events: AnyEventEnvelope[],
   brought: Recipe,
   more: Partial<Family> = {},
-  by: string = A,
-  since?: Recipe,
+  from = 'r0',
 ) => {
   const f = family(events, more);
-  return deliveryOf(openPlan(f), f.inventory, brought, by, since);
+  return deliveryOf(openPlan(f), f.inventory, brought, [from]);
 };
 const stages = (d: ReturnType<typeof delivery>) =>
   d && Object.fromEntries(d.stages.map((s) => [s.materialId, s.stage]));
@@ -99,6 +106,8 @@ describe('what a delivery changed', () => {
     name: string;
     events: () => AnyEventEnvelope[];
     brought: Recipe;
+    /** The request that brought it. */
+    from?: string;
     want: { line: string; stages: Record<MaterialId, string>; makers: string[] } | null;
   }[] = [
     {
@@ -115,12 +124,14 @@ describe('what a delivery changed', () => {
       name: 'one child alone brings the last of it',
       events: () => [made(0, A, { stone: 10, light: 6, plank: 10 }), made(1, A, { light: 4 })],
       brought: { light: 4 },
+      from: 'r1',
       want: { line: ALL, stages: { stone: 'here', light: 'here', plank: 'here' }, makers: [A] },
     },
     {
       name: 'unequal help: each child once, in the same order whoever gave more',
       events: () => [made(0, B, { stone: 10, light: 9 }), made(1, A, { light: 1 })],
       brought: { light: 1 },
+      from: 'r1',
       want: {
         line: MORE,
         stages: { stone: 'here', light: 'here', plank: 'waiting' },
@@ -135,6 +146,7 @@ describe('what a delivery changed', () => {
         made(5, B, { light: 4 }),
       ],
       brought: { light: 4 },
+      from: 'r5',
       want: { line: ALL, stages: { stone: 'here', light: 'here', plank: 'here' }, makers: [A, B] },
     },
     {
@@ -166,6 +178,23 @@ describe('what a delivery changed', () => {
       },
     },
     {
+      name: 'a sibling spends all of it and the same child makes as much again: nor is that',
+      events: () => [made(0, A, { light: 4 }), spent(1, { light: 4 }), made(2, A, { light: 4 })],
+      brought: { light: 4 },
+      want: null,
+    },
+    {
+      name: 'an older request of the same child was spent: this one is all there',
+      events: () => [made(0, A, { light: 4 }), spent(1, { light: 4 }), made(2, A, { light: 4 })],
+      brought: { light: 4 },
+      from: 'r2',
+      want: {
+        line: MORE,
+        stages: { stone: 'waiting', light: 'begun', plank: 'waiting' },
+        makers: [A],
+      },
+    },
+    {
       name: 'there was enough already',
       events: () => [made(0, A, { light: 14 })],
       brought: { light: 4 },
@@ -187,6 +216,7 @@ describe('what a delivery changed', () => {
       name: 'older stock nobody is named for',
       events: () => [made(0, null, { light: 4 }), made(1, A, { light: 4 })],
       brought: { light: 4 },
+      from: 'r1',
       want: {
         line: MORE,
         stages: { stone: 'waiting', light: 'begun', plank: 'waiting' },
@@ -194,22 +224,13 @@ describe('what a delivery changed', () => {
       },
     },
   ];
-  it.each(cases)('$name', ({ events, brought, want }) => {
-    const got = delivery(events(), brought);
+  it.each(cases)('$name', ({ events, brought, from, want }) => {
+    const got = delivery(events(), brought, {}, from);
     if (!want) return expect(got).toBeNull();
     expect(got).toMatchObject({ line: want.line, makers: want.makers });
     expect(stages(got)).toEqual(want.stages);
   });
 
-  it('what the same child made since is not it, by how much is left', () => {
-    const events = [made(0, A, { light: 4 }), spent(1, { light: 3 }), made(2, A, { light: 3 })];
-    // One of the four is left: it still helps, and the other three are another request's.
-    expect(stages(delivery(events, { light: 4 }, {}, A, { light: 3 }))).toMatchObject({
-      light: 'begun',
-    });
-    const gone = [made(0, A, { light: 4 }), spent(1, { light: 4 }), made(2, A, { light: 4 })];
-    expect(delivery(gone, { light: 4 }, {}, A, { light: 4 })).toBeNull();
-  });
   it('is nothing while the Lighthouse is locked, and once it stands', () => {
     const events = [made(0, A, { light: 4 })];
     for (const island of [initIsland(gameData), standing('ten-boat-dock', 'lighthouse')])
@@ -223,9 +244,56 @@ describe('what a delivery changed', () => {
       spent(2, { light: 2 }),
       made(3, B, { plank: 2 }),
     ];
-    const want = delivery(events, { plank: 2 }, {}, B);
+    const want = delivery(events, { plank: 2 }, {}, 'r3b');
     expect(want?.makers).toEqual([A, B]);
-    expect(delivery([...events].reverse(), { plank: 2 }, {}, B)).toEqual(want);
+    expect(delivery([...events].reverse(), { plank: 2 }, {}, 'r3b')).toEqual(want);
+  });
+});
+
+describe('what came back, as the tablets sync', () => {
+  const island = standing('ten-boat-dock');
+  /** What `request` did, by the log as it is when the request ends. */
+  const ended = (log: AnyEventEnvelope[], request: string) =>
+    createLamp(
+      { island: async () => island, inventory: async () => foldInventory(log) },
+      gameData,
+      async () => learners,
+    ).delivered(request, { light: 4 });
+  const older = made(0, A, { light: 4 });
+  const spend = spent(1, { light: 4 });
+  const newer = made(2, A, { light: 4 });
+
+  it('an older request and its spending come in later: what came back is still there', async () => {
+    const arrived = await ended([newer], 'r2');
+    const now = arrived?.now(island, foldInventory([older, spend, newer]), { light: 4 });
+    expect(stages(now ?? null)?.light).toBe('begun');
+  });
+
+  it('it was spent, and made again, before the request had ended: nothing is claimed', async () => {
+    expect(await ended([older, spend, newer], 'r0')).toBeNull();
+  });
+
+  it('it is spent, and made again, while it shows: the claim goes', async () => {
+    const arrived = await ended([older], 'r0');
+    expect(arrived?.now(island, foldInventory([older]), { light: 4 })).not.toBeNull();
+    expect(arrived?.now(island, foldInventory([older, spend, newer]), { light: 4 })).toBeNull();
+  });
+
+  it('two requests in one box: as long as the units of either are there', async () => {
+    const first = made(3, A, { light: 4 });
+    // By another tablet's clock the later one is older, so its units are spent first.
+    const later = made(2, A, { light: 4 });
+    const a = await ended([first], 'r3');
+    const b = await ended([first, later], 'r2');
+    const both = together(
+      { requestId: 'r3', materials: { light: 4 }, decor: [], lighthouse: a },
+      { requestId: 'r2', materials: { light: 4 }, decor: [], lighthouse: b },
+    );
+    const stock = foldInventory([later, first, spent(4, { light: 4 })]);
+    expect(b?.now(island, stock, { light: 4 })).toBeNull();
+    expect(stages(both.lighthouse?.now(island, stock, both.materials) ?? null)?.light).toBe(
+      'begun',
+    );
   });
 });
 
