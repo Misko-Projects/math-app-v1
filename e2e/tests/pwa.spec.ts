@@ -1,7 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
 
 // The PWA (W00, 02 §1, 06 §1, §8): an installable manifest with PNG icons, and a service worker
-// that precaches the shell, the content JSON and the narration audio so the app starts offline.
+// that precaches the shell, the content JSON and the narration manifest so the app starts offline.
+// The narration clips are warmed after launch instead: narration-warmup.spec.ts.
 
 interface ManifestIcon {
   src: string;
@@ -38,8 +39,8 @@ function pngSize(png: Buffer): { width: number; height: number } {
 }
 
 test.describe('PWA', () => {
-  // Installing the worker precaches ~1,000 files (mostly narration clips), which takes 10–20 s
-  // against `wrangler dev`; the default 30 s test timeout leaves too little headroom on CI.
+  // Installing the worker precaches the shell and the content (~200 files) from `wrangler dev`,
+  // one at a time: seconds here, more on a busy CI machine.
   test.describe.configure({ timeout: 90_000 });
 
   test('links an installable manifest with PNG icons that load', async ({ page, browserName }) => {
@@ -116,27 +117,13 @@ test.describe('PWA', () => {
       .toBe('activated');
   });
 
-  test('boots offline from the precache: shell, content, narration and deep links', async ({
+  test('boots offline from the precache: shell, content, narration manifest and deep links', async ({
     page,
     context,
   }) => {
     await openControlled(page);
-    // Narration clips are not precached (02 §6): the page warms them into their own cache after
-    // launch. Wait for that to finish (every clip the manifest names is cached), not for a time.
-    await expect
-      .poll(
-        () =>
-          page.evaluate(async () => {
-            const audio = (await (await fetch('/audio/manifest.json')).json()) as {
-              clips: Record<string, { file: string }>;
-            };
-            const cache = await caches.open('ni-audio-v1');
-            const cached = new Set((await cache.keys()).map((r) => new URL(r.url).pathname));
-            return Object.values(audio.clips).filter((c) => !cached.has(`/audio/${c.file}`)).length;
-          }),
-        { timeout: 90_000, intervals: [1_000] },
-      )
-      .toBe(0);
+    // Offline from the first launch (02 §6), as soon as the worker has the page: the narration clips
+    // are still being fetched then, and none of this may need them.
     await context.setOffline(true);
 
     const content: { path: string; status: number; fromServiceWorker: boolean }[] = [];
@@ -166,8 +153,6 @@ test.describe('PWA', () => {
     const offline = await page.evaluate(async () => {
       const manifestRes = await fetch('/audio/manifest.json');
       const audio = (await manifestRes.json()) as { clips: Record<string, { file: string }> };
-      const files = [...new Set(Object.values(audio.clips).map((c) => c.file))];
-      const clip = await fetch(`/audio/${files[0]}`);
       const cached = new Set<string>();
       const precachedAudio: string[] = [];
       for (const name of await caches.keys()) {
@@ -187,24 +172,16 @@ test.describe('PWA', () => {
         api = 'network error';
       }
       return {
-        clipOk: clip.ok,
-        clipType: clip.headers.get('content-type'),
-        clipBytes: (await clip.arrayBuffer()).byteLength,
-        missingClips: files.filter((f) => !cached.has(`/audio/${f}`)),
-        clipCount: files.length,
+        clipCount: Object.keys(audio.clips).length,
         precachedAudio,
         cachedApi: [...cached].filter((p) => p.startsWith('/api/')),
         api,
       };
     });
-    // Narration audio: the manifest is precached and every clip is in the warmed audio cache.
+    // Narration audio: the manifest is precached.
     expect(offline.clipCount).toBeGreaterThan(0);
-    expect(offline.missingClips).toEqual([]);
     // Clips are never in Workbox's install-time precache (02 §6: it installs one entry at a time).
     expect(offline.precachedAudio).toEqual([]);
-    expect(offline.clipOk).toBe(true);
-    expect(offline.clipType).toContain('audio/ogg');
-    expect(offline.clipBytes).toBeGreaterThan(0);
     // The API is never cached: offline it fails like any network request.
     expect(offline.cachedApi).toEqual([]);
     expect(offline.api).toBe('network error');
