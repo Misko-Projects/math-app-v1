@@ -62,7 +62,13 @@ import {
   valueSpeech,
 } from './layout';
 import { PieceArt, PileArt, PlaceIcon, TradeIcon } from './pieces';
-import { type Arrangement, arrange, type Planned, plannedHeight, RIGHT_ANSWER_PX } from './shapes';
+import {
+  type Arrangement,
+  arrange,
+  type PlannedRoom,
+  plannedRoom,
+  RIGHT_ANSWER_PX,
+} from './shapes';
 import './base-ten-build.css';
 
 /**
@@ -427,8 +433,6 @@ function TradeButton({
   );
 }
 
-const windowSize = (): WidgetRoom => ({ width: window.innerWidth, height: window.innerHeight });
-
 export function BaseTenBuildWidget({
   config,
   tier,
@@ -565,30 +569,28 @@ export function BaseTenBuildWidget({
   // that grows moves none of its parts, one that shrinks gets the panel that fits it. Where that
   // panel leaves the pieces too little room, the arrangement is the one for the room as it is now
   // (shapes.ts arrange).
-  // In kindergarten everything is planned for a room a little shorter than it is (plannedHeight),
+  // In kindergarten everything is planned for a room a little shorter than it is (plannedRoom),
   // so the pieces keep their size when the answer is judged. A widget that is not laid out (a
   // hidden host) has no room to plan for: it keeps the last one.
   const room = useWidgetRoom(rootRef);
-  const planned = useRef<WidgetRoom | null>(null);
-  const roomPlan = useRef<{ of: WidgetRoom; is: Planned } | null>(null);
+  const roomPlan = useRef<{ of: WidgetRoom; is: PlannedRoom } | null>(null);
   if (room && room.width > 0) {
-    // The window as it was when this room was measured: a new window's room comes a moment later.
-    const win = roomPlan.current?.of === room ? roomPlan.current.is.window : windowSize();
-    const grows = kMode ? RIGHT_ANSWER_PX : 0;
-    const last = roomPlan.current?.is ?? null;
-    const is = plannedHeight(last, room.height, win, disabled ?? false, grows);
+    const was = roomPlan.current;
+    // The window turned, not the widget's room: that is wider than tall in a low portrait window.
+    // It is looked at with each new room: a new window's room is measured a moment after it.
+    const wide = was?.of === room ? was.is.landscape : window.innerWidth > window.innerHeight;
+    const reserve = kMode ? RIGHT_ANSWER_PX : 0;
+    const is = plannedRoom(was?.is ?? null, room, wide, disabled ?? false, reserve);
     roomPlan.current = { of: room, is };
-    planned.current = { width: room.width, height: is.height };
   }
-  // The window turned, not the widget's room: that is wider than tall in a low portrait window.
-  const landscape =
-    roomPlan.current && roomPlan.current.is.window.width > roomPlan.current.is.window.height;
+  const planned = roomPlan.current?.is ?? null;
+  const landscape = planned?.landscape ?? null;
   const arrangedIn = useRef(landscape);
   const turned = arrangedIn.current !== null && arrangedIn.current !== landscape;
-  const smallest = useSmallestRoom(planned.current, rootRef, turned);
+  const smallest = useSmallestRoom(planned, rootRef, turned);
   // Taken up once a drag or a move has ended, as the smallest one is.
-  const now = useSmallestRoom(planned.current, rootRef, true);
-  const held = now?.width !== planned.current?.width || now?.height !== planned.current?.height;
+  const now = useSmallestRoom(planned, rootRef, true);
+  const held = now?.width !== planned?.width || now?.height !== planned?.height;
   if (!held) arrangedIn.current = landscape;
   const sideH = Math.min(MAT_H, heightIn(smallest));
   const headH = HEAD_H[prefs.ageMode];

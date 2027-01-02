@@ -11,6 +11,7 @@
 // `VITE_BTB_ORDERS=200` plays that many random orders.
 import type { GeneratedItem } from '@number-island/shared';
 import type { AgeMode } from '@number-island/ui';
+import { flushSync } from 'react-dom';
 import { describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import {
@@ -348,13 +349,22 @@ describe('base-ten-build keeps its blocks readable: played by touch and by keybo
 
 // ---------- the order of events ----------
 
-/** One step of an order: a window size, a lock or an unlock, or a move that plays until `end`. */
+/**
+ * One step of an order: a window size, a lock or an unlock, or a move that plays until `end`.
+ * `960x616+right`: answered right as the window changes, before the new room is measured.
+ */
 type Step = string;
 const LOCK: FeedbackState = { picture: { kind: 'none' } as FeedbackState['picture'] };
 
 async function step(item: GeneratedItem, mode: AgeMode, s: Step) {
   if (/^\d+x\d+$/.test(s)) await resize(item, s);
-  else if (s === 'lock') await put(item, mode, LOCK);
+  else if (/^\d+x\d+\+right$/.test(s)) {
+    const size = s.split('+')[0] as string;
+    if (size === `${window.innerWidth}x${window.innerHeight}`) return step(item, mode, 'right');
+    const answer = () => flushSync(() => show(item, mode, { right: true }, undefined, true));
+    window.addEventListener('resize', answer, { once: true });
+    await resize(item, size);
+  } else if (s === 'lock') await put(item, mode, LOCK);
   else if (s === 'unlock') await put(item, mode);
   else if (s === 'right') await put(item, mode, { right: true });
   else if (s === 'move') {
@@ -398,46 +408,67 @@ async function ruled(item: GeneratedItem, mode: AgeMode, viewports: string[]) {
 }
 
 /**
- * The steps: the layout is the rule's as they leave it, on the right-answer screen too, and when
- * the child can answer; a right answer then keeps it.
+ * Plays the steps and holds them to the widget's rule (shapes.ts plannedRoom):
+ * - after every step each control and piece is whole and apart (`rules`);
+ * - a right answer changes no piece, unless the window was resized while the item was locked;
+ * - unless it was, the layout is the one of a new item, once the child can answer.
+ * After a right answer `unlock` is "next": a new item.
  */
 async function playOrder(item: GeneratedItem, mode: AgeMode, steps: Step[]): Promise<string[]> {
   const bad: string[] = [];
-  const at = `${item.templateId} ${mode}: ${steps.join(' ')}`;
-  // The sizes the widget took up: of those that came while a move played, the last one.
-  const sizesSeen: string[] = [];
-  let moving = false;
+  const order = `${item.templateId} ${mode}: ${steps.join(' ')}`;
+  let now = steps[0] as string;
+  // The sizes the widget took up since the item opened: of those that came while a move played,
+  // the last one, when it ended.
+  let seen = [now];
   let late: string | null = null;
-  for (const s of [...steps, 'end']) {
-    if (/^\d+x\d+$/.test(s)) {
-      if (moving) late = s;
-      else sizesSeen.push(s);
-    } else if (s === 'move') moving = true;
-    else if (s === 'end') {
-      if (late) sizesSeen.push(late);
-      late = null;
-      moving = false;
+  let phase = 'open' as 'open' | 'locked' | 'right';
+  // The window resized in this lock, and in any lock of this item.
+  let inLock = false;
+  let ever = false;
+  const visible = () => host.style.display !== 'none';
+  const play = async (s: Step) => {
+    if (phase === 'right' && (s === 'lock' || s.endsWith('right'))) return;
+    const was = sizes();
+    if (phase === 'right' && s === 'unlock') {
+      if (playing) await step(item, mode, 'end');
+      await put(item, mode, {}, false);
+      [seen, late, phase, inLock, ever] = [[now], null, 'open', false, false];
+    } else {
+      await step(item, mode, s);
+      const size = s.match(/^\d+x\d+/)?.[0];
+      if (size) {
+        now = size;
+        if (playing) late = size;
+        else seen.push(size);
+      }
+      if (s === 'end' && late) {
+        seen.push(late);
+        late = null;
+      }
+      if (s === 'unlock') [phase, inLock] = ['open', false];
+      else if (s === 'lock') phase = 'locked';
+      else if (s.endsWith('right')) phase = 'right';
+      if (phase !== 'open' && (size || late)) inLock = ever = true;
+      if (s === 'right' && !inLock && sizes() !== was)
+        bad.push(`${order}: right ${sizes()}, was ${was}`);
     }
-  }
-  await setViewport(sizesSeen[0] as string);
+    if (visible() && !playing) bad.push(...rules(`${order}, after ${s}`, item, mode));
+  };
+  await setViewport(now);
   await put(item, mode, {}, false);
-  for (const s of steps) await step(item, mode, s);
-  if (host.style.display === 'none') await step(item, mode, 'show');
-  if (playing) await step(item, mode, 'end');
-  // As the steps leave it: answered right, locked, or open.
-  const phase = steps.findLast((s) => ['lock', 'unlock', 'right'].includes(s)) ?? 'unlock';
-  const left = layout();
-  await step(item, mode, 'unlock');
+  for (const s of steps.slice(1)) await play(s);
+  if (!visible()) await play('show');
+  if (playing) await play('end');
+  if (phase === 'right') return bad;
+  await play('unlock');
   const end = layout();
-  const was = sizes();
-  await step(item, mode, 'right');
-  if (sizes() !== was) bad.push(`${at}: right ${sizes()}, was ${was}`);
-  bad.push(...rules(`${at}: right`, item, mode));
-  const want = await ruled(item, mode, sizesSeen);
-  if (end !== want) bad.push(`${at}: ${end}, the rule ${want}`);
-  await step(item, mode, phase);
-  const wantLeft = layout();
-  if (left !== wantLeft) bad.push(`${at}: left as ${left}, the rule ${wantLeft}`);
+  const [same, sizesOf] = [!ever, seen];
+  await play('right');
+  if (same) {
+    const want = await ruled(item, mode, sizesOf);
+    if (end !== want) bad.push(`${order}: ${end}, the rule ${want}`);
+  }
   return bad;
 }
 
@@ -461,6 +492,11 @@ describe('base-ten-build keeps its blocks readable in any order of events (#331)
     ['960x640', 'right', '960x616'],
     ['960x640', 'right', '960x616', '960x640'],
     ['960x640', 'right', '800x1280', '960x616'],
+    ['960x640', '960x616+right'],
+    ['960x640', '960x616+right', '960x640'],
+    // The widget is at its widest: a wider window leaves its room as it is.
+    ['1360x608', '1400x608', 'right'],
+    ['1360x608', 'right', '1400x608', '1400x616'],
   ];
   it('the table of orders: resizes, turns, locks, a move still playing, a hidden page', {
     timeout: 600_000,
@@ -476,6 +512,29 @@ describe('base-ten-build keeps its blocks readable in any order of events (#331)
       for (const steps of ORDERS) bad.push(...(await playOrder(item, 'k', steps)));
     }
     expect(bad).toEqual([]);
+  });
+
+  it('a window made lower on the right-answer screen: the layout of a new item answered there', {
+    timeout: 120_000,
+  }, async () => {
+    for (const [template, seed] of [
+      ['CPS.10.t1', 1],
+      ['PV.15.t1', 1],
+      ['PV.16.t1', 1],
+      ['PV.01.t2', 9],
+    ] as const) {
+      const item = itemOf({ template, seed });
+      const answered = async (...sizesOf: string[]) => {
+        await setViewport(sizesOf[0] as string);
+        await put(item, 'k', {}, false);
+        await put(item, 'k', { right: true });
+        for (const size of sizesOf.slice(1)) await resize(item, size);
+        return layout();
+      };
+      const want = await answered('960x616');
+      expect(await answered('960x640', '960x616'), template).toBe(want);
+      expect(await answered('960x640', '800x1280', '960x616'), template).toBe(want);
+    }
   });
 
   it('a window that grows without turning keeps the keys where they are, one that turns does not', {
@@ -504,7 +563,15 @@ describe('base-ten-build keeps its blocks readable in any order of events (#331)
       state = (Math.imul(state, 1103515245) + 12345) & 0x7fffffff;
       return of[Math.floor((state / 0x80000000) * of.length)] as T;
     };
-    const VIEWPORTS = ['960x600', '1024x640', '1024x768', '1280x800', '800x1280', '768x1024'];
+    const VIEWPORTS = [
+      '960x600',
+      '1024x640',
+      '1024x768',
+      '1280x800',
+      '1366x1024',
+      '800x1280',
+      '768x1024',
+    ];
     const bad: string[] = [];
     for (let n = 0; n < Number(import.meta.env.VITE_BTB_ORDERS ?? 12); n += 1) {
       const item = itemOf({ template: pick(TEMPLATES), seed: pick([1, 4, 9]) });
@@ -519,12 +586,15 @@ describe('base-ten-build keeps its blocks readable in any order of events (#331)
           'lock',
           'unlock',
           'right',
+          'answer',
           'move',
           'end',
         ]);
-        if (s === 'size') [w, h] = pick(VIEWPORTS).split('x').map(Number) as [number, number];
+        if (s === 'size' || s === 'answer')
+          [w, h] = pick(VIEWPORTS).split('x').map(Number) as [number, number];
         if (s === 'nudge') h += pick([-7, -6, -1, 1, 5, 6, 12]);
-        steps.push(s === 'size' || s === 'nudge' ? `${w}x${Math.max(600, h)}` : s);
+        const size = `${w}x${Math.max(600, h)}`;
+        steps.push(s === 'answer' ? `${size}+right` : /size|nudge/.test(s) ? size : s);
       }
       bad.push(...(await playOrder(item, pick(['k', 'k', 'g1-up'] as const), steps)));
     }

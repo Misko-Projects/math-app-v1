@@ -191,42 +191,32 @@ export function arrange(
 /** In kindergarten the play screen's header grows by this much (px) when an answer is right (06 §1). */
 export const RIGHT_ANSWER_PX = 6;
 
-/** A room measured while the window had this size, and how it was planned for. */
-export interface Planned {
-  /** The height to plan for. */
-  height: number;
-  /** The room's own height and the window's size then. */
-  room: number;
-  window: WidgetRoom;
-  /** How much of the room kept free for a right answer's header that header has taken (px). */
-  taken: number;
+/** A room the widget is planned for, and whether the window was wider than tall with it. */
+export interface PlannedRoom extends WidgetRoom {
+  landscape: boolean;
 }
 
 /**
- * The height to plan for in a room `room` px tall, after the one planned for `last`. The room a
- * right answer's taller header will take (`grows`, px) is left free, so no piece changes size when
- * it does. Once it has, the room is already without it and nothing more is left free: in a window
- * of the same size, a room that gets lower while the item is locked (the answer is judged, the
- * prompt plays) gave that much to the header, and one that gets higher got it back. A window resized
- * while the item is locked changes the room, not what the header has.
+ * The room to plan for, in the room as it is measured. `reserve` is the height (px) a right answer's
+ * taller header will take.
+ * - While the child can answer: the measured room without the reserve, so the pieces keep their size
+ *   when the header takes it. So is the first plan of an item that opens locked.
+ * - While the item is locked (the answer is judged, the prompt plays): the plan it has, as long as
+ *   it fits: no higher than the room, of the same width, the window not turned. If it does not fit,
+ *   the measured room as it is: after a right answer the header has its height already.
+ * So no piece changes size on a right answer, and nothing is clipped in any phase. A window resized
+ * while the item is locked may change the pieces by the reserve once the lock ends.
  */
-export function plannedHeight(
-  last: Planned | null,
-  room: number,
-  window: WidgetRoom,
+export function plannedRoom(
+  last: PlannedRoom | null,
+  room: WidgetRoom,
+  landscape: boolean,
   locked: boolean,
-  grows: number,
-): Planned {
-  if (!Number.isFinite(room)) return { height: room, room, window, taken: 0 };
-  const same =
-    last !== null &&
-    Number.isFinite(last.room) &&
-    last.window.width === window.width &&
-    last.window.height === window.height;
-  let taken = last && (locked || same) ? last.taken : 0;
-  if (same) {
-    const moved = Math.min(grows, Math.max(0, taken + last.room - room));
-    taken = locked ? moved : Math.min(taken, moved);
-  }
-  return { height: room - (grows - taken), room, window, taken };
+  reserve: number,
+): PlannedRoom {
+  if (!locked || last === null)
+    return { width: room.width, height: room.height - reserve, landscape };
+  const fits =
+    last.height <= room.height && last.width === room.width && last.landscape === landscape;
+  return fits ? last : { width: room.width, height: room.height, landscape };
 }

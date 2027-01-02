@@ -12,8 +12,8 @@ import {
 import {
   type ArrangeInput,
   arrange,
-  type Planned,
-  plannedHeight,
+  type PlannedRoom,
+  plannedRoom,
   RIGHT_ANSWER_PX,
   shapeSize,
 } from './shapes';
@@ -83,7 +83,7 @@ function input(
   const disks = 'disks' in item;
   const min = k ? 80 : 64;
   const planned = (h: number) =>
-    plannedHeight(null, h, { width, height: h }, false, k ? RIGHT_ANSWER_PX : 0).height - 4;
+    plannedRoom(null, { width, height: h }, true, false, k ? RIGHT_ANSWER_PX : 0).height - 4;
   return {
     mat: {
       units: disks ? diskCandidates() : unitCandidates(k),
@@ -219,97 +219,104 @@ describe('shapeSize', () => {
   });
 });
 
-describe('plannedHeight: an answer being judged changes no size (#331)', () => {
-  /**
-   * Plays window heights, in order, as the play screen gives the widget its room: 234 px less, and
-   * 6 more on the right-answer screen. Returns the height planned for after each.
-   */
+describe('plannedRoom: an answer being judged changes no size (#331)', () => {
   type Phase = 'open' | 'locked' | 'right';
-  const play = (steps: readonly (readonly [number, Phase])[]) => {
-    let last: Planned | null = null;
-    return steps.map(([h, phase]) => {
-      const room = h - 234 - (phase === 'right' ? RIGHT_ANSWER_PX : 0);
-      const window = { width: 960, height: h };
-      last = plannedHeight(last, room, window, phase !== 'open', RIGHT_ANSWER_PX);
-      return last.height;
+  /** The widget's room on the play screen: the right-answer screen has 6 px less. */
+  const roomIn = ([w, h]: readonly [number, number], phase: Phase) => ({
+    width: Math.min(1180, w) - 102,
+    height: h - 234 - (phase === 'right' ? RIGHT_ANSWER_PX : 0),
+  });
+  type Step = readonly [readonly [number, number], Phase];
+  /** Plays windows and phases in order; returns the plan after each. */
+  const play = (steps: readonly Step[]) => {
+    let last: PlannedRoom | null = null;
+    return steps.map(([size, phase]) => {
+      const room = roomIn(size, phase);
+      last = plannedRoom(last, room, size[0] > size[1], phase !== 'open', RIGHT_ANSWER_PX);
+      return last;
     });
   };
-  /** The height a new item plans for in a window this tall. */
-  const fresh = (h: number) => h - 234 - RIGHT_ANSWER_PX;
+  const SIZES = [
+    [960, 600],
+    [960, 601],
+    [960, 606],
+    [960, 640],
+    [1024, 640],
+    [1360, 608],
+    [1400, 608],
+    [800, 1280],
+  ] as const;
 
-  it('a right answer, with its taller header', () => {
-    expect(
-      play([
-        [600, 'open'],
-        [600, 'locked'],
-        [600, 'right'],
-      ]),
-    ).toEqual([360, 360, 360]);
+  it('a right answer keeps the plan when the window was not resized while the item was locked', () => {
+    for (const a of SIZES) {
+      for (const b of SIZES) {
+        const [, open, locked, right] = play([
+          [a, 'open'],
+          [b, 'open'],
+          [b, 'locked'],
+          [b, 'right'],
+        ]);
+        expect(open).toEqual({
+          ...roomIn(b, 'open'),
+          height: b[1] - 240,
+          landscape: b[0] > b[1],
+        });
+        expect([locked, right]).toEqual([open, open]);
+      }
+    }
   });
-  it('a room measured again in parts, or as it was, while the header grows', () => {
-    const window = { width: 960, height: 600 };
-    const at = (last: Planned | null, room: number, locked = true) =>
-      plannedHeight(last, room, window, locked, RIGHT_ANSWER_PX);
-    const half = at(at(at(null, 366, false), 366), 363);
-    expect([half.height, half.taken]).toEqual([360, 3]);
-    const grown = at(at(half, 360), 360);
-    expect([grown.height, grown.taken]).toEqual([360, 6]);
-    // Unlocked before the header is low again: the room comes back a moment later.
-    const open = at(grown, 360, false);
-    expect([open.height, at(open, 366, false).height, at(open, 366, false).taken]).toEqual([
-      360, 360, 0,
-    ]);
-    // A host that gives more room back, or takes more than the header's 6 px.
-    expect(at(grown, 366).height).toBe(360);
-    expect(at(grown, 340).height).toBe(340);
+  it('an item that opens locked keeps its plan when the child can answer, and when the answer is right', () => {
+    for (const a of SIZES) {
+      const [first, ...rest] = play([
+        [a, 'locked'],
+        [a, 'open'],
+        [a, 'locked'],
+        [a, 'right'],
+      ]);
+      expect(rest).toEqual([first, first, first]);
+    }
   });
-  it('the prompt or a hint picture locks the item, then lets it go', () => {
-    expect(
-      play([
-        [600, 'locked'],
-        [600, 'open'],
-        [600, 'locked'],
-        [600, 'open'],
-      ]),
-    ).toEqual([360, 360, 360, 360]);
-  });
-  it('a window resized on the right-answer screen leaves the header its room once', () => {
-    expect(
-      play([
-        [640, 'open'],
-        [640, 'right'],
-        [616, 'right'],
-        [640, 'right'],
-        [1280, 'right'],
-      ]),
-    ).toEqual([400, 400, 376, 400, 1040]);
-  });
-  it('whatever came before, in every phase, it is the height a new item would have', () => {
-    const windows = [600, 601, 606, 616, 640, 1280];
-    const phases: Phase[] = ['open', 'locked', 'right'];
-    for (const a of windows) {
-      for (const b of windows) {
-        for (const c of windows) {
-          for (const first of ['open', 'locked'] as const) {
-            for (const last of phases) {
-              const end = play([
-                [a, first],
-                [b, first],
-                [b, last],
-                [c, last],
-              ]);
-              expect(end, `${a} ${b} ${c} ${first} ${last}`).toEqual([a, b, b, c].map(fresh));
-            }
-          }
+  it('a window resized while the item is locked: the plan fits, and the reserve is not left twice', () => {
+    for (const a of SIZES) {
+      for (const b of SIZES) {
+        for (const phase of ['locked', 'right'] as const) {
+          const [before, , after] = play([
+            [a, 'open'],
+            [a, phase],
+            [b, phase],
+          ]);
+          const room = roomIn(b, phase);
+          const where = `${a} ${b} ${phase}`;
+          expect(after?.width, where).toBe(room.width);
+          expect(after?.height, where).toBeLessThanOrEqual(room.height);
+          // The plan it had, or the whole room, which on the right-answer screen is a new item's.
+          if (after !== before) expect(after?.height, where).toBe(room.height);
+          if (after !== before && phase === 'right') expect(after).toEqual(play([[b, 'open']])[0]);
         }
       }
     }
   });
-  it('a host that grows with its content, or a widget without the taller header', () => {
-    const window = { width: 960, height: 600 };
-    const endless = plannedHeight(null, Number.POSITIVE_INFINITY, window, true, RIGHT_ANSWER_PX);
-    expect(endless.height).toBe(Number.POSITIVE_INFINITY);
-    expect(plannedHeight(endless, 366, window, true, RIGHT_ANSWER_PX).height).toBe(360);
-    expect(plannedHeight(null, 366, window, true, 0).height).toBe(366);
+  it('once the child can answer, it is the plan of a new item, whatever came before', () => {
+    for (const a of SIZES) {
+      for (const b of SIZES) {
+        const end = play([
+          [a, 'open'],
+          [a, 'locked'],
+          [b, 'locked'],
+          [b, 'open'],
+        ]).at(-1);
+        expect(end).toEqual(play([[b, 'open']])[0]);
+      }
+    }
+  });
+  it('a page that grows with its content has no height to keep free', () => {
+    const room = { width: 858, height: Number.POSITIVE_INFINITY };
+    const open = plannedRoom(null, room, true, false, RIGHT_ANSWER_PX);
+    expect(open.height).toBe(Number.POSITIVE_INFINITY);
+    expect(plannedRoom(open, room, true, true, RIGHT_ANSWER_PX)).toBe(open);
+  });
+  it('from grade 1 on the header does not grow: the whole room is planned for', () => {
+    const room = { width: 858, height: 366 };
+    expect(plannedRoom(null, room, true, false, 0).height).toBe(366);
   });
 });
