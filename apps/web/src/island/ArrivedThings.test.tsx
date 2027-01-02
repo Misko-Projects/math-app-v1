@@ -95,4 +95,9 @@ describe('what the guide says of it', () => {
   ])('%i stored, %i decor', (stored, decor, lines) => {
     expect(arrivedLines(stored, decor)).toEqual(lines);
   });
+
+  it('what the goods help with comes after them and before the decor (#369)', () => {
+    const helps = 'ui.project.lighthouse.more' as Parameters<typeof arrivedLines>[2];
+    expect(arrivedLines(3, 1, helps)).toEqual(['ui.island.made', helps, 'ui.puzzle.card']);
+  });
 });

@@ -229,7 +229,7 @@ function HostedRequest(props: HostedProps) {
 function OwnedRequest({ child, session, request }: HostedProps) {
   const { audio, store } = useAppServices();
   const navigate = useNavigate();
-  const { complete } = useHub();
+  const { complete, lamp } = useHub();
   // The runner the screen plays with: its `finish()` also writes the decor a request played to
   // its end earns (`decorGrant.ts`), so the family owns it as soon as the request is over.
   const granting = useRef<DecorGrant<PierTaskRunner> | null>(null);
@@ -265,9 +265,13 @@ function OwnedRequest({ child, session, request }: HostedProps) {
               return {};
             })
         : undefined;
+      const result = requestResult(request.id, summary?.materials ?? {}, decor, laid);
+      // What it did for the Lighthouse (#369), when that code is here: it is never waited for.
+      const lighthouse = await lamp.current?.delivered(session, request, result.materials);
       complete({
-        ...requestResult(request.id, summary?.materials ?? {}, decor, laid),
+        ...result,
         ...(moments ? { moments } : {}),
+        lighthouse,
       });
       // The badges are part of what the child earned: the caller holds a reload for them too. So is
       // the decor: a grant still owed rejects here, and the caller keeps this call to be made
@@ -275,7 +279,7 @@ function OwnedRequest({ child, session, request }: HostedProps) {
       await moments;
       if (owed.length > 0) throw owed[0];
     },
-    [complete, request, store, child.id],
+    [complete, lamp, request, session, store, child.id],
   );
   const base = useRequestRunner(child, session, request, finished);
   const runner = useMemo(() => {

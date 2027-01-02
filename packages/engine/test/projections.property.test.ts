@@ -108,6 +108,23 @@ describe('projection fold properties (fixture GameData)', () => {
     );
   });
 
+  it('every unit in stock has one place among the makers, at any point of the log (#369)', () => {
+    fc.assert(
+      fc.property(logArb, (events) => {
+        let state = initInventory();
+        for (const e of sortEvents(events)) {
+          state = applyInventoryEvent(state, e);
+          for (const [m, n] of Object.entries(state.materials)) {
+            const lots = state._lots?.[m] ?? [];
+            expect(lots.reduce((sum, [, units]) => sum + units, 0)).toBe(n);
+            expect(lots.every(([, units]) => units > 0)).toBe(true);
+          }
+        }
+      }),
+      { numRuns: 200 },
+    );
+  });
+
   it('buildings are never un-built or downgraded; road and rings never shrink; a resident leaves only a displaced home', () => {
     fc.assert(
       fc.property(logArb, (events) => {

@@ -1,5 +1,5 @@
 {
-  "version": "36a866936f5dcdec",
+  "version": "01cf47e6b9ed0f49",
   "clips": {
     "den.1.many#0": { "file": "b77b3b0c73a5521b.ogg", "durationMs": 724 },
     "den.1.one#0": { "file": "bb897f1a3ae57fa8.ogg", "durationMs": 599 },
@@ -3349,6 +3349,9 @@
     "ph.time.sixty#0": { "file": "649aee75654c079e.ogg", "durationMs": 3664 },
     "req.help#0": { "file": "af0746a4612c27c1.ogg", "durationMs": 2313 },
     "req.idea#0": { "file": "025ecf1a2f628c42.ogg", "durationMs": 3965 },
+    "req.lighthouse.light#0": { "file": "9c0282fe4c69bf31.ogg", "durationMs": 3420 },
+    "req.lighthouse.plank#0": { "file": "066095d07639ea1c.ogg", "durationMs": 3949 },
+    "req.lighthouse.stone#0": { "file": "0f4ca78295faf765.ogg", "durationMs": 3861 },
     "req.thanks#0": { "file": "b5fe945dc87ab38c.ogg", "durationMs": 1650 },
     "res.bimi#0": { "file": "1f46fcf2d00d9669.ogg", "durationMs": 493 },
     "res.bimi.dislikes#0": { "file": "7774beaa31f0d7ee.ogg", "durationMs": 2514 },
@@ -5904,6 +5907,9 @@
     "ui.placement.thanks.3#0": { "file": "8747ba1b073321dd.ogg", "durationMs": 2098 },
     "ui.placement.to-island#0": { "file": "95ccda812e6fbcd8.ogg", "durationMs": 1966 },
     "ui.profile.who-is-playing#0": { "file": "51babc5de9b55415.ogg", "durationMs": 1478 },
+    "ui.project.lighthouse.all#0": { "file": "37839add575bcaa3.ogg", "durationMs": 2940 },
+    "ui.project.lighthouse.more#0": { "file": "f5d99c04531310fb.ogg", "durationMs": 2573 },
+    "ui.project.lighthouse.up#0": { "file": "3d359915df17b996.ogg", "durationMs": 3080 },
     "ui.puzzle.card#0": { "file": "e69b8543bd9cff19.ogg", "durationMs": 2047 },
     "ui.puzzle.done#0": { "file": "9899232a1d657d2b.ogg", "durationMs": 3590 },
     "ui.puzzle.star#0": { "file": "844fdb58ccf4e896.ogg", "durationMs": 1229 },

@@ -385,6 +385,17 @@ ui.build.working:
 ui.build.done:
   text: "We did it!"
   level: K
+# The Lighthouse, the pilot of a shared project's stages (05 §6, #369): after the goods of a
+# request that helped, and as its lamp lights.
+ui.project.lighthouse.more:
+  text: "They can help build the Lighthouse!"
+  level: K
+ui.project.lighthouse.all:
+  text: "We have all we need for the Lighthouse!"
+  level: K
+ui.project.lighthouse.up:
+  text: "Look! The Lighthouse light is on!"
+  level: K
 ui.build.skip:
   text: "Go on"
   level: K

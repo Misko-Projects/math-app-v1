@@ -665,6 +665,17 @@ req.help:
   text: "Can you help me make some things?"
 req.idea:
   text: "I know a fun new trick! Want to try it with me?"
+# Instead of `req.help` on at most one card of a menu, and only while it is true: what it makes is
+# what the Lighthouse still misses (05 §6, #369; the island chooses it as the menu is built).
+req.lighthouse.stone:
+  text: "We need stones for the Lighthouse. Can you help?"
+  level: K
+req.lighthouse.light:
+  text: "We need light for the Lighthouse. Can you help?"
+  level: K
+req.lighthouse.plank:
+  text: "We need planks for the Lighthouse. Can you help?"
+  level: K
 # The friend's thanks after a request that helped, wherever their own `res.<id>.thanks` would claim
 # something this request did not do (`thanksAt` in game/residents.yaml, #365).
 req.thanks:

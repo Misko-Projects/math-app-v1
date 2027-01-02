@@ -7,8 +7,17 @@
 // look alike (`project`, an upgrade's too), so none of them is left out. A log without a move folds
 // as it always did: a cost that sorts before the gain it was paid from, because the tablets' clocks
 // differ, is charged only as far as there is stock (02 §4.3 "One price").
+//
+// The units of a material are all alike, so whose a cost takes is a convention: the oldest first
+// (#369; 02 §4.3 "Who made it"). A shared project names the makers of what it was first paid with.
 
-import type { AnyEventEnvelope, ChildId, InventoryState, Recipe } from '@number-island/shared';
+import type {
+  AnyEventEnvelope,
+  ChildId,
+  InventoryState,
+  MaterialId,
+  Recipe,
+} from '@number-island/shared';
 import { movesOf } from './moves';
 import { isEvent, sortEvents } from './order';
 import { own } from './records';
@@ -22,10 +31,18 @@ export type EngineInventoryState = InventoryState & {
   _moves?: true;
   /** The buildings whose level-1 price was charged, by instance id. */
   _paid?: Record<string, true>;
+  /** The units in stock, oldest first, by the play of a request that made them. */
+  _lots?: Record<MaterialId, Lot[]>;
 };
 
+/**
+ * `maker` null: nobody the log names. `play`: the session and the request the units were made in
+ * (`unitsLeft`); two tablets can plan the same request id, each in a session of its own.
+ */
+type Lot = [maker: ChildId | null, units: number, play: string];
+
 export function initInventory(): EngineInventoryState {
-  return { materials: {}, producedByChild: {} };
+  return { materials: {}, producedByChild: {}, projectMakers: {} };
 }
 
 const amounts = (r: Recipe): [string, number][] =>
@@ -36,11 +53,31 @@ const amounts = (r: Recipe): [string, number][] =>
 /** What a road stone's cost is for: a `build` too, but of no building (`ROAD_REF` in the app). */
 const ROAD = 'road';
 
-/** Charges a cost, as far as there is stock. */
-function charge(state: EngineInventoryState, cost: Recipe): EngineInventoryState {
+/** The stock without `cost`, as far as there is any, oldest units first, and who made those (by id). */
+export function take(state: EngineInventoryState, cost: Recipe) {
+  const makers = new Set<ChildId>();
   const materials = { ...state.materials };
-  for (const [m, n] of amounts(cost)) materials[m] = Math.max(0, (own(materials, m) ?? 0) - n);
-  return { ...state, materials };
+  const _lots = { ...state._lots };
+  for (const [m, n] of amounts(cost)) {
+    let owed = n;
+    materials[m] = Math.max(0, (own(materials, m) ?? 0) - n);
+    _lots[m] = (own(_lots, m) ?? []).flatMap(([maker, units, play]): Lot[] => {
+      const used = Math.min(owed, units);
+      owed -= used;
+      if (used > 0 && maker !== null && !state._deleted?.includes(maker)) makers.add(maker);
+      return used < units ? [[maker, units - used, play]] : [];
+    });
+  }
+  return { left: { materials, _lots }, makers: [...makers].sort() };
+}
+
+/** Charges a cost, as far as there is stock; `project` is the shared project it pays for. */
+function charge(state: EngineInventoryState, cost: Recipe, project?: string): EngineInventoryState {
+  const { left, makers } = take(state, cost);
+  const next = { ...state, ...left };
+  // Its first payment, which builds it: a later level names nobody yet (05 §6, a pilot).
+  if (project === undefined || own(state.projectMakers, project)) return next;
+  return { ...next, projectMakers: { ...state.projectMakers, [project]: makers } };
 }
 
 export function applyInventoryEvent(
@@ -51,20 +88,28 @@ export function applyInventoryEvent(
   if (isEvent(e, 'material.produced')) {
     const produced = amounts(e.payload.materials);
     if (produced.length === 0) return state;
+    const maker = e.childId === null ? null : childKey(e.childId);
     const materials = { ...state.materials };
-    for (const [m, n] of produced) materials[m] = (own(materials, m) ?? 0) + n;
-    let producedByChild = state.producedByChild;
-    if (e.childId !== null) {
-      const key = childKey(e.childId);
-      const mine: Recipe = { ...(own(state.producedByChild, key) ?? {}) };
-      for (const [m, n] of produced) mine[m] = (own(mine, m) ?? 0) + n;
-      producedByChild = { ...state.producedByChild, [key]: mine };
+    const _lots = { ...state._lots };
+    for (const [m, n] of produced) {
+      materials[m] = (own(materials, m) ?? 0) + n;
+      _lots[m] = [
+        ...(own(_lots, m) ?? []),
+        [maker, n, `${e.payload.sessionId} ${e.payload.requestId}`],
+      ];
     }
-    return { ...state, materials, producedByChild };
+    let producedByChild = state.producedByChild;
+    if (maker !== null) {
+      const mine: Recipe = { ...(own(state.producedByChild, maker) ?? {}) };
+      for (const [m, n] of produced) mine[m] = (own(mine, m) ?? 0) + n;
+      producedByChild = { ...state.producedByChild, [maker]: mine };
+    }
+    return { ...state, materials, producedByChild, _lots };
   }
   if (movesOf(e)) return state._moves ? state : { ...state, _moves: true };
   if (isEvent(e, 'material.spent')) {
     const { materials: cost, purpose } = e.payload;
+    if (purpose.kind === 'project') return charge(state, cost, purpose.ref);
     // The price of a home or a workshop is known by what it is for alone, wherever it sorts.
     if (purpose.kind !== 'build' || purpose.ref === ROAD) return charge(state, cost);
     if (own(state._paid, purpose.ref)) return state._moves ? state : charge(state, cost);
@@ -74,7 +119,14 @@ export function applyInventoryEvent(
     const key = childKey(e.payload.childId);
     if (state._deleted?.includes(key)) return state;
     const { [key as ChildId]: _gone, ...rest } = state.producedByChild;
-    return { ...state, producedByChild: rest, _deleted: [...(state._deleted ?? []), key].sort() };
+    return {
+      ...state,
+      producedByChild: rest,
+      projectMakers: Object.fromEntries(
+        Object.entries(state.projectMakers).map(([p, ids]) => [p, ids.filter((id) => id !== key)]),
+      ),
+      _deleted: [...(state._deleted ?? []), key].sort(),
+    };
   }
   return state;
 }

@@ -28,6 +28,7 @@ import type {
   BuildingId,
   ChildId,
   ChildProfile,
+  NarrationKey,
   PhrasePart,
   PlannedRequest,
   Recipe,
@@ -105,6 +106,7 @@ import { type HomeMoment, type Returned, useHomeMoments } from './homeMoments';
 import { type PickedPlacement, type RequestMoments, useHub } from './hub';
 import { inTurn, type Turn } from './inTurn';
 import { landBox, roomCrop, useIslandRoom } from './layout';
+import type { Lamp as LampCode, Words } from './lighthouse';
 import {
   type IslandNameChoice,
   islandNames,
@@ -315,6 +317,8 @@ export function IslandHub({
   const [work, setWork] = useState<{
     cues: ReadonlyMap<string, ActivityCue>;
     module: typeof import('./activityCue');
+    /** The one card that says what it is for (#369): chosen with the menu, and kept with it. */
+    words: Words | undefined;
   } | null>(null);
   const requests = plan?.requests ?? null;
   const [storehouseOpen, setStorehouseOpen] = useState(false);
@@ -485,11 +489,15 @@ export function IslandHub({
       setDisplaced(lost);
     }, raise);
   }, [island, displaced, child.id, store, raise]);
+  // What it did for the Lighthouse (#369): known as it arrived, or not at all. From then on by what
+  // the Storehouse holds, so it goes back when a sibling spends, and goes once that is built.
+  const delivery = result?.lighthouse?.now(island, inventory, result.materials);
+  const helps = delivery?.line;
   // What the request brought, each kind said for where it is: the bubble shows the first line, and
   // its speaker says them all again.
   const arrived = useMemo(
-    () => arrivedLines(made.length, earned.length),
-    [made.length, earned.length],
+    () => arrivedLines(made.length, earned.length, helps),
+    [made.length, earned.length, helps],
   );
   // A friend who can help with what the Build sheet's card is short of (#284): never while a
   // moment's card shows, and not before it is known that none is on its way: in the queue, in a
@@ -544,14 +552,27 @@ export function IslandHub({
     buildingName(island?.buildings[undone?.instanceId ?? '']?.buildingId ?? '');
   // Back from a request, what it brought is named, each kind for where it is (#364).
   const said = useMemo(
-    () => (about ? [about, line] : line === arrived[0] ? arrived : [line]).map((key) => ({ key })),
+    () => (about ? [about, line] : line === arrived[0] ? arrived : [line]),
     [about, line, arrived],
   );
+  // What helped the Lighthouse is said as it is when its turn comes: a sibling may have spent some
+  // of it while the goods were named (#369). True: something else cut it.
+  const helpsNow = useRef(helps);
+  helpsNow.current = helps;
+  const sayAll = useCallback(
+    async (keys: readonly NarrationKey[]) => {
+      for (const k of keys) {
+        const key = k === helps ? helpsNow.current : k;
+        if (key && (await sayThrough(audio, { key })) === 'cut') return true;
+      }
+    },
+    [audio, helps],
+  );
   const sayLine = useCallback(async () => {
-    for (const part of said) if ((await sayThrough(audio, part)) === 'cut') return;
+    if (await sayAll(said)) return;
     // Explained once: cut off by something else that speaks, it is still owed on the next visit.
     if (about && undone) markDisplacedTold([undone.eventId]);
-  }, [audio, said, about, undone]);
+  }, [sayAll, said, about, undone]);
 
   // The guide speaks once per visit: that a building has to be placed again, what the request
   // just made, the island's name, or the greeting. Back from a request that laid a road stone
@@ -566,19 +587,27 @@ export function IslandHub({
   /** The late things the guide has named. */
   const named = useRef(lateThings);
   const greetings = useRef<Turn[]>([]);
+  /** The construction step was skipped or left: the lamp's words end with it (#369). */
+  const cut = useRef(false);
   useEffect(
     () => () => {
+      cut.current = true;
       for (const turn of greetings.current) turn.drop();
     },
     [],
   );
   const laid = hub.result?.road;
-  const { countOn } = build;
+  const { countOn, counting } = build;
+  const lamp = hub.lamp.current;
+  /** The step the island shows: the lamp's code may come in the middle of one. */
+  const step = useRef(build.construction);
+  step.current = build.construction;
   // A card showing, or next in the queue and free to show (between two cards none shows for a
   // moment); a card that cannot show now (the first run's build) does not hold the guide back.
   const cardShows = moments.current !== null || (moments.pending && cardFree);
   useEffect(() => {
     if (!idle || bookOpen || cardShows || displaced === null || welcome === undefined) return;
+    if (counting !== null) return;
     const again = greeted.current;
     const more = lateThings > named.current;
     greeted.current = true;
@@ -586,12 +615,17 @@ export function IslandHub({
     if (laid !== undefined && laid > counted.current) {
       // Nothing was said: a placement warning or a welcome is still owed on a later visit.
       counted.current = laid;
-      greetings.current.push(inTurn(audio, async () => countOn(laid)));
+      greetings.current.push(
+        inTurn(audio, async () => {
+          // What helped the Lighthouse is said once the walk is over, as after any request (#369).
+          greeted.current = !helpsNow.current;
+          countOn(laid);
+        }),
+      );
       return;
     }
     if (again) {
-      if (more)
-        greetings.current.push(inTurn(audio, () => sayLines(audio, [{ key: 'ui.island.made' }])));
+      if (more) greetings.current.push(inTurn(audio, () => sayAll(arrivedLines(1, 0, helps))));
       return;
     }
     // A sibling's first build: welcomed to the island by its name first (05 §10 step 3).
@@ -615,8 +649,11 @@ export function IslandHub({
     sayLine,
     lateThings,
     countOn,
+    counting,
     audio,
     target,
+    helps,
+    sayAll,
   ]);
 
   // The first run's sheets open by themselves, as the guide says what they are for: the name
@@ -651,6 +688,15 @@ export function IslandHub({
   useEffect(() => {
     if (!idle || sessionId === '') return;
     let alive = true;
+    // The Lighthouse's own words and pictures, while it is not built (#369): fetched beside the
+    // plan, which never waits for them. Once here they are the hub's, for a request that ends later.
+    let lamp: LampCode | undefined;
+    (async () => {
+      if ((await store.island()).buildings.lighthouse) return;
+      const { createLamp } = await import('./lighthouse');
+      lamp = createLamp(store, gameData, learnerFacts, step.current);
+      hub.lamp.current = lamp;
+    })().catch(() => {});
     (async () => {
       await moved;
       const [engine, activity, { offerHelpful }] = await Promise.all([
@@ -719,19 +765,19 @@ export function IslandHub({
             check: placement?.requestId ?? null,
             facts: learnerFacts,
           });
+      // From the menu as it shows: another friend may ask now (#362), so other cards look alike.
+      const cues = activity.activityCues(
+        offered.requests,
+        graph.templates,
+        gameData,
+        placement?.requestId,
+      );
+      const first = recommendedRequest(offered.requests);
+      const words = await lamp?.words(onIsland, stock, offered.requests, cues, first);
       if (!alive) return;
       setVerifying([...checks].sort());
       setMini(placement);
-      // From the menu as it shows: another friend may ask now (#362), so other cards look alike.
-      setWork({
-        module: activity,
-        cues: activity.activityCues(
-          offered.requests,
-          graph.templates,
-          gameData,
-          placement?.requestId,
-        ),
-      });
+      setWork({ module: activity, cues, words });
       setPlan(offered);
       // Fetched ahead, so a tapped request never waits for its workshop (05 §2).
       void loadRunner().catch(() => {});
@@ -798,7 +844,7 @@ export function IslandHub({
     const lines: PhrasePart[][] = [
       [
         ...(family !== null ? [{ number: family }] : []),
-        { id: request.narration },
+        { id: work?.words?.[request.id] ?? request.narration },
         ...names.map((id) => ({ id })),
       ],
       ...(work && cue ? [[{ id: work.module.activityName(cue.format) }]] : []),
@@ -828,7 +874,7 @@ export function IslandHub({
           label: [
             ...(resident ? [resident.name] : []),
             ...(family !== null ? [String(family)] : []),
-            text(request.narration, request.vars),
+            text(work?.words?.[request.id] ?? request.narration, request.vars),
             ...names,
             ...(doing ? [text(doing)] : []),
             ...(place ? [text(place.name)] : []),
@@ -1155,6 +1201,7 @@ export function IslandHub({
               gameData={gameData}
               island={island}
               buildings={buildings}
+              inventory={inventory}
               road={roadMarks}
             />
           ) : null}
@@ -1187,6 +1234,17 @@ export function IslandHub({
               </span>
             </div>
           ) : null}
+          {lamp && (
+            <lamp.Reveal
+              step={build.construction}
+              late={lamp.late}
+              audio={audio}
+              island={island}
+              inventory={inventory}
+              members={members}
+              cut={cut}
+            />
+          )}
           {moment !== null && target?.residentId && door ? (
             <ResidentAtDoor
               gameData={gameData}
@@ -1316,6 +1374,11 @@ export function IslandHub({
             decor={earned}
             gameData={gameData}
             hidden={aside || moments.current !== null}
+            plan={
+              delivery && (
+                <delivery.Plan delivery={delivery} members={members} gameData={gameData} />
+              )
+            }
           />
           {devFlag() && (
             <Link
@@ -1422,7 +1485,10 @@ export function IslandHub({
                   label="ui.build.skip"
                   icon={<icons.ArrowIcon />}
                   tone="cloud"
-                  onPress={build.skipConstruction}
+                  onPress={() => {
+                    cut.current = true;
+                    build.skipConstruction();
+                  }}
                 />
               )}
             </div>

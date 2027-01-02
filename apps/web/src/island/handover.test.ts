@@ -7,6 +7,7 @@ import {
   onWaiting,
   resetHandoverForTests,
   takeWaiting,
+  together,
 } from './handover';
 import type { RequestResult } from './hub';
 
@@ -41,6 +42,27 @@ describe('what a request earned while its island was gone (#376)', () => {
     handOver(ADA, result({ decor: [] }));
     handOver(ADA, result());
     expect(takeWaiting(ADA)).toEqual(result());
+  });
+
+  it('keeps what the materials did for the Lighthouse with them (#369)', () => {
+    const lighthouse = {
+      line: 'ui.project.lighthouse.more',
+      // Its own code's (`lighthouse/rules.test.ts`).
+      after: (earlier: unknown) => ({ earlier }),
+    } as unknown as RequestResult['lighthouse'];
+    handOver(ADA, result({ lighthouse }));
+    expect(takeWaiting(ADA)).toEqual(result({ lighthouse }));
+    // The materials were shown: what comes later brings neither again.
+    handOver(ADA, result({ lighthouse, decor: ['telescope', 'moon-lamp'] }));
+    const later = takeWaiting(ADA);
+    expect(later).toEqual(result({ materials: {}, decor: ['moon-lamp'] }));
+    // Beside what shows, it takes nothing away: neither later decor nor materials that are no help.
+    const shows = result({ lighthouse });
+    expect(together(shows, later as RequestResult).lighthouse).toBe(lighthouse);
+    expect(together(shows, result({ lighthouse: null })).lighthouse).toBe(lighthouse);
+    expect(together(result({}), shows).lighthouse).toEqual({ earlier: undefined });
+    // Two that helped are one box: the later one is told of the first.
+    expect(together(shows, shows).lighthouse).toEqual({ earlier: lighthouse });
   });
 
   it('brings only what no island has shown', async () => {
