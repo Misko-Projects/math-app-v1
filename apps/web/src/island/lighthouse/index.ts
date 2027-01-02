@@ -43,7 +43,10 @@ export interface Arrived extends Shown {
 
 export interface Lamp {
   Reveal: typeof StepReveal;
-  /** The step that was running already when this came: it keeps the hammer. */
+  /**
+   * The step that was on the map already when this came: it keeps the hammer. A step whose timer is
+   * set but which is not drawn yet is none: every lamp counts from the drawing of its step.
+   */
   late: Construction | null;
   /** What `brought` did, by what is stored now: for a request just written. Null if unknown. */
   delivered(
