@@ -37,7 +37,8 @@ env:
   # about 3.5 minutes) are here since #357: fit B had reached 19m51s of its 20 minutes on main.
   # The two screens that move buildings are here since #359, for the same reason.
   # fit A also runs base-ten-build's own cases (#331), about 3 minutes: it took 12m32s of its 20 on
-  # main, where fit B took 18 and fit K 17m46s (2027-01-01).
+  # main, where fit B took 18 and fit K 17m46s (2027-01-01). The seeds entries run the first of them
+  # (from the start to the right answer) on their seeds too.
   # FIT_HUB is the island's request cards (#363), which `stories (fit H)` runs: every #363 describe of
   # hubFit.browser.test.tsx. About 14 minutes of its 20: the sweeps and the captions took 11m43s, and
   # the other three describes 2 minutes in fit B, which was cut off at its 20 with them (2026-12-29).
@@ -100,7 +101,8 @@ jobs:
   #   The file runs in one worker, so file sharding cannot split it (alone it took 13 minutes).
   # - `seeds …`: every template on seeds 2 to 9, two seeds a job. Other seeds draw other numbers
   #   and layouts, and some templates fit their first item but not others (#35). About 78 s a
-  #   seed a viewport, so two seeds take about 5 minutes.
+  #   seed a viewport, so two seeds take about 5 minutes. With them, base-ten-build's items played
+  #   from the start to the right answer (#331).
   # - `portrait …`: the portrait fit tests (FIT_PORTRAIT, #260): the sweep on three seeds each, both
   #   of its passes (own mode, kindergarten mode), and the seedless checks in the seed 1 entry. About
   #   8.5 minutes each (measured 2026-12-17).
@@ -176,7 +178,7 @@ jobs:
       - if: matrix.seeds
         env:
           VITE_FIT_SEEDS: ${{ matrix.seeds }}
-        run: pnpm exec vitest run --project web-fit -t 'every template fits the pier'
+        run: pnpm exec vitest run --project web-fit -t 'every template fits the pier|base-ten-build keeps its blocks readable and its controls apart'
       - if: matrix.portrait
         env:
           VITE_FIT_SEEDS: ${{ matrix.portrait }}

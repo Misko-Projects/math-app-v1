@@ -6,8 +6,9 @@
 // pieces as the child put there, and one piece size from the first tap to the right-answer screen.
 // Then the order of events (resizes, turns, locks, a move still playing) and the keyboard focus.
 // The sweeps (`pierFit`, `pierPortraitFit`) play every template as it starts.
-// CI runs this file in `stories (fit A)` (ci.yml FIT_SPLIT). `VITE_FIT_SEEDS=1,2,…,9` plays those
-// seeds of every case instead of the few below, and `VITE_BTB_ORDERS=200` that many random orders.
+// CI runs this file in `stories (fit A)` (ci.yml FIT_SPLIT), and its first cases, from the start to
+// the right answer, on seeds 2 to 9 in the `stories (seeds …)` entries (`VITE_FIT_SEEDS`).
+// `VITE_BTB_ORDERS=200` plays that many random orders.
 import type { GeneratedItem } from '@number-island/shared';
 import type { AgeMode } from '@number-island/ui';
 import { describe, expect, it } from 'vitest';
@@ -42,7 +43,6 @@ type Kind = keyof typeof VALUE;
 const KINDS = Object.keys(VALUE) as Kind[];
 /** The items whose records #331 retired. */
 const TEMPLATES = ['CPS.10.t1', 'PV.01.t2', 'PV.04.t1', 'PV.14.t1', 'PV.15.t1', 'PV.16.t1'];
-const ALL_SEEDS = import.meta.env.VITE_FIT_SEEDS ? SEEDS : null;
 
 const root = () => stageEl()?.querySelector<HTMLElement>('.ni-btb') as HTMLElement;
 const all = (sel: string) =>
@@ -230,8 +230,7 @@ describe('base-ten-build keeps its blocks readable and its controls apart at 960
       const bad: string[] = [];
       for (const template of TEMPLATES) {
         for (const mode of ['k', 'g1-up'] as const) {
-          const seeds = ALL_SEEDS ?? (viewport === '1280x800' ? [9] : mode === 'k' ? [1, 9] : [1]);
-          for (const seed of seeds) {
+          for (const seed of SEEDS) {
             const item = itemOf({ template, seed });
             const at = `${template} seed ${seed} ${mode}`;
             await put(item, mode, {}, false);
@@ -398,7 +397,10 @@ async function ruled(item: GeneratedItem, mode: AgeMode, viewports: string[]) {
   return layout();
 }
 
-/** The steps, then the child can answer: the layout is the rule's, and a right answer keeps it. */
+/**
+ * The steps: the layout is the rule's as they leave it, on the right-answer screen too, and when
+ * the child can answer; a right answer then keeps it.
+ */
 async function playOrder(item: GeneratedItem, mode: AgeMode, steps: Step[]): Promise<string[]> {
   const bad: string[] = [];
   const at = `${item.templateId} ${mode}: ${steps.join(' ')}`;
@@ -422,6 +424,9 @@ async function playOrder(item: GeneratedItem, mode: AgeMode, steps: Step[]): Pro
   for (const s of steps) await step(item, mode, s);
   if (host.style.display === 'none') await step(item, mode, 'show');
   if (playing) await step(item, mode, 'end');
+  // As the steps leave it: answered right, locked, or open.
+  const phase = steps.findLast((s) => ['lock', 'unlock', 'right'].includes(s)) ?? 'unlock';
+  const left = layout();
   await step(item, mode, 'unlock');
   const end = layout();
   const was = sizes();
@@ -430,6 +435,9 @@ async function playOrder(item: GeneratedItem, mode: AgeMode, steps: Step[]): Pro
   bad.push(...rules(`${at}: right`, item, mode));
   const want = await ruled(item, mode, sizesSeen);
   if (end !== want) bad.push(`${at}: ${end}, the rule ${want}`);
+  await step(item, mode, phase);
+  const wantLeft = layout();
+  if (left !== wantLeft) bad.push(`${at}: left as ${left}, the rule ${wantLeft}`);
   return bad;
 }
 
@@ -449,6 +457,10 @@ describe('base-ten-build keeps its blocks readable in any order of events (#331)
     ['960x600', 'move', '960x604', 'right', 'end', 'unlock'],
     ['960x600', 'hide', 'show'],
     ['800x1280', 'hide', '960x600', 'show'],
+    // The window resized on the right-answer screen, whose header already has its 6 px.
+    ['960x640', 'right', '960x616'],
+    ['960x640', 'right', '960x616', '960x640'],
+    ['960x640', 'right', '800x1280', '960x616'],
   ];
   it('the table of orders: resizes, turns, locks, a move still playing, a hidden page', {
     timeout: 600_000,
@@ -458,11 +470,32 @@ describe('base-ten-build keeps its blocks readable in any order of events (#331)
       ['CPS.10.t1', 1],
       ['PV.15.t1', 1],
       ['PV.16.t1', 1],
+      ['PV.01.t2', 9],
     ] as const) {
       const item = itemOf({ template, seed });
       for (const steps of ORDERS) bad.push(...(await playOrder(item, 'k', steps)));
     }
     expect(bad).toEqual([]);
+  });
+
+  it('a window that grows without turning keeps the keys where they are, one that turns does not', {
+    timeout: 60_000,
+  }, async () => {
+    const item = itemOf({ template: 'PV.01.t2', seed: 9 });
+    const beside = () => one('.ni-btb__side').dataset.beside;
+    // At 800 x 840 the widget's own room is wider than tall, at 800 x 1280 it is not.
+    await setViewport('800x840');
+    await put(item, 'k', {}, false);
+    const was = beside();
+    await resize(item, '800x1280');
+    expect(beside()).toBe(was);
+    await put(item, 'k', {}, false);
+    const portrait = beside();
+    expect(portrait).not.toBe(was);
+    await setViewport('960x600');
+    await put(item, 'k', {}, false);
+    await resize(item, '800x1280');
+    expect(beside()).toBe(portrait);
   });
 
   it('random orders of the same steps, the same ones each run', { timeout: 840_000 }, async () => {

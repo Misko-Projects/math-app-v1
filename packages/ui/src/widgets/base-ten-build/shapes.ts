@@ -2,6 +2,7 @@
 // kindergarten, and portrait (#331). DOM-free, unit-tested.
 import type { PieceKind } from '@number-island/engine';
 import { TARGET_GAP_PX } from '../../tokens/tokens';
+import type { WidgetRoom } from '../kit/room';
 import {
   type MatLayout,
   modelSizes,
@@ -190,19 +191,42 @@ export function arrange(
 /** In kindergarten the play screen's header grows by this much (px) when an answer is right (06 §1). */
 export const RIGHT_ANSWER_PX = 6;
 
+/** A room measured while the window had this size, and how it was planned for. */
+export interface Planned {
+  /** The height to plan for. */
+  height: number;
+  /** The room's own height and the window's size then. */
+  room: number;
+  window: WidgetRoom;
+  /** How much of the room kept free for a right answer's header that header has taken (px). */
+  taken: number;
+}
+
 /**
- * The height to plan for in a room `room` px tall. While the child can answer, the room a right
- * answer's taller header will take (`grows`, px) is left free. While the item is locked (the answer is judged,
- * the prompt plays), the height it was planned for stays as long as it is still there, so no piece
- * changes size then.
+ * The height to plan for in a room `room` px tall, after the one planned for `last`. The room a
+ * right answer's taller header will take (`grows`, px) is left free, so no piece changes size when
+ * it does. Once it has, the room is already without it and nothing more is left free: in a window
+ * of the same size, a room that gets lower while the item is locked (the answer is judged, the
+ * prompt plays) gave that much to the header, and one that gets higher got it back. A window resized
+ * while the item is locked changes the room, not what the header has.
  */
 export function plannedHeight(
-  kept: number | null,
+  last: Planned | null,
   room: number,
+  window: WidgetRoom,
   locked: boolean,
   grows: number,
-): number {
-  if (!Number.isFinite(room)) return room;
-  if (locked && kept !== null && kept <= room && room <= kept + grows) return kept;
-  return room - grows;
+): Planned {
+  if (!Number.isFinite(room)) return { height: room, room, window, taken: 0 };
+  const same =
+    last !== null &&
+    Number.isFinite(last.room) &&
+    last.window.width === window.width &&
+    last.window.height === window.height;
+  let taken = last && (locked || same) ? last.taken : 0;
+  if (same) {
+    const moved = Math.min(grows, Math.max(0, taken + last.room - room));
+    taken = locked ? moved : Math.min(taken, moved);
+  }
+  return { height: room - (grows - taken), room, window, taken };
 }

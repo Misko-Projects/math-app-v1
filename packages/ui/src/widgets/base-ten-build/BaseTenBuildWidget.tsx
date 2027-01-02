@@ -62,7 +62,7 @@ import {
   valueSpeech,
 } from './layout';
 import { PieceArt, PileArt, PlaceIcon, TradeIcon } from './pieces';
-import { type Arrangement, arrange, plannedHeight, RIGHT_ANSWER_PX } from './shapes';
+import { type Arrangement, arrange, type Planned, plannedHeight, RIGHT_ANSWER_PX } from './shapes';
 import './base-ten-build.css';
 
 /**
@@ -427,6 +427,8 @@ function TradeButton({
   );
 }
 
+const windowSize = (): WidgetRoom => ({ width: window.innerWidth, height: window.innerHeight });
+
 export function BaseTenBuildWidget({
   config,
   tier,
@@ -568,23 +570,26 @@ export function BaseTenBuildWidget({
   // hidden host) has no room to plan for: it keeps the last one.
   const room = useWidgetRoom(rootRef);
   const planned = useRef<WidgetRoom | null>(null);
+  const roomPlan = useRef<{ of: WidgetRoom; is: Planned } | null>(null);
   if (room && room.width > 0) {
+    // The window as it was when this room was measured: a new window's room comes a moment later.
+    const win = roomPlan.current?.of === room ? roomPlan.current.is.window : windowSize();
     const grows = kMode ? RIGHT_ANSWER_PX : 0;
-    const kept = planned.current?.height ?? null;
-    const height = plannedHeight(kept, room.height, disabled ?? false, grows);
-    planned.current = { width: room.width, height };
+    const last = roomPlan.current?.is ?? null;
+    const is = plannedHeight(last, room.height, win, disabled ?? false, grows);
+    roomPlan.current = { of: room, is };
+    planned.current = { width: room.width, height: is.height };
   }
-  const lastSmallest = useRef<WidgetRoom | null>(null);
-  const portrait = (r: WidgetRoom) => r.height > r.width;
-  const turned =
-    planned.current !== null &&
-    lastSmallest.current !== null &&
-    portrait(planned.current) !== portrait(lastSmallest.current);
+  // The window turned, not the widget's room: that is wider than tall in a low portrait window.
+  const landscape =
+    roomPlan.current && roomPlan.current.is.window.width > roomPlan.current.is.window.height;
+  const arrangedIn = useRef(landscape);
+  const turned = arrangedIn.current !== null && arrangedIn.current !== landscape;
   const smallest = useSmallestRoom(planned.current, rootRef, turned);
-  lastSmallest.current = smallest;
   // Taken up once a drag or a move has ended, as the smallest one is.
   const now = useSmallestRoom(planned.current, rootRef, true);
   const held = now?.width !== planned.current?.width || now?.height !== planned.current?.height;
+  if (!held) arrangedIn.current = landscape;
   const sideH = Math.min(MAT_H, heightIn(smallest));
   const headH = HEAD_H[prefs.ageMode];
   const chrome = 2 * FRAME + headH + 2 * BODY_PAD;
