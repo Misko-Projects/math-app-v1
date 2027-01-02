@@ -165,8 +165,12 @@ export function setupFitHarness(): void {
 
 export const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
-/** The feedback state to show an item in: the look-again cue with a line, or a hint's picture. */
+/**
+ * The feedback state to show an item in: the look-again cue with a line, a hint's picture, or the
+ * right-answer screen (`right`: the item locked, "next" in the header).
+ */
 export interface FeedbackState {
+  right?: boolean;
   line?: SpokenLine;
   picture?: StimulusSpec;
 }
@@ -308,8 +312,14 @@ export function show(
         item={presented}
         tier={item.tier}
         itemKey={fitState.shown}
-        phase="answer"
-        cue={feedback.line ? { kind: 'again', say: feedback.line.say } : null}
+        phase={feedback.right ? 'feedback' : 'answer'}
+        cue={
+          feedback.right
+            ? { kind: 'right', say: 'fb.correct.1' }
+            : feedback.line
+              ? { kind: 'again', say: feedback.line.say }
+              : null
+        }
         line={feedback.line ?? null}
         picture={feedback.picture ?? null}
         progress={{ done: 0, total: 5 }}

@@ -179,8 +179,8 @@ export const TOUCH_TARGET_EXCEPTIONS: readonly TouchTargetException[] = [
   // arrangement the planner knows, by the amounts below (`packages/ui/src/widgets/base-ten-trade/
   // layout.k960.test.ts` plans each and fails if one ever fits), so the widget takes grade 1's
   // sizes there. Narrowed to the templates and controls measured under 80 px; no precedent for any
-  // other control, format or viewport. Outside the sizes the tests play, the same fallback in short
-  // or narrow landscape rooms is a known defect (KNOWN_TOUCH_DEFECTS), not an exception.
+  // other control, format or viewport: from 1024 × 640 the short and narrow landscape rooms the tests
+  // play hold 80 px (#330).
   ...(
     [
       [
@@ -304,247 +304,17 @@ export interface KnownTouchDefect {
 /** How much smaller than recorded a known defect may measure before it counts as worse. */
 export const KNOWN_DEFECT_SLACK_PX = 1;
 
-/** Kindergarten trading's answer in short or narrow landscape rooms, a follow-up's to fix (#263). */
-const TRADING_K_ROOM =
-  'base-ten-trade kindergarten answer step for short or narrow landscape rooms (follow-up of #263)';
-
-/** Seeds 1 to 9, each drawn at grade 1's 64 px. */
-const NINE_64: Readonly<Record<number, number>> = {
-  1: 64,
-  2: 64,
-  3: 64,
-  4: 64,
-  5: 64,
-  6: 64,
-  7: 64,
-  8: 64,
-  9: 64,
-};
-/** Seeds 1 and 2 (the sizes the trading check plays on two seeds), each drawn at 64 px. */
-const TWO_64: Readonly<Record<number, number>> = { 1: 64, 2: 64 };
-
-/**
- * Base-ten trading in kindergarten mode in a short or narrow landscape room (#263): where K's 80 px
- * parts fit in no arrangement the widget takes grade 1's sizes, as at 960 × 600, but no exception
- * covers these sizes. Exactly what the trading check (`touchExceptionsFit.browser.test.tsx`)
- * measured on its seeds at 1024 × 640, 1024 × 700, 960 × 768, 1280 × 600 and 1110 × 600: each
- * control the screen draws under 80 px, by state, with its size. 1366 × 650, 1440 × 900,
- * 1024 × 768, 1280 × 800 and 800 × 1280 hold 80 px.
- */
-const tradingK = (
-  viewport: string,
-  template: TemplateId,
-  rows: readonly (readonly [
-    TouchTargetException['state'],
-    string,
-    Readonly<Record<number, number>>,
-  ])[],
-): KnownTouchDefect[] =>
-  rows.map(([state, control, seeds]) => ({
-    viewport,
-    mode: 'k',
-    template,
-    what: `target ${control}`,
-    seeds,
-    owner: TRADING_K_ROOM,
-    ...(state === 'first' ? {} : { state }),
-  }));
-
-export const KNOWN_TOUCH_DEFECTS: readonly KnownTouchDefect[] = [
-  ...tradingK('1024x640', 'MDA.03.t1', [
-    ['first', 'ni-btn', NINE_64],
-    ['first', 'ni-draggable', { 1: 64, 2: 74, 3: 64, 4: 74, 5: 64, 6: 74, 7: 64, 8: 74, 9: 64 }],
-    ['answer-step', 'ni-btn', NINE_64],
-    ['answer-step', 'ni-pad__key', NINE_64],
-  ]),
-  ...tradingK('1024x640', 'MDA.05.t1', [
-    ['first', 'ni-btn', NINE_64],
-    ['first', 'ni-draggable', NINE_64],
-    ['answer-step', 'ni-btn', NINE_64],
-    ['answer-step', 'ni-pad__key', NINE_64],
-  ]),
-  ...tradingK('1024x640', 'MDA.07.t1', [
-    ['first', 'ni-btn', NINE_64],
-    ['first', 'ni-draggable', { 2: 64, 3: 64, 4: 64, 6: 64, 7: 64, 8: 64, 9: 64 }],
-    ['answer-step', 'ni-btn', NINE_64],
-    ['answer-step', 'ni-btt__box', NINE_64],
-    ['answer-step', 'ni-pad__key', NINE_64],
-  ]),
-  ...tradingK('1024x640', 'MDA.08.t1', [
-    ['first', 'ni-btn', { 1: 64, 2: 64, 4: 64, 5: 64, 6: 64 }],
-    ['first', 'ni-draggable', { 1: 74, 2: 74, 4: 64, 5: 64, 6: 74 }],
-    ['answer-step', 'ni-btn', { 1: 64, 2: 64, 4: 64, 5: 64, 6: 64 }],
-    ['answer-step', 'ni-pad__key', { 1: 64, 2: 64, 4: 64, 5: 64, 6: 64 }],
-  ]),
-  ...tradingK('1024x640', 'MDA.10.t1', [
-    ['first', 'ni-btn', { 3: 64, 4: 64, 5: 64, 6: 64, 7: 64, 8: 64 }],
-    ['answer-step', 'ni-btn', { 3: 64, 4: 64, 5: 64, 6: 64, 7: 64, 8: 64 }],
-    ['answer-step', 'ni-pad__key', { 3: 64, 4: 64, 5: 64, 6: 64, 7: 64, 8: 64 }],
-  ]),
-  ...tradingK('1024x640', 'MDA.12.t1', [
-    ['first', 'ni-btn', NINE_64],
-    ['first', 'ni-pad__key', { 1: 64, 4: 64, 9: 64 }],
-    ['answer-step', 'ni-btn', { 2: 64, 3: 64, 5: 64, 6: 64, 7: 64, 8: 64 }],
-    ['answer-step', 'ni-pad__key', { 2: 64, 3: 64, 5: 64, 6: 64, 7: 64, 8: 64 }],
-  ]),
-  ...tradingK('1024x640', 'MDA.17.t1', [
-    ['first', 'ni-btn', NINE_64],
-    ['answer-step', 'ni-btn', NINE_64],
-    ['answer-step', 'ni-pad__key', NINE_64],
-  ]),
-  ...tradingK('1024x640', 'MDA.18.t1', [
-    ['first', 'ni-btn', NINE_64],
-    ['answer-step', 'ni-btn', NINE_64],
-    ['answer-step', 'ni-pad__key', NINE_64],
-  ]),
-  ...tradingK('1024x640', 'MDA.18.t2', [
-    ['first', 'ni-btn', NINE_64],
-    ['answer-step', 'ni-btn', NINE_64],
-    ['answer-step', 'ni-btt__box', NINE_64],
-    ['answer-step', 'ni-pad__key', NINE_64],
-  ]),
-  ...tradingK('1024x640', 'MDA.21.t1', [
-    ['first', 'ni-btn', NINE_64],
-    ['answer-step', 'ni-btn', NINE_64],
-    ['answer-step', 'ni-btt__box', NINE_64],
-    ['answer-step', 'ni-pad__key', NINE_64],
-  ]),
-  ...tradingK('1024x700', 'MDA.03.t1', [
-    ['first', 'ni-btn', NINE_64],
-    ['first', 'ni-draggable', { 1: 64, 2: 74, 3: 64, 4: 74, 5: 64, 6: 74, 7: 64, 8: 74, 9: 64 }],
-    ['answer-step', 'ni-btn', NINE_64],
-    ['answer-step', 'ni-pad__key', NINE_64],
-  ]),
-  ...tradingK('1024x700', 'MDA.07.t1', [
-    ['first', 'ni-btn', NINE_64],
-    ['first', 'ni-draggable', { 2: 64, 3: 64, 4: 64, 6: 64, 7: 64, 8: 64, 9: 64 }],
-    ['answer-step', 'ni-btn', NINE_64],
-    ['answer-step', 'ni-btt__box', NINE_64],
-    ['answer-step', 'ni-pad__key', NINE_64],
-  ]),
-  ...tradingK('1024x700', 'MDA.08.t1', [
-    ['first', 'ni-btn', { 1: 64, 2: 64, 4: 64, 5: 64, 6: 64 }],
-    ['first', 'ni-draggable', { 1: 74, 2: 74, 4: 64, 5: 64, 6: 74 }],
-    ['first', 'ni-pad__key', { 5: 64 }],
-    ['answer-step', 'ni-btn', { 1: 64, 2: 64, 4: 64, 6: 64 }],
-    ['answer-step', 'ni-pad__key', { 1: 64, 2: 64, 4: 64, 6: 64 }],
-  ]),
-  ...tradingK('1024x700', 'MDA.10.t1', [
-    ['first', 'ni-btn', { 3: 64, 4: 64, 5: 64, 6: 64, 7: 64, 8: 64 }],
-    ['answer-step', 'ni-btn', { 3: 64, 4: 64, 5: 64, 6: 64, 7: 64, 8: 64 }],
-    ['answer-step', 'ni-pad__key', { 3: 64, 4: 64, 5: 64, 6: 64, 7: 64, 8: 64 }],
-  ]),
-  ...tradingK('1024x700', 'MDA.12.t1', [
-    ['first', 'ni-btn', NINE_64],
-    ['first', 'ni-pad__key', { 1: 64, 4: 64, 5: 64, 9: 64 }],
-    ['answer-step', 'ni-btn', { 2: 64, 3: 64, 6: 64, 7: 64, 8: 64 }],
-    ['answer-step', 'ni-pad__key', { 2: 64, 3: 64, 6: 64, 7: 64, 8: 64 }],
-  ]),
-  ...tradingK('960x768', 'MDA.03.t1', [
-    ['first', 'ni-btn', { 2: 64, 3: 64, 4: 64, 9: 64 }],
-    ['first', 'ni-draggable', { 2: 72, 3: 64, 4: 70, 9: 64 }],
-    ['answer-step', 'ni-btn', { 2: 64, 3: 64, 4: 64, 9: 64 }],
-    ['answer-step', 'ni-pad__key', { 2: 64, 3: 64, 4: 64, 9: 64 }],
-  ]),
-  ...tradingK('960x768', 'MDA.05.t1', [
-    ['first', 'ni-btn', { 3: 64, 5: 64, 9: 64 }],
-    ['first', 'ni-draggable', { 3: 64, 5: 64, 9: 64 }],
-    ['first', 'ni-pad__key', { 3: 64, 5: 64, 9: 64 }],
-  ]),
-  ...tradingK('960x768', 'MDA.07.t1', [
-    ['first', 'ni-btn', NINE_64],
-    ['first', 'ni-draggable', { 2: 64, 3: 64, 4: 64, 6: 64, 7: 64, 8: 64, 9: 64 }],
-    ['answer-step', 'ni-btn', NINE_64],
-    ['answer-step', 'ni-btt__box', NINE_64],
-    ['answer-step', 'ni-pad__key', NINE_64],
-  ]),
-  ...tradingK('960x768', 'MDA.08.t1', [
-    ['first', 'ni-btn', { 2: 64, 4: 64 }],
-    ['first', 'ni-draggable', { 2: 64, 4: 64 }],
-    ['first', 'ni-pad__key', { 2: 64, 4: 64 }],
-  ]),
-  ...tradingK('960x768', 'MDA.10.t1', [
-    ['first', 'ni-btn', { 8: 64 }],
-    ['first', 'ni-pad__key', { 8: 64 }],
-  ]),
-  ...tradingK('960x768', 'MDA.12.t1', [
-    ['first', 'ni-btn', { 6: 64, 7: 64 }],
-    ['answer-step', 'ni-btn', { 6: 64, 7: 64 }],
-    ['answer-step', 'ni-pad__key', { 6: 64, 7: 64 }],
-  ]),
-  ...tradingK('960x768', 'MDA.17.t1', [
-    ['first', 'ni-btn', { 1: 64, 2: 64, 3: 64, 4: 64, 5: 64, 6: 64, 8: 64, 9: 64 }],
-    ['first', 'ni-pad__key', { 1: 64, 2: 64, 3: 64, 4: 64, 5: 64, 6: 64, 8: 64, 9: 64 }],
-  ]),
-  ...tradingK('960x768', 'MDA.18.t1', [
-    ['first', 'ni-btn', { 1: 64, 2: 64, 3: 64, 4: 64, 5: 64, 6: 64, 8: 64, 9: 64 }],
-    ['first', 'ni-pad__key', { 1: 64, 2: 64, 3: 64, 4: 64, 5: 64, 6: 64, 8: 64, 9: 64 }],
-  ]),
-  ...tradingK('960x768', 'MDA.18.t2', [
-    ['first', 'ni-btn', { 2: 64, 3: 64, 6: 64, 9: 64 }],
-    ['answer-step', 'ni-btn', { 2: 64, 3: 64, 6: 64, 9: 64 }],
-    ['answer-step', 'ni-btt__box', { 2: 64, 3: 64, 6: 64, 9: 64 }],
-    ['answer-step', 'ni-pad__key', { 2: 64, 3: 64, 6: 64, 9: 64 }],
-  ]),
-  ...tradingK('960x768', 'MDA.21.t1', [
-    ['first', 'ni-btn', { 1: 64, 5: 64, 7: 64, 8: 64 }],
-    ['answer-step', 'ni-btn', { 1: 64, 5: 64, 7: 64, 8: 64 }],
-    ['answer-step', 'ni-btt__box', { 1: 64, 5: 64, 7: 64, 8: 64 }],
-    ['answer-step', 'ni-pad__key', { 1: 64, 5: 64, 7: 64, 8: 64 }],
-  ]),
-  ...tradingK('1280x600', 'MDA.03.t1', [
-    ['first', 'ni-btn', TWO_64],
-    ['first', 'ni-draggable', { 1: 64, 2: 72 }],
-    ['answer-step', 'ni-btn', TWO_64],
-    ['answer-step', 'ni-pad__key', TWO_64],
-  ]),
-  ...tradingK('1280x600', 'MDA.08.t1', [
-    ['first', 'ni-btn', TWO_64],
-    ['first', 'ni-draggable', { 1: 72, 2: 72 }],
-    ['answer-step', 'ni-btn', TWO_64],
-    ['answer-step', 'ni-pad__key', TWO_64],
-  ]),
-  ...tradingK('1280x600', 'MDA.10.t1', [
-    ['first', 'ni-btn', TWO_64],
-    ['answer-step', 'ni-btn', TWO_64],
-    ['answer-step', 'ni-pad__key', TWO_64],
-  ]),
-  ...tradingK('1280x600', 'MDA.12.t1', [
-    ['first', 'ni-btn', TWO_64],
-    ['answer-step', 'ni-btn', TWO_64],
-    ['answer-step', 'ni-pad__key', TWO_64],
-  ]),
-  ...tradingK('1110x600', 'MDA.03.t1', [
-    ['first', 'ni-btn', TWO_64],
-    ['first', 'ni-draggable', { 1: 64, 2: 72 }],
-    ['answer-step', 'ni-btn', TWO_64],
-    ['answer-step', 'ni-pad__key', TWO_64],
-  ]),
-  ...tradingK('1110x600', 'MDA.08.t1', [
-    ['first', 'ni-btn', TWO_64],
-    ['first', 'ni-draggable', { 1: 72, 2: 72 }],
-    ['answer-step', 'ni-btn', TWO_64],
-    ['answer-step', 'ni-pad__key', TWO_64],
-  ]),
-  ...tradingK('1110x600', 'MDA.10.t1', [
-    ['first', 'ni-btn', TWO_64],
-    ['answer-step', 'ni-btn', TWO_64],
-    ['answer-step', 'ni-pad__key', TWO_64],
-  ]),
-  ...tradingK('1110x600', 'MDA.12.t1', [
-    ['first', 'ni-btn', TWO_64],
-    ['answer-step', 'ni-btn', TWO_64],
-    ['answer-step', 'ni-pad__key', TWO_64],
-  ]),
-];
+/** None now: the last ones, kindergarten trading in short or narrow landscape rooms, went with #330. */
+export const KNOWN_TOUCH_DEFECTS: readonly KnownTouchDefect[] = [];
 
 /** The known defect that names this miss on this screen and seed, if any. */
 export function knownTouchDefect(
   screen: Pick<TouchScreen, 'viewport' | 'mode' | 'template' | 'state'>,
   seed: number,
   what: string,
+  known: readonly KnownTouchDefect[] = KNOWN_TOUCH_DEFECTS,
 ): KnownTouchDefect | undefined {
-  return KNOWN_TOUCH_DEFECTS.find(
+  return known.find(
     (d) =>
       d.viewport === screen.viewport &&
       d.mode === screen.mode &&
@@ -561,8 +331,9 @@ export function isKnownTouchDefect(
   seed: number,
   what: string,
   px: number,
+  known: readonly KnownTouchDefect[] = KNOWN_TOUCH_DEFECTS,
 ): boolean {
-  const d = knownTouchDefect(screen, seed, what);
+  const d = knownTouchDefect(screen, seed, what, known);
   const was = d?.seeds[seed];
   return was !== undefined && px >= was - KNOWN_DEFECT_SLACK_PX;
 }
