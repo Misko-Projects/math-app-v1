@@ -83,8 +83,8 @@ async function fits(page: Page, what: string) {
 
 async function settingsShow(page: Page, name: string, session: string, goal: string) {
   await page.getByRole('navigation').getByRole('link', { name: 'Settings', exact: true }).click();
-  const picker = page.getByRole('group', { name: 'Whose settings' });
-  if (await picker.isVisible()) await picker.getByText(name, { exact: true }).click();
+  const picker = page.getByLabel('Child: whose settings');
+  if (await picker.isVisible()) await picker.selectOption(name);
   await expect(page.getByRole('heading', { name: `For ${name}` })).toBeVisible();
   await expect(page.getByLabel('Session length')).toHaveValue(session);
   await expect(page.getByLabel('Shells in the jar each week')).toHaveValue(goal);
@@ -114,25 +114,25 @@ test('golden journey 9: save a backup, wipe the device, restore it: the same fam
 
   await test.step('settings changed through the Settings page', async () => {
     await page.getByRole('navigation').getByRole('link', { name: 'Settings', exact: true }).click();
-    await page
-      .getByRole('group', { name: 'Whose settings' })
-      .getByText('Ada', { exact: true })
-      .click();
+    await page.getByLabel('Child: whose settings').selectOption('Ada');
     await page.getByLabel('Session length').selectOption('20');
-    await expect(page.getByText('Saved: session length.').first()).toBeAttached();
-    await page
-      .getByRole('group', { name: 'Whose settings' })
-      .getByText('Ben', { exact: true })
-      .click();
+    await expect(page.getByTestId('save-line')).toContainText(
+      'Saved on this device: session length for Ada.',
+    );
+    await page.getByLabel('Child: whose settings').selectOption('Ben');
     await expect(page.getByRole('heading', { name: 'For Ben' })).toBeVisible();
     await page.getByLabel('Shells in the jar each week').selectOption('8');
-    await expect(page.getByText('Saved: weekly goal.').first()).toBeAttached();
+    await expect(page.getByTestId('save-line')).toContainText(
+      'Saved on this device: weekly goal for Ben.',
+    );
     await page.getByRole('switch', { name: 'Quiet hours' }).click();
     await expect(page.getByLabel('From', { exact: true })).toBeVisible();
     await expectNoAxeViolations(page, 'Settings');
     await fits(page, 'Settings');
     await page.getByRole('switch', { name: 'Quiet hours' }).click();
-    await expect(page.getByText('Saved: quiet hours.').first()).toBeAttached();
+    await expect(page.getByTestId('save-line')).toContainText(
+      'Saved on this device: quiet hours for Ben.',
+    );
   });
 
   await test.step('Family and this device: devices (stubbed list), the Remove dialog', async () => {
@@ -288,10 +288,7 @@ test('start placement again from Settings: the child plays the adventure, the is
 
   await test.step('Settings: the row, the confirmation (axe), one event, then the row waits', async () => {
     await page.getByRole('navigation').getByRole('link', { name: 'Settings', exact: true }).click();
-    await page
-      .getByRole('group', { name: 'Whose settings' })
-      .getByText('Ada', { exact: true })
-      .click();
+    await page.getByLabel('Child: whose settings').selectOption('Ada');
     const row = page.getByTestId('placement-row');
     await expect(row).toHaveText(
       'Ada has not done the placement adventure yet. The game started from kindergarten.',

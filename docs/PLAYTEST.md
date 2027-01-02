@@ -210,8 +210,8 @@ Before **each** task, get the same start ready yourself: put the settings back, 
 and choose the **other** child there. The parent area remembers the last child chosen on every page.
 
 - **a.** "Make this child play by tapping only, and leave the other child as they are." It works when
-  **Settings** has the right child under **Whose settings**, **Tap only, no dragging** is on for that
-  child alone, and the sibling can still drag.
+  the row at the top of **Settings** says **For** and the right child, **Tap only, no dragging** is
+  on for that child alone, and the sibling can still drag.
 - **b.** "Turn on captions for this child only." It works when **Narration captions** is on for that
   child alone. If only one of two versions has the switch, note how it went but do not count it.
 - **c.** "Find one thing this child could practise next." It works when they reach a skill under

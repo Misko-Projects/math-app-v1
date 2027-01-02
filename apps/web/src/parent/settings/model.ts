@@ -203,8 +203,6 @@ export function zoneName(id: string): string {
   }
 }
 
-export const SAVE_NOTE = 'Changes save at once. Other devices get them the next time they sync.';
-
 /** The time zone line: the stored zone, and this device's when it differs. */
 export function zoneOffer(stored: string, device: string | undefined): string | null {
   return device && device !== stored ? device : null;

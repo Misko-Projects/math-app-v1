@@ -1,18 +1,27 @@
 // The parent area's Settings section (`/parent/settings`, 06 §3 Settings): first the chosen child's
-// settings (the same picker and remembered choice as the Overview), then the family's. Every
-// control here is obeyed by the game (see ./model.ts); each change saves at once and a polite
-// status says so. Picture passwords stay in "Family and this device", linked from here.
+// settings (the same remembered choice as the Overview), then the family's. The row above them
+// (./ScopeRow.tsx) stays in view: whose settings these are, the child picker, the jumps, and what
+// was saved and sent (./saveLine.ts). Every control here is obeyed by the game (see ./model.ts);
+// each change saves at once. Picture passwords stay in "Family and this device", linked from here.
 
 import type { ChildId, ChildProfile, ChildSettings, FamilySettings } from '@number-island/shared';
 import { Panel } from '@number-island/ui';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import {
+  Fragment,
+  type ReactNode,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Link } from 'react-router';
 import { useAppServices } from '@/app/AppServices';
-import { recordDiagnostic } from '@/app/diagnostics';
+import { useDeviceRecord } from '@/app/hooks';
 import { useSettings } from '@/data/hooks';
 import { placementReset } from '@/data/placementEvents';
-import { ChildHeader, useChildChoice } from '../childChoice';
+import { useChildChoice } from '../childChoice';
 import { inputClass, Switch } from '../kit';
 import { ConfirmDialog } from '../skills/ConfirmDialog';
 import { AiHelpGroup } from './AiHelp';
@@ -25,7 +34,6 @@ import {
   nearestRate,
   placementRow,
   resetPlacementLines,
-  SAVE_NOTE,
   saveChildSetting,
   saveFamilySetting,
   sessionChoices,
@@ -36,41 +44,38 @@ import {
   zoneName,
   zoneOffer,
 } from './model';
-
-type Saver = (what: string, write: () => Promise<void>) => void;
-
-/** One status line per page: "Saved: …" after a write, or what failed. */
-function useSaver(): [Saver, string | null] {
-  const [note, setNote] = useState<string | null>(null);
-  const seq = useRef(0);
-  const save: Saver = (what, write) => {
-    const n = ++seq.current;
-    write().then(
-      () => {
-        if (n === seq.current) setNote(`Saved: ${what}.`);
-      },
-      (e: unknown) => {
-        recordDiagnostic('settings.save', e);
-        if (n === seq.current) setNote(`Couldn’t save ${what}. Try again.`);
-      },
-    );
-  };
-  return [save, note];
-}
+import { JUMPS, PART_HEADING, type Part, place, ScopeRow, useScopeRow } from './ScopeRow';
+import { type Saver, useSaver } from './saveLine';
 
 export function ParentSettings() {
-  const choice = useChildChoice();
+  const { children, child, choose } = useChildChoice();
   const settings = useSettings();
+  const device = useDeviceRecord();
   const [save, note] = useSaver();
-  const { children, child } = choice;
+  const { page, slot, row, view, keepPlace, returnToPlace } = useScopeRow();
   const childSettings = child ? settings?.children[child.id.toLowerCase()] : undefined;
+  const childId = child?.id;
+  const latest = useRef(returnToPlace);
+  latest.current = returnToPlace;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once for each child shown
+  useLayoutEffect(() => latest.current(false), [childId]);
   return (
-    <div className="flex flex-col gap-5 short:gap-3">
-      <ChildHeader title="Settings" legend="Whose settings" choice={choice} />
-      <p className="-mt-2 text-base text-ink-soft short:-my-2">{SAVE_NOTE}</p>
-      <p role="status" className="sr-only">
-        {note ?? ''}
-      </p>
+    <div ref={page} className="flex flex-col gap-5 short:gap-3">
+      <h1 className="font-display text-4xl font-extrabold short:text-3xl">Settings</h1>
+      {/* Always here, so that it is followed from the first render. */}
+      <ScopeRow
+        slot={slot}
+        row={row}
+        {...view}
+        options={children ?? []}
+        child={child}
+        onChoose={(id) => {
+          keepPlace();
+          choose(id);
+        }}
+        note={note}
+        paired={device && Boolean(device.deviceToken)}
+      />
       {children === undefined || settings === undefined ? (
         <p className="text-lg" role="status">
           Loading…
@@ -78,58 +83,93 @@ export function ParentSettings() {
       ) : (
         <>
           {child && childSettings ? (
-            <ChildPanel
-              key={child.id}
-              child={child}
-              value={childSettings}
-              timezone={settings.family.timezone}
-              save={save}
-            />
+            <Fragment key={child.id}>
+              <ChildPanel child={child} value={childSettings} save={save} />
+              {/* A card of its own: a reset is no setting, and it cannot be undone. */}
+              <Panel as="section" className="ni-parent-panel">
+                <div {...place('Placement')} className="flex flex-col gap-4">
+                  <GroupTitle title="Placement" />
+                  <PlacementControl
+                    child={child}
+                    timezone={settings.family.timezone}
+                    save={save}
+                    onReady={() => latest.current(true)}
+                  />
+                </div>
+              </Panel>
+            </Fragment>
           ) : (
             <p className="text-lg">No children on this island yet.</p>
           )}
-          <FamilyPanel value={settings.family} save={save} />
+          {/* As tall as the window at least: a jump can bring its heading up to the row. */}
+          <div data-part="family" className="min-h-dvh">
+            <FamilyPanel value={settings.family} save={save} />
+          </div>
         </>
       )}
-      {note ? (
-        <p
-          aria-hidden="true"
-          className="fixed bottom-4 left-1/2 z-40 -translate-x-1/2 rounded-full bg-ink px-5 py-2 font-bold text-cloud shadow-ledge"
-        >
-          {note}
-        </p>
-      ) : null}
     </div>
+  );
+}
+
+/** A part's card. Its title is where focus lands after a jump, and it describes every jump in it. */
+function PartPanel({ part, title, children }: { part: Part; title: string; children: ReactNode }) {
+  return (
+    <Panel as="section" className="ni-parent-panel">
+      <h2
+        id={PART_HEADING[part]}
+        tabIndex={-1}
+        className="ni-panel__title w-fit focus-visible:!outline-offset-2"
+      >
+        {title}
+      </h2>
+      {children}
+    </Panel>
   );
 }
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-4 border-t-2 border-sand-deep/50 pt-4 first:border-t-0 first:pt-0">
-      <h3 className="font-display text-xl font-bold">{title}</h3>
+    <div
+      {...place(title)}
+      className="flex flex-col gap-4 border-t-2 border-sand-deep/50 pt-4 first:border-t-0 first:pt-0"
+    >
+      <GroupTitle title={title} />
       {children}
     </div>
+  );
+}
+
+/** A group's heading; the ones the scope row jumps to (`JUMPS`) can take focus. */
+function GroupTitle({ title }: { title: string }) {
+  const jump = JUMPS.find((j) => j.label === title);
+  return (
+    <h3
+      id={jump?.id}
+      tabIndex={jump ? -1 : undefined}
+      aria-describedby={jump ? PART_HEADING[jump.part] : undefined}
+      className="w-fit font-display text-xl font-bold focus-visible:!outline-offset-2"
+    >
+      {title}
+    </h3>
   );
 }
 
 function ChildPanel({
   child,
   value,
-  timezone,
   save,
 }: {
   child: ChildProfile;
   value: ChildSettings;
-  timezone: string;
   save: Saver;
 }) {
   const { store } = useAppServices();
   const help = childHelp(child.grade, child.name);
   const isK = child.grade === 'K';
   const set = (what: string, patch: Partial<ChildSettings>) =>
-    save(what, () => saveChildSetting(store, child.id as ChildId, patch));
+    save(what, () => saveChildSetting(store, child.id as ChildId, patch), child);
   return (
-    <Panel as="section" title={`For ${child.name}`} className="ni-parent-panel">
+    <PartPanel part="child" title={`For ${child.name}`}>
       <div className="flex flex-col gap-5">
         <Group title="Play time">
           <Select
@@ -196,11 +236,8 @@ function ChildPanel({
             snapRadiusPx={shownSnapRadius(value.snapRadiusPx)}
           />
         </Group>
-        <Group title="Placement">
-          <PlacementControl child={child} timezone={timezone} save={save} />
-        </Group>
       </div>
-    </Panel>
+    </PartPanel>
   );
 }
 
@@ -212,10 +249,13 @@ function PlacementControl({
   child,
   timezone,
   save,
+  onReady,
 }: {
   child: ChildProfile;
   timezone: string;
   save: Saver;
+  /** The row is on the page: nothing of this child is still loading. */
+  onReady: () => void;
 }) {
   const { store } = useAppServices();
   // The child's own events, live: the row follows a reset or an adventure synced in.
@@ -227,6 +267,11 @@ function PlacementControl({
   const writing = useRef(false);
   const opener = useRef<HTMLButtonElement>(null);
   const hintId = useId();
+  const ready = events !== undefined;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the row appears
+  useLayoutEffect(() => {
+    if (ready) onReady();
+  }, [ready]);
   if (!events) return null;
   const row = placementRow(child, events, timezone);
   const newest = placementReset(events, child.id as ChildId)?.id ?? '';
@@ -263,18 +308,21 @@ function PlacementControl({
             writing.current = true;
             setAsking(false);
             setSent(newest);
-            save('placement starts again', () =>
-              startPlacementAgain(store, child.id as ChildId).then(
-                () => {
-                  writing.current = false;
-                },
-                (e: unknown) => {
-                  // Not written: the button comes back so the grown-up can try again.
-                  writing.current = false;
-                  setSent(null);
-                  throw e;
-                },
-              ),
+            save(
+              'placement starts again',
+              () =>
+                startPlacementAgain(store, child.id as ChildId).then(
+                  () => {
+                    writing.current = false;
+                  },
+                  (e: unknown) => {
+                    // Not written: the button comes back so the grown-up can try again.
+                    writing.current = false;
+                    setSent(null);
+                    throw e;
+                  },
+                ),
+              child,
             );
           }}
         />
@@ -290,7 +338,7 @@ function FamilyPanel({ value, save }: { value: FamilySettings; save: Saver }) {
   const here = deviceZone();
   const offer = zoneOffer(value.timezone, here);
   return (
-    <Panel as="section" title="For the family" className="ni-parent-panel">
+    <PartPanel part="family" title="For the family">
       <div className="flex flex-col gap-5">
         <Group title="Sound">
           <Switch
@@ -358,7 +406,7 @@ function FamilyPanel({ value, save }: { value: FamilySettings; save: Saver }) {
           <AiHelpGroup value={value} save={save} Switch={Switch} />
         </Group>
       </div>
-    </Panel>
+    </PartPanel>
   );
 }
 
@@ -393,7 +441,7 @@ function Select<T extends number | null>({
 }) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-1.5">
+    <div {...place(label)} className="flex flex-col gap-1.5">
       <label htmlFor={id} className="font-bold">
         {label}
       </label>
@@ -454,7 +502,7 @@ function Volume({
     return () => el.removeEventListener('change', save);
   }, []);
   return (
-    <div className="flex flex-col gap-1.5">
+    <div {...place(label)} className="flex flex-col gap-1.5">
       <label htmlFor={id} className="font-bold">
         {label}
         <span aria-hidden="true" className="ml-2 font-normal text-ink-soft">
@@ -497,7 +545,7 @@ function QuietHours({
     onChange({ start, end });
   };
   return (
-    <div className="flex flex-col gap-2">
+    <div {...place('Quiet hours')} className="flex flex-col gap-2">
       <Switch
         label="Quiet hours"
         hint={hint}

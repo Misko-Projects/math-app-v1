@@ -49,7 +49,15 @@ async function renderSettings(chosen: string = CHILD_K) {
   return app;
 }
 
-const status = () => document.querySelector('[role="status"].sr-only')?.textContent ?? '';
+const status = () => screen.getByTestId('save-line').textContent;
+/** What the line says once `what` is saved on this unpaired device. */
+const savedHere = (what: string) => `Saved on this device: ${what}. This device does not sync.`;
+/** Chooses a child in the scope row's picker. */
+function pick(name: string) {
+  const picker = screen.getByRole('combobox', { name: 'Child: whose settings' });
+  const option = within(picker).getByRole('option', { name }) as HTMLOptionElement;
+  fireEvent.change(picker, { target: { value: option.value } });
+}
 const child = (app: AppServices, id: string) => app.store.childSettings(id as ChildId);
 
 describe('<ParentSettings>: every control saves at once, and says so', () => {
@@ -57,7 +65,7 @@ describe('<ParentSettings>: every control saves at once, and says so', () => {
     const app = await renderSettings(CHILD_G2);
     fireEvent.change(screen.getByLabelText('Session length'), { target: { value: '25' } });
     await waitFor(async () => expect((await child(app, CHILD_G2)).sessionMinutes).toBe(25));
-    await waitFor(() => expect(status()).toBe('Saved: session length.'));
+    await waitFor(() => expect(status()).toBe(savedHere('session length for Ben')));
 
     fireEvent.change(screen.getByLabelText('Daily limit'), { target: { value: '45' } });
     await waitFor(async () => expect((await child(app, CHILD_G2)).dailyCapMinutes).toBe(45));
@@ -132,7 +140,7 @@ describe('<ParentSettings>: every control saves at once, and says so', () => {
         music: 0.7,
       }),
     );
-    await waitFor(() => expect(status()).toBe('Saved: music volume.'));
+    await waitFor(() => expect(status()).toBe(savedHere('music volume')));
 
     fireEvent.change(screen.getByLabelText('Voice speed'), { target: { value: '0.9' } });
     await waitFor(async () => expect((await app.store.familySettings()).voiceRate).toBe(0.9));
@@ -182,7 +190,7 @@ describe('<ParentSettings>: every control saves at once, and says so', () => {
     await act(async () => {
       fireEvent.change(screen.getByLabelText('Session length'), { target: { value: '15' } });
     });
-    await waitFor(() => expect(status()).toBe('Couldn’t save session length. Try again.'));
+    await waitFor(() => expect(status()).toBe('Couldn’t save session length for Ada. Try again.'));
   });
 });
 
@@ -212,7 +220,7 @@ describe('<ParentSettings>: a volume’s first change, and exactly one save for 
   it('a change sent the moment the slider appears is saved', async () => {
     const app = await atFirstSight((el) => send(el, 'change', '7'));
     await waitFor(async () => expect(await volume(app)).toBe(0.7));
-    await waitFor(() => expect(status()).toBe('Saved: music volume.'));
+    await waitFor(() => expect(status()).toBe(savedHere('music volume')));
   });
 
   it('a drag begun the moment the slider appears stays where it was moved, and is saved', async () => {
@@ -220,7 +228,7 @@ describe('<ParentSettings>: a volume’s first change, and exactly one save for 
     const put = vi.spyOn(app.store, 'putSettings');
     // Another control's save has come and gone: every effect of the first page has run.
     fireEvent.click(screen.getByRole('switch', { name: 'Music' }));
-    await waitFor(() => expect(status()).toBe('Saved: music.'));
+    await waitFor(() => expect(status()).toBe(savedHere('music')));
     await waitFor(() =>
       expect(screen.getByRole('switch', { name: 'Music' }).getAttribute('aria-checked')).toBe(
         'false',
@@ -249,7 +257,7 @@ describe('<ParentSettings>: a volume’s first change, and exactly one save for 
     for (const v of ['6', '7', '8', '9']) fireEvent.input(music(), { target: { value: v } });
     fireEvent.change(music());
     goal('2');
-    fireEvent.click(screen.getByRole('radio', { name: 'Ben' }));
+    pick('Ben');
     await screen.findByRole('heading', { name: 'For Ben' });
     fireEvent.input(music(), { target: { value: '8' } });
     fireEvent.change(music());
@@ -275,7 +283,7 @@ describe('<ParentSettings>: a volume’s first change, and exactly one save for 
     fireEvent.change(music());
     await waitFor(() =>
       expect(status()).toBe(
-        fails ? 'Couldn’t save music volume. Try again.' : 'Saved: music volume.',
+        fails ? 'Couldn’t save music volume. Try again.' : savedHere('music volume'),
       ),
     );
     expect(music().value).toBe('7');
@@ -298,7 +306,7 @@ describe('<ParentSettings>: moving pieces, each child’s own (06 §7, #270)', (
   const tapOnly = () => screen.getByRole('switch', { name: 'Tap only, no dragging' });
   const snap = () => screen.getByLabelText('Snap distance') as HTMLSelectElement;
   const choose = async (name: 'Ada' | 'Ben') => {
-    fireEvent.click(screen.getByRole('radio', { name }));
+    pick(name);
     await screen.findByRole('heading', { name: `For ${name}` });
   };
 
@@ -322,12 +330,12 @@ describe('<ParentSettings>: moving pieces, each child’s own (06 §7, #270)', (
     const app = await renderSettings(CHILD_K);
     fireEvent.click(tapOnly());
     await waitFor(async () => expect((await child(app, CHILD_K)).tapOnly).toBe(true));
-    await waitFor(() => expect(status()).toBe('Saved: tap only.'));
+    await waitFor(() => expect(status()).toBe(savedHere('tap only for Ada')));
     await choose('Ben');
     expect(tapOnly().getAttribute('aria-checked')).toBe('false');
     fireEvent.change(snap(), { target: { value: '96' } });
     await waitFor(async () => expect((await child(app, CHILD_G2)).snapRadiusPx).toBe(96));
-    await waitFor(() => expect(status()).toBe('Saved: snap distance.'));
+    await waitFor(() => expect(status()).toBe(savedHere('snap distance for Ben')));
     const want = {
       Ada: { tap: 'true', snap: '48' },
       Ben: { tap: 'false', snap: '96' },
@@ -454,7 +462,7 @@ describe('<ParentSettings>: start placement again (#23 slice 5)', () => {
     const written = await resets(app);
     expect(written).toHaveLength(1);
     expect(written[0]?.childId?.toLowerCase()).toBe(CHILD_K.toLowerCase());
-    await waitFor(() => expect(status()).toBe('Saved: placement starts again.'));
+    await waitFor(() => expect(status()).toBe(savedHere('placement starts again for Ada')));
   });
 
   it('after the adventure the row gives its day, and the button is offered again', async () => {
