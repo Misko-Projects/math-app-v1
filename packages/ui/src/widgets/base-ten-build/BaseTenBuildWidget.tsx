@@ -433,6 +433,22 @@ function TradeButton({
   );
 }
 
+/**
+ * Whether the window is wider than tall: the widget's own room is, in a low portrait window too.
+ * Observed on the page, so it changes in the same render as the room (`useWidgetRoom`) does, and
+ * also when a window turns and leaves the widget, at its widest, the room it had.
+ */
+function useWindowLandscape(): boolean {
+  const [landscape, setLandscape] = useState(() => window.innerWidth > window.innerHeight);
+  useLayoutEffect(() => {
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setLandscape(window.innerWidth > window.innerHeight));
+    ro.observe(document.documentElement);
+    return () => ro.disconnect();
+  }, []);
+  return landscape;
+}
+
 export function BaseTenBuildWidget({
   config,
   tier,
@@ -573,25 +589,24 @@ export function BaseTenBuildWidget({
   // so the pieces keep their size when the answer is judged. A widget that is not laid out (a
   // hidden host) has no room to plan for: it keeps the last one.
   const room = useWidgetRoom(rootRef);
-  const roomPlan = useRef<{ of: WidgetRoom; is: PlannedRoom } | null>(null);
+  const landscape = useWindowLandscape();
+  /** The plan on the screen, and the last one made: it waits while a drag or a move plays. */
+  const shownPlan = useRef<PlannedRoom | null>(null);
+  const lastPlan = useRef<PlannedRoom | null>(null);
   if (room && room.width > 0) {
-    const was = roomPlan.current;
-    // The window turned, not the widget's room: that is wider than tall in a low portrait window.
-    // It is looked at with each new room: a new window's room is measured a moment after it.
-    const wide = was?.of === room ? was.is.landscape : window.innerWidth > window.innerHeight;
+    const plans = [shownPlan.current, lastPlan.current].filter((p) => p !== null);
     const reserve = kMode ? RIGHT_ANSWER_PX : 0;
-    const is = plannedRoom(was?.is ?? null, room, wide, disabled ?? false, reserve);
-    roomPlan.current = { of: room, is };
+    lastPlan.current = plannedRoom(plans, room, landscape, disabled ?? false, reserve);
   }
-  const planned = roomPlan.current?.is ?? null;
-  const landscape = planned?.landscape ?? null;
-  const arrangedIn = useRef(landscape);
-  const turned = arrangedIn.current !== null && arrangedIn.current !== landscape;
+  const planned = lastPlan.current;
+  const turned = shownPlan.current !== null && shownPlan.current.landscape !== planned?.landscape;
   const smallest = useSmallestRoom(planned, rootRef, turned);
   // Taken up once a drag or a move has ended, as the smallest one is.
   const now = useSmallestRoom(planned, rootRef, true);
-  const held = now?.width !== planned?.width || now?.height !== planned?.height;
-  if (!held) arrangedIn.current = landscape;
+  const waits = (taken: WidgetRoom | null) =>
+    taken?.width !== planned?.width || taken?.height !== planned?.height;
+  const held = waits(now);
+  if (!held && !(turned && waits(smallest))) shownPlan.current = planned;
   const sideH = Math.min(MAT_H, heightIn(smallest));
   const headH = HEAD_H[prefs.ageMode];
   const chrome = 2 * FRAME + headH + 2 * BODY_PAD;

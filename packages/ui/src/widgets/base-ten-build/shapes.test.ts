@@ -83,7 +83,7 @@ function input(
   const disks = 'disks' in item;
   const min = k ? 80 : 64;
   const planned = (h: number) =>
-    plannedRoom(null, { width, height: h }, true, false, k ? RIGHT_ANSWER_PX : 0).height - 4;
+    plannedRoom([], { width, height: h }, true, false, k ? RIGHT_ANSWER_PX : 0).height - 4;
   return {
     mat: {
       units: disks ? diskCandidates() : unitCandidates(k),
@@ -229,11 +229,12 @@ describe('plannedRoom: an answer being judged changes no size (#331)', () => {
   type Step = readonly [readonly [number, number], Phase];
   /** Plays windows and phases in order; returns the plan after each. */
   const play = (steps: readonly Step[]) => {
-    let last: PlannedRoom | null = null;
+    let plans: PlannedRoom[] = [];
     return steps.map(([size, phase]) => {
       const room = roomIn(size, phase);
-      last = plannedRoom(last, room, size[0] > size[1], phase !== 'open', RIGHT_ANSWER_PX);
-      return last;
+      const plan = plannedRoom(plans, room, size[0] > size[1], phase !== 'open', RIGHT_ANSWER_PX);
+      plans = [plan];
+      return plan;
     });
   };
   const SIZES = [
@@ -309,14 +310,24 @@ describe('plannedRoom: an answer being judged changes no size (#331)', () => {
       }
     }
   });
+  it('while a move plays, the plan on the screen comes before the one that waits', () => {
+    const plan = (h: number, plans: PlannedRoom[], locked: boolean) =>
+      plannedRoom(plans, roomIn([960, h], 'open'), true, locked, RIGHT_ANSWER_PX);
+    const shown = plan(640, [], false);
+    // Locked, made lower and back before the move ends: nothing changes.
+    expect(plan(640, [shown, plan(616, [shown], true)], true)).toBe(shown);
+    // Made lower, then locked: the plan made while the child could answer, with its reserve.
+    const waits = plan(616, [shown], false);
+    expect(plan(616, [shown, waits], true)).toBe(waits);
+  });
   it('a page that grows with its content has no height to keep free', () => {
     const room = { width: 858, height: Number.POSITIVE_INFINITY };
-    const open = plannedRoom(null, room, true, false, RIGHT_ANSWER_PX);
+    const open = plannedRoom([], room, true, false, RIGHT_ANSWER_PX);
     expect(open.height).toBe(Number.POSITIVE_INFINITY);
-    expect(plannedRoom(open, room, true, true, RIGHT_ANSWER_PX)).toBe(open);
+    expect(plannedRoom([open], room, true, true, RIGHT_ANSWER_PX)).toBe(open);
   });
   it('from grade 1 on the header does not grow: the whole room is planned for', () => {
     const room = { width: 858, height: 366 };
-    expect(plannedRoom(null, room, true, false, 0).height).toBe(366);
+    expect(plannedRoom([], room, true, false, 0).height).toBe(366);
   });
 });

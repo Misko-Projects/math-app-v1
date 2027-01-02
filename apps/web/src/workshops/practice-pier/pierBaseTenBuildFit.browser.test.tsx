@@ -106,10 +106,11 @@ const layout = () => {
   });
 };
 /** The sizes alone: what a right answer's taller header must not change. */
-const sizes = () => {
-  const { panel, unit: u, pieces } = JSON.parse(layout());
-  return JSON.stringify({ panel, u, pieces });
+const sizesOf = (of: string) => {
+  const { panel, unit: u, pieces } = JSON.parse(of);
+  return { panel, u, pieces };
 };
+const sizes = () => JSON.stringify(sizesOf(layout()));
 
 type Widget = {
   mode: string;
@@ -393,10 +394,10 @@ async function step(item: GeneratedItem, mode: AgeMode, s: Step) {
  * useSmallestRoom), so the new item is opened in that one first.
  */
 async function ruled(item: GeneratedItem, mode: AgeMode, viewports: string[]) {
-  const sizesOf = viewports.map((v) => v.split('x').map(Number) as [number, number]);
-  const last = sizesOf.at(-1) as [number, number];
+  const rooms = viewports.map((v) => v.split('x').map(Number) as [number, number]);
+  const last = rooms.at(-1) as [number, number];
   let [w, h] = last;
-  for (const [x, y] of sizesOf.reverse()) {
+  for (const [x, y] of rooms.reverse()) {
     if (x > y !== last[0] > last[1]) break;
     w = Math.min(w, x);
     h = Math.min(h, y);
@@ -449,7 +450,7 @@ async function playOrder(item: GeneratedItem, mode: AgeMode, steps: Step[]): Pro
       if (s === 'unlock') [phase, inLock] = ['open', false];
       else if (s === 'lock') phase = 'locked';
       else if (s.endsWith('right')) phase = 'right';
-      if (phase !== 'open' && (size || late)) inLock = ever = true;
+      if (phase !== 'open' && size) inLock = ever = true;
       if (s === 'right' && !inLock && sizes() !== was)
         bad.push(`${order}: right ${sizes()}, was ${was}`);
     }
@@ -463,10 +464,10 @@ async function playOrder(item: GeneratedItem, mode: AgeMode, steps: Step[]): Pro
   if (phase === 'right') return bad;
   await play('unlock');
   const end = layout();
-  const [same, sizesOf] = [!ever, seen];
+  const [same, windows] = [!ever, seen];
   await play('right');
   if (same) {
-    const want = await ruled(item, mode, sizesOf);
+    const want = await ruled(item, mode, windows);
     if (end !== want) bad.push(`${order}: ${end}, the rule ${want}`);
   }
   return bad;
@@ -497,6 +498,11 @@ describe('base-ten-build keeps its blocks readable in any order of events (#331)
     // The widget is at its widest: a wider window leaves its room as it is.
     ['1360x608', '1400x608', 'right'],
     ['1360x608', 'right', '1400x608', '1400x616'],
+    // The window turns there and leaves the room as it is.
+    ['800x840', '1360x1400', '1440x1400', 'right'],
+    ['800x840', '1360x1400', 'move', '1440x1400', 'end'],
+    // Made lower while a move plays, then locked: taken up with the height kept free.
+    ['960x640', 'move', '960x616', 'lock', 'end', 'right'],
   ];
   it('the table of orders: resizes, turns, locks, a move still playing, a hidden page', {
     timeout: 600_000,
@@ -524,11 +530,11 @@ describe('base-ten-build keeps its blocks readable in any order of events (#331)
       ['PV.01.t2', 9],
     ] as const) {
       const item = itemOf({ template, seed });
-      const answered = async (...sizesOf: string[]) => {
-        await setViewport(sizesOf[0] as string);
+      const answered = async (...windows: string[]) => {
+        await setViewport(windows[0] as string);
         await put(item, 'k', {}, false);
         await put(item, 'k', { right: true });
-        for (const size of sizesOf.slice(1)) await resize(item, size);
+        for (const size of windows.slice(1)) await resize(item, size);
         return layout();
       };
       const want = await answered('960x616');
@@ -555,6 +561,42 @@ describe('base-ten-build keeps its blocks readable in any order of events (#331)
     await put(item, 'k', {}, false);
     await resize(item, '800x1280');
     expect(beside()).toBe(portrait);
+    // At the widget's widest a turn leaves its room as it is: taken up at once all the same.
+    await setViewport('1440x1400');
+    await put(item, 'k', {}, false);
+    const wide = layout();
+    await setViewport('800x840');
+    await put(item, 'k', {}, false);
+    await resize(item, '1360x1400');
+    await resize(item, '1440x1400');
+    expect(layout()).toBe(wide);
+    await put(item, 'k', { right: true });
+    expect(sizes()).toBe(JSON.stringify(sizesOf(wide)));
+  });
+
+  it('a window made lower and back while a move plays in a locked item changes nothing', {
+    timeout: 120_000,
+  }, async () => {
+    for (const [template, seed] of [
+      ['CPS.10.t1', 1],
+      ['PV.15.t1', 1],
+      ['PV.16.t1', 1],
+      ['PV.01.t2', 9],
+    ] as const) {
+      const item = itemOf({ template, seed });
+      for (const [size, low] of [
+        ['800x1280', '800x840'],
+        ['960x640', '960x616'],
+        ['960x640', '800x1280'],
+      ] as const) {
+        await setViewport(size);
+        await put(item, 'k', {}, false);
+        for (const s of ['lock', 'move']) await step(item, 'k', s);
+        const was = layout();
+        for (const s of [low, size, 'end']) await step(item, 'k', s);
+        expect(layout(), `${template}: ${size} ${low}`).toBe(was);
+      }
+    }
   });
 
   it('random orders of the same steps, the same ones each run', { timeout: 840_000 }, async () => {

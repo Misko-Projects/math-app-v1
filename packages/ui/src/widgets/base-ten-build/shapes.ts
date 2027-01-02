@@ -204,19 +204,20 @@ export interface PlannedRoom extends WidgetRoom {
  * - While the item is locked (the answer is judged, the prompt plays): the plan it has, as long as
  *   it fits: no higher than the room, of the same width, the window not turned. If it does not fit,
  *   the measured room as it is: after a right answer the header has its height already.
+ *   `plans` holds the plan on the screen, then one that waits for a move to end, if there is one.
  * So no piece changes size on a right answer, and nothing is clipped in any phase. A window resized
  * while the item is locked may change the pieces by the reserve once the lock ends.
  */
 export function plannedRoom(
-  last: PlannedRoom | null,
+  plans: readonly PlannedRoom[],
   room: WidgetRoom,
   landscape: boolean,
   locked: boolean,
   reserve: number,
 ): PlannedRoom {
-  if (!locked || last === null)
-    return { width: room.width, height: room.height - reserve, landscape };
-  const fits =
-    last.height <= room.height && last.width === room.width && last.landscape === landscape;
-  return fits ? last : { width: room.width, height: room.height, landscape };
+  const { width, height } = room;
+  if (!locked || plans.length === 0) return { width, height: height - reserve, landscape };
+  const fits = (p: PlannedRoom) =>
+    p.height <= height && p.width === width && p.landscape === landscape;
+  return plans.find(fits) ?? { width, height, landscape };
 }
